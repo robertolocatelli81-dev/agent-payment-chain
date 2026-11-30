@@ -90,7 +90,9 @@ NEW_GROUP = {"creationflags": subprocess.CREATE_NEW_PROCESS_GROUP} if os.name ==
 def kill_tree(p, killpg=os.name != "nt" and os.killpg):
     """Kill the shard p and every process it started, then reap p. POSIX: SIGKILL to its process group. macOS answers
     EPERM (not ESRCH) while the group's leader has exited and is not reaped yet (a zombie; CI run 45334985210): reap it,
-    then signal the group again (what is left of it, or ESRCH when nothing is). Windows: taskkill /T /F, the tree."""
+    then signal the group again (what is left of it, or ESRCH when nothing is). It answers EPERM also while the leader
+    is exiting and not yet a zombie, when poll() still says None (CI run 45984819877, main 17f23ba, macOS): a refusal is
+    retried for up to 2 s whatever poll() says, and raised only if it lasts. Windows: taskkill /T /F, the tree."""
     if os.name == "nt":
         subprocess.run(["taskkill", "/T", "/F", "/PID", str(p.pid)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         p.wait()
@@ -102,11 +104,10 @@ def kill_tree(p, killpg=os.name != "nt" and os.killpg):
         except ProcessLookupError:
             break
         except PermissionError:
-            if p.poll() is None:            # the leader alive: a real refusal, not the zombie case
-                raise
+            p.poll()                        # reap the leader if it is a zombie by now
             time.sleep(0.01)
     else:
-        raise PermissionError("the process group of %d still refuses SIGKILL after its leader was reaped" % p.pid)
+        raise PermissionError("the process group of %d still refuses SIGKILL after 2 s" % p.pid)
     p.wait()
 
 
@@ -678,6 +679,24 @@ class KillTree(unittest.TestCase):
             raise ProcessLookupError(3, "No such process")
         kill_tree(p, killpg=macos)
         self.assertEqual(calls, [p.pid, p.pid])
+
+    @unittest.skipIf(os.name == "nt", "Windows has no process-group signal; kill_tree uses taskkill /T /F there")
+    def test_eperm_while_the_leader_is_exiting_is_retried(self):
+        # macOS, CI run 45984819877: EPERM while poll() still says None (the leader exiting, not yet a zombie)
+        p = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)"], **NEW_GROUP)
+        calls = []
+        try:
+            def exiting(pid, sig):
+                calls.append(pid)
+                if len(calls) <= 3:
+                    raise PermissionError(1, "Operation not permitted")
+                os.killpg(pid, sig)
+            kill_tree(p, killpg=exiting)
+            self.assertEqual(len(calls), 4)
+            self.assertIsNotNone(p.returncode)
+        finally:
+            if p.returncode is None:
+                kill_tree(p)
 
     @unittest.skipIf(os.name == "nt", "Windows has no process-group signal; kill_tree uses taskkill /T /F there")
     def test_eperm_with_the_leader_alive_is_raised(self):

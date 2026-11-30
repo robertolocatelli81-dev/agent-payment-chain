@@ -184,8 +184,10 @@ class Register(Base):
         r = self.cli("apc_registry.py", "record", reg, "--report", rep, "--tsa", "http://127.0.0.1:1/" + PASSWORD,
                      "--tsa-ca", self.ca())
         self.assertEqual(r.returncode, 3)
-        self.assertIn(b"--tsa: no reply: ", r.stdout)
         self.none("unreachable", r.stdout, r.stderr)
+        if b"--tsa: openssl: TimeoutExpired" in r.stdout:   # CI run of the tag v0.21.8, windows 3.11: ts -query > 30 s
+            self.skipTest("openssl ts -query took more than 30 s on this machine: the network path was not reached")
+        self.assertIn(b"--tsa: no reply: ", r.stdout)
 
     def test_the_seed_never_comes_out(self):
         reg, rep = self.register()
