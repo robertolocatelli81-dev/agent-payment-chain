@@ -199,11 +199,11 @@ def main(outdir, only=()):
         manifest = dict(kept, **{n: manifest[n] for n in only})
     for name, doc in cases.items():
         text = json.dumps(doc, indent=1, sort_keys=True) + "\n"
-        with open(os.path.join(outdir, name + ".json"), "w", encoding="utf-8") as fh:
+        with open(os.path.join(outdir, name + ".json"), "w", encoding="utf-8", newline="\n") as fh:   # the bytes hashed
             fh.write(text)
         manifest[name]["sha256"] = hashlib.sha256(text.encode("utf-8")).hexdigest()
         manifest[name]["generated"] = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(now))
-    with open(os.path.join(outdir, "MANIFEST.json"), "w", encoding="utf-8") as fh:
+    with open(os.path.join(outdir, "MANIFEST.json"), "w", encoding="utf-8", newline="\n") as fh:
         json.dump({"ap2": "e1ea56d", "ap2_evidence_pack": "v1.7.1", "cases": manifest}, fh, indent=1, sort_keys=True)
     print("%d cases in %s" % (len(cases), outdir))
 

@@ -125,7 +125,7 @@ def make(out, btime, restriction_max, tsa, label, exp=None):
            "chain_tx": {"network": "eip155:8453", "tx": tx, "log_authorization_used": la, "log_transfer": lt},
            "inclusion": inc, "mandate": {"profile": am.PROFILE, "pack": pack, "chain": chain}}
     path = os.path.join(out, label + ".json")
-    with open(path, "w") as fh:
+    with open(path, "w", encoding="utf-8", newline="\n") as fh:
         json.dump(doc, fh, indent=1, sort_keys=True)
     return path
 
@@ -149,9 +149,10 @@ def main(out):
                       **{k: c.get(k) for k in ("L2.sig", "C1", "C2", "B1", "B2", "B3", "B4") + am.CHECKS},
                       "existed_before": [e.get("existed_before_payment") for e in rep.get("mandate", {}).get("restrictions", [])],
                       "failed": rep.get("failed"), "not_evaluated": rep.get("not_evaluated")}
-    with open(tsa.crt) as fh, open(os.path.join(out, "tsa.crt"), "w") as g:
+    with open(tsa.crt, encoding="ascii") as fh, open(os.path.join(out, "tsa.crt"), "w", encoding="ascii", newline="\n") as g:
         g.write(fh.read())
-    json.dump(res, open(os.path.join(out, "RESULTS.json"), "w"), indent=1)
+    with open(os.path.join(out, "RESULTS.json"), "w", encoding="utf-8", newline="\n") as g:
+        json.dump(res, g, indent=1)
     print(json.dumps(res, indent=1))
 
 

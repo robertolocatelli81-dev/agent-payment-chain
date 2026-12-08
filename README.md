@@ -5,7 +5,7 @@ produced the bundle nor any service. It checks the authorization (an AP2 mandate
 (x402 schemes: EIP-3009, Permit2, ERC-7710, auth-capture, Solana, XRPL, Stellar), the acceptance record, and the links
 between them (amount, asset, payee, time windows, hashes), against the chain data carried in the bundle (headers,
 transactions, receipts, inclusion proofs, state proofs). The specification is `SPEC.md` (0.21); the verifier is
-`apc_verify.py` (0.21.9) with its modules `apc_*.py`; the tools that built and measured it are in `tools/`; the tests in
+`apc_verify.py` (0.21.10) with its modules `apc_*.py`; the tools that built and measured it are in `tools/`; the tests in
 `tests/`. Code identifiers and docstrings are in English.
 
 The first commit of this repository (37a506f, 2026-11-02) was built from the author's working tree by a publication
@@ -33,8 +33,8 @@ same author are read, both public:
   pack (no `APC_AP2EV` and no sibling), or without that package, those seven checks say
   `not_evaluated:ap2_evidence_pack_unavailable`; files of another version, or an `APC_AP2EV` naming a folder without
   them, `not_evaluated:ap2_evidence_pack_not_1.7.1`; the note names the cause (SPEC 32.11). `tests/test_mandate.py`
-  skips in this tree because its corpus set is absent; once `real_svm_mandate` is rebuilt it skips with the reason if
-  the pack, `cryptography` or `openssl` is missing.
+  runs in this tree (since 0.21.10; its Solana class skips until `real_svm_mandate` is rebuilt) and skips with the
+  reason if the pack, `cryptography` or `openssl` is missing.
 
 On Windows (Git for Windows sets `core.autocrlf=true`), or wherever that setting is on, clone the two siblings with
 `git -c core.autocrlf=false clone ...`: a checkout that turns LF into CRLF changes the hashed bytes, and the refusal
@@ -48,6 +48,24 @@ python3 apc_verify.py BUNDLE.json            # verdict on standard output, exit 
 python3 -m unittest discover -s tests -t .   # the suite; the modules that need the real corpus skip and say why
 python3 tools/rebuild_corpus.py --check-manifest
 ```
+
+## 0.21.10, SPEC 32.19 (unreleased)
+
+No verdict changes. The mandate checks MP1-MP7 can now be rerun from this tree alone: the synthetic fixtures of
+`tests/fixtures_mandate` (11 cases, two new ones for the payee address) are all checked by a public test, and
+`tests/test_mandate.py` runs without the real corpus, its synthetic block included (MP6 `paid_after_mandate_expiry`,
+MP7). To rerun one case by hand, with ap2-evidence-pack at `v1.7.1` and the signature library as above:
+
+```
+python3 apc_verify.py tests/fixtures_mandate/payee_address_not_pay_to.json
+```
+
+`checks.MP4` is `failed:payee_address_not_the_authorization_to`; `tests/fixtures_mandate/MANIFEST.json` lists every
+case with the outcomes it must give and its sha256, and `python3 -m unittest tests.test_fixtures_mandate` checks them
+all.
+MP6 and MP7 need a block time: `python3 tools/synth_mandate_block.py OUT_DIR` (needs `openssl` for a local
+time-stamping authority) writes four bundles on a synthetic block, on no chain, with the TSA certificate, and prints
+their outcomes; `after_mandate_expiry` gives MP6 `failed:paid_after_mandate_expiry`.
 
 ## 0.21.9, SPEC 32.18 (released 2026-12-08)
 

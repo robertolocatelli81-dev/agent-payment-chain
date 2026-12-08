@@ -25,7 +25,6 @@ import unittest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
-from tests import real_corpus  # noqa: E402
 import apc_mandate as am  # noqa: E402
 
 VERIFY = os.path.join(ROOT, "apc_verify.py")
@@ -691,10 +690,9 @@ class DependenciesRequired(unittest.TestCase):
         self.assertEqual(rep["checks"]["MP1"], "verified", notes)
 
 
-@unittest.skipUnless(real_corpus.has_set("real_svm_mandate"),
-                     "needs bundles/real_svm_mandate (SPEC 33): tests/test_mandate.py skips for the corpus before it looks for the pack")
 class MandateSuiteSkips(unittest.TestCase):
-    """32.11 (d), review F4: with the corpus present and the pack unusable, tests/test_mandate.py is skipped with the reason."""
+    """32.11 (d), review F4: with the pack unusable, tests/test_mandate.py is skipped with the reason. Until 0.21.10 this
+    ran only with bundles/real_svm_mandate present, because the module skipped for the corpus first (32.19 (c))."""
 
     def discover(self, e):
         r = subprocess.run([sys.executable, "-B", "-m", "unittest", "discover", "-s", "tests", "-t", ".",
@@ -711,7 +709,7 @@ class MandateSuiteSkips(unittest.TestCase):
             self.assertNotIn("RuntimeError", out)
 
     def test_pack_absent_is_an_error_under_require_deps(self):
-        # 32.12 (i): the CI's dependency step; the corpus is present here, so the module reaches the pack and must not skip
+        # 32.12 (i): the CI's dependency step; the module reaches the pack (no corpus precondition since 0.21.10), must not skip
         with tempfile.TemporaryDirectory() as tmp:
             rc, out = self.discover(env(APC_AP2EV=os.path.join(tmp, "nowhere"), APC_REQUIRE_DEPS="1"))
             self.assertEqual(rc, 1, out[-600:])

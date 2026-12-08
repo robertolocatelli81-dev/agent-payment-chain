@@ -38,5 +38,6 @@ skips whole names the rebuild command when one exists; the regression corpus (`t
 the two directories) 29 of the 49 test modules that read the corpus load and 20 skip (11 for a `local_only` set, 7
 for a `local_only` directory, 2 for reference vectors and saved replies kept with the corpus), and say so; without
 the `cryptography` package tests/test_mandate.py skips too (28 and 21; measured 2026-11-23 at import, the rebuilt
-sets and the two directories present, the rest absent). `tests/test_corpus_manifest.py` runs on the list
+sets and the two directories present, the rest absent; since 0.21.10 tests/test_mandate.py loads without
+`real_svm_mandate`, and only its Solana class skips, SPEC 32.19 (c)). `tests/test_corpus_manifest.py` runs on the list
 alone, without network.

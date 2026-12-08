@@ -2,6 +2,22 @@
 
 The rules and the measurements behind each entry are in `SPEC.md`; each entry names its section.
 
+## 0.21.10 (unreleased; SPEC 32.19)
+
+No verdict changes: the frozen verdicts of the author's corpus (1123 bundles) are the same, only the verifier
+string is 0.21.10. Tests, fixtures and tools only.
+
+- `tests/test_fixtures_mandate.py` (new): every case of `tests/fixtures_mandate/MANIFEST.json` gives, through
+  `apc_verify.py`, the MP outcomes it lists, and each file has its pinned sha256; the CI's dependency step runs it.
+  Until 0.21.9 only `base.json` was read by a public test.
+- Two fixtures for MP4p: `payee_address_is_pay_to` (MP1-MP4 verified) and `payee_address_not_pay_to`
+  (`failed:payee_address_not_the_authorization_to`). `tools/gen_mandate_fixtures.py` writes only the cases named
+  after OUT_DIR and merges their entries into the MANIFEST, so the nine published fixtures keep their bytes; each
+  entry carries its own `generated` time.
+- `tests/test_mandate.py` no longer stops at import without the real corpus: only its Solana class reads it.
+- `tools/synth_mandate_block.py` builds the block header from synthetic fields (zeros and the constants of the empty
+  uncle list, withdrawals trie and requests list) instead of copying a real block of the corpus.
+
 ## 0.21.9 (2026-12-08; SPEC 32.18)
 
 No verdict changes: the frozen verdicts of the author's corpus (1123 bundles) are the same, only the verifier

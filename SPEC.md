@@ -2787,7 +2787,7 @@ transaction as executed; MP4a not evaluated (a throwaway mint, not USDC); MP6 no
   `risk_data`, 9 on a pre-set payee and 0 disagree; 744 apc not_evaluated and 0 SDK errors outside the comparison (33.14:
   until 2026-11-03 "0 disagreements on 13 549 pairs"). apc-0.10 keeps M1 of section 9; apc-0.12, apc-0.15 and apc-0.16 refuse the member.
 
-## 32. SPEC 0.21 (draft, 2026-11-01, local; apc_verify 0.21.0, 0.21.1 by Amendment 32.10, 0.21.2 by Amendment 32.11, 0.21.3 by Amendment 32.12, 0.21.4 by Amendment 32.13, 0.21.5 by Amendment 32.14, 0.21.6 by Amendment 32.15, 0.21.7 by Amendment 32.16, 0.21.8 by Amendment 32.17, and 0.21.9 by Amendment 32.18, apc_msca.py, apc_siglib.py; bundle versions apc-0.2 and apc-0.3, apc-0.13 read as v2; 32.2 in every bundle version this file reads) — a 65-byte signature of a payer with code: USDC's (v,r,s) path, and the ERC-1271 of Circle_SingleOwnerMSCA 1.0.0 proven from state
+## 32. SPEC 0.21 (draft, 2026-11-01, local; apc_verify 0.21.0, 0.21.1 by Amendment 32.10, 0.21.2 by Amendment 32.11, 0.21.3 by Amendment 32.12, 0.21.4 by Amendment 32.13, 0.21.5 by Amendment 32.14, 0.21.6 by Amendment 32.15, 0.21.7 by Amendment 32.16, 0.21.8 by Amendment 32.17, 0.21.9 by Amendment 32.18, and 0.21.10 by Amendment 32.19, apc_msca.py, apc_siglib.py; bundle versions apc-0.2 and apc-0.3, apc-0.13 read as v2; 32.2 in every bundle version this file reads) — a 65-byte signature of a payer with code: USDC's (v,r,s) path, and the ERC-1271 of Circle_SingleOwnerMSCA 1.0.0 proven from state
 
 **Sources, read 2026-11-01.** Circle stablecoin-evm fc85788 (sources/circle_stablecoin-evm_fc85788): `EIP3009.sol` 84-104
 (`transferWithAuthorization(…, uint8 v, bytes32 r, bytes32 s)` forwards `abi.encodePacked(r, s, v)` to the `bytes` form),
@@ -3598,6 +3598,25 @@ verifier string changed (`apc_verify 0.21.9`). In `corpus/MANIFEST.json` the mem
 edited by hand, nothing else (verifier and date only, as in 32.16): `written` is the time of that edit, not of a run of
 tools/make_corpus_manifest.py, which without the caches of the earlier rebuilds would mark 277 receipts as not
 verified. Its 1123 verdicts, file digests and `checks_sha256` equal the refrozen regress/VERDICTS.json.
+
+### 32.19 Amendment 0.21.10 (unreleased; every bundle version) — the mandate checks rerun from the public tree
+
+No rule changes and no verdict changes. (a) The synthetic fixtures of 31.8 (`tests/fixtures_mandate`) are a public
+test: `tests/test_fixtures_mandate.py` runs every case of their MANIFEST through `apc_verify.py` and compares the MP
+outcomes it lists, and each file's sha256 with the one pinned; the CI runs it with APC_REQUIRE_DEPS=1 (32.12 (i)).
+Until 0.21.9 only `base.json` was read by a public test. (b) Two cases for MP4p (31.4): `payee_address` in the signed
+instrument equal to the authorization's `to` (MP4 `verified`) and another address
+(`failed:payee_address_not_the_authorization_to`). The SDK's `PaymentInstrument` drops a member outside AP2's schema
+(31.1), so the generator signs it through a subclass that keeps it. `tools/gen_mandate_fixtures.py OUT_DIR CASE...`
+writes only the named cases and merges their entries, so the other fixtures keep their published bytes. (c)
+`tests/test_mandate.py` called `real_corpus.need("real_svm_mandate")` at import, so none of its tests ran on the public
+tree; only its Solana class reads that set, and only that class now skips with the reason. (d) The synthetic block of
+31.8 (`tools/synth_mandate_block.py`) copied its header fields from a real Base block of the corpus; they are now
+zeros and the constants of the empty uncle list, the empty withdrawals trie and the empty requests list (the block is
+on no chain; B1 checks the header's hash, 31.6). (e) `tools/regress.py check` on 2026-12-08 with the author's corpus:
+1123 bundles, 0 differences (its positive control: one frozen verdict altered gives exit 1 naming that bundle);
+refrozen with only the verifier string changed (`apc_verify 0.21.10`); in `corpus/MANIFEST.json` only `verifier` and
+`written` were edited by hand, as in 32.18.
 
 ## 33. The real corpus as a LIST (2026-11-01, local; corpus/MANIFEST.json, format `apc-corpus-0.2`, `apc-corpus-0.3` by 33.10; tools/rebuild_corpus.py, tools/make_corpus_manifest.py) — what is distributed, what is rebuilt, what is accepted
 
