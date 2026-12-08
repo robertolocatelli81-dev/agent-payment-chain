@@ -49,7 +49,7 @@ python3 -m unittest discover -s tests -t .   # the suite; the modules that need 
 python3 tools/rebuild_corpus.py --check-manifest
 ```
 
-## 0.21.10, SPEC 32.19 (unreleased)
+## 0.21.10, SPEC 32.19 (released 2026-12-08)
 
 No verdict of the author's corpus changes. The verify402 draft's VM5 uses the block time only when B1 verified the
 header; an error while hashing the settlement transaction is no longer read as a signature that does not recover, nor

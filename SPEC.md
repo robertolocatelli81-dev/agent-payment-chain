@@ -3599,7 +3599,7 @@ edited by hand, nothing else (verifier and date only, as in 32.16): `written` is
 tools/make_corpus_manifest.py, which without the caches of the earlier rebuilds would mark 277 receipts as not
 verified. Its 1123 verdicts, file digests and `checks_sha256` equal the refrozen regress/VERDICTS.json.
 
-### 32.19 Amendment 0.21.10 (unreleased; every bundle version) — the mandate checks rerun from the public tree, and three closures
+### 32.19 Amendment 0.21.10 (2026-12-08; every bundle version) — the mandate checks rerun from the public tree, and three closures
 
 One rule changes, (h); no verdict of the author's corpus changes (e). (a) The synthetic fixtures of 31.8 (`tests/fixtures_mandate`) are a public
 test: `tests/test_fixtures_mandate.py` runs every case of their MANIFEST through `apc_verify.py` and compares the MP

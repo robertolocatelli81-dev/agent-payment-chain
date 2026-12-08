@@ -2,7 +2,7 @@
 
 The rules and the measurements behind each entry are in `SPEC.md`; each entry names its section.
 
-## 0.21.10 (unreleased; SPEC 32.19)
+## 0.21.10 (2026-12-08; SPEC 32.19)
 
 The frozen verdicts of the author's corpus (1123 bundles) are the same, only the verifier string is 0.21.10. One
 rule changes, for bundles outside that corpus: the verify402 draft's VM5 needs B1 verified. Each of the three
