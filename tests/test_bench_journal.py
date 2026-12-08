@@ -16,6 +16,7 @@ import sys
 import tempfile
 import time
 import unittest
+from unittest import mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "tools"))
@@ -661,9 +662,19 @@ class KillTree(unittest.TestCase):
         kill_tree(p)
         p.stdout.close()
         self.assertIsNotNone(p.returncode)
-        while alive(child) and time.time() - t0 < 30:          # the grandchild, killed too (reaped by init/launchd)
+        gone = not alive(child)
+        while not gone and time.time() - t0 < 30:              # the grandchild, killed too (reaped by init/launchd)
             time.sleep(0.05)
-        self.assertFalse(alive(child))
+            gone = not alive(child)
+        self.assertTrue(gone)       # one reading decides: once reaped, the pid is free and another process may take it
+
+    @unittest.skipUnless(sys.platform.startswith("linux"), "the states of /proc/<pid>/stat are Linux")
+    def test_a_process_being_freed_is_not_alive(self):
+        # Linux shows X (dead) for a moment after Z, while the reaped process is freed: alive() said True there, and the
+        # test above failed now and then (CI run 47962950729, python 3.12, ubuntu-24.04; here 8 runs in 429)
+        for state, expected in (("S", True), ("R", True), ("Z", False), ("X", False), ("x", False)):
+            with mock.patch("os.kill"), mock.patch("builtins.open", mock.mock_open(read_data="7 (py) %s 1 7 7" % state)):
+                self.assertIs(alive(7), expected, state)
 
     @unittest.skipIf(os.name == "nt", "Windows has no process-group signal; kill_tree uses taskkill /T /F there "
                                       "(test_the_shard_and_what_it_started_are_killed)")
@@ -711,7 +722,7 @@ class KillTree(unittest.TestCase):
 
 
 def alive(pid):
-    """pid is a running process (not a zombie) of this user"""
+    """pid is a running process (not a zombie, not dead and being freed) of this user"""
     if os.name == "nt":
         r = subprocess.run(["tasklist", "/FI", "PID eq %d" % pid, "/NH"], stdout=subprocess.PIPE, text=True)
         return str(pid) in r.stdout
@@ -724,7 +735,7 @@ def alive(pid):
     if sys.platform.startswith("linux"):
         try:
             with open("/proc/%d/stat" % pid) as fh:
-                return fh.read().rsplit(")", 1)[1].split()[0] != "Z"
+                return fh.read().rsplit(")", 1)[1].split()[0] not in ("Z", "X", "x")
         except OSError:
             return False
     return True
