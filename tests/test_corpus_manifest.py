@@ -39,6 +39,27 @@ def entry(file):
 class ListClosed(unittest.TestCase):
     """33.2: the list reads back; anything outside the grammar is refused with its path."""
 
+    def test_one_verifier_string_in_the_code_the_list_the_frozen_verdicts_and_the_changelog(self):
+        # a version change that misses one of them passes every other test of the public tree (review of 0.21.9)
+        import re
+        import apc_verify
+        v = apc_verify.VERSION
+        frozen = json.load(open(os.path.join(ROOT, "regress", "VERDICTS.json"), encoding="utf-8"))
+        with open(os.path.join(ROOT, "regress", "MANIFEST"), encoding="utf-8") as fh:
+            second = fh.read().split("\n")[1]
+        self.assertEqual((MAN["verifier"], frozen["verifier"], {r["verifier"] for r in frozen["bundles"]}, second),
+                         (v, v, {v}, "verifier: " + v))
+        with open(os.path.join(ROOT, "CHANGELOG.md"), encoding="utf-8") as fh:
+            head = next(line for line in fh if re.match(r"## \d", line))          # the first entry with a number
+        self.assertEqual("apc_verify " + head.split()[1], v, head)
+        if "unreleased" not in head:                # a released entry: CITATION.cff carries its version and its date
+            with open(os.path.join(ROOT, "CITATION.cff"), encoding="utf-8") as fh:
+                cff = fh.read()
+            day = re.search(r"\((\d{4}-\d{2}-\d{2})[;)]", head)
+            self.assertIsNotNone(day, head)
+            self.assertIn("\nversion: %s\n" % head.split()[1], cff)
+            self.assertIn('\ndate-released: "%s"\n' % day.group(1), cff)
+
     def _refused(self, doc, needle):
         import tempfile
         with tempfile.NamedTemporaryFile("w", suffix=".json", delete=False) as fh:

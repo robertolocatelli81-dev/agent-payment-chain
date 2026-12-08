@@ -2,7 +2,10 @@
 
 The rules and the measurements behind each entry are in `SPEC.md`; each entry names its section.
 
-## Unreleased
+## 0.21.9 (unreleased; SPEC 32.18)
+
+No verdict changes: the frozen verdicts of the author's corpus (1123 bundles) are the same, only the verifier
+string is 0.21.9.
 
 - `nucleo/` is omega-nucleo-comune 0.2.0 (commit 1e6446b), copied by its `nucleo_sync.py`; it was 0.1.0 (83d3972).
   `which_absolute` and `private_tmpdir`, the two functions this tree calls, are unchanged between the two; 0.2.0 adds

@@ -49,6 +49,12 @@ python3 -m unittest discover -s tests -t .   # the suite; the modules that need 
 python3 tools/rebuild_corpus.py --check-manifest
 ```
 
+## 0.21.9, SPEC 32.18 (unreleased)
+
+No verdict changes. `nucleo/` is omega-nucleo-comune 0.2.0 (it was 0.1.0): the two functions this tree calls,
+`which_absolute` and `private_tmpdir`, are unchanged. A test that expected the real corpus absent now expects the
+first precondition that is missing (corpus, pack, openssl), so it passes with the corpus present too.
+
 ## 0.21.8, SPEC 32.17 (released 2026-11-27)
 
 Nothing secret given to the verifier, the register or the report tools comes out. `apc_registry.py record --tsa`

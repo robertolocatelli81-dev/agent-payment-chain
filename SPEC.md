@@ -3584,6 +3584,21 @@ folders (a sibling ../ap2-evidence-pack at another version answers before the mi
 `cryptography` only, the two test_regress cases: their 14 differences are all MP1-MP7 `ap2_evidence_pack_unavailable`
 (the frozen verdicts need the pack, which needs `cryptography`).
 
+### 32.18 Amendment 0.21.9 (unreleased; every bundle version) — the vendored common core is omega-nucleo-comune 0.2.0
+
+No rule changes and no verdict changes. (a) `nucleo/` is omega-nucleo-comune 0.2.0 (tag v0.2.0, commit 1e6446b), copied
+by its `nucleo_sync.py` (`check`: OK) in place of 0.1.0 (83d3972); NOTICE names it. This tree calls `which_absolute`
+(32.17 (e)) and `private_tmpdir`, the same in both versions; 0.2.0 adds a strict JSON loader to `jsonio.py` and changes
+`json_loads_bounded` (its decoding error) and `run_program`, none of which this tree calls. (b) Tests only:
+`tests/test_amend0212.py` expected, for `tools/synth_mandate_block` imported as a module, the skip for the missing
+real corpus in every environment; the expected reason is now the first unmet precondition of `tests/test_mandate.py`
+(corpus, pack, openssl), and with all of them met the import succeeds (the failure noted at the end of 32.17).
+(c) `tools/regress.py check` on 2026-12-07 with the author's corpus: 1123 bundles, 0 differences; refrozen with only the
+verifier string changed (`apc_verify 0.21.9`). In `corpus/MANIFEST.json` the members `verifier` and `written` were
+edited by hand, nothing else (verifier and date only, as in 32.16): `written` is the time of that edit, not of a run of
+tools/make_corpus_manifest.py, which without the caches of the earlier rebuilds would mark 277 receipts as not
+verified. Its 1123 verdicts, file digests and `checks_sha256` equal the refrozen regress/VERDICTS.json.
+
 ## 33. The real corpus as a LIST (2026-11-01, local; corpus/MANIFEST.json, format `apc-corpus-0.2`, `apc-corpus-0.3` by 33.10; tools/rebuild_corpus.py, tools/make_corpus_manifest.py) — what is distributed, what is rebuilt, what is accepted
 
 The public tree does not carry bundles/ (the fascicles of real payments) nor oracle/ (the raw RPC replies they were
