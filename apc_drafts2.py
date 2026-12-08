@@ -82,10 +82,11 @@ def _eip191(msg_text, sig_hex):
     d = av.keccak256(b"\x19Ethereum Signed Message:\n" + str(len(m)).encode() + m)
     s = bytes.fromhex(sig_hex[2:])
     v = s[64] - 27 if s[64] >= 27 else s[64]
-    try:
-        return ao.evm_address(av.recover_public_key(d, int.from_bytes(s[:32], "big"), int.from_bytes(s[32:64], "big"), v))
+    try:        # only the recovery: ValueError when the signature gives no key (32.19 (f), the same in every reader)
+        pub = av.recover_public_key(d, int.from_bytes(s[:32], "big"), int.from_bytes(s[32:64], "big"), v)
     except ValueError:
         return None
+    return ao.evm_address(pub)
 
 
 def _artifacts(taken, profile):
@@ -187,7 +188,7 @@ def p_v402(doc, rep, taken):
                 net = "eip155:%d" % m["chainId"]
                 _bind(r, "VM3", None if t["network"] is None else net == t["network"], "no_network", "manifest_for_another_chain")
                 _bind(r, "VM4", None if t["pay_to"] is None else any(_same(x, t["pay_to"], True) for x in pay), "no_payTo", "payTo_not_in_manifest")
-                bt = _block_time_iso(doc)
+                bt = _block_time_iso(doc, rep)
                 if bt is None:
                     r["VM5"] = "not_evaluated:absent:no_block_time"
                 else:
@@ -196,15 +197,17 @@ def p_v402(doc, rep, taken):
     return out
 
 
-def _block_time_iso(doc):
-    import time
-    inc = doc.get("inclusion")
-    if isinstance(inc, dict) and isinstance(inc.get("block_header"), dict):
-        try:
-            return time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(int(inc["block_header"]["timestamp"], 16)))
-        except (TypeError, ValueError, KeyError, OverflowError):
-            return None
-    return None
+def _block_time_iso(doc, rep):
+    """The block time B1 proves, as apc_verify reads it for X7 and MP6 (32.19 (h)); None when B1 is not verified, or
+    when that time is past 9999-12-31T23:59:59Z (no text of the manifest's format to compare with expiresAt). Until
+    0.21.9 the header's timestamp was read whether or not B1 had verified the header."""
+    import datetime
+    if rep.get("checks", {}).get("B1") != "verified":
+        return None
+    ts = int(doc["inclusion"]["block_header"]["timestamp"], 16)
+    if ts > 253402300799:       # year 10000 and later: a five-digit year compares wrongly as text, and time.gmtime
+        return None             # raises past the platform's range (OverflowError, OSError)
+    return (datetime.datetime(1970, 1, 1) + datetime.timedelta(seconds=ts)).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
 # ------------------------------------------------------------------ ERC-8004 feedback file

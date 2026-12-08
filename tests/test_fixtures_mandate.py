@@ -1,6 +1,6 @@
 """SPEC 31.8: the synthetic mandate fixtures distributed with the public tree (tests/fixtures_mandate, made by
 tools/gen_mandate_fixtures.py) give, through the command a reader runs, the MP outcomes MANIFEST.json declares, and
-each file has the sha256 MANIFEST.json pins. Until 0.21.10 only base.json was read by a public test; the others ran
+each file has the sha256 MANIFEST.json pins. Until 0.21.9 only base.json was read by a public test; the others ran
 only beside the private corpus. Run from the root: python3 -m unittest tests.test_fixtures_mandate"""
 import hashlib
 import json

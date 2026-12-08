@@ -4,8 +4,25 @@ The rules and the measurements behind each entry are in `SPEC.md`; each entry na
 
 ## 0.21.10 (unreleased; SPEC 32.19)
 
-No verdict changes: the frozen verdicts of the author's corpus (1123 bundles) are the same, only the verifier
-string is 0.21.10. Tests, fixtures and tools only.
+The frozen verdicts of the author's corpus (1123 bundles) are the same, only the verifier string is 0.21.10. One
+rule changes, for bundles outside that corpus: the verify402 draft's VM5 needs B1 verified. Each of the three
+closures below has a test in `tests/test_amend02110.py` that fails on 0.21.9.
+
+- `tx_sender_eip1559`: only the key recovery is inside the `try` that gives `tx_signature_does_not_recover`; an error
+  while computing the transaction's digest is the verifier's own and propagates (SPEC 32.19 (f)). The same in
+  `apc_authcap`, `apc_permit2` and `apc_drafts2`, where the address was computed inside the `try`.
+- B3: the comparison of the bundle's log with the receipt's reads it with the hex rules of the rest of the bundle and
+  no longer turns an error into "not equal" (32.19 (g)). No outcome changes: the inclusion check already refused,
+  before B3, a log whose address, topics or data are not 0x-hex of their size (exit 3).
+- verify402 profile, VM5: the block time is the one B1 proves, as for X7 and MP6; it was the header's timestamp even
+  when B1 had failed (32.19 (h)). A block time past the year 9999 is no block time (it gave `verified`, or an
+  internal error).
+- `apc_permit2`, C2: the list of outcomes is read with `is not True` (it holds only True and texts: no outcome changes).
+- `tools/mutants03.py`: 8 mutants whose line had changed (found 0 or 2 times, so reported STALE and never run) point
+  at their line again: 3 after the change of B3's comparison, and N18, H25, R2-01, RQ13 and EL19, stale since earlier
+  releases. Three of them had no test that killed them, and now have one that runs without the real corpus: RQ13
+  (the regress sample takes every bundle that is not frozen) in `tests/test_corpus_manifest.py`; R2-01 (a line that
+  is not UTF-8 is -32700) and N18 (a defect in a tool is -32603) in `tests/test_mcp_lines_20261121.py`.
 
 - `tests/test_fixtures_mandate.py` (new): every case of `tests/fixtures_mandate/MANIFEST.json` gives, through
   `apc_verify.py`, the MP outcomes it lists, and each file has its pinned sha256; the CI's dependency step runs it.
@@ -15,8 +32,9 @@ string is 0.21.10. Tests, fixtures and tools only.
   after OUT_DIR and merges their entries into the MANIFEST, so the nine published fixtures keep their bytes; each
   entry carries its own `generated` time.
 - `tests/test_mandate.py` no longer stops at import without the real corpus: only its Solana class reads it.
-- `tools/synth_mandate_block.py` builds the block header from synthetic fields (zeros and the constants of the empty
-  uncle list, withdrawals trie and requests list) instead of copying a real block of the corpus.
+- `tools/synth_mandate_block.py` builds the block header from synthetic fields (zeros, a gas limit of 400 000 000, a base
+  fee of 1, and the constants of the empty uncle list, withdrawals trie and requests list) instead of copying a real
+  block of the corpus.
 - Both tools write their files as UTF-8 with LF line ends: a fixture written on Windows had CRLF, so its bytes no
   longer had the sha256 the MANIFEST records. `MandateSuiteSkips` (`tests/test_amend0212.py`) runs without the real
   corpus, the precondition it waited for being gone.

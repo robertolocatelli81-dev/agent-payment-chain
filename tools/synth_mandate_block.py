@@ -27,8 +27,9 @@ from lib.secp256k1 import GX, GY, _mul, sign  # noqa: E402
 from tests import test_mandate as T  # noqa: E402
 
 USDC = "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913"
-# The header fields of a Base (Prague) block, synthetic: zeros, and the constants of the empty uncle list, the empty
-# withdrawals trie and the empty requests list (EIP-7685). Until 0.21.10 they were copied from a real block of the corpus.
+# The header fields of a Base (Prague) block, synthetic: zeros, a gas limit of 400 000 000, a base fee of 1, and the
+# constants of the empty uncle list, the empty withdrawals trie and the empty requests list (EIP-7685). Until 0.21.9
+# they were copied from a real block of the corpus.
 HEADER = {"parentHash": "0x" + "00" * 32,
           "sha3Uncles": "0x1dcc4de8dec75d7aab85b567b6ccd41ad312451b948a7413f0a142fd40d49347",
           "miner": "0x" + "00" * 20, "stateRoot": "0x" + "00" * 32, "difficulty": "0x0", "gasLimit": "0x17d78400",

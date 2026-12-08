@@ -51,7 +51,10 @@ python3 tools/rebuild_corpus.py --check-manifest
 
 ## 0.21.10, SPEC 32.19 (unreleased)
 
-No verdict changes. The mandate checks MP1-MP7 can now be rerun from this tree alone: the synthetic fixtures of
+No verdict of the author's corpus changes. The verify402 draft's VM5 uses the block time only when B1 verified the
+header; an error while hashing the settlement transaction is no longer read as a signature that does not recover, nor
+one while comparing the bundle's logs as a log missing from the receipt (such a log was already refused).
+The mandate checks MP1-MP7 can now be rerun from this tree alone: the synthetic fixtures of
 `tests/fixtures_mandate` (11 cases, two new ones for the payee address) are all checked by a public test, and
 `tests/test_mandate.py` runs without the real corpus, its synthetic block included (MP6 `paid_after_mandate_expiry`,
 MP7). To rerun one case by hand, with ap2-evidence-pack at `v1.7.1` and the signature library as above:

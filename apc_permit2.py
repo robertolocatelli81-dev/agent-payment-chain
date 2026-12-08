@@ -416,7 +416,7 @@ def check_chain(ct, pp, tx_hash):
                data == b"" or "failed:log_settled_data_not_empty"] + _same_tx(ls, tx, "log_settled")
         if c3 == "verified" and i_tr + 1 != i_st:
             c3 = "not_evaluated:log_transfer_not_next"
-    c2r = next((x for x in c2 if x not in (True, "verified")), "verified")
+    c2r = next((x for x in c2 if x is not True and x != "verified"), "verified")
     return c1, c2r, c3
 
 
@@ -440,10 +440,11 @@ def _rec(digest, r, s, v):
     """ecrecover: v 27 or 28, r and s in range; None when the precompile returns nothing."""
     if v not in (27, 28) or not 0 < r < SECP_N or not 0 < s < SECP_N:
         return None
-    try:
-        return public_key_to_address(recover_public_key(digest, r, s, v - 27), keccak256)
+    try:        # only the recovery: ValueError when the signature gives no key (SPEC 32.19 (f))
+        pub = recover_public_key(digest, r, s, v - 27)
     except ValueError:
         return None
+    return public_key_to_address(pub, keccak256)
 
 
 def kernel_check(pp, slot_word):

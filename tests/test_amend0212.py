@@ -691,7 +691,7 @@ class DependenciesRequired(unittest.TestCase):
 
 
 class MandateSuiteSkips(unittest.TestCase):
-    """32.11 (d), review F4: with the pack unusable, tests/test_mandate.py is skipped with the reason. Until 0.21.10 this
+    """32.11 (d), review F4: with the pack unusable, tests/test_mandate.py is skipped with the reason. Until 0.21.9 this
     ran only with bundles/real_svm_mandate present, because the module skipped for the corpus first (32.19 (c))."""
 
     def discover(self, e):

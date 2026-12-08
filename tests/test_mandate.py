@@ -141,7 +141,8 @@ class LocalTSA:
         with open(self.cnf, "w") as f:
             f.write("[ tsa ]\ndefault_tsa = t\n[ t ]\nserial = %s\ncrypto_device = builtin\nsigner_cert = %s\nsigner_key = %s\n"
                     "signer_digest = sha256\ndefault_policy = 1.2.3.4.1\ndigests = sha256\nordering = no\ntsa_name = no\n"
-                    "ess_cert_id_chain = no\ness_cert_id_alg = sha256\n" % (os.path.join(d, "serial"), self.crt, self.key))
+                    "ess_cert_id_chain = no\ness_cert_id_alg = sha256\n" % tuple(p.replace("\\", "\\\\")       # openssl's config reader takes a backslash as an escape, and on Windows every path has one
+                                                                              for p in (os.path.join(d, "serial"), self.crt, self.key)))
 
     def stamp(self, digest_hex, tsa_url, timeout=20):
         q, r = os.path.join(self.d, "q.tsq"), os.path.join(self.d, "r.tsr")
@@ -672,6 +673,20 @@ class TestOutcomes(unittest.TestCase):
         out = subprocess.run([sys.executable, os.path.join(ROOT, "apc_verify.py"), fh.name, "--ap2-tsa-cert"],
                              capture_output=True, text=True)
         self.assertEqual(out.returncode, 64)
+
+
+class TestLocalTSAPaths(unittest.TestCase):
+    """The local TSA writes its paths into an openssl config file, where a backslash is an escape (config(5)): a
+    directory whose name has one must still stamp. On Windows every path has one, so every TSA test there is this test."""
+
+    @unittest.skipIf(os.name == "nt", "a backslash is the path separator here: the other TSA tests stamp through such paths")
+    def test_a_directory_with_a_backslash_in_its_name(self):
+        top = tempfile.mkdtemp(prefix="apc-tsa-path-")
+        self.addCleanup(shutil.rmtree, top, ignore_errors=True)
+        d = os.path.join(top, "C:\\Users\\runner\\Temp")
+        os.mkdir(d)
+        rep = LocalTSA(d).stamp(hashlib.sha256(b"x").hexdigest(), "https://tsa.test")
+        self.assertTrue(base64.b64decode(rep["tsr_b64"]).startswith(b"\x30"))
 
 
 class TestSyntheticBlock(unittest.TestCase):

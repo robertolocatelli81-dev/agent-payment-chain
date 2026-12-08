@@ -138,7 +138,7 @@ def main(outdir, only=()):
         cm = PaymentMandate(transaction_id="checkout-jwt-hash", payee=MERCHANT,
                             payment_amount=Amount(amount=cents, currency="USD"), payment_instrument=INSTRUMENT,
                             **(closed_kw or {}))
-        if instrument is not None:      # payee_address is outside AP2's schema: the model would drop it (SPEC 31.1)
+        if instrument is not None:      # payee_address is outside AP2's schema: the model would drop it (SPEC 31.4)
             cm = _MandateWithPayee(**dict(cm.model_dump(exclude_none=True), payment_instrument=_InstrumentWithPayee(**instrument)))
         chain = mc.present(holder_key=agent, mandate_token=om, payloads=[cm], nonce="n-" + name, aud="credential-provider")
         o_seg, c_seg = chain.split("~~")

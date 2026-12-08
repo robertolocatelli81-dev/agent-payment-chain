@@ -1108,10 +1108,12 @@ def tx_sender_eip1559(tx):
     r, s_ = (int(_q(tx.get(k), p + k).hex() or "0", 16) for k in ("r", "s"))
     if y not in (0, 1) or not 0 < r < SECP_N or not 0 < s_ <= SECP_N // 2:      # EIP-2: transactions are low-s
         return None
+    digest = keccak256(b"\x02" + _rlp(fields))      # outside the try: an error here is the verifier's, not the signature's
     try:
-        return public_key_to_address(recover_public_key(keccak256(b"\x02" + _rlp(fields)), r, s_, y), keccak256)
+        pub = recover_public_key(digest, r, s_, y)  # ValueError only when the signature gives no point (off the curve, infinity)
     except ValueError:
         return None
+    return public_key_to_address(pub, keccak256)
 
 
 def tx_hash_eip1559(tx):
@@ -1415,7 +1417,7 @@ def check_inclusion(inc, ct, au, anchor="log_authorization_used", nxt="log_trans
         out["B2"] = "failed:tx_proof:%s" % e
     try:
         raw_rc = apc_block.verify_proof(roots["receiptsRoot"], key, proofs["receipt_proof"])
-        out["B3"], e1 = _b3(raw_rc, lg, lt, au, anchor_is_payment)
+        out["B3"], e1 = _b3(raw_rc, lg, lt, au, anchor_is_payment, (anchor, nxt))
     except apc_block.BlockRefusal as e:
         out["B3"], e1 = "failed:receipt_proof:%s" % e, None
     out["B4"] = ("verified" if au["validAfter"] < ts < au["validBefore"]
@@ -1758,16 +1760,15 @@ def _qty_int(v, path):
         raise Refusal(str(e))
 
 
-def _log_eq(enc, js):
-    """enc = [address, [topics], data] from the receipt; js = the bundle's JSON log."""
-    try:
-        return (enc[0] == bytes.fromhex(js["address"][2:]) and enc[1] == [bytes.fromhex(t[2:]) for t in js["topics"]]
-                and enc[2] == bytes.fromhex(js["data"][2:]))
-    except (KeyError, TypeError, ValueError, AttributeError):
-        return False
+def _log_eq(enc, js, path):
+    """enc = [address, [topics], data] from the receipt; js = the bundle's JSON log, whose address, topics and data are
+    0x-hex (32.19 (g): until 0.21.9 any error here read as "not equal"; check_inclusion refuses such a log before B3)."""
+    return (enc[0] == _d(js.get("address"), path + ".address", 20)
+            and enc[1] == [_d(t, path + ".topics[]", 32) for t in js["topics"]]
+            and enc[2] == _d(js.get("data"), path + ".data"))
 
 
-def _b3(raw, lg, lt, au, anchor_is_payment=False):
+def _b3(raw, lg, lt, au, anchor_is_payment=False, names=("log_authorization_used", "log_transfer")):
     if not raw:
         return "failed:empty_receipt", None
     body = raw[1:] if raw[0] < 0x80 else raw
@@ -1782,11 +1783,12 @@ def _b3(raw, lg, lt, au, anchor_is_payment=False):
     if lg is None:      # SPEC Amendment 0.3.3: a successful EIP-3009 execution emits AuthorizationUsed
         raise Refusal("chain_tx.log_authorization_used absent next to a receipt with status 1")
     logs = rc[3]
-    pos = [i for i, x in enumerate(logs) if isinstance(x, list) and len(x) == 3 and _log_eq(x, lg)]
+    pos = [i for i, x in enumerate(logs) if isinstance(x, list) and len(x) == 3
+           and _log_eq(x, lg, "chain_tx." + names[0])]
     if len(pos) != 1:
         return "failed:authorization_log_not_in_receipt", None
     p = pos[0]
-    if lt is not None and not (p + 1 < len(logs) and _log_eq(logs[p + 1], lt)):
+    if lt is not None and not (p + 1 < len(logs) and _log_eq(logs[p + 1], lt, "chain_tx." + str(names[1]))):
         return "failed:transfer_log_not_next_in_receipt", None
     asset = bytes.fromhex(str(lg["address"])[2:])
     tr = bytes.fromhex(TRANSFER_TOPIC[2:])

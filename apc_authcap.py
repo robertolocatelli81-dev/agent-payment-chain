@@ -103,10 +103,11 @@ def _recover(digest, sig):
     if len(sig) != 65 or sig[64] not in (27, 28):
         return None
     r, s = int.from_bytes(sig[:32], "big"), int.from_bytes(sig[32:64], "big")
-    try:
-        return public_key_to_address(recover_public_key(digest, r, s, sig[64] - 27), keccak256).lower()
+    try:        # only the recovery: ValueError when the signature gives no key (SPEC 32.19 (f))
+        pub = recover_public_key(digest, r, s, sig[64] - 27)
     except ValueError:
         return None
+    return public_key_to_address(pub, keccak256).lower()
 
 
 def _hex(v, path, size=None):

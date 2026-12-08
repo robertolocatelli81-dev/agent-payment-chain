@@ -133,5 +133,29 @@ class RequestObjects(unittest.TestCase):
         self.assertEqual(out[1], [BAD, {"jsonrpc": "2.0", "id": 1, "result": {}}, BAD])
 
 
+class DecodingAndDefects(unittest.TestCase):
+    """tools/mutants03.py R2-01 and N18 (new mcp internal error) had no test that killed them."""
+
+    def test_a_line_that_is_not_utf8_is_a_parse_error(self):
+        env = {k: v for k, v in os.environ.items() if k != "PYTHONPATH"}
+        data = b'{"jsonrpc":"2.0","id":1,"method":"ping","params":{"x":"\xff"}}\n{"jsonrpc":"2.0","id":2,"method":"ping"}\n'
+        p = subprocess.run([sys.executable, "-B", os.path.join(ROOT, "apc_mcp.py")], input=data,
+                           stdout=subprocess.PIPE, stderr=subprocess.PIPE, env=env, timeout=300)
+        if p.returncode == 64:
+            raise unittest.SkipTest("the signature library is absent (SPEC 32.12 (f))")
+        out = [json.loads(x) for x in p.stdout.decode().splitlines()]
+        self.assertEqual(out, [{"jsonrpc": "2.0", "id": None, "error": {"code": -32700, "message": "parse error"}},
+                               {"jsonrpc": "2.0", "id": 2, "result": {}}])
+
+    def test_a_defect_in_a_tool_is_minus_32603(self):
+        from unittest import mock
+        import apc_mcp
+        name = sorted(apc_mcp.TOOLS)[0]
+        with mock.patch.object(apc_mcp, "call", side_effect=KeyError("x")):
+            r = apc_mcp._tools_call({"name": name, "arguments": {}}, lambda v: ("ok", v),
+                                    lambda c, m, d=None: ("err", c, m), False, False)
+        self.assertEqual(r, ("err", -32603, "internal error: KeyError"))
+
+
 if __name__ == "__main__":
     unittest.main()

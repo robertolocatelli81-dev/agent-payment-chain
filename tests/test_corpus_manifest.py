@@ -615,6 +615,21 @@ class ReviewEd180e0(unittest.TestCase):
                     now, diff, bad = rg.check(sample=True, log=lambda *a: None)
                 self.assertGreater(len(bad), 0)
 
+    def test_regress_sample_takes_every_bundle_not_frozen(self):
+        """the sample always takes a bundle that is here and not in the frozen file: it is an `added` difference"""
+        import tempfile
+        from tools import regress as rg
+        new = "bundles/real/new_not_frozen.json"
+        with tempfile.TemporaryDirectory() as d, mock.patch.object(rg, "ROOT", d), \
+                mock.patch.object(rg, "corpus", return_value=[new]), \
+                mock.patch.object(rg, "run_one", return_value={"verdict": "chain_verified"}):
+            os.makedirs(os.path.join(d, "bundles", "real"))
+            with open(os.path.join(d, new), "wb") as fh:
+                fh.write(b"{}")
+            now, diff, bad = rg.check(sample=True, frozen={}, changes=set(), log=lambda *a: None)
+        self.assertEqual(list(now), [new])
+        self.assertEqual(bad, [(new, "added", "-", "chain_verified")])
+
     def test_star_means_the_rebuildable_sets(self):
         listed = real_corpus.sets_listed()
         for n, st in MAN["sets"].items():

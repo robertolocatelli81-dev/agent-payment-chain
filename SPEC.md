@@ -3599,26 +3599,44 @@ edited by hand, nothing else (verifier and date only, as in 32.16): `written` is
 tools/make_corpus_manifest.py, which without the caches of the earlier rebuilds would mark 277 receipts as not
 verified. Its 1123 verdicts, file digests and `checks_sha256` equal the refrozen regress/VERDICTS.json.
 
-### 32.19 Amendment 0.21.10 (unreleased; every bundle version) — the mandate checks rerun from the public tree
+### 32.19 Amendment 0.21.10 (unreleased; every bundle version) — the mandate checks rerun from the public tree, and three closures
 
-No rule changes and no verdict changes. (a) The synthetic fixtures of 31.8 (`tests/fixtures_mandate`) are a public
+One rule changes, (h); no verdict of the author's corpus changes (e). (a) The synthetic fixtures of 31.8 (`tests/fixtures_mandate`) are a public
 test: `tests/test_fixtures_mandate.py` runs every case of their MANIFEST through `apc_verify.py` and compares the MP
 outcomes it lists, and each file's sha256 with the one pinned; the CI runs it with APC_REQUIRE_DEPS=1 (32.12 (i)).
 Until 0.21.9 only `base.json` was read by a public test. (b) Two cases for MP4p (31.4): `payee_address` in the signed
 instrument equal to the authorization's `to` (MP4 `verified`) and another address
 (`failed:payee_address_not_the_authorization_to`). The SDK's `PaymentInstrument` drops a member outside AP2's schema
-(31.1), so the generator signs it through a subclass that keeps it. `tools/gen_mandate_fixtures.py OUT_DIR CASE...`
+(31.4), so the generator signs it through a subclass that keeps it. `tools/gen_mandate_fixtures.py OUT_DIR CASE...`
 writes only the named cases and merges their entries, so the other fixtures keep their published bytes. (c)
 `tests/test_mandate.py` called `real_corpus.need("real_svm_mandate")` at import, so none of its tests ran on the public
 tree; only its Solana class reads that set, and only that class now skips with the reason. (d) The synthetic block of
 31.8 (`tools/synth_mandate_block.py`) copied its header fields from a real Base block of the corpus; they are now
-zeros and the constants of the empty uncle list, the empty withdrawals trie and the empty requests list (the block is
+zeros, a gas limit of 400 000 000, a base fee of 1, and the constants of the empty uncle list, the empty withdrawals
+trie and the empty requests list (the block is
 on no chain; B1 checks the header's hash, 31.6). Both tools write UTF-8 with LF line ends (on Windows a fixture had
 CRLF, and so another sha256 than the MANIFEST's); `MandateSuiteSkips` of `tests/test_amend0212.py` runs without the
 corpus. (e) `tools/regress.py check` on 2026-12-08 with the author's corpus:
 1123 bundles, 0 differences (its positive control: one frozen verdict altered gives exit 1 naming that bundle);
 refrozen with only the verifier string changed (`apc_verify 0.21.10`); in `corpus/MANIFEST.json` only `verifier` and
-`written` were edited by hand, as in 32.18.
+`written` were edited by hand, as in 32.18. The same check after (f)-(h): 1123 bundles, 0 differences; with the
+corpus's reference vectors present, `tests/test_drafts2.py` gives 10 of 10 (its verify402 manifests included).
+(f) `tx_sender_eip1559` (0.3.3) computed the transaction's digest inside the `try` that turns a signature with no
+recoverable key into None (`failed:tx_signature_does_not_recover`, `not_evaluated:settled_by_not_recovered`): an
+error of that computation read as such a signature. Only the recovery is inside the `try` now, here and in the
+other readers that recover a key (apc_authcap, apc_permit2, apc_drafts2); anything else propagates (verdict `error`, 29.3). (g) The logs the bundle carries (the anchor log and the
+next log the inclusion check reads) are compared with the receipt's (B3) only when their `address` is 20 bytes of 0x-hex,
+each topic 32 bytes of 0x-hex and `data` 0x-hex. The inclusion check refuses any other log before B3 (exit 3; so it did
+in 0.21.9: 277 generated logs outside that grammar give the same outcome in both). What changes is the comparison
+itself: until 0.21.9 it turned any error into "not equal" (`failed:authorization_log_not_in_receipt`), and it now
+reads the log by the same hex rule and refuses with the path; no outcome changes. (h) VM5 of the
+verify402 draft profile (section 23) reads the block time only when B1 verified the header, as X7 (10.1) and MP6
+(31.6) do; otherwise `not_evaluated:absent:no_block_time`. Until 0.21.9 it read the header's timestamp whatever B1
+said, so a header altered after its hash was computed gave VM5 a time no check stood behind. A block time past
+9999-12-31T23:59:59Z has no text of the manifest's format: VM5 is `not_evaluated:absent:no_block_time` (until 0.21.9
+the year 10000 compared as text and gave `verified`, and a time outside the platform's range was an internal error
+or no block time). In apc_permit2 the list of C2 outcomes is read with `is not True` (True and texts only: no outcome
+changes). Each of (f)-(h) has a test in `tests/test_amend02110.py` that fails on 0.21.9.
 
 ## 33. The real corpus as a LIST (2026-11-01, local; corpus/MANIFEST.json, format `apc-corpus-0.2`, `apc-corpus-0.3` by 33.10; tools/rebuild_corpus.py, tools/make_corpus_manifest.py) — what is distributed, what is rebuilt, what is accepted
 
