@@ -2,6 +2,12 @@
 
 The rules and the measurements behind each entry are in `SPEC.md`; each entry names its section.
 
+## Unreleased
+
+- `nucleo/` is omega-nucleo-comune 0.2.0 (commit 1e6446b), copied by its `nucleo_sync.py`; it was 0.1.0 (83d3972).
+  `which_absolute` and `private_tmpdir`, the two functions this tree calls, are unchanged between the two; 0.2.0 adds
+  a strict JSON loader to `jsonio.py` and changes `run_program`, which this tree does not call. No verdict changes.
+
 ## 0.21.8 (2026-11-27; SPEC 32.17)
 
 One verdict changes: a did:jwk with a private member other than `d` is refused (it was read, the member ignored;
