@@ -581,10 +581,9 @@ class ToolsWithoutTheLibrary(unittest.TestCase):
     @staticmethod
     def synth_needs():
         """synth_mandate_block imports tests/test_mandate.py, whose module ends at the FIRST unmet precondition, in its order:
-        the real corpus, the pack (PACK, passed to the control), openssl. None: all are met and the import must succeed.
-        2026-12-07: the reason was fixed to the corpus's, and with the corpus present the test failed on the pack's."""
-        if real_corpus.missing(["real_svm_mandate"])[0]:
-            return "unittest.case.SkipTest: real corpus not present: bundles/real_svm_mandate"
+        the pack (PACK, passed to the control), openssl. None: both are met and the import must succeed.
+        2026-12-07: the reason was fixed to the corpus's, and with the corpus present the test failed on the pack's.
+        0.21.10: the real corpus is no longer a precondition (only TestSolana reads it; the block's header is synthetic)."""
         if not PACK_OK:
             return "unittest.case.SkipTest: the tests of SPEC 31 do not run: ap2-evidence-pack v1.7.1 is not usable from APC_AP2EV=%s " % PACK
         if shutil.which("openssl") is None:

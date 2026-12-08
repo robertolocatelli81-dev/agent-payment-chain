@@ -23,7 +23,6 @@ import unittest
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 from tests import real_corpus  # noqa: E402
-real_corpus.need("real_svm_mandate")   # the real corpus is not distributed (SPEC 33): skip with the reason
 os.environ.setdefault("APC_AP2EV", os.path.join(os.path.dirname(os.path.abspath(__file__)), os.pardir, os.pardir, "ap2-evidence-pack"))
 import apc_mandate as am  # noqa: E402
 import apc_verify as av  # noqa: E402
@@ -709,6 +708,7 @@ class TestSyntheticBlock(unittest.TestCase):
                 self.assertEqual((c["B1"], c["MP7"]), ("failed:header_hash_mismatch", "not_evaluated:absent:no_block_time"))
 
 
+@real_corpus.unless("real_svm_mandate")   # the real corpus is not distributed (SPEC 33): only this class reads it
 class TestSolana(unittest.TestCase):
     """SPEC 31.9: apc-0.5 with the mandate member; real bundles from the payment of 2026-10-31 (Solana mainnet, signature
     4F6f2zy7…gxLWWX, throwaway mint, Memo = SHA-256 of the chain), and the binding rules on direct calls."""

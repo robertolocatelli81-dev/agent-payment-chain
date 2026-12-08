@@ -1,0 +1,255 @@
+{
+ "bundle_version": "apc-0.1",
+ "mandate": {
+  "chain": "eyJhbGciOiAiRVMyNTYiLCAidHlwIjogImV4YW1wbGUrc2Qtand0In0.eyJkZWxlZ2F0ZV9wYXlsb2FkIjogW3siLi4uIjogIjRlTUtscHVjZlN4NHJmVUc5aWFMUjdKc1pxRFh5cTJ6cWdINkZ4dFRJU1kifV0sICJfc2RfYWxnIjogInNoYS0yNTYifQ.83C2eTbhJtP_LgBNKkWwKCVhaINQOjJQ0P2xRXLU2kMr54MSlP3-1_hI01wkeI5gKlkRjwarf784E2j2xaeeng~WyJwOWYtc3hUYy1EMUY5R2JOWWZIenpnIiwgeyJpZCI6ICJtZXJjaGFudC0xIiwgIm5hbWUiOiAiRGVtbyBNZXJjaGFudCIsICJ3ZWJzaXRlIjogImh0dHBzOi8vbWVyY2hhbnQuZXhhbXBsZSJ9XQ~WyJLYlFqUmtyUGdaeFEyb1JjNk9NMGJnIiwgeyJpZCI6ICJ4NDAyLWJhc2UtdXNkYyIsICJ0eXBlIjogIng0MDIiLCAiZGVzY3JpcHRpb24iOiAiVVNEQyBvbiBCYXNlIn1d~WyJRWHloeWpwVGxCeHNiNThRckhqWUxBIiwgeyJ2Y3QiOiAibWFuZGF0ZS5wYXltZW50Lm9wZW4uMSIsICJjb25zdHJhaW50cyI6IFt7InR5cGUiOiAicGF5bWVudC5hbW91bnRfcmFuZ2UiLCAiY3VycmVuY3kiOiAiVVNEIiwgIm1heCI6IDUwMDAsICJtaW4iOiAwfSwgeyJ0eXBlIjogInBheW1lbnQuYWxsb3dlZF9wYXllZXMiLCAiYWxsb3dlZCI6IFt7Ii4uLiI6ICJReld6bGN1WUk3ZDVJR3B4ZXhlRzF5MWtDMXR1TmhmRzFWSG5OMEZGSkcwIn1dfSwgeyJ0eXBlIjogInBheW1lbnQucmVmZXJlbmNlIiwgImNvbmRpdGlvbmFsX3RyYW5zYWN0aW9uX2lkIjogIkFqREZFSGRDRVFfeWltLURFSGJtZUVKSnIxMGVWc3p5NzduRGZwakY0RXcifSwgeyJ0eXBlIjogInBheW1lbnQuYWxsb3dlZF9wYXltZW50X2luc3RydW1lbnRzIiwgImFsbG93ZWQiOiBbeyIuLi4iOiAiYnRHaTNZZEdjSm1fTWZqVkF4T19DZVVMX1VWSFJxX3JQSjhNTmdqSl8zayJ9XX1dLCAiY25mIjogeyJqd2siOiB7ImNydiI6ICJQLTI1NiIsICJrdHkiOiAiRUMiLCAieCI6ICJrdVRuWVhrbU5YMm9aRXZqUmtCNFA5d1hTU3NQNUZ2WERUMWFOa1pqTDBZIiwgInkiOiAiX1p0Yjd0SlJ2cWRmZ0kzUXNUT0U2VXVQWFlQdGdwa3duQ29WLV9qZkpmYyJ9fSwgImlhdCI6IDE3OTY3NDQ3ODUsICJleHAiOiAxNzk2NzQ4Mzg1fV0~~eyJhbGciOiAiRVMyNTYiLCAidHlwIjogImtiK3NkLWp3dCJ9.eyJkZWxlZ2F0ZV9wYXlsb2FkIjogW3siLi4uIjogIkkxdFhzcFFTYmZlSTlIVEtFNXhseXJDd1VfelMzQWhERTgzR0RIZjZNbmMifV0sICJpYXQiOiAxNzk2NzQ0Nzg2LCAiYXVkIjogImNyZWRlbnRpYWwtcHJvdmlkZXIiLCAibm9uY2UiOiAibi1wYXllZV9hZGRyZXNzX25vdF9wYXlfdG8iLCAic2RfaGFzaCI6ICItNHpRQ2NJQmM3bjNUV2M0Nk1Ibk9UNVBGYnYxZEZCZjdxemNYY2piS0Z3IiwgIl9zZF9hbGciOiAic2hhLTI1NiJ9.RyOMHhZW8ajwVqUtb6B1Ft44U4qQjhui9zS-WO0Upm6JFcar5p7buqUjJON49Bqp_Gud_7RQ05vreQ57EPu9iQ~WyJJYzN5aVM0UXVCWkNmR0thR2dlQXJ3IiwgeyJ2Y3QiOiAibWFuZGF0ZS5wYXltZW50LjEiLCAidHJhbnNhY3Rpb25faWQiOiAiY2hlY2tvdXQtand0LWhhc2giLCAicGF5ZWUiOiB7ImlkIjogIm1lcmNoYW50LTEiLCAibmFtZSI6ICJEZW1vIE1lcmNoYW50IiwgIndlYnNpdGUiOiAiaHR0cHM6Ly9tZXJjaGFudC5leGFtcGxlIn0sICJwYXltZW50X2Ftb3VudCI6IHsiYW1vdW50IjogMTI1MCwgImN1cnJlbmN5IjogIlVTRCJ9LCAicGF5bWVudF9pbnN0cnVtZW50IjogeyJpZCI6ICJ4NDAyLWJhc2UtdXNkYyIsICJ0eXBlIjogIng0MDIiLCAiZGVzY3JpcHRpb24iOiAiVVNEQyBvbiBCYXNlIiwgInBheWVlX2FkZHJlc3MiOiAiMHgyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyIn19XQ~",
+  "pack": {
+   "artifacts": [
+    {
+     "header": {
+      "alg": "ES256",
+      "typ": "example+sd-jwt"
+     },
+     "kb_jwt": {
+      "present": false
+     },
+     "key": {
+      "jwk": {
+       "crv": "P-256",
+       "kty": "EC",
+       "x": "qO59yPYJAasB7wjY-AoFNxXkZ4JDOfnEJZgne7CHfIY",
+       "y": "IZQdvWYeNE9UvtJ-wj2DFQo2jEKzX08tHKZu8GzTw7g"
+      },
+      "note": "key material supplied by the caller (caller vouches); overrides any self-asserted header key by design",
+      "provenance_class": "supplied"
+     },
+     "name": "open_payment",
+     "resolved_claims": {
+      "delegate_payload": [
+       {
+        "cnf": {
+         "jwk": {
+          "crv": "P-256",
+          "kty": "EC",
+          "x": "kuTnYXkmNX2oZEvjRkB4P9wXSSsP5FvXDT1aNkZjL0Y",
+          "y": "_Ztb7tJRvqdfgI3QsTOE6UuPXYPtgpkwnCoV-_jfJfc"
+         }
+        },
+        "constraints": [
+         {
+          "currency": "USD",
+          "max": 5000,
+          "min": 0,
+          "type": "payment.amount_range"
+         },
+         {
+          "allowed": [
+           {
+            "id": "merchant-1",
+            "name": "Demo Merchant",
+            "website": "https://merchant.example"
+           }
+          ],
+          "type": "payment.allowed_payees"
+         },
+         {
+          "conditional_transaction_id": "AjDFEHdCEQ_yim-DEHbmeEJJr10eVszy77nDfpjF4Ew",
+          "type": "payment.reference"
+         },
+         {
+          "allowed": [
+           {
+            "description": "USDC on Base",
+            "id": "x402-base-usdc",
+            "type": "x402"
+           }
+          ],
+          "type": "payment.allowed_payment_instruments"
+         }
+        ],
+        "exp": 1796748385,
+        "iat": 1796744785,
+        "vct": "mandate.payment.open.1"
+       }
+      ]
+     },
+     "sd_jwt_compact": "eyJhbGciOiAiRVMyNTYiLCAidHlwIjogImV4YW1wbGUrc2Qtand0In0.eyJkZWxlZ2F0ZV9wYXlsb2FkIjogW3siLi4uIjogIjRlTUtscHVjZlN4NHJmVUc5aWFMUjdKc1pxRFh5cTJ6cWdINkZ4dFRJU1kifV0sICJfc2RfYWxnIjogInNoYS0yNTYifQ.83C2eTbhJtP_LgBNKkWwKCVhaINQOjJQ0P2xRXLU2kMr54MSlP3-1_hI01wkeI5gKlkRjwarf784E2j2xaeeng~WyJwOWYtc3hUYy1EMUY5R2JOWWZIenpnIiwgeyJpZCI6ICJtZXJjaGFudC0xIiwgIm5hbWUiOiAiRGVtbyBNZXJjaGFudCIsICJ3ZWJzaXRlIjogImh0dHBzOi8vbWVyY2hhbnQuZXhhbXBsZSJ9XQ~WyJLYlFqUmtyUGdaeFEyb1JjNk9NMGJnIiwgeyJpZCI6ICJ4NDAyLWJhc2UtdXNkYyIsICJ0eXBlIjogIng0MDIiLCAiZGVzY3JpcHRpb24iOiAiVVNEQyBvbiBCYXNlIn1d~WyJRWHloeWpwVGxCeHNiNThRckhqWUxBIiwgeyJ2Y3QiOiAibWFuZGF0ZS5wYXltZW50Lm9wZW4uMSIsICJjb25zdHJhaW50cyI6IFt7InR5cGUiOiAicGF5bWVudC5hbW91bnRfcmFuZ2UiLCAiY3VycmVuY3kiOiAiVVNEIiwgIm1heCI6IDUwMDAsICJtaW4iOiAwfSwgeyJ0eXBlIjogInBheW1lbnQuYWxsb3dlZF9wYXllZXMiLCAiYWxsb3dlZCI6IFt7Ii4uLiI6ICJReld6bGN1WUk3ZDVJR3B4ZXhlRzF5MWtDMXR1TmhmRzFWSG5OMEZGSkcwIn1dfSwgeyJ0eXBlIjogInBheW1lbnQucmVmZXJlbmNlIiwgImNvbmRpdGlvbmFsX3RyYW5zYWN0aW9uX2lkIjogIkFqREZFSGRDRVFfeWltLURFSGJtZUVKSnIxMGVWc3p5NzduRGZwakY0RXcifSwgeyJ0eXBlIjogInBheW1lbnQuYWxsb3dlZF9wYXltZW50X2luc3RydW1lbnRzIiwgImFsbG93ZWQiOiBbeyIuLi4iOiAiYnRHaTNZZEdjSm1fTWZqVkF4T19DZVVMX1VWSFJxX3JQSjhNTmdqSl8zayJ9XX1dLCAiY25mIjogeyJqd2siOiB7ImNydiI6ICJQLTI1NiIsICJrdHkiOiAiRUMiLCAieCI6ICJrdVRuWVhrbU5YMm9aRXZqUmtCNFA5d1hTU3NQNUZ2WERUMWFOa1pqTDBZIiwgInkiOiAiX1p0Yjd0SlJ2cWRmZ0kzUXNUT0U2VXVQWFlQdGdwa3duQ29WLV9qZkpmYyJ9fSwgImlhdCI6IDE3OTY3NDQ3ODUsICJleHAiOiAxNzk2NzQ4Mzg1fV0~",
+     "verified_at_build": {
+      "disclosures_ok": true,
+      "signature_ok": true
+     }
+    },
+    {
+     "header": {
+      "alg": "ES256",
+      "typ": "kb+sd-jwt"
+     },
+     "kb_jwt": {
+      "present": false
+     },
+     "key": {
+      "jwk": {
+       "crv": "P-256",
+       "kty": "EC",
+       "x": "kuTnYXkmNX2oZEvjRkB4P9wXSSsP5FvXDT1aNkZjL0Y",
+       "y": "_Ztb7tJRvqdfgI3QsTOE6UuPXYPtgpkwnCoV-_jfJfc"
+      },
+      "note": "key material supplied by the caller (caller vouches); overrides any self-asserted header key by design",
+      "provenance_class": "supplied"
+     },
+     "name": "closed_payment",
+     "resolved_claims": {
+      "aud": "credential-provider",
+      "delegate_payload": [
+       {
+        "payee": {
+         "id": "merchant-1",
+         "name": "Demo Merchant",
+         "website": "https://merchant.example"
+        },
+        "payment_amount": {
+         "amount": 1250,
+         "currency": "USD"
+        },
+        "payment_instrument": {
+         "description": "USDC on Base",
+         "id": "x402-base-usdc",
+         "payee_address": "0x2222222222222222222222222222222222222222",
+         "type": "x402"
+        },
+        "transaction_id": "checkout-jwt-hash",
+        "vct": "mandate.payment.1"
+       }
+      ],
+      "iat": 1796744786,
+      "nonce": "n-payee_address_not_pay_to",
+      "sd_hash": "-4zQCcIBc7n3TWc46MHnOT5PFbv1dFBf7qzcXcjbKFw"
+     },
+     "sd_jwt_compact": "eyJhbGciOiAiRVMyNTYiLCAidHlwIjogImtiK3NkLWp3dCJ9.eyJkZWxlZ2F0ZV9wYXlsb2FkIjogW3siLi4uIjogIkkxdFhzcFFTYmZlSTlIVEtFNXhseXJDd1VfelMzQWhERTgzR0RIZjZNbmMifV0sICJpYXQiOiAxNzk2NzQ0Nzg2LCAiYXVkIjogImNyZWRlbnRpYWwtcHJvdmlkZXIiLCAibm9uY2UiOiAibi1wYXllZV9hZGRyZXNzX25vdF9wYXlfdG8iLCAic2RfaGFzaCI6ICItNHpRQ2NJQmM3bjNUV2M0Nk1Ibk9UNVBGYnYxZEZCZjdxemNYY2piS0Z3IiwgIl9zZF9hbGciOiAic2hhLTI1NiJ9.RyOMHhZW8ajwVqUtb6B1Ft44U4qQjhui9zS-WO0Upm6JFcar5p7buqUjJON49Bqp_Gud_7RQ05vreQ57EPu9iQ~WyJJYzN5aVM0UXVCWkNmR0thR2dlQXJ3IiwgeyJ2Y3QiOiAibWFuZGF0ZS5wYXltZW50LjEiLCAidHJhbnNhY3Rpb25faWQiOiAiY2hlY2tvdXQtand0LWhhc2giLCAicGF5ZWUiOiB7ImlkIjogIm1lcmNoYW50LTEiLCAibmFtZSI6ICJEZW1vIE1lcmNoYW50IiwgIndlYnNpdGUiOiAiaHR0cHM6Ly9tZXJjaGFudC5leGFtcGxlIn0sICJwYXltZW50X2Ftb3VudCI6IHsiYW1vdW50IjogMTI1MCwgImN1cnJlbmN5IjogIlVTRCJ9LCAicGF5bWVudF9pbnN0cnVtZW50IjogeyJpZCI6ICJ4NDAyLWJhc2UtdXNkYyIsICJ0eXBlIjogIng0MDIiLCAiZGVzY3JpcHRpb24iOiAiVVNEQyBvbiBCYXNlIiwgInBheWVlX2FkZHJlc3MiOiAiMHgyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyIn19XQ~",
+     "verified_at_build": {
+      "disclosures_ok": true,
+      "signature_ok": true
+     }
+    },
+    {
+     "header": {
+      "alg": "ES256",
+      "typ": "example+sd-jwt"
+     },
+     "kb_jwt": {
+      "present": false
+     },
+     "key": {
+      "jwk": {
+       "crv": "P-256",
+       "kty": "EC",
+       "x": "qO59yPYJAasB7wjY-AoFNxXkZ4JDOfnEJZgne7CHfIY",
+       "y": "IZQdvWYeNE9UvtJ-wj2DFQo2jEKzX08tHKZu8GzTw7g"
+      },
+      "note": "key material supplied by the caller (caller vouches); overrides any self-asserted header key by design",
+      "provenance_class": "supplied"
+     },
+     "name": "open_checkout",
+     "resolved_claims": {
+      "delegate_payload": [
+       {
+        "cnf": {
+         "jwk": {
+          "crv": "P-256",
+          "kty": "EC",
+          "x": "kuTnYXkmNX2oZEvjRkB4P9wXSSsP5FvXDT1aNkZjL0Y",
+          "y": "_Ztb7tJRvqdfgI3QsTOE6UuPXYPtgpkwnCoV-_jfJfc"
+         }
+        },
+        "constraints": [
+         {
+          "items": [
+           {
+            "acceptable_items": [
+             {
+              "id": "sku-1",
+              "title": "Widget"
+             }
+            ],
+            "id": "item-1",
+            "quantity": 1
+           }
+          ],
+          "type": "checkout.line_items"
+         },
+         {
+          "allowed": [
+           {
+            "id": "merchant-1",
+            "name": "Demo Merchant",
+            "website": "https://merchant.example"
+           }
+          ],
+          "type": "checkout.allowed_merchants"
+         }
+        ],
+        "exp": 1796748385,
+        "iat": 1796744785,
+        "vct": "mandate.checkout.open.1"
+       }
+      ]
+     },
+     "sd_jwt_compact": "eyJhbGciOiAiRVMyNTYiLCAidHlwIjogImV4YW1wbGUrc2Qtand0In0.eyJkZWxlZ2F0ZV9wYXlsb2FkIjogW3siLi4uIjogImhGQ3RsVGRwbnZwZHdIYURjT0ZQWk5rcnFOVzMxbGpvQlJkMzhLQUZMdFUifV0sICJfc2RfYWxnIjogInNoYS0yNTYifQ.WKvwp5Lr-sAHkXvlFJR-jCEdhQWTy-AMQwjV-puNFayZvipqVOBSqsRMoiPj1LEmsmpSxg1pObm2Bf2HvVBWDw~WyJMTW5PVlNSbVpzcElMZUpnZV9Gek93IiwgeyJpZCI6ICJza3UtMSIsICJ0aXRsZSI6ICJXaWRnZXQifV0~WyIwRTAzQTlVLVoyNk9hNXFFbVZwbi13IiwgeyJpZCI6ICJtZXJjaGFudC0xIiwgIm5hbWUiOiAiRGVtbyBNZXJjaGFudCIsICJ3ZWJzaXRlIjogImh0dHBzOi8vbWVyY2hhbnQuZXhhbXBsZSJ9XQ~WyJiVE5PSUZxb0dqd3hnTk5uYlNRa1BRIiwgeyJ2Y3QiOiAibWFuZGF0ZS5jaGVja291dC5vcGVuLjEiLCAiY29uc3RyYWludHMiOiBbeyJ0eXBlIjogImNoZWNrb3V0LmxpbmVfaXRlbXMiLCAiaXRlbXMiOiBbeyJpZCI6ICJpdGVtLTEiLCAiYWNjZXB0YWJsZV9pdGVtcyI6IFt7Ii4uLiI6ICJmNm90Nlk2QTB4WW9nbEQyNjZNUXoxZWptaUxqUWs4MDltLV92M01Xek5RIn1dLCAicXVhbnRpdHkiOiAxfV19LCB7InR5cGUiOiAiY2hlY2tvdXQuYWxsb3dlZF9tZXJjaGFudHMiLCAiYWxsb3dlZCI6IFt7Ii4uLiI6ICJoNHlXNFRDYzlMU3didTZwN2pLZkZpVGJRQlpLOU1nN3B4REpQN3Fya2tzIn1dfV0sICJjbmYiOiB7Imp3ayI6IHsiY3J2IjogIlAtMjU2IiwgImt0eSI6ICJFQyIsICJ4IjogImt1VG5ZWGttTlgyb1pFdmpSa0I0UDl3WFNTc1A1RnZYRFQxYU5rWmpMMFkiLCAieSI6ICJfWnRiN3RKUnZxZGZnSTNRc1RPRTZVdVBYWVB0Z3Brd25Db1YtX2pmSmZjIn19LCAiaWF0IjogMTc5Njc0NDc4NSwgImV4cCI6IDE3OTY3NDgzODV9XQ~",
+     "verified_at_build": {
+      "disclosures_ok": true,
+      "signature_ok": true
+     }
+    }
+   ],
+   "bindings": [
+    {
+     "claim": "delegate_payload[0].constraints[2].conditional_transaction_id",
+     "commits_to": "open_checkout",
+     "encoding": "b64url",
+     "in": "open_payment"
+    },
+    {
+     "claim": "sd_hash",
+     "commits_to": "open_payment",
+     "encoding": "b64url",
+     "in": "closed_payment"
+    }
+   ],
+   "created_utc": "2026-12-08T15:46:26Z",
+   "evidence_digest_sha256": "d685abf1b311bf2eb33f3929444f0c2946ef3741b8bf14c3155337decfddd0fc",
+   "evidence_format": "ap2-evidence-pack/1.0",
+   "honest_scope": "Proves: these exact SD-JWT artifacts, with the snapshotted key material (see each key's provenance_class), verified at build time; the RFC 3161 token (if present) binds this digest to a TimeStampResp, and attests the TSA's clock only once the relying party has verified the TSA's signature (--tsa-cert): a self-issued token satisfies the binding alone. Does NOT prove the issuer authorised the key beyond what the provenance class states, does NOT confer eIDAS qualified-archive legal presumption, and does NOT by itself validate x5c chains to a trust anchor \u2014 that is an act of the relying party at verification time, with `--trust-anchor`, reported in `chain_verified` and in each artifact's `x5c_leaf` (SPEC \u00a76.7): the x5c bytes are sealed inside the signed header, the validation RESULT never is \u2014 and never proves the truth of the recorded transaction itself. When a producer signature is present, it protects the SEALED CONTENT (the file minus the digest, the anchor block and the signatures themselves - so a removed or downgraded time anchor is caught only under a require-anchor policy), and authenticity ONLY for a relying party that has PINNED the producer public key out of band (an embedded key alone proves consistency, not authenticity), across the retention window (hybrid: a classical signature + FIPS-204 ML-DSA-65, surviving the quantum transition per NIST IR 8547); it does NOT retro-protect the underlying ES256 mandate signature - for the existed-before-a-quantum-adversary claim you still need a trusted time anchor (RFC 3161 / RFC 4998 renewal). 'valid' means each artifact verifies and the SEALED CONTENT is intact \u2014 NOT that the file as a whole is unaltered (the anchor block lies outside the digest), NOT that the mandates form a bound chain (read `bindings`) nor that self-asserted keys prove issuer identity (read `provenance_classes`/`self_asserted_only`). KB-JWT holder binding is verified when the issuer payload carries cnf.jwk; without cnf.jwk it is recorded as present-but-unverifiable, never painted green. KB-JWT aud/nonce/iat are RECORDED for the auditor, not validated \u2014 their expected values are transaction context this tool cannot know offline.",
+   "rfc3161_timestamp": {
+    "anchored": false,
+    "note": "no TSA provided"
+   },
+   "subject": "agentic-payment mandate evidence"
+  },
+  "profile": "ap2-evidence-pack/1.7.1"
+ },
+ "payment_payload": {
+  "accepted": {
+   "amount": "12500000",
+   "asset": "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913",
+   "extra": {
+    "name": "USD Coin",
+    "version": "2"
+   },
+   "maxTimeoutSeconds": 60,
+   "network": "eip155:8453",
+   "payTo": "0x70997970c51812dc3a010c7d01b50e0d17dc79c8",
+   "scheme": "exact"
+  },
+  "payload": {
+   "authorization": {
+    "from": "0xf39fd6e51aad88f6f4ce6ab8827279cfffb92266",
+    "nonce": "0xf3092df18331c63c75a128d36ffc72a8a2f312dbc90e64ee3d97e15c9e40f388",
+    "to": "0x70997970c51812dc3a010c7d01b50e0d17dc79c8",
+    "validAfter": "0",
+    "validBefore": "1796748385",
+    "value": "12500000"
+   },
+   "signature": "0xeee0db5bc49726b527be68a7d34159efae844c4a0cc53f359a5c7d4c584a526b65dc863b1a2a92d1685fbaac03168089c5eb41291417d6e9a2bdc6aa6e829ca91c"
+  },
+  "x402Version": 2
+ }
+}

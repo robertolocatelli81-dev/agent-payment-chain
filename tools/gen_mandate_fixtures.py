@@ -6,7 +6,11 @@ v1.7.1 (APC_AP2EV), the EIP-3009 authorization signed with anvil key 0 (the AP2 
   env -u PYTHONPATH AP2_SDK_PATH=... APC_AP2EV=... /usr/bin/python3.11 tools/gen_mandate_fixtures.py OUT_DIR
 
 Writes OUT_DIR/<case>.json (apc-0.1 bundles with a `mandate` member) and OUT_DIR/MANIFEST.json (case -> expected MP
-outcomes as generated, and the SHA-256 of each file)."""
+outcomes as generated, and the SHA-256 of each file). With CASE names after OUT_DIR only those cases are written, and
+their entries replace the same names in the MANIFEST.json already in OUT_DIR (keys and times are new at every run, so
+the other fixtures keep their published bytes):
+
+  ... tools/gen_mandate_fixtures.py tests/fixtures_mandate payee_address_is_pay_to payee_address_not_pay_to"""
 import hashlib
 import json
 import os
@@ -31,6 +35,7 @@ from ap2.sdk.generated.types.merchant import Merchant  # noqa: E402
 from ap2.sdk.generated.types.payment_instrument import PaymentInstrument  # noqa: E402
 from ap2.sdk.mandate import MandateClient  # noqa: E402
 from jwcrypto.jwk import JWK  # noqa: E402
+from pydantic import ConfigDict  # noqa: E402
 from lib.secp256k1 import sign  # noqa: E402
 
 PAYER = 0xac0974bec39a17e36ba4a6b4d238ff944bacb478cbed5efcae784d7bf4f2ff80   # anvil key 0
@@ -66,6 +71,14 @@ def payload(chain, value, to=PAYEE, nonce=None, now=None):
                                            "asset": USDC_BASE, "payTo": to, "maxTimeoutSeconds": 60,
                                            "extra": {"name": "USD Coin", "version": "2"}},
             "payload": {"signature": sig(dg, PAYER), "authorization": au}}
+
+
+class _InstrumentWithPayee(PaymentInstrument):
+    model_config = ConfigDict(extra="allow")
+
+
+class _MandateWithPayee(PaymentMandate):
+    payment_instrument: _InstrumentWithPayee
 
 
 def open_payment(agent, now, constraints, **kw):
@@ -105,7 +118,7 @@ def build_pack(arts, keys):
             return json.load(fh)
 
 
-def main(outdir):
+def main(outdir, only=()):
     os.makedirs(outdir, exist_ok=True)
     now = int(time.time())
     user, agent = JWK.generate(kty="EC", crv="P-256"), JWK.generate(kty="EC", crv="P-256")
@@ -120,11 +133,13 @@ def main(outdir):
     cases, manifest = {}, {}
 
     def case(name, cons, cents, expect, extra_arts=(), value=None, to=PAYEE, nonce=None, open_kw=None, closed_kw=None,
-             chain_edit=None, pack_edit=None):
+             chain_edit=None, pack_edit=None, instrument=None):
         om = mc.create(payloads=[open_payment(agent, now, cons, **(open_kw or {}))], issuer_key=user)
         cm = PaymentMandate(transaction_id="checkout-jwt-hash", payee=MERCHANT,
                             payment_amount=Amount(amount=cents, currency="USD"), payment_instrument=INSTRUMENT,
                             **(closed_kw or {}))
+        if instrument is not None:      # payee_address is outside AP2's schema: the model would drop it (SPEC 31.1)
+            cm = _MandateWithPayee(**dict(cm.model_dump(exclude_none=True), payment_instrument=_InstrumentWithPayee(**instrument)))
         chain = mc.present(holder_key=agent, mandate_token=om, payloads=[cm], nonce="n-" + name, aud="credential-provider")
         o_seg, c_seg = chain.split("~~")
         arts = [("open_payment", om), ("closed_payment", c_seg), ("open_checkout", ochk)]
@@ -167,16 +182,31 @@ def main(outdir):
     case("pack_tampered", base_cons, 1250, {"MP1": "failed:ap2_pack_not_valid"},
          pack_edit=lambda p: p["artifacts"][0]["resolved_claims"].update({"x": 1}))
     case("chain_one_hop", base_cons, 1250, {"MP2": "failed:chain_not_two_hops"}, chain_edit=lambda c: c.split("~~")[0])
+    inst_to = dict(INSTRUMENT.model_dump(mode="json", exclude_none=True), payee_address=PAYEE)
+    case("payee_address_is_pay_to", [AmountRange(currency="USD", min=0, max=5000), AllowedPayees(allowed=[MERCHANT]),
+                                     PaymentReference(conditional_transaction_id=ref)], 1250,
+         {"MP1": "verified", "MP2": "verified", "MP3": "verified", "MP4": "verified"}, instrument=inst_to)
+    case("payee_address_not_pay_to", base_cons, 1250, {"MP4": "failed:payee_address_not_the_authorization_to"},
+         instrument=dict(inst_to, payee_address="0x" + "22" * 20))
+    if only:
+        unknown = sorted(set(only) - set(cases))
+        if unknown:
+            sys.exit("unknown case: " + ", ".join(unknown))
+        with open(os.path.join(outdir, "MANIFEST.json"), encoding="utf-8") as fh:
+            old = json.load(fh)
+        cases = {n: cases[n] for n in only}
+        kept = {n: dict(d, generated=d.get("generated", old.get("generated"))) for n, d in old["cases"].items()}
+        manifest = dict(kept, **{n: manifest[n] for n in only})
     for name, doc in cases.items():
         text = json.dumps(doc, indent=1, sort_keys=True) + "\n"
         with open(os.path.join(outdir, name + ".json"), "w", encoding="utf-8") as fh:
             fh.write(text)
         manifest[name]["sha256"] = hashlib.sha256(text.encode("utf-8")).hexdigest()
+        manifest[name]["generated"] = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(now))
     with open(os.path.join(outdir, "MANIFEST.json"), "w", encoding="utf-8") as fh:
-        json.dump({"generated": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(now)), "ap2": "e1ea56d",
-                   "ap2_evidence_pack": "v1.7.1", "cases": manifest}, fh, indent=1, sort_keys=True)
+        json.dump({"ap2": "e1ea56d", "ap2_evidence_pack": "v1.7.1", "cases": manifest}, fh, indent=1, sort_keys=True)
     print("%d cases in %s" % (len(cases), outdir))
 
 
 if __name__ == "__main__":
-    main(sys.argv[1])
+    main(sys.argv[1], sys.argv[2:])

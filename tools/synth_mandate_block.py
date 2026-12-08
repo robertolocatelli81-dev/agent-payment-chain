@@ -27,7 +27,15 @@ from lib.secp256k1 import GX, GY, _mul, sign  # noqa: E402
 from tests import test_mandate as T  # noqa: E402
 
 USDC = "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913"
-REAL = os.path.join(W, "bundles/real_v03/v002_b004_direct_envelope_reconstructed.json")
+# The header fields of a Base (Prague) block, synthetic: zeros, and the constants of the empty uncle list, the empty
+# withdrawals trie and the empty requests list (EIP-7685). Until 0.21.10 they were copied from a real block of the corpus.
+HEADER = {"parentHash": "0x" + "00" * 32,
+          "sha3Uncles": "0x1dcc4de8dec75d7aab85b567b6ccd41ad312451b948a7413f0a142fd40d49347",
+          "miner": "0x" + "00" * 20, "stateRoot": "0x" + "00" * 32, "difficulty": "0x0", "gasLimit": "0x17d78400",
+          "extraData": "0x", "mixHash": "0x" + "00" * 32, "nonce": "0x0000000000000000", "baseFeePerGas": "0x1",
+          "withdrawalsRoot": "0x56e81f171bcc55a6ff8345e692c0f86e5b48e01b996cadc001622fb5e363b421",
+          "blobGasUsed": "0x0", "excessBlobGas": "0x0", "parentBeaconBlockRoot": "0x" + "00" * 32,
+          "requestsHash": "0xe3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"}
 
 
 def addr(k):
@@ -100,13 +108,10 @@ def make(out, btime, restriction_max, tsa, label, exp=None):
                                          "0x" + word(au["from"]).hex(), "0x" + word(au["to"]).hex()],
              "data": "0x" + word(int(au["value"])).hex()}]
     rc = {"type": "0x2", "status": "0x1", "cumulativeGasUsed": "0xea60", "logsBloom": bloom(logs), "logs": logs}
-    with open(REAL) as fh:
-        real = json.load(fh)
-    hdr = copy.deepcopy(real["inclusion"]["block_header"])
+    hdr = copy.deepcopy(HEADER)
     hdr.update(number="0x3200000", timestamp=hex(btime), gasUsed="0xea60", logsBloom=bloom(logs),
                transactionsRoot="0x" + ab.trie_root([(ab.rlp(ab._int_bytes(0)), inclusion.encode_tx(tx))]).hex(),
                receiptsRoot="0x" + ab.trie_root([(ab.rlp(ab._int_bytes(0)), ab.encode_receipt(rc, 0))]).hex())
-    hdr.pop("hash")
     hdr["hash"] = ab.header_hash(hdr)
     block = dict(hdr, transactions=[tx])
     inc = inclusion.build(block, [rc], tx["hash"])

@@ -60,7 +60,7 @@ jobs:
         working-directory: agent-payment-chain
         env:
           APC_REQUIRE_DEPS: "1"
-        run: python -m unittest -v tests.test_amend0212
+        run: python -m unittest -v tests.test_amend0212 tests.test_fixtures_mandate
       - name: unit tests without cryptography (a clean venv; the cases that need it skip with their reason, none may fail)
         working-directory: agent-payment-chain
         run: |
