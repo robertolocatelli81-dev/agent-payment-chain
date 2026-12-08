@@ -2,7 +2,7 @@
 
 The rules and the measurements behind each entry are in `SPEC.md`; each entry names its section.
 
-## 0.21.9 (unreleased; SPEC 32.18)
+## 0.21.9 (2026-12-08; SPEC 32.18)
 
 No verdict changes: the frozen verdicts of the author's corpus (1123 bundles) are the same, only the verifier
 string is 0.21.9.

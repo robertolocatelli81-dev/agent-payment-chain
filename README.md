@@ -49,7 +49,7 @@ python3 -m unittest discover -s tests -t .   # the suite; the modules that need 
 python3 tools/rebuild_corpus.py --check-manifest
 ```
 
-## 0.21.9, SPEC 32.18 (unreleased)
+## 0.21.9, SPEC 32.18 (released 2026-12-08)
 
 No verdict changes. `nucleo/` is omega-nucleo-comune 0.2.0 (it was 0.1.0): the two functions this tree calls,
 `which_absolute` and `private_tmpdir`, are unchanged. A test that expected the real corpus absent now expects the

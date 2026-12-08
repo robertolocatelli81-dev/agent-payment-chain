@@ -3584,7 +3584,7 @@ folders (a sibling ../ap2-evidence-pack at another version answers before the mi
 `cryptography` only, the two test_regress cases: their 14 differences are all MP1-MP7 `ap2_evidence_pack_unavailable`
 (the frozen verdicts need the pack, which needs `cryptography`).
 
-### 32.18 Amendment 0.21.9 (unreleased; every bundle version) — the vendored common core is omega-nucleo-comune 0.2.0
+### 32.18 Amendment 0.21.9 (2026-12-08; every bundle version) — the vendored common core is omega-nucleo-comune 0.2.0
 
 No rule changes and no verdict changes. (a) `nucleo/` is omega-nucleo-comune 0.2.0 (tag v0.2.0, commit 1e6446b), copied
 by its `nucleo_sync.py` (`check`: OK) in place of 0.1.0 (83d3972); NOTICE names it. This tree calls `which_absolute`
