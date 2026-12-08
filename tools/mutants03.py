@@ -167,7 +167,7 @@ M = [
     ('apc_verify.py', 'S05 F2 always verified', '            elif settled_by in signers:', '            elif True:'),
     ('apc_verify.py', 'S06 F2 unrecovered sender judged', '            if settled_by is None:\n                res["F2"]', '            if False:\n                res["F2"]'),
     ('apc_verify.py', 'S07 empty signer list', 'not 1 <= len(fc["signers"]) <= 256', 'not 0 <= len(fc["signers"]) <= 256'),
-    ('apc_verify.py', 'S08 fetched format unchecked', '            if not re.fullmatch(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z", _str(fc["fetched"], "facilitator.fetched")):',
+    ('apc_verify.py', 'S08 fetched format unchecked', '            if not re.fullmatch(r"\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z", _str(fc["fetched"], "facilitator.fetched")):',
      '            if not _str(fc["fetched"], "facilitator.fetched"):'),
     ('apc_verify.py', 'V14 reverted T1 for a reply naming another tx', 'if res.get("T1") == "verified" and tx_hash == str(tx.get("hash", "")).lower():', 'if res.get("T1") == "verified":'),
     ('apc_verify.py', 'S09 non-1559 type recovered', 'does not recover.\"\"\"\n    if tx.get("type") != "0x2":\n        return None\n', 'does not recover.\"\"\"\n'),

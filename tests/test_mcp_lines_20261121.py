@@ -134,7 +134,8 @@ class RequestObjects(unittest.TestCase):
 
 
 class DecodingAndDefects(unittest.TestCase):
-    """tools/mutants03.py R2-01 and N18 (new mcp internal error) had no test that killed them."""
+    """tools/mutants03.py R2-01 and N18 (new mcp internal error) were killed by tests of modules that need the real
+    corpus (tests/test_review071.py McpNotUtf8, tests/test_review070.py McpSurvives); these two run without it."""
 
     def test_a_line_that_is_not_utf8_is_a_parse_error(self):
         env = {k: v for k, v in os.environ.items() if k != "PYTHONPATH"}
@@ -143,6 +144,7 @@ class DecodingAndDefects(unittest.TestCase):
                            stdout=subprocess.PIPE, stderr=subprocess.PIPE, env=env, timeout=300)
         if p.returncode == 64:
             raise unittest.SkipTest("the signature library is absent (SPEC 32.12 (f))")
+        self.assertEqual(p.returncode, 0, p.stderr[-300:])
         out = [json.loads(x) for x in p.stdout.decode().splitlines()]
         self.assertEqual(out, [{"jsonrpc": "2.0", "id": None, "error": {"code": -32700, "message": "parse error"}},
                                {"jsonrpc": "2.0", "id": 2, "result": {}}])

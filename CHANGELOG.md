@@ -18,11 +18,14 @@ closures below has a test in `tests/test_amend02110.py` that fails on 0.21.9.
   when B1 had failed (32.19 (h)). A block time past the year 9999 is no block time (it gave `verified`, or an
   internal error).
 - `apc_permit2`, C2: the list of outcomes is read with `is not True` (it holds only True and texts: no outcome changes).
-- `tools/mutants03.py`: 8 mutants whose line had changed (found 0 or 2 times, so reported STALE and never run) point
-  at their line again: 3 after the change of B3's comparison, and N18, H25, R2-01, RQ13 and EL19, stale since earlier
-  releases. Three of them had no test that killed them, and now have one that runs without the real corpus: RQ13
-  (the regress sample takes every bundle that is not frozen) in `tests/test_corpus_manifest.py`; R2-01 (a line that
-  is not UTF-8 is -32700) and N18 (a defect in a tool is -32603) in `tests/test_mcp_lines_20261121.py`.
+- `tools/mutants03.py`: 8 mutants whose pattern no longer stood exactly once in its file (found 0 or 2 times, so
+  reported STALE and never run) point at their line again: 3 after the change of B3's comparison, and N18, H25, R2-01,
+  RQ13 and EL19, stale since 0.21.7 or earlier. Three of them were killed by tests that need the real corpus
+  (`tests/test_regress.py`, `tests/test_review071.py`, `tests/test_review070.py`) and now also by one that runs
+  without it: RQ13 (the regress sample takes every bundle that is not frozen) in `tests/test_corpus_manifest.py`;
+  R2-01 (a line that is not UTF-8 is -32700) and N18 (a defect in a tool is -32603) in
+  `tests/test_mcp_lines_20261121.py`. One pattern of the bench had an invalid escape (Python 3.13 printed a
+  SyntaxWarning when it compiled the file); its value is unchanged.
 
 - `tests/test_fixtures_mandate.py` (new): every case of `tests/fixtures_mandate/MANIFEST.json` gives, through
   `apc_verify.py`, the MP outcomes it lists, and each file has its pinned sha256; the CI's dependency step runs it.
