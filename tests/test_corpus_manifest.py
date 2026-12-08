@@ -62,6 +62,12 @@ class ListClosed(unittest.TestCase):
         with open(os.path.join(ROOT, "README.md"), encoding="utf-8") as fh:   # its opening paragraph names the verifier
             said = re.findall(r"the verifier is `apc_verify\.py` \(([^)]*)\)", " ".join(fh.read().split()))
         self.assertEqual(said, [v.split()[1]])      # said 0.21.7 in the trees of 0.21.8 and 0.21.9
+        with open(os.path.join(ROOT, "SPEC.md"), encoding="utf-8") as fh:     # the heading of section 32 names every
+            spec = fh.read()                                                  # amendment of 32 with its version
+        head = re.search(r"^## 32\. .*$", spec, re.M).group(0)
+        made = re.findall(r"^### (32\.\d+) Amendment (\S+) ", spec, re.M)
+        self.assertEqual(made[-1][1], v.split()[1])                          # the last amendment is this verifier
+        self.assertEqual([m for m in made if "%s by Amendment %s," % (m[1], m[0]) not in head], [])
 
     def _refused(self, doc, needle):
         import tempfile
