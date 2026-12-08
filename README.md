@@ -57,8 +57,9 @@ query are recorded in the register with it: no credential there); a time-stampin
 named by the kinds of the errors. The tools that read from an endpoint you name write its host, not its URL. A key id
 of `--http-keys` or `--signer-trust`, or a member name that a reason or note repeats (SPEC 32.17 (c)), longer than 32
 characters is not repeated (it could be a key put where a name goes); a did:jwk with any private member (RFC 7518, RFC
-8037) is refused. `openssl` is never taken from the current folder (omega-nucleo-comune 0.1.0, `nucleo/`); every
-bounded read goes in pieces; an integer of more than 4300 digits is refused with one reason on every Python.
+8037) is refused. `openssl` is never taken from the current folder (omega-nucleo-comune, `nucleo/`: 0.1.0 at this
+release); every bounded read goes in pieces; an integer of more than 4300 digits is refused with one reason on every
+Python.
 `tests/test_secrets.py` searches a canary in every output.
 
 ## apc_verify 0.21.7, SPEC 32.16 (released 2026-11-24)

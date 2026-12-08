@@ -3545,7 +3545,8 @@ repeated by any reason. A did:jwk (0.11) with any of the private members of RFC 
 0.21.7 `d` only; the others were ignored and named in notes). The seed files of `apc_registry.py --key` and
 `apc_report.py sign` are read in bytes up to 256 and never repeated, not even one byte of them by a decoding error.
 
-(e) Programs, temporary folders. `openssl` is found by `which_absolute` of omega-nucleo-comune 0.1.0 (nucleo/, NOTICE):
+(e) Programs, temporary folders. `openssl` is found by `which_absolute` of omega-nucleo-comune (nucleo/, NOTICE; 0.1.0
+at 0.21.8):
 never in the current folder (where Windows' shutil.which looks first, and where an empty or relative PATH entry points
 on every system) and only on the absolute folders of PATH. The temporary folders of the register and of the mandate
 check are made by its `private_tmpdir` (0700 less the umask; on Windows an access list for this user alone).

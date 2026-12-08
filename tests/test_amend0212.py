@@ -574,9 +574,22 @@ class ToolsWithoutTheLibrary(unittest.TestCase):
              "synth_mandate_block", "world_bundles")
     # the import with the library may end for a reason of its own, named here (closed list), never for the library
     IMPORT_NEEDS = {"gen_mandate_fixtures": "KeyError: 'AP2_SDK_PATH'",
-                    "synth_mandate_block": "unittest.case.SkipTest: real corpus not present: bundles/real_svm_mandate",
+                    "synth_mandate_block": None,           # the first precondition of tests/test_mandate.py unmet: synth_needs()
                     "make_bundles_l1state": "sources/l1proof_20261024: the saved RPC replies are not in the public tree",
                     "anchor_msca": "sources/l1proof_20261024: the saved RPC replies are not in the public tree"}
+
+    @staticmethod
+    def synth_needs():
+        """synth_mandate_block imports tests/test_mandate.py, whose module ends at the FIRST unmet precondition, in its order:
+        the real corpus, the pack (PACK, passed to the control), openssl. None: all are met and the import must succeed.
+        2026-12-07: the reason was fixed to the corpus's, and with the corpus present the test failed on the pack's."""
+        if real_corpus.missing(["real_svm_mandate"])[0]:
+            return "unittest.case.SkipTest: real corpus not present: bundles/real_svm_mandate"
+        if not PACK_OK:
+            return "unittest.case.SkipTest: the tests of SPEC 31 do not run: ap2-evidence-pack v1.7.1 is not usable from APC_AP2EV=%s " % PACK
+        if shutil.which("openssl") is None:
+            return "unittest.case.SkipTest: the tests of SPEC 31 do not run: openssl is absent"
+        return None
 
     def run_tool(self, t, e, program=True):
         cmd = [sys.executable, "-B"] + ([os.path.join(ROOT, "tools", t + ".py")] if program else ["-c", "import tools." + t])
@@ -625,20 +638,23 @@ class ToolsWithoutTheLibrary(unittest.TestCase):
                     self.assertEqual(r.returncode, 1, err[-300:])
                     self.assertIn("apc_siglib.SiglibError: tools/%s: the signature library of x402-signature-vectors" % t, err)
                     self.assertIn("APC_SIGLIB", err)
-                    ctl = env(); ctl.pop("AP2_SDK_PATH", None)          # 03/11: the expected IMPORT_NEEDS assume no SDK path; with
-                    r = self.run_tool(t, ctl, program=False)              # one in the caller's environment gen_mandate_fixtures went on to
+                    ctl = env(APC_AP2EV=PACK); ctl.pop("AP2_SDK_PATH", None)   # 03/11: the expected IMPORT_NEEDS assume no SDK path;
+                    r = self.run_tool(t, ctl, program=False)              # with one in the caller's environment gen_mandate_fixtures went on to
                     # the next variable (KeyError: 'APC_AP2EV') and the test failed by environment, not by code
                     # control: with the library the guard is silent
                     err = r.stderr.decode("utf-8")
                     self.assertEqual(r.stdout, b"")
                     self.assertNotIn("signature library", err)
                     self.assertNotIn("SiglibError", err)
+                    need = self.synth_needs() if t == "synth_mandate_block" else self.IMPORT_NEEDS.get(t)
+                    if t == "synth_mandate_block":                       # exact both ways: the reason due, or success
+                        self.assertEqual(r.returncode, 0 if need is None else 1, err[-300:])
                     if r.returncode == 0:
                         self.assertEqual(err, "")
                     else:
-                        self.assertIn(t, self.IMPORT_NEEDS, err[-300:])
+                        self.assertIsNotNone(need, err[-300:])
                         self.assertEqual(r.returncode, 1, err[-300:])
-                        self.assertIn(self.IMPORT_NEEDS[t], err.strip().splitlines()[-1])
+                        self.assertIn(need, err.strip().splitlines()[-1])
 
 
 class RequireDepsSwitch(unittest.TestCase):

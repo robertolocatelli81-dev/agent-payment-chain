@@ -6,7 +6,12 @@ The rules and the measurements behind each entry are in `SPEC.md`; each entry na
 
 - `nucleo/` is omega-nucleo-comune 0.2.0 (commit 1e6446b), copied by its `nucleo_sync.py`; it was 0.1.0 (83d3972).
   `which_absolute` and `private_tmpdir`, the two functions this tree calls, are unchanged between the two; 0.2.0 adds
-  a strict JSON loader to `jsonio.py` and changes `run_program`, which this tree does not call. No verdict changes.
+  a strict JSON loader to `jsonio.py` and changes `json_loads_bounded` (its decoding error) and `run_program`: this
+  tree calls none of the three. No verdict changes.
+- Tests only: in `tests/test_amend0212.py` the control of `tools/synth_mandate_block` imported as a module expected
+  the skip for the missing real corpus in every environment; with the corpus present the import stops at the next
+  precondition of `tests/test_mandate.py` (the pack) and the test failed. The expected reason is now the first unmet
+  precondition (corpus, pack, openssl), and with all of them met the import must succeed. No verdict changes.
 
 ## 0.21.8 (2026-11-27; SPEC 32.17)
 
