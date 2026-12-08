@@ -3613,7 +3613,9 @@ writes only the named cases and merges their entries, so the other fixtures keep
 tree; only its Solana class reads that set, and only that class now skips with the reason. (d) The synthetic block of
 31.8 (`tools/synth_mandate_block.py`) copied its header fields from a real Base block of the corpus; they are now
 zeros and the constants of the empty uncle list, the empty withdrawals trie and the empty requests list (the block is
-on no chain; B1 checks the header's hash, 31.6). (e) `tools/regress.py check` on 2026-12-08 with the author's corpus:
+on no chain; B1 checks the header's hash, 31.6). Both tools write UTF-8 with LF line ends (on Windows a fixture had
+CRLF, and so another sha256 than the MANIFEST's); `MandateSuiteSkips` of `tests/test_amend0212.py` runs without the
+corpus. (e) `tools/regress.py check` on 2026-12-08 with the author's corpus:
 1123 bundles, 0 differences (its positive control: one frozen verdict altered gives exit 1 naming that bundle);
 refrozen with only the verifier string changed (`apc_verify 0.21.10`); in `corpus/MANIFEST.json` only `verifier` and
 `written` were edited by hand, as in 32.18.

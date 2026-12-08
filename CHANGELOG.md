@@ -17,6 +17,9 @@ string is 0.21.10. Tests, fixtures and tools only.
 - `tests/test_mandate.py` no longer stops at import without the real corpus: only its Solana class reads it.
 - `tools/synth_mandate_block.py` builds the block header from synthetic fields (zeros and the constants of the empty
   uncle list, withdrawals trie and requests list) instead of copying a real block of the corpus.
+- Both tools write their files as UTF-8 with LF line ends: a fixture written on Windows had CRLF, so its bytes no
+  longer had the sha256 the MANIFEST records. `MandateSuiteSkips` (`tests/test_amend0212.py`) runs without the real
+  corpus, the precondition it waited for being gone.
 
 ## 0.21.9 (2026-12-08; SPEC 32.18)
 
