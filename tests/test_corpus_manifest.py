@@ -59,6 +59,9 @@ class ListClosed(unittest.TestCase):
             self.assertIsNotNone(day, head)
             self.assertIn("\nversion: %s\n" % head.split()[1], cff)
             self.assertIn('\ndate-released: "%s"\n' % day.group(1), cff)
+        with open(os.path.join(ROOT, "README.md"), encoding="utf-8") as fh:   # its opening paragraph names the verifier
+            said = re.findall(r"the verifier is `apc_verify\.py` \(([^)]*)\)", " ".join(fh.read().split()))
+        self.assertEqual(said, [v.split()[1]])      # said 0.21.7 in the trees of 0.21.8 and 0.21.9
 
     def _refused(self, doc, needle):
         import tempfile
