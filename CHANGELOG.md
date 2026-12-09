@@ -2,6 +2,29 @@
 
 The rules and the measurements behind each entry are in `SPEC.md`; each entry names its section.
 
+## 0.21.11 (unreleased; SPEC 32.20)
+
+The frozen verdicts of the author's corpus (1123 bundles) are the same, only the verifier string is 0.21.11. Each
+change below has a test in `tests/test_amend02111.py` that fails on 0.21.10.
+
+- `apc_verify`, `apc_permit2` and `apc_mandate.check`: a block time past 9999-12-31T23:59:59Z (253402300799,
+  `MAX_BLOCK_TIME`) is no block time, the bound VM5 has had since 0.21.10 (SPEC 32.20 (a)). With a header timestamp
+  past the range of `time.gmtime` (on Linux x86-64: OSError from 67768036191676800, the year 2147485548; OverflowError from
+  2^63) and a `payment.execution_date` window in the mandate, the verdict was `error`. Now MP3
+  `not_evaluated:no_execution_date_no_block_time`, MP6 `not_evaluated:no_block_time`; X7 and the offer and receipt
+  checks get no block time either (apc-0.3 and apc-0.10). Below that range, and without such a window, MP6 compared
+  the integers until 0.21.10: past the bound a mandate with `exp` had `failed:paid_after_mandate_expiry` (verdict
+  `chain_failed`, now `chain_incomplete`) and a mandate with only `nbf` had `verified` (now
+  `not_evaluated:no_block_time`). B4 compares the header's timestamp with the authorization's window as integers, as
+  before.
+- x402 PR 3220 profile, AU5: the block time is the one B1 proves, within the bound, as for VM5 (32.20 (b)); it was the
+  header's timestamp even when B1 had failed, compared as text, and past the range of `time.gmtime` it raised
+  (OSError, OverflowError).
+- Report: the `mandate` member carries `time` (`block_time`, `block_time_utc`, `exp`, `nbf`), the numbers MP6
+  compares, written when MP6 is evaluated (SPEC 31.6, 32.20 (c)). `block_time_utc`, and the date MP3 takes from the
+  block time, are computed by the calendar's arithmetic, as VM5's text is: `time.gmtime` has the platform's range (the
+  Windows C runtime documents dates through 3000-12-31T23:59:59Z).
+
 ## 0.21.10 (2026-12-08; SPEC 32.19)
 
 The frozen verdicts of the author's corpus (1123 bundles) are the same, only the verifier string is 0.21.10. One

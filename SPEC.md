@@ -1800,7 +1800,7 @@ As sections 17 and 23. Status 2026-10-26: open, no maintainer review.
   mandateDigest ‖ "\n" ‖ paymentId) (section 7: the settled slot, never a presented field); AU4 the tuple taken from the
   settled artifact (payer = subject, payTo in scope, asset, amount ≤ perPayment and ≤ cap: the PR's security fix);
   AU5 notAfter after the settlement block time (the PR asks for the verifier's clock; the evidence carries the block
-  time); AU6 the spend log, committed heads, Model B and delegation are not read. The PR's model A digest,
+  time), the block time B1 proves and at most 9999-12-31T23:59:59Z, else `not_evaluated:absent:no_block_time` (32.20 (b)); AU6 the spend log, committed heads, Model B and delegation are not read. The PR's model A digest,
   signature and the three binding encodings, and its model B digest, are reproduced.
 - `x402-pr3868@aeb0389` correctness and dispute, the hash/signature part only (records in `draft_artifacts`, as its
   reference kit publishes them: preimage, receipt_hash, signature, notary_fp): BV1 SHA-256 of the verbatim preimage;
@@ -2539,7 +2539,7 @@ by the verifier.
 receipt's `admission` and `refusal_class` in a note. A pack that does not verify is evidence of
 nothing: MP2-MP7 are then `not_evaluated:ap2_pack_not_valid`. Reported (member `mandate` of the report): `admission`, `valid`,
 `time_anchor`, `existed_by` of the §11 receipt, `self_asserted_only` of the `verify_evidence` receipt on the same private
-file, the hashes of the two loaded files. MP1
+file, the hashes of the two loaded files, and `time` (31.6, from 0.21.11). MP1
 verified says what §6 of ap2-evidence-pack says — every artifact's ES256 signature under its snapshotted key, its
 disclosures, its KB-JWT when present, the bindings — and NOT who the keys belong to (`self_asserted_only`, §6 step 7 of
 that SPEC).
@@ -2691,7 +2691,11 @@ Content, the earlier) ≥ t, else `failed:paid_after_mandate_expiry`; O's `nbf` 
 outcome, so it blocks `chain_verified` (a mandate with a time limit is not shown in force; revised 2026-10-31 after
 the second review, observation O1: as `absent:` an expired mandate could stand beside `chain_verified` in apc-0.1/0.2).
 C's `iat` is the delegate's statement and is reported only. The `exp`/`nbf` of C and of restriction records are not
-checked (declared).
+checked (declared). A t past 9999-12-31T23:59:59Z is no block time (32.20 (a)). Reported (member `mandate`, `time`,
+from 0.21.11; 32.20 (c)): `block_time` (t, or null), `block_time_utc` (t as `YYYY-MM-DDTHH:MM:SSZ`, or null), `exp` (the
+earlier of O's two, or null) and `nbf` (the later of O's two, or null), both null when one of them is not a JSON integer: the numbers
+MP6 compares, so that a reader with another rule (a dispute policy that compares UTC dates) applies it to the same
+numbers. `time` is written when MP6 is evaluated (MP1 and MP2 verified); otherwise the member has no `time`.
 
 ### 31.7 MP7 — existence is not knowledge
 For each verified R applied in MP5 on which MP5 is `not_evaluated` (C neither shown within R nor outside it, e.g. a
@@ -2787,7 +2791,7 @@ transaction as executed; MP4a not evaluated (a throwaway mint, not USDC); MP6 no
   `risk_data`, 9 on a pre-set payee and 0 disagree; 744 apc not_evaluated and 0 SDK errors outside the comparison (33.14:
   until 2026-11-03 "0 disagreements on 13 549 pairs"). apc-0.10 keeps M1 of section 9; apc-0.12, apc-0.15 and apc-0.16 refuse the member.
 
-## 32. SPEC 0.21 (draft, 2026-11-01, local; apc_verify 0.21.0, 0.21.1 by Amendment 32.10, 0.21.2 by Amendment 32.11, 0.21.3 by Amendment 32.12, 0.21.4 by Amendment 32.13, 0.21.5 by Amendment 32.14, 0.21.6 by Amendment 32.15, 0.21.7 by Amendment 32.16, 0.21.8 by Amendment 32.17, 0.21.9 by Amendment 32.18, and 0.21.10 by Amendment 32.19, apc_msca.py, apc_siglib.py; bundle versions apc-0.2 and apc-0.3, apc-0.13 read as v2; 32.2 in every bundle version this file reads) — a 65-byte signature of a payer with code: USDC's (v,r,s) path, and the ERC-1271 of Circle_SingleOwnerMSCA 1.0.0 proven from state
+## 32. SPEC 0.21 (draft, 2026-11-01, local; apc_verify 0.21.0, 0.21.1 by Amendment 32.10, 0.21.2 by Amendment 32.11, 0.21.3 by Amendment 32.12, 0.21.4 by Amendment 32.13, 0.21.5 by Amendment 32.14, 0.21.6 by Amendment 32.15, 0.21.7 by Amendment 32.16, 0.21.8 by Amendment 32.17, 0.21.9 by Amendment 32.18, 0.21.10 by Amendment 32.19, and 0.21.11 by Amendment 32.20, apc_msca.py, apc_siglib.py; bundle versions apc-0.2 and apc-0.3, apc-0.13 read as v2; 32.2 in every bundle version this file reads) — a 65-byte signature of a payer with code: USDC's (v,r,s) path, and the ERC-1271 of Circle_SingleOwnerMSCA 1.0.0 proven from state
 
 **Sources, read 2026-11-01.** Circle stablecoin-evm fc85788 (sources/circle_stablecoin-evm_fc85788): `EIP3009.sol` 84-104
 (`transferWithAuthorization(…, uint8 v, bytes32 r, bytes32 s)` forwards `abi.encodePacked(r, s, v)` to the `bytes` form),
@@ -3637,6 +3641,37 @@ said, so a header altered after its hash was computed gave VM5 a time no check s
 the year 10000 compared as text and gave `verified`, and a time outside the platform's range was an internal error
 or no block time). In apc_permit2 the list of C2 outcomes is read with `is not True` (True and texts only: no outcome
 changes). Each of (f)-(h) has a test in `tests/test_amend02110.py` that fails on 0.21.9.
+
+### 32.20 Amendment 0.21.11 (2026-12-09; every bundle version) — a bound on the block time everywhere, and the times MP6 compares in the report
+
+No verdict of the author's corpus changes (d). (a) apc_verify (apc-0.3), apc_permit2 (apc-0.10) and
+apc_mandate.check take no block time past 9999-12-31T23:59:59Z (253402300799), the bound VM5 has had since 0.21.10
+(32.19 (h)): X7 (10.1), MP3's `payment.execution_date` (31.3), MP6, MP7 and the offer and receipt checks read none, as
+when B1 is not verified. B1 checks only that the header hashes to the block the bundle names (31.6), so a header made
+for the bundle can carry any 64-bit timestamp. Until 0.21.10, with a timestamp past the range of time.gmtime (measured
+on Linux x86-64, Python 3.9, 3.11 and 3.13: OSError from 67768036191676800, the year 2147485548, where C's tm_year passes 2^31 - 1; OverflowError from 2^63)
+and an execution_date window in the mandate, the verdict was `error` (29.3) on a bundle that is the input's fault, not
+the verifier's; a year past 9999 below that range gave that window `not_evaluated:date_form`. Now: MP3
+`not_evaluated:no_execution_date_no_block_time`, MP6 `not_evaluated:no_block_time`. Where there was no error, MP6
+compared the integers until 0.21.10: past the bound a mandate with `exp` had `failed:paid_after_mandate_expiry`
+(verdict `chain_failed`; now `chain_incomplete`) and a mandate with only `nbf` had `verified` (now
+`not_evaluated:no_block_time`, which blocks `chain_verified`). The readers left as they are: B4 compares the header's
+timestamp with validAfter and validBefore as integers, apc_l1proof compares the L1 header's as integers, and
+apc_registry keeps its own range check (`inclusion.block_header.timestamp out of range`). (b) AU5 of the x402 PR 3220
+profile (section 24) read the header's timestamp whatever B1 said, compared it as text, and raised past the range of
+time.gmtime (OSError, OverflowError): the same defect 32.19 (h) closed in VM5, found by looking for every reader of the
+timestamp. It now takes the block time as VM5 does (B1 verified, within the bound), else
+`not_evaluated:absent:no_block_time`. (c) The report's `mandate` member carries `time` (31.6): `block_time`,
+`block_time_utc`, `exp`, `nbf`, the numbers MP6 compares, written when MP6 is evaluated. The UTC text, and the date MP3
+takes from the block time (31.3), are computed by the calendar's arithmetic, as VM5's is (32.19 (h)), not by time.gmtime,
+whose range is the platform's (the Windows C runtime documents dates through 3000-12-31T23:59:59Z: gmtime_s, Microsoft
+Learn, read 2026-12-09; a test gives time.gmtime that range). MP6 compares seconds; a reader
+whose rule is another (a dispute policy that compares UTC dates, as ATDRP-0.1 section 7.4 rule 2 does: rfcs/rfc.dispute_resolution.md of
+agentic-commerce-protocol pull request 316 at a7bb288, a draft, read 2026-12-09) reads the
+same numbers instead of re-deriving them. (d) `tools/regress.py check` on 2026-12-09 with the author's corpus: 1123
+bundles, 0 differences (its positive control: one frozen verdict altered gives exit 1 naming that bundle); refrozen
+with only the verifier string changed (`apc_verify 0.21.11`). Each of (a)-(c) has a test in `tests/test_amend02111.py`
+that fails on 0.21.10, among them the bundle of (a) built by tools/synth_mandate_block.py with a timestamp of 2^63.
 
 ## 33. The real corpus as a LIST (2026-11-01, local; corpus/MANIFEST.json, format `apc-corpus-0.2`, `apc-corpus-0.3` by 33.10; tools/rebuild_corpus.py, tools/make_corpus_manifest.py) — what is distributed, what is rebuilt, what is accepted
 

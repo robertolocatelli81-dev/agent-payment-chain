@@ -5,7 +5,7 @@ produced the bundle nor any service. It checks the authorization (an AP2 mandate
 (x402 schemes: EIP-3009, Permit2, ERC-7710, auth-capture, Solana, XRPL, Stellar), the acceptance record, and the links
 between them (amount, asset, payee, time windows, hashes), against the chain data carried in the bundle (headers,
 transactions, receipts, inclusion proofs, state proofs). The specification is `SPEC.md` (0.21); the verifier is
-`apc_verify.py` (0.21.10) with its modules `apc_*.py`; the tools that built and measured it are in `tools/`; the tests in
+`apc_verify.py` (0.21.11) with its modules `apc_*.py`; the tools that built and measured it are in `tools/`; the tests in
 `tests/`. Code identifiers and docstrings are in English.
 
 The first commit of this repository (37a506f, 2026-11-02) was built from the author's working tree by a publication
@@ -48,6 +48,21 @@ python3 apc_verify.py BUNDLE.json            # verdict on standard output, exit 
 python3 -m unittest discover -s tests -t .   # the suite; the modules that need the real corpus skip and say why
 python3 tools/rebuild_corpus.py --check-manifest
 ```
+
+## 0.21.11, SPEC 32.20 (unreleased)
+
+No verdict of the author's corpus changes. A bundle's block header can be made for the bundle (B1 checks that it
+hashes to the block the bundle names, not that the block is on a chain), so its timestamp can be any 64-bit number:
+past 9999-12-31T23:59:59Z it is now no block time for X7, the mandate checks MP3, MP6 and MP7, offers and receipts, and
+the drafts' VM5 and AU5 (B4 still compares it with the authorization's window as integers). Until 0.21.10 a timestamp
+of 2^63 or more (on Linux x86-64 already from 67768036191676800, the year 2147485548), with a `payment.execution_date`
+window in the mandate, gave verdict `error`; where it gave no error, past the bound, a mandate with `exp` had MP6
+`failed:paid_after_mandate_expiry` (now `not_evaluated:no_block_time`: `chain_incomplete`, not `chain_failed`) and one
+with only `nbf` had MP6 `verified`; the x402 PR 3220 draft's AU5 read the timestamp even when B1 had failed. The
+report's `mandate` member now carries `time`: the block time B1 proves, in
+seconds and as UTC text, and the mandate's `exp` and `nbf`, the numbers MP6 compares. A reader whose rule is another
+(a dispute policy that compares UTC dates) applies it to those numbers. `python3 -m unittest tests.test_amend02111`
+builds the 2^63 bundle on a synthetic block and checks the three changes; it fails on 0.21.10.
 
 ## 0.21.10, SPEC 32.19 (released 2026-12-08)
 

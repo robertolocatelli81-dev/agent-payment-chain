@@ -10,7 +10,7 @@ import apc_block
 import apc_l1proof
 import apc_assets
 from apc_siglib import bare_name  # noqa: E402  (SPEC 32.17 (c))
-from apc_verify import (CAIP2_EIP155, ERC6492_MAGIC, HASH32, SECP_N, TRANSFER_TOPIC, Refusal, Unsupported, _addr, _d,
+from apc_verify import (CAIP2_EIP155, ERC6492_MAGIC, HASH32, MAX_BLOCK_TIME, SECP_N, TRANSFER_TOPIC, Refusal, Unsupported, _addr, _d,
                         _from_is_signer, _header_obj, _int_json, _json_eq, _obj, _q, _removed, _reply, _str, _uint,
                         bound_report, builder_code_checks, check_acceptance, check_canonical, check_inclusion,
                         check_mandate, eip55_ok, eq, resource_info,
@@ -829,6 +829,8 @@ def verify(doc, http_keys=None, l1_checkpoint=None, signer_trust=None):
     else:
         res["M1"] = "not_evaluated:absent:no_mandate"
     btime = int(doc["inclusion"]["block_header"]["timestamp"], 16) if res.get("B1") == "verified" else None
+    if btime is not None and btime > MAX_BLOCK_TIME:     # SPEC 32.20 (a): past 9999-12-31T23:59:59Z, no block time
+        btime = None
     xr, xn, xm = exchange_checks(doc, http_keys, btime)  # SPEC 10.1 (b): the X7 windows read at the block time of B1
     if xr:
         res.update(xr)

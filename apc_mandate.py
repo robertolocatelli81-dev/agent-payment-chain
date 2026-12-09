@@ -4,6 +4,7 @@ itself, loaded from the directory APC_AP2EV names (with the variable unset: ../a
 32.11) and accepted only when the two loaded files have the SHA-256 of tag v1.7.1; the AP2 constraints are evaluated
 here from the AP2 text (AP2 e1ea56d), the SDK being a test oracle only."""
 import calendar
+import datetime
 import decimal
 import hashlib
 import importlib
@@ -23,6 +24,7 @@ PROFILE = "ap2-evidence-pack/1.7.1"
 AP2EV_SHA256 = {"ap2_evidence.py": "d128823a049d522aabfe8ec70806db4db984f7aa93b4487b70bf7905b4bfb39a",
                 "sigsuite.py": "7b9126ad6530777c2fc18333186593a6b71d928e165b93107e4cdbf6ed27792b"}
 CHECKS = ("MP1", "MP2", "MP3", "MP4", "MP5", "MP6", "MP7")
+MAX_BLOCK_TIME = 253402300799   # 9999-12-31T23:59:59Z, as apc_verify.MAX_BLOCK_TIME (SPEC 32.20 (a))
 MAX_CHAIN = 1 << 16          # SPEC 31: the chain is hashed with Keccak-256, inside the budget of SPEC 29.2
 RESTRICTS = "io.github.robertolocatelli81.restricts"
 PRESET = ("payee", "payment_amount", "payment_instrument", "pisp", "execution_date", "risk_data")
@@ -159,6 +161,12 @@ def _canon(v):
 
 def _is_int(v):
     return type(v) is int
+
+
+def _utc(t, form="%Y-%m-%dT%H:%M:%SZ"):
+    """The block time t (at most MAX_BLOCK_TIME) as UTC text, by the calendar's arithmetic: time.gmtime has the
+    platform's range (Windows: 3000-12-31T23:59:59Z, then OSError), as apc_drafts2._block_time_iso says (32.19 (h))."""
+    return (datetime.datetime(1970, 1, 1) + datetime.timedelta(seconds=t)).strftime(form)
 
 
 def _b64u_sha256(b):
@@ -346,7 +354,7 @@ def eval_terms(terms, closed, ev, arts, sd_alg, btime, record=False):
                 d = closed["execution_date"]
             elif btime is not None and bounds:
                 f = _date_cmp_form(*bounds)
-                d = time.strftime("%Y-%m-%d" if f == "date" else "%Y-%m-%dT%H:%M:%SZ", time.gmtime(btime)) if f else None
+                d = _utc(btime, "%Y-%m-%d" if f == "date" else "%Y-%m-%dT%H:%M:%SZ") if f else None
             elif bounds:
                 out.append((at, "not_evaluated:no_execution_date_no_block_time"))     # blocks: review observation O1
                 continue
@@ -431,6 +439,8 @@ def check(member, au, acc, btime, tsa_cert=None, svm=None):
     """SPEC 31: (res, notes, report member) for a parsed `mandate` member (parse_member), the bundle's EIP-3009
     authorization `au` and accepted requirement `acc`, the block time verified by B1 or None, the reader's TSA
     certificate path or None."""
+    if btime is not None and btime > MAX_BLOCK_TIME:   # SPEC 32.20 (a): past 9999-12-31T23:59:59Z, no block time
+        btime = None
     mod, hashes, why = _load()
     rep = {"profile": PROFILE, "ap2_evidence_sha256": hashes}
     if mod is None:
@@ -606,7 +616,13 @@ def check(member, au, acc, btime, tsa_cert=None, svm=None):
     # (not an `absent:` outcome, which SPEC 5 lists without blocking: review observation O1, 31/10)
     exps = [x["exp"] for x in (o["resolved"], oc) if isinstance(x, dict) and "exp" in x]
     nbfs = [x["nbf"] for x in (o["resolved"], oc) if isinstance(x, dict) and "nbf" in x]
-    if not all(_is_int(v) for v in exps + nbfs):
+    # SPEC 32.20 (c): the times MP6 compares, in the report, so that a reader can apply a rule of its own (a dispute
+    # policy that compares UTC dates, for example): the block time B1 proves and O's limits as MP6 takes them
+    ints = all(_is_int(v) for v in exps + nbfs)
+    rep["time"] = {"block_time": btime,
+                   "block_time_utc": _utc(btime) if btime is not None else None,
+                   "exp": min(exps) if ints and exps else None, "nbf": max(nbfs) if ints and nbfs else None}
+    if not ints:
         res["MP6"] = "failed:malformed"
     elif not exps and not nbfs:
         res["MP6"] = "verified"         # no time limit to meet

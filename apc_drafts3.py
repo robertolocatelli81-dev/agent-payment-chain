@@ -5,7 +5,7 @@ import hashlib
 import re
 
 import apc_verify as av
-from apc_drafts2 import _bind, _jcs, _same, _verdict, terms
+from apc_drafts2 import _bind, _block_time_iso, _jcs, _same, _verdict, terms
 
 P3304 = "x402-pr3304@7f7489b"
 P3682 = "x402-pr3682@23b5c21"
@@ -361,7 +361,6 @@ def p3220(doc, rep, trust, taken):
     if not arts:
         return None
     import apc_solana as sol
-    import time
     t = terms(doc, rep)
     out = {}
     for i, a in enumerate(arts):
@@ -395,9 +394,8 @@ def p3220(doc, rep, trust, taken):
                             "failed:asset_not_the_mandate_asset" if not _same(t["asset"], m["asset"], t["evm"]) else
                             "failed:amount_above_per_payment" if "perPayment" in m and int(t["amount"]) > int(m["perPayment"]) else
                             "failed:amount_above_cap" if int(t["amount"]) > int(m["cap"]) else "verified")
-                inc = doc.get("inclusion")
-                if isinstance(inc, dict):
-                    bt = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(int(inc["block_header"]["timestamp"], 16)))
+                bt = _block_time_iso(doc, rep)      # SPEC 32.20 (b): the block time B1 proves, at most 9999-12-31T23:59:59Z
+                if bt is not None:
                     r["AU5"] = "verified" if bt < m["notAfter"][:19] + "Z" else "failed:expired_at_settlement"
                 else:
                     r["AU5"] = "not_evaluated:absent:no_block_time"

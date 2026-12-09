@@ -62,7 +62,7 @@ import apc_mandate  # noqa: E402
 from lib.eip712 import signing_digest  # noqa: E402
 from lib.secp256k1 import public_key_to_address, recover_public_key  # noqa: E402
 
-VERSION = "apc_verify 0.21.10"
+VERSION = "apc_verify 0.21.11"
 import apc_l1proof  # noqa: E402
 import apc_webauthn  # noqa: E402
 SECP_N = 0xFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFEBAAEDCE6AF48A03BBFD25E8CD0364141
@@ -93,6 +93,7 @@ def _no_const(c):
     raise Refusal("non-JSON number %s" % c)
 
 
+MAX_BLOCK_TIME = 253402300799   # SPEC 32.20 (a): 9999-12-31T23:59:59Z, the bound of apc_drafts2 (32.19 (h))
 MAX_JSON_DEPTH = 64        # SPEC 29.1: arrays and objects nested at most 64 deep in every JSON text read
 
 
@@ -957,6 +958,8 @@ def _verify_bundle(doc, l1_checkpoint=None, http_keys=None, signer_trust=None):
     btime = None                                        # the block time B1 proves: X7 windows (10.1), MP, OR
     if v03 and res.get("B1") == "verified":
         btime = int(doc["inclusion"]["block_header"]["timestamp"], 16)
+        if btime > MAX_BLOCK_TIME:                      # SPEC 32.20 (a): past 9999-12-31T23:59:59Z there is no block time
+            btime = None                                # (time.gmtime raised past its range: verdict error until 0.21.10)
     if v03:                                             # SPEC 0.8: the HTTP exchange (X1-X7)
         xr, xn, xm = exchange_checks(doc, http_keys, btime)
         if xr:

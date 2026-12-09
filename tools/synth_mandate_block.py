@@ -78,7 +78,7 @@ def make(out, btime, restriction_max, tsa, label, exp=None):
     pack = T.pack([("open_payment", o), ("closed_payment", hop), ("restriction", r)],
                   {"open_payment": T.USER.jwk, "closed_payment": T.AGENT.jwk, "restriction": T.USER.jwk}, tsa)
     pp = T.payload(chain, cents * 10000, to=addr(payee))
-    # re-sign the authorization with the testnet payer (T.payload signs with anvil key 0)
+    # re-sign the authorization with the payer key drawn above (T.payload signs with anvil key 0)
     au = pp["payload"]["authorization"]
     au["from"] = addr(payer)
     au["validBefore"] = str(btime + 3600)
