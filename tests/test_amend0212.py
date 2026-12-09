@@ -671,6 +671,20 @@ class RequireDepsSwitch(unittest.TestCase):
             self.assertEqual(r.returncode, 0)
             self.assertIn("OK (skipped=1)", r.stderr.decode("utf-8"))
 
+    def test_a_class_skipped_in_setupclass_fails_too(self):
+        # tests/test_amend02111.MandateTimes (0.21.11): the class asks for the pack once, in setUpClass
+        with tempfile.TemporaryDirectory() as tmp:
+            cmd = [sys.executable, "-B", "-m", "unittest", "tests.test_amend02111.MandateTimes"]
+            r = subprocess.run(cmd, capture_output=True, cwd=ROOT, env=env(APC_AP2EV=tmp, APC_REQUIRE_DEPS="1"))
+            err = r.stderr.decode("utf-8")
+            self.assertEqual(r.returncode, 1, err[-300:])
+            self.assertIn("FAILED (errors=1)", err)
+            self.assertIn("APC_REQUIRE_DEPS=1 and the dependency is not usable", err)
+            self.assertNotIn("skipped", err)
+            r = subprocess.run(cmd, capture_output=True, cwd=ROOT, env=env(APC_AP2EV=tmp))      # control: without it, a skip
+            self.assertEqual(r.returncode, 0)
+            self.assertIn("OK (skipped=1)", r.stderr.decode("utf-8"))
+
 
 @unittest.skipUnless(REQUIRE_DEPS, "APC_REQUIRE_DEPS=1 is not set: the CI's dependency step alone runs this class (SPEC 32.12 (i))")
 class DependenciesRequired(unittest.TestCase):

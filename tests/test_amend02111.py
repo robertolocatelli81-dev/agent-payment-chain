@@ -92,9 +92,17 @@ class Au5(unittest.TestCase):
                 self.assertEqual(self.au5("verified", ts), "not_evaluated:absent:no_block_time")
 
 
-@unittest.skipUnless(am._load()[0] is not None, "ap2-evidence-pack v1.7.1 not loaded (APC_AP2EV): " + str(am._load()[2]))
 class MandateTimes(unittest.TestCase):
     """apc_mandate.check on the published fixtures (tests/fixtures_mandate), with the block time given here."""
+
+    @classmethod
+    def setUpClass(cls):
+        # SPEC 32.12 (i): without the pack the class is skipped with the reason; under APC_REQUIRE_DEPS=1 it fails
+        if am._load()[0] is None:
+            why = "ap2-evidence-pack v1.7.1 not loaded (APC_AP2EV): " + str(am._load()[2])
+            if os.environ.get("APC_REQUIRE_DEPS") == "1":
+                raise AssertionError("APC_REQUIRE_DEPS=1 and the dependency is not usable: " + why)
+            raise unittest.SkipTest(why)
 
     def check(self, name, btime):
         with open(os.path.join(ROOT, "tests", "fixtures_mandate", name), encoding="utf-8") as fh:
