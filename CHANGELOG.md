@@ -2,7 +2,7 @@
 
 The rules and the measurements behind each entry are in `SPEC.md`; each entry names its section.
 
-## 0.21.11 (unreleased; SPEC 32.20)
+## 0.21.11 (2026-12-09; SPEC 32.20)
 
 The frozen verdicts of the author's corpus (1123 bundles) are the same, only the verifier string is 0.21.11. Each
 change below has a test in `tests/test_amend02111.py` that fails on 0.21.10.

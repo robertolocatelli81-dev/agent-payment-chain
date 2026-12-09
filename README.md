@@ -49,7 +49,7 @@ python3 -m unittest discover -s tests -t .   # the suite; the modules that need 
 python3 tools/rebuild_corpus.py --check-manifest
 ```
 
-## 0.21.11, SPEC 32.20 (unreleased)
+## 0.21.11, SPEC 32.20 (released 2026-12-09)
 
 No verdict of the author's corpus changes. A bundle's block header can be made for the bundle (B1 checks that it
 hashes to the block the bundle names, not that the block is on a chain), so its timestamp can be any 64-bit number:
