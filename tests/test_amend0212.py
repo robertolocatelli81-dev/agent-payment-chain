@@ -677,7 +677,8 @@ class RequireDepsSwitch(unittest.TestCase):
             cmd = [sys.executable, "-B", "-m", "unittest", "tests.test_amend02111.MandateTimes"]
             r = subprocess.run(cmd, capture_output=True, cwd=ROOT, env=env(APC_AP2EV=tmp, APC_REQUIRE_DEPS="1"))
             err = r.stderr.decode("utf-8")
-            self.assertEqual(r.returncode, 1, err[-300:])
+            # Python 3.12 exits 5 («no tests ran») when the only result is the setUpClass error; 3.9-3.11, 3.13, 3.14 exit 1
+            self.assertIn(r.returncode, (1, 5) if sys.version_info[:2] == (3, 12) else (1,), err[-300:])
             self.assertIn("FAILED (errors=1)", err)
             self.assertIn("APC_REQUIRE_DEPS=1 and the dependency is not usable", err)
             self.assertNotIn("skipped", err)
