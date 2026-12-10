@@ -14,8 +14,6 @@ checkpoint, another checkpoint, a game in progress or a challenger win, it does 
 Everything goes through apc_verify.verify_bundle; on a verifier without 32.10 each behaviour test fails with an
 AssertionError (positive control of the file: measured on 19b0ecd with the review patch of 2026-11-01)."""
 import copy
-import glob
-import json
 import os
 import sys
 import unittest

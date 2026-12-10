@@ -1,6 +1,5 @@
 """SPEC Amendment 0.3.3 part 2: payer equal to payee is reported (not decisive). Real case: v004 (0x2126…ae31 pays
 itself 10000 via Multicall3)."""
-import copy
 import os
 import sys
 import unittest

@@ -2,6 +2,36 @@
 
 The rules and the measurements behind each entry are in `SPEC.md`; each entry names its section.
 
+## 0.21.12 (unreleased; SPEC 32.21)
+
+No verdict of `apc_verify` changes, only its version string. Each change has a test in `tests/test_amend02112.py` that
+fails on 0.21.11 (a fourth test keeps a certificate the CA file rejects rejected).
+
+- Security, `apc_registry` (`--tsa`, and the recheck of `verify`): a time-stamping authority whose certificate, or an
+  intermediate below the root, is signed with MD5 was accepted, because `openssl ts -verify` accepts it at the security
+  level it uses by default. RFC 6151 section 2 (Informational, March 2011): MD5 "is no longer acceptable where collision
+  resistance is required such as digital signatures". The check now runs with `-auth_level 1`, which refuses SHA-1
+  signatures too: a register that holds a token under such a chain, checked with openssl, is now damaged at that line. The
+  signature of a root of the CA file on itself is not read.
+- `--tsa-ca` with two CAs of one name, and a TSA certificate without authorityKeyIdentifier: a valid token was refused
+  depending on the order of the file. A refused chain is now checked again on the certificates of the file that signed it,
+  and every order gives the same answer; a chain that ends at no root of the file is refused as before. A refusal costs
+  one or more runs of openssl for each certificate of the file (measured with the 148 of a system store: 1.3 s). A file
+  with a `TRUSTED CERTIFICATE` block (openssl's trust settings, `openssl x509 -addreject`) is checked once, as openssl
+  reads it: a certificate it rejects stays rejected, and the order of such a file can still decide. A file openssl
+  cannot load (a damaged block in it) is refused as before, and a certificate whose `-----BEGIN` line does not start its
+  line is no anchor, as before.
+- A certificate of the CA file that is not a self-signed root is a link like the others: an intermediate, or the TSA
+  certificate itself, signed with MD5 or SHA-1 is refused also when the file holds it.
+- OpenSSL 1.1.1 accepts a SHA-1 signature at `-auth_level 1` (measured with 1.1.1w), so the command also carries
+  `-propquery ""`, which only OpenSSL 3.0 or later knows and which changes nothing there: with 1.1.1 the check is not made.
+- OpenSSL as AlmaLinux and Fedora package it (Red Hat's crypto-policies) lets the system's policy allow SHA-1: after `update-crypto-policies --set LEGACY` on AlmaLinux
+  9.9 (OpenSSL 3.5.9), and by default on Fedora 40 (3.2.4), a certificate signed with SHA-1 is still accepted; one signed
+  with MD5 is refused there too (measured on 2026-12-11).
+- `verify` of a register: when openssl cannot make the check (LibreSSL or OpenSSL 1.1.1, which do not know an option
+  of it; a time limit; a file it cannot read) the token is counted in `not_rechecked`. Until 0.21.11 a sound register was called damaged.
+- CI: also Linux and Windows on ARM64, macOS 15 and macOS on Intel; `ruff` for unused imports and names and syntax errors.
+
 ## 0.21.11 (2026-12-09; SPEC 32.20)
 
 The frozen verdicts of the author's corpus (1123 bundles) are the same, only the verifier string is 0.21.11. Each

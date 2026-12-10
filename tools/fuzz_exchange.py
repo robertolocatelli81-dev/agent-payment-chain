@@ -3,7 +3,7 @@ tests/test_http.py, half of the cases with the RFC 9421 B.2.4 response signature
 the exchange (values replaced, members deleted or added, list entries inserted, characters changed); each case is
 verified without and with the RFC test keys. Every outcome must be a report or a refusal: any other exception is
 printed as CRASH and counted in "bad"."""
-import sys, random, copy, json, collections, base64
+import sys, random, copy, json, collections
 sys.path.insert(0, sys.argv[1]); sys.path.insert(0, sys.argv[1] + "/tests")
 import apc_verify as av, test_http as T
 rng = random.Random(int(sys.argv[2]))

@@ -13,10 +13,20 @@ concurrency:
   cancel-in-progress: ${{ startsWith(github.ref_name, 'ci-prova-') }}
 
 jobs:
+  static:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: ruff - unused imports and names, undefined names, syntax errors
+        run: |
+          python3 -m venv "$RUNNER_TEMP/ruff" && "$RUNNER_TEMP/ruff/bin/pip" install -q ruff==0.15.12
+          "$RUNNER_TEMP/ruff/bin/ruff" check --no-cache --select F,E9 .
+
   tests:
     name: tests without the real corpus (python ${{ matrix.python }}, ${{ matrix.os }})
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 30
+    timeout-minutes: 60
     defaults:
       run:
         shell: bash
@@ -25,6 +35,15 @@ jobs:
       matrix:
         os: [ubuntu-24.04, macos-latest, windows-latest]
         python: ["3.9", "3.10", "3.11", "3.12", "3.13", "3.14"]
+        include:   # the other processors, and the macOS before the latest: the oldest Python published for each and the newest
+          - {os: ubuntu-24.04-arm, python: "3.9"}
+          - {os: ubuntu-24.04-arm, python: "3.14"}
+          - {os: macos-15, python: "3.9"}
+          - {os: macos-15, python: "3.14"}
+          - {os: macos-15-intel, python: "3.9"}
+          - {os: macos-26-intel, python: "3.14"}
+          - {os: windows-11-arm, python: "3.11"}
+          - {os: windows-11-arm, python: "3.14"}
     env:
       APC_SIGLIB: ${{ github.workspace }}/deps/x402-signature-vectors
       APC_AP2EV: ${{ github.workspace }}/deps/ap2-evidence-pack
@@ -49,6 +68,18 @@ jobs:
       - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
         with:
           python-version: ${{ matrix.python }}
+      - name: "macOS: OpenSSL 3 first on PATH (macos-15 on ARM64 comes with 1.1.1, and /usr/bin/openssl is LibreSSL)"
+        if: runner.os == 'macOS'
+        shell: bash
+        run: |
+          brew list openssl@3 >/dev/null 2>&1 || brew install openssl@3
+          echo "$(brew --prefix openssl@3)/bin" >> "$GITHUB_PATH"
+      - name: "Mac Intel: what pip needs to build cryptography (no x86-64 macOS wheel from 49.0.0 on)"
+        if: runner.os == 'macOS' && runner.arch == 'X64'
+        run: |
+          cargo --version
+          brew list openssl@3 >/dev/null 2>&1 || brew install openssl@3
+          echo "OPENSSL_DIR=$(brew --prefix openssl@3)" >> "$GITHUB_ENV"
       - name: interpreter and the one dependency of the tests
         run: |
           python --version
