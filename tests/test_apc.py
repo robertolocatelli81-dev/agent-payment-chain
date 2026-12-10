@@ -271,7 +271,6 @@ class CalldataTail(unittest.TestCase):
         self.assertGreaterEqual(n, 1)
 
     def test_tail_removed_keeps_the_arguments_but_breaks_the_transaction_hash(self):
-        import apc_verify
         for p in REAL:
             d = load(p)
             t = d["chain_tx"]["tx"]

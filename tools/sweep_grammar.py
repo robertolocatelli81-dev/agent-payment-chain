@@ -1,4 +1,4 @@
-import copy, glob, json, sys, os
+import copy, json, sys, os
 sys.path.insert(0, os.getcwd())
 import apc_verify as av
 def paths(x, p=()):

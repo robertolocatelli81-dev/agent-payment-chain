@@ -1148,7 +1148,7 @@ PROVEN (anyone can check it again):
   0.21.8 one with user information is refused before the network, 32.17): an RFC 3161 token on the check entry's hash
   (`openssl ts -query -sha256 -cert`, posted as application/timestamp-query). Before anything is written the reply
   must parse as a TimeStampResp (status granted or grantedWithMods; SignedData with a TSTInfo; SHA-256 imprint equal
-  to the entry hash; genTime) and `openssl ts -verify -digest HASH -CAfile CA -attime genTime` must say OK, where CA
+  to the entry hash; genTime) and `openssl ts -verify -auth_level 1 -digest HASH -CAfile CA -attime genTime` must say OK (32.21), where CA
   is, for freetsa.org, the FreeTSA root given by --tsa-ca and pinned by the SHA-256 of its PEM file
   2151b61137ffa86bf664691ba67e7da0b19f98c758e3d228d5d8ebf27e044438 (https://freetsa.org/files/cacert.pem,
   2026-10-26), else --tsa-ca (user_ca) or the system trust store (system_store). It proves the check entry existed at
@@ -2791,7 +2791,7 @@ transaction as executed; MP4a not evaluated (a throwaway mint, not USDC); MP6 no
   `risk_data`, 9 on a pre-set payee and 0 disagree; 744 apc not_evaluated and 0 SDK errors outside the comparison (33.14:
   until 2026-11-03 "0 disagreements on 13 549 pairs"). apc-0.10 keeps M1 of section 9; apc-0.12, apc-0.15 and apc-0.16 refuse the member.
 
-## 32. SPEC 0.21 (draft, 2026-11-01, local; apc_verify 0.21.0, 0.21.1 by Amendment 32.10, 0.21.2 by Amendment 32.11, 0.21.3 by Amendment 32.12, 0.21.4 by Amendment 32.13, 0.21.5 by Amendment 32.14, 0.21.6 by Amendment 32.15, 0.21.7 by Amendment 32.16, 0.21.8 by Amendment 32.17, 0.21.9 by Amendment 32.18, 0.21.10 by Amendment 32.19, and 0.21.11 by Amendment 32.20, apc_msca.py, apc_siglib.py; bundle versions apc-0.2 and apc-0.3, apc-0.13 read as v2; 32.2 in every bundle version this file reads) — a 65-byte signature of a payer with code: USDC's (v,r,s) path, and the ERC-1271 of Circle_SingleOwnerMSCA 1.0.0 proven from state
+## 32. SPEC 0.21 (draft, 2026-11-01, local; apc_verify 0.21.0, 0.21.1 by Amendment 32.10, 0.21.2 by Amendment 32.11, 0.21.3 by Amendment 32.12, 0.21.4 by Amendment 32.13, 0.21.5 by Amendment 32.14, 0.21.6 by Amendment 32.15, 0.21.7 by Amendment 32.16, 0.21.8 by Amendment 32.17, 0.21.9 by Amendment 32.18, 0.21.10 by Amendment 32.19, 0.21.11 by Amendment 32.20, and 0.21.12 by Amendment 32.21, apc_msca.py, apc_siglib.py; bundle versions apc-0.2 and apc-0.3, apc-0.13 read as v2; 32.2 in every bundle version this file reads) — a 65-byte signature of a payer with code: USDC's (v,r,s) path, and the ERC-1271 of Circle_SingleOwnerMSCA 1.0.0 proven from state
 
 **Sources, read 2026-11-01.** Circle stablecoin-evm fc85788 (sources/circle_stablecoin-evm_fc85788): `EIP3009.sol` 84-104
 (`transferWithAuthorization(…, uint8 v, bytes32 r, bytes32 s)` forwards `abi.encodePacked(r, s, v)` to the `bytes` form),
@@ -3672,6 +3672,26 @@ same numbers instead of re-deriving them. (d) `tools/regress.py check` on 2026-1
 bundles, 0 differences (its positive control: one frozen verdict altered gives exit 1 naming that bundle); refrozen
 with only the verifier string changed (`apc_verify 0.21.11`). Each of (a)-(c) has a test in `tests/test_amend02111.py`
 that fails on 0.21.10, among them the bundle of (a) built by tools/synth_mandate_block.py with a timestamp of 2^63.
+
+### 32.21 Amendment 0.21.12 (the device register, section 11) — the chain of a time-stamping authority
+
+No check of apc_verify changes. (a) `openssl ts -verify` accepts, at the security level it uses by default, a TSA
+certificate or an intermediate signed with MD5 (measured on 0.21.11 with OpenSSL 3.0.22: `apc_registry.openssl_verify` answered that such a
+token verifies). RFC 6151 section 2 (Informational, March 2011; read 2026-12-10, neither updated nor obsoleted): MD5 "is no longer
+acceptable where collision resistance is required such as digital signatures". The command takes `-auth_level 1`, in
+`--tsa` and in the recheck of `verify`: no certificate below the root may be signed with MD5 or SHA-1. A token recorded by
+an earlier version under such a chain does not verify any more: it is damage, as any token openssl refuses. The signature
+of a root of the CA file on itself is not read. (b) openssl builds the chain on one certificate of the issuer's name; with
+two CAs of one name in the CA file and no authorityKeyIdentifier in the certificate, a valid token was refused in one
+order of the file. When the check fails and the file holds more than one certificate, those that signed the TSA
+certificate, or one another, are found one at a time (`openssl verify -auth_level 1 -partial_chain`), and the whole check
+runs again with them as the CA file: the answer is still the one of `openssl ts -verify`, and a chain that ends at no root
+of the file is refused as before. A file that holds a `TRUSTED CERTIFICATE` block (openssl's trust settings) is checked
+once, as openssl reads it, so that a certificate it rejects stays rejected; and nothing is looked for in a file openssl
+cannot load (`openssl verify` exits 1 on it; 0 and 2 are its answers), and a block whose `-----BEGIN` line does not start
+its line is none, as for openssl. (c) When openssl cannot make the check (it does not know an option, as LibreSSL's
+`ts -verify` with `-attime`; the time limit; an error of the system), `--tsa` refuses with that reason and `verify` counts
+the token in `not_rechecked`; until 0.21.11 `verify` called it damage. Tests: `tests/test_amend02112.py`, which fails on 0.21.11.
 
 ## 33. The real corpus as a LIST (2026-11-01, local; corpus/MANIFEST.json, format `apc-corpus-0.2`, `apc-corpus-0.3` by 33.10; tools/rebuild_corpus.py, tools/make_corpus_manifest.py) — what is distributed, what is rebuilt, what is accepted
 

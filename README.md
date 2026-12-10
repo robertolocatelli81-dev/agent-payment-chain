@@ -5,7 +5,7 @@ produced the bundle nor any service. It checks the authorization (an AP2 mandate
 (x402 schemes: EIP-3009, Permit2, ERC-7710, auth-capture, Solana, XRPL, Stellar), the acceptance record, and the links
 between them (amount, asset, payee, time windows, hashes), against the chain data carried in the bundle (headers,
 transactions, receipts, inclusion proofs, state proofs). The specification is `SPEC.md` (0.21); the verifier is
-`apc_verify.py` (0.21.11) with its modules `apc_*.py`; the tools that built and measured it are in `tools/`; the tests in
+`apc_verify.py` (0.21.12) with its modules `apc_*.py`; the tools that built and measured it are in `tools/`; the tests in
 `tests/`. Code identifiers and docstrings are in English.
 
 The first commit of this repository (37a506f, 2026-11-02) was built from the author's working tree by a publication
@@ -48,6 +48,12 @@ python3 apc_verify.py BUNDLE.json            # verdict on standard output, exit 
 python3 -m unittest discover -s tests -t .   # the suite; the modules that need the real corpus skip and say why
 python3 tools/rebuild_corpus.py --check-manifest
 ```
+
+## 0.21.12, SPEC 32.21 (unreleased)
+
+Security, the device register with `--tsa`: a token whose TSA certificate, or an intermediate below the root, is signed
+with MD5 was accepted. It is now refused, and so is SHA-1. With two CAs of one name in the `--tsa-ca` file the order of
+the file no longer decides. No verdict of `apc_verify` changes.
 
 ## 0.21.11, SPEC 32.20 (released 2026-12-09)
 

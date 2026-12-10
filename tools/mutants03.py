@@ -519,7 +519,7 @@ M = [
     ("apc_registry.py", 'RG95 TSA URL free', '    if not isinstance(url, str) or not TSA_URL.fullmatch(url):', '    if not isinstance(url, str):'),
     ("apc_registry.py", 'RG96 TSA reply digest free', '    if status not in (0, 1) or digest.hex() != digest_hex:', '    if False:'),
     ("apc_registry.py", 'RG97 openssl not asked', '    why = openssl_verify(der, digest_hex, ca, gen)\n    if why is not None:', '    why = None\n    if why is not None:'),
-    ("apc_registry.py", 'RG98 attime dropped', '"-attime", str(int(gen.timestamp()))], capture_output=True, timeout=30)', '], capture_output=True, timeout=30)'),
+    ("apc_registry.py", 'RG98 attime dropped', '        at = ["-attime", str(int(gen.timestamp()))]', '        at = []'),
     ("apc_registry.py", 'RG99 recheck failure ignored', '        _t(why is None, "line %d.body.token_b64" % (e["seq"] + 1), "openssl: %s" % why)', '        pass'),
     ("apc_registry.py", 'RG100 recheck any CA', '        ca = ca_path if ca_sha == b["ca_sha256"] else system_bundle() if b["trust"] == "system_store" else None', '        ca = ca_path or system_bundle()'),
     ("apc_registry.py", 'RG101 report not compared', '        if report is not None and canonical(report) != canonical(rep):', '        if False:'),
