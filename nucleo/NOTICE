@@ -19,6 +19,10 @@ are in their public repositories, reachable by hash, on branches that are not th
                       json_loads_strict (0.2.0): rule after RFC 8259 and RFC 7493, written here, modelled on OMEGA
                       core/strict_json.py and omega-evidence loads_strict (same author).
 - nucleo/canonical.py canonical_json_jcs: aee-verifier commit 0d8cee1, aee_verifier/jcs.py (Apache-2.0).
+- nucleo/openssl.py   run_openssl, crashed, anchors_above (0.3.0): ap2-evidence-pack commit ec5e608, ap2_evidence.py
+                      `_run_openssl`, `_crashed`, `_anchors_above`; omega-evidence dac3d5b, `_tsa_keyid.anchors_above`;
+                      agent-payment-chain 498b715, apc_registry.py `_signing_cas` (same author). nucleo/mldsa.py:
+                      ap2-evidence-pack ec5e608, pqcrypto/sigsuite.py.
 - tests/test_vectors_rfc8785.py reads the vectors of RFC 8785 (A. Rundgren, B. Jordan, S. Erdtman, 2020, IETF Trust)
                       at test time from the official text named by NUCLEO_RFC8785; no vector, table or sample of the
                       RFC is kept in this repository: the test finds them by three short phrases of that text, and

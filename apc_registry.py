@@ -44,7 +44,8 @@ import time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import apc_solana as sol  # noqa: E402  (Ed25519, RFC 8032, standard library)
 import apc_siglib  # noqa: E402  (json_too_deep, nameable, bare_name: nothing runs at import, the library is not loaded)
-from nucleo.files import private_tmpdir  # noqa: E402  (omega-nucleo-comune 0.2.0, NOTICE)
+from nucleo import openssl as nucleo_openssl  # noqa: E402
+from nucleo.files import private_tmpdir  # noqa: E402  (omega-nucleo-comune 0.3.0, NOTICE)
 from nucleo.programs import which_absolute  # noqa: E402
 
 VERSION = "apc_registry 0.2.0"
@@ -1166,57 +1167,30 @@ class NotRun(Bad):
     """SPEC 32.21 (c): openssl could not make the check, which says nothing of the token"""
 
 
-def _signing_cas(o, tsr, ca_file, at, t):
+def _run_openssl(*args):
+    """SPEC 32.21: openssl's answer by omega-nucleo-comune ("A check by openssl"), or NotRun"""
+    try:
+        return nucleo_openssl.run_openssl(args, env=os.environ, timeout=30)
+    except nucleo_openssl.NotRun as e:
+        raise NotRun(str(e))
+
+
+def _signing_cas(tsr, ca_file, at, t):
     """SPEC 32.21: the file of the certificates of ca_file that signed the TSA certificate of the reply, or one another;
-    None when ca_file holds one certificate, or when these are all or none. openssl builds the chain on one certificate of
-    the issuer's name, and which one is not the order given on every system. No verdict here: openssl_verify runs its whole
-    check again on this subset, so nothing outside ca_file is trusted."""
-    with open(ca_file, "rb") as fh:
-        pems = re.findall(rb"(?m)^-----BEGIN (?:X509 |TRUSTED )?CERTIFICATE-----[ \t\r]*\n.*?-----END [A-Z0-9 ]+-----", fh.read(), re.S)
-    if len(pems) < 2 or any(c.startswith(b"-----BEGIN TRUSTED") for c in pems):
-        return None   # openssl's trust settings (x509 -addreject) are read with the whole file: a subset would drop a refusal
-    tok, signer, up, one, below, some = (os.path.join(t, n) for n in ("tok.der", "signer.pem", "up.pem", "one.pem",
-                                                                       "below.pem", "cas.pem"))
-
-    def run(*a):
-        return subprocess.run([o] + list(a), capture_output=True, timeout=30)
-
-    def put(path, data):
-        with open(path, "wb") as fh:
-            fh.write(data + b"\n")
-    if run("ts", "-reply", "-in", tsr, "-token_out", "-out", tok).returncode != 0:
+    None when there is nothing to try again. No verdict here: openssl_verify runs its whole check again on it."""
+    tok, signer, up = (os.path.join(t, n) for n in ("tok.der", "signer.pem", "up.pem"))
+    if _run_openssl("ts", "-reply", "-in", tsr, "-token_out", "-out", tok).returncode != 0:
         return None
-    put(up, run("pkcs7", "-inform", "DER", "-in", tok, "-print_certs").stdout)
-    if run("cms", "-verify", "-noverify", "-binary", "-inform", "DER", "-in", tok, "-signer", signer, "-out",
-           os.devnull).returncode != 0:
+    with open(up, "wb") as fh:
+        fh.write(_run_openssl("pkcs7", "-inform", "DER", "-in", tok, "-print_certs").stdout)
+    if _run_openssl("cms", "-verify", "-noverify", "-binary", "-inform", "DER", "-in", tok, "-signer", signer, "-out",
+                    os.devnull).returncode != 0:
         return None
-    if run("verify", "-auth_level", "1", "-partial_chain", "-CAfile", ca_file, "-no-CApath", "-no-CAstore", "-untrusted", up,
-           *at, signer).returncode not in (0, 2):
-        return None   # exit 1: openssl cannot load the file (a damaged block in it); 0 and 2 are its answers
-    found, todo = [], [None]
-    while todo:
-        child = todo.pop()
-        if child is not None:
-            put(below, child)
-        for c in pems:
-            if c in found:
-                continue
-            put(one, c)
-            if run("verify", "-auth_level", "1", "-partial_chain", "-CAfile", one, "-no-CApath", "-no-CAstore", "-untrusted", up,
-                   *at, signer if child is None else below).returncode == 0:
-                found.append(c)
-                todo.append(c)
-    if len(found) in (0, len(pems)):
-        return None
-    put(some, b"\n".join(found))
-    return some
+    return nucleo_openssl.anchors_above(signer, ca_file, ["-untrusted", up] + at, t, lambda args: _run_openssl(*args))
 
 
 def openssl_verify(der, digest_hex, ca_file, gen):
     """openssl ts -verify of the reply on the digest, at its genTime -> None when it holds, else the reason; NotRun."""
-    o = which_absolute("openssl")
-    if not o:
-        raise NotRun("the openssl binary is not on PATH")
     t = private_tmpdir("apc_tsr_")
     try:
         p = os.path.join(t, "r.tsr")
@@ -1224,22 +1198,17 @@ def openssl_verify(der, digest_hex, ca_file, gen):
             fh.write(der)
         at = ["-attime", str(int(gen.timestamp()))]
 
-        def verify(cas):   # -auth_level 1 (SPEC 32.21): no certificate of the chain signed with MD5 or SHA-1
-            # -propquery "": OpenSSL 1.1.1 accepts SHA-1 at level 1 and does not know this option
-            return subprocess.run([o, "ts", "-verify", "-auth_level", "1", "-propquery", "", "-digest", digest_hex, "-in", p,
-                                   "-CAfile", cas] + at, capture_output=True, timeout=30)
+        def verify(cas):
+            return _run_openssl("ts", "-verify", *nucleo_openssl.CHAIN, "-digest", digest_hex, "-in", p, "-CAfile", cas, *at)
         r = verify(ca_file)
-        # its first words only: later lines can repeat text of the TSA. LibreSSL's ts -verify has no -attime
-        if r.returncode != 0 and re.match(rb"(?:[a-z0-9]+: )?(?:(?:Option )?[Uu]nknown option|Unrecognized flag)\b", r.stderr):
-            raise NotRun("this openssl does not know an option of ts -verify (OpenSSL 3.0 or later is needed)")
         if r.returncode != 0:
-            some = _signing_cas(o, p, ca_file, at, t)
+            some = _signing_cas(p, ca_file, at, t)
             r = verify(some) if some else r
         out = (r.stdout + r.stderr).decode(errors="replace")
         if r.returncode == 0 and "Verification: OK" in out:
             return None
         return (out.strip().splitlines() or ["exit %d" % r.returncode])[-1][:200]
-    except (OSError, subprocess.SubprocessError) as e:
+    except OSError as e:
         raise NotRun("openssl: %s" % type(e).__name__)
     finally:
         shutil.rmtree(t, ignore_errors=True)

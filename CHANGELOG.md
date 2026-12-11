@@ -17,7 +17,7 @@ fails on 0.21.11 (a fourth test keeps a certificate the CA file rejects rejected
   depending on the order of the file. A refused chain is now checked again on the certificates of the file that signed it,
   and every order gives the same answer; a chain that ends at no root of the file is refused as before. A refusal costs
   one or more runs of openssl for each certificate of the file (measured with the 148 of a system store: 1.3 s). A file
-  with a `TRUSTED CERTIFICATE` block (openssl's trust settings, `openssl x509 -addreject`) is checked once, as openssl
+  with a PEM block of another kind, as `TRUSTED CERTIFICATE` (openssl's trust settings, `openssl x509 -addreject`), is checked once, as openssl
   reads it: a certificate it rejects stays rejected, and the order of such a file can still decide. A file openssl
   cannot load (a damaged block in it) is refused as before, and a certificate whose `-----BEGIN` line does not start its
   line is no anchor, as before.
@@ -29,7 +29,8 @@ fails on 0.21.11 (a fourth test keeps a certificate the CA file rejects rejected
   9.9 (OpenSSL 3.5.9), and by default on Fedora 40 (3.2.4), a certificate signed with SHA-1 is still accepted; one signed
   with MD5 is refused there too (measured on 2026-12-11).
 - `verify` of a register: when openssl cannot make the check (LibreSSL or OpenSSL 1.1.1, which do not know an option
-  of it; a time limit; a file it cannot read) the token is counted in `not_rechecked`. Until 0.21.11 a sound register was called damaged.
+  of it; a time limit; a crash of openssl; a file it cannot read) the token is counted in `not_rechecked`. Until 0.21.11 a sound register was called damaged.
+- `nucleo/` is omega-nucleo-comune 0.3.0 (commit 3018830); it was 0.2.0. The check above is its `nucleo/openssl.py`.
 - CI: also Linux and Windows on ARM64, macOS 15 and macOS on Intel; `ruff` for unused imports and names and syntax errors.
 
 ## 0.21.11 (2026-12-09; SPEC 32.20)

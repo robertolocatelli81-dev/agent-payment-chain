@@ -128,6 +128,7 @@ class ChainDigestsAndOrder(unittest.TestCase):
                               argv, 1, stdout=b"", stderr=b"ts: Unrecognized flag propquery\n"      # accepts SHA-1 at level 1
                               if "-propquery" in argv else b"")), (0, 1)),
                           (only_openssl(mock.Mock(side_effect=subprocess.TimeoutExpired("openssl", 30))), (0, 1)),
+                          (only_openssl(lambda argv: subprocess.CompletedProcess(argv, -11, b"", b"")), (0, 1)),      # killed
                           (reply(b"Verification: FAILED\nunknown option '-attime'\n"), None)):      # a TSA's text, later
             with mock.patch.object(rg.subprocess, "run", run), \
                     mock.patch.object(rg, "system_bundle", lambda: self.p("ext.cnf")):

@@ -1,14 +1,16 @@
 {
   "files": {
     "LICENSE": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
-    "NOTICE": "630c39d523e03485e468168eb05ed241d2267430ec984140491ab01977c24de2",
-    "__init__.py": "207e518399e2c2debf7fe64f9d033c1934f24f779ce8b29ee067570d7b9d87ac",
+    "NOTICE": "db1009a80fa98b2ee3e223ef1898f0b036719e8d070b6c7f12962bcb9710bee7",
+    "__init__.py": "41b06dd55ef849997ddf6d2cabd3e7f2f52cbca0b24b0451ee4f653627e13ee5",
     "canonical.py": "54e4e48081575a4f15b394bc4347ef96702c088ae14b861aaefa3109be6aff91",
     "files.py": "ddc458a2d629760aecb9b168c356e6b320e6c3e7a545ef1d467376969842dd09",
     "jsonio.py": "b9162ddd9a719d77ec6092ad4629cc9eff8b5ebd777c8a50cccedf3504ee3a9a",
+    "mldsa.py": "89d5e442e4fc1b2f90ba550ba0d566dd1f0a4c946401757dab4bb48026f6bf97",
+    "openssl.py": "5d611babbc3cf7e33c5c7e0e133682eebfb1594c3232290e7e56cacf0d525190",
     "programs.py": "485153a7d908345f55693e87e90ad5baab35d467f02370d86e16422a51806fa3"
   },
   "format": "omega-nucleo-manifest/1",
-  "nucleo_commit": "1e6446bd0c0bed4d8cd81cc267dade5d9a9bd860",
-  "nucleo_version": "0.2.0"
+  "nucleo_commit": "3018830e1294f2b86dcade270ed70d54883cf745",
+  "nucleo_version": "0.3.0"
 }

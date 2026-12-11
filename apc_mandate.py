@@ -18,7 +18,7 @@ import sys
 import time
 
 from apc_siglib import bare_name, crlf_note, read_regular   # SPEC 32.12 (e) and (f): the same reader for the pack and the library
-from nucleo.files import private_tmpdir   # omega-nucleo-comune 0.2.0 (NOTICE): SPEC 32.17
+from nucleo.files import private_tmpdir   # omega-nucleo-comune 0.3.0 (NOTICE): SPEC 32.17
 
 PROFILE = "ap2-evidence-pack/1.7.1"
 AP2EV_SHA256 = {"ap2_evidence.py": "d128823a049d522aabfe8ec70806db4db984f7aa93b4487b70bf7905b4bfb39a",
