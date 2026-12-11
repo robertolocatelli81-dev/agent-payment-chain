@@ -120,7 +120,7 @@ class Rules(unittest.TestCase):
                                                          else "not_evaluated:component_not_supported", i))
 
     def test_sf_with_key_is_key(self):
-        for name in ("Priority", "X-D"):                    # 2.1: redundant; the type is not asked
+        for name in ("Priority", "X-D"):                    # 2.1: redundant; a type that is not known is not asked
             f = [[name, "a=( 1  2 );p=00.5, b"]]
             n = name.lower()
             self.assertEqual(result(['"%s";sf;key="a"' % n], f, ["(1 2);p=0.5"]), "verified")
@@ -128,6 +128,37 @@ class Rules(unittest.TestCase):
             self.assertEqual(result(['"%s";key="c";sf' % n], f), 'failed:component_not_in_message:"%s";key="c";sf' % n)
             self.assertEqual(result(['"%s";key="c";sf' % n], [[name, "(("]]),
                              'failed:component_not_a_dictionary:"%s";key="c";sf' % n)
+
+    def test_key_on_a_field_known_not_to_be_a_dictionary(self):
+        """RFC 9421 2.5: "that is not a Dictionary Structured Field", also where the value parses as one"""
+        for name in (n for n, t in h.FIELD_TYPES.items() if t != "dictionary"):
+            for ps in ('key="a"', 'key="a";sf', 'key="a";tr'):
+                i = '"%s";%s' % (name, ps)
+                self.assertEqual(result([i], [[name, "a"]], ["?1"], [[name, "a"]]), "failed:component_not_a_dictionary:" + i)
+        self.assertEqual(result(['"priority";key="a"'], [["Priority", "a"]], ["?1"]), "verified")
+
+    def test_one_member_once(self):
+        """RFC 9421 2.1.2: "Each parameterized key for a given field MUST NOT appear more than once"; sf does not tell
+        two of them apart, req and tr do (another field)"""
+        f = [["X", "a=1"]]
+        self.assertEqual(result(['"x";key="a"', '"x";key="a";sf'], f, ["1", "1"]), "failed:signature_input_malformed")
+        self.assertEqual(result(['"x";key="a"', '"x";sf;key="a";tr'], f, ["1", "1"], f), "verified")
+        self.assertEqual(result(['"x"', '"x";bs'], f, ["a=1", ":YT0x:"]), "verified")
+
+    def test_a_component_name_is_a_string(self):
+        """RFC 9421 2.5 ("a String Item value"): a Display String or a Token of the same characters is not"""
+        for c, v in (('"x"', "verified"), ('%"x"', "failed:signature_input_malformed"), ("x", "failed:signature_input_malformed")):
+            self.assertEqual(result([c], [["X", "1"]], ["1"]), v)
+        self.assertEqual(result(['%"@method"'], [], ["GET"]), "failed:signature_input_malformed")
+
+    def test_byte_sequence_padding(self):
+        """RFC 9651 4.2.7: padding may be missing, never too long; the same on every Python (b64decode of 3.11.2 reads
+        "AAAA=", that of 3.13 does not)"""
+        for raw, want in (("", ""), ("YQ", "YQ=="), ("YQ=", "YQ=="), ("YQ==", "YQ=="), ("YR", "YQ=="), ("AAA", "AAA="),
+                          ("AAAA", "AAAA"), ("AAAA=", None), ("AAAA==", None), ("AAAA====", None), ("YQ===", None),
+                          ("A", None), ("AAAAA", None), ("=", None), ("====", None), ("Y=Q=", None), ("Y Q", None), ("Y-", None)):
+            got = result(['"x";key="a"'], [["X", "a=:%s:" % raw]], [":%s:" % want])
+            self.assertEqual(got, "verified" if want is not None else 'failed:component_not_a_dictionary:"x";key="a"', raw)
 
     def test_incompatible_parameters_and_flags(self):
         f, t = [["X", "a=1"]], [["X", "a=1"]]
@@ -231,6 +262,24 @@ class Trailers(unittest.TestCase):
         """SPEC 10.1 (a): whether the label is judged or not"""
         self.assertEqual(result(['"x";tr'], [], params=';created=2;expires=1;keyid="k"'), "failed:expires_before_created")
 
+    def test_signature_fields_in_the_trailers(self):
+        """RFC 9421 4.1, 4.2: "MAY include the Signature[-Input] field as a trailer"; labels unique in the message"""
+        p = '("expires";tr);keyid="k"'
+        s = "s=:%s:" % b64(sol.ed25519_sign(ED_SEED, ('"expires";tr: 1\n"@signature-params": ' + p).encode()))
+        i, g, x = ["Signature-Input", "s=" + p], ["signature", s], ["Expires", "1"]
+        for head, tail, want in (([i, g], [x], ["verified"]), ([i], [x, g], ["verified"]), ([g], [i, x], ["verified"]),
+                                 ([], [x, i, g], ["verified"]), ([i, g], [x, g], ["failed:signature_input_malformed"]),
+                                 ([i, g], [x, i], ["failed:signature_input_malformed"]),
+                                 ([i], [x], ["failed:signature_missing"]), ([], [x, g], ["failed:signature_without_input"]),
+                                 ([i, g], [x, ["Signature", "t=:AAAA:"]], ["verified", "failed:signature_without_input"]),
+                                 ([], [x], [])):
+            ex = {"request": {"method": "GET", "target_uri": "https://a.example/p", "fields": [["H", "1"]] + head, "trailers": tail}}
+            self.assertEqual([e["result"] for e in h.check({"payment_payload": {}, "exchange": ex}, KS)[2]["signatures"]], want)
+            ex["response"] = dict(status=200, fields=head, trailers=tail)
+            del ex["request"]["trailers"]
+            ex["request"]["fields"] = [["H", "1"]]
+            self.assertEqual([e["result"] for e in h.check({"payment_payload": {}, "exchange": ex}, KS)[2]["signatures"]], want)
+
     def test_grammar(self):
         for where in ("request", "response"):
             for bad in (None, {}, "", [["X"]], [["X", 1]], [["X", " a"]], [["X", "a\r\nb"]], [["X", "\xe9"]], [["X:", "a"]],
@@ -248,9 +297,8 @@ class Trailers(unittest.TestCase):
         want = av.verify_bundle(md_bundle())
         self.assertEqual([want["checks"][c] for c in ("X1", "X2", "X3", "X4", "X6")], ["verified"] * 5)   # they do read
         d = md_bundle()
-        d["exchange"]["request"]["trailers"] = [list(x) for x in d["exchange"]["request"]["fields"]] + [["Signature", "x"]]
-        d["exchange"]["response"]["trailers"] = [["Payment-Response", "!"], ["Content-Digest", "x"], ["Content-Type", "x"],
-                                                 ["Signature-Input", "("]]
+        d["exchange"]["request"]["trailers"] = [list(x) for x in d["exchange"]["request"]["fields"]] + [["Content-Digest", "x"]]
+        d["exchange"]["response"]["trailers"] = [["Payment-Response", "!"], ["Content-Digest", "x"], ["Content-Type", "x"]]
         self.assertEqual(av.verify_bundle(d), want)
         d["exchange"]["response"]["trailers"] = [["X", "a"]] * 256
         self.assertEqual(av.verify_bundle(d), want)
@@ -398,6 +446,15 @@ class Generated(unittest.TestCase):
 
 
 class Cost(unittest.TestCase):
+    def test_a_member_is_serialized_once_for_64_labels(self):
+        """SPEC 29.2: until 10.3 once per label (2 MB of one Inner List under 64 labels: 47 s of CPU)"""
+        fields = [["X", "a=(1 2), b=(3)"], ["Signature-Input", ", ".join('s%d=("x";key="a" "x";key="b");keyid="k"' % i for i in range(64))],
+                  ["Signature", ", ".join("s%d=:%s==:" % (i, "A" * 86) for i in range(64))]]
+        ex = {"request": {"method": "GET", "target_uri": "https://a.example/p", "fields": fields}}
+        with mock.patch.object(h, "ser_member", side_effect=h.ser_member) as m:
+            s = h.check({"payment_payload": {}, "exchange": ex}, KS)[2]["signatures"]
+        self.assertEqual(({x["result"] for x in s}, len(s), m.call_count), ({"failed:signature_invalid"}, 64, 2))
+
     def test_sf_is_serialized_once_for_64_labels(self):
         """SPEC 29.2: a field is parsed once per check, not once per label"""
         for val, want in (("a, b", "failed:signature_invalid"), ("a b", 'failed:component_not_its_structured_type:"accept-ch";sf')):

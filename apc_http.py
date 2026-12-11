@@ -22,6 +22,7 @@ MAX_LABELS = 64             # SPEC 29.2: signature labels per message (each one 
 TOKEN = re.compile(r"[!#$%&'*+\-.^_`|~0-9A-Za-z]+\Z")                       # RFC 9110 5.6.2
 FIELD_VALUE = re.compile(r"(?:[\x21-\x7e](?:[\x20-\x7e\t]*[\x21-\x7e])?)?\Z")  # RFC 9110 5.5, ASCII, no obs-fold
 B64 = re.compile(r"(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?\Z")
+B64_SF = re.compile(r"([A-Za-z0-9+/]*)(=*)\Z")      # RFC 9651 4.2.7: the padding may be missing, never too long
 DEFAULT_PORT = {"http": "80", "https": "443"}
 ALGS = ("ed25519", "ecdsa-p256-sha256", "ml-dsa-44", "ml-dsa-65", "ml-dsa-87")
 IANA_ALGS = ALGS + ("rsa-pss-sha512", "rsa-v1_5-sha256", "hmac-sha256", "ecdsa-p384-sha384")   # registry, 2026-10-23
@@ -197,10 +198,11 @@ def _bare(p):
             raise SFError("byte sequence not closed")
         b = p.s[p.i:j]
         p.i = j + 1
-        try:                                            # validate: outside the base64 alphabet fails
-            return base64.b64decode(b + "=" * (-len(b) % 4), validate=True)
-        except ValueError:
+        m = B64_SF.match(b)                             # 4.2.7; not left to b64decode: 3.11.2 reads "AAAA=", 3.13 does not
+        pad = -len(m.group(1)) % 4 if m else 3
+        if pad == 3 or len(m.group(2)) > pad:
             raise SFError("byte sequence")
+        return base64.b64decode(m.group(1) + "=" * pad)
     if c == "?":
         p.i += 1
         d = p.peek()
@@ -456,6 +458,15 @@ def _strict_once(msg, name):
     return c[name]
 
 
+def _member_once(msg, name, key):
+    """the member `key` of the Dictionary field `name` as RFC 9651 4.1 serializes it, once per check (SPEC 29.2: 64
+    labels over one Inner List of 1 MB cost 64 serializations); the field parses and has the member"""
+    c = msg.setdefault("members", {})
+    if (name, key) not in c:
+        c[name, key] = ser_member(*_parsed_once(msg, name)[key])
+    return c[name, key]
+
+
 def parse_keys(doc):
     """SPEC 0.8 http_keys: {"apc_http_keys": 1, "keys": {keyid: {"alg", "public_key"}}}, closed."""
     _obj(doc, "http_keys", ("apc_http_keys", "keys"))
@@ -583,11 +594,12 @@ def signature_base(components, params_ser, msg, ex, is_request):
     """RFC 9421 2.5 for the supported components. Raises NotSupported, Missing, Failed or SFError."""
     lines, seen = [], set()
     for name, ps in components:
-        if not isinstance(name, str) or isinstance(name, Token):
+        if not _is_string(name):                        # RFC 9421 2.5: a String; no Token, no Display String
             raise SFError("a component identifier is not a String")
         ident = ser_bare(name) + ser_params(ps)
         pd = dict(ps)
-        same = (name, frozenset(ps))                    # RFC 9421 2: whatever the order of the parameters
+        # RFC 9421 2: whatever the order of the parameters; 2.1.2: a member once, sf says nothing more with key (2.1)
+        same = (name, frozenset(x for x in ps if not (x[0] == "sf" and "key" in pd)))
         if same in seen:
             raise SFError("component repeated")
         seen.add(same)
@@ -629,12 +641,13 @@ def signature_base(components, params_ser, msg, ex, is_request):
             if "bs" in pd:                              # 2.1.3: each field line on its own
                 val = ", ".join(ser_bare(v.encode("ascii")) for v in field(target["fields"], name))
             elif "key" in pd:                           # 2.1.2: one member of a Dictionary field, lines combined
-                d = _parsed_once(target, name)
+                # 2.5: "not a Dictionary Structured Field", known by the registry or by the value
+                d = _parsed_once(target, name) if FIELD_TYPES.get(name, "dictionary") == "dictionary" else None
                 if d is None:
                     raise Failed("failed:component_not_a_dictionary:%s" % ident)
                 if pd["key"] not in d:
                     raise Missing(ident)
-                val = ser_member(*d[pd["key"]])
+                val = _member_once(target, name, pd["key"])
             elif "sf" in pd:                            # 2.1.1
                 val = _strict_once(target, name)
                 if val is None:
@@ -772,7 +785,9 @@ def signatures(msg, ex, is_request, keys):
     of the Signature field that has no Signature-Input (RFC 9421 3.2 step 1.2: an error). Without keys no label is
     judged (each not_evaluated:absent:no_http_keys)."""
     where = "request" if is_request else "response"
-    si_raw, s_raw = combined(msg["fields"], "signature-input"), combined(msg["fields"], "signature")
+    # SPEC 10.3 (c): RFC 9421 4.1, 4.2: either field MAY be a trailer; a label is unique in the message
+    both = msg["fields"] + (msg["trailers"] or {"fields": []})["fields"]
+    si_raw, s_raw = combined(both, "signature-input"), combined(both, "signature")
     if si_raw is None and s_raw is None:
         return []
     try:

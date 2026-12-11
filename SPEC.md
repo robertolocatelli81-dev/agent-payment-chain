@@ -978,10 +978,11 @@ vectors, 86 of our own), each through X7 with the case's key under the label's k
 `not_evaluated:algorithm_not_supported`; 4 labels with `sf` or `bs` are `not_evaluated:component_not_supported`; a label
 without `keyid` is `failed:unknown_keyid` (keys are chosen by keyid, section 10); a label whose `expires` is in the past
 is `verified` (no clock is read, 10.1); a Signature field repeating a label is `failed:signature_input_malformed`
-(labels are unique, section 10). No signature the RFC rejects is `verified` except the expired one. The 1123 bundles of
+(labels are unique, section 10). Of these labels none that the RFC rejects is `verified` except the expired one (forms that
+they do not hold and that were `verified`: 10.3 e). The 1123 bundles of
 the regress list: none carries `exchange`; no verdict, exit or check changes (32.16).
 
-### 10.3 Amendment (2026-12-11, after 0.21.12; not released) — X7 builds the field parameters `sf`, `bs` and `tr`; `trailers` in the exchange
+### 10.3 Amendment (2026-12-11, 0.21.12) — X7 builds the field parameters `sf`, `bs` and `tr`; `trailers` in the exchange
 Read 2026-12-11. RFC 9421 and RFC 9651 (which obsoletes RFC 8941) are unchanged and updated by none: the copies of
 sources/http_20261025 equal those of rfc-editor.org that day. Errata: RFC 9421 has 8102 and 8103 (Verified: the name
 "@signature-params" in 7.2.8 and 7.5.3) and 9395 (Reported 2026-12-06: the prehash of HMAC, an algorithm X7 does not
@@ -1003,7 +1004,10 @@ A value that is not of its type is `failed:component_not_its_structured_type:<id
 malformed"); several lines of an Item field are one such value. An empty List or Dictionary is
 `not_evaluated:component_not_supported:<identifier>`: RFC 9651 4.1 does not serialize the field at all, and RFC 9421
 does not say whether its component value is then the empty string or an error.
-`sf` with `key` is `key` (2.1: "already covered"), whatever the registry says of the field.
+`sf` with `key` is `key` (2.1: "already covered"): a type that is not known is not asked for. A field that the registry
+gives as an Item or a List has no member to select, with `sf` or without:
+`failed:component_not_a_dictionary:<identifier>`, also where its value parses as a Dictionary (2.5: a Dictionary member
+identifier "that references a field [...] that is not a Dictionary Structured Field" is an error; (e)).
 
 (b) `bs` (2.1.3). Each field line is a Byte Sequence, in message order, joined with ", ". The exchange holds one entry
 per field line (section 10), so the lines are known; a recorder that joined lines into one entry did not keep that
@@ -1015,15 +1019,19 @@ but X7) reads `trailers`. `trailers` is a new optional member of `request` and o
 that carries `exchange`; its absence says that the recording does not tell, and the label is
 `not_evaluated:trailers_not_recorded:<identifier>`; an empty list says that there were none, and the component is
 `failed:component_not_in_message:<identifier>`, as any field that the list does not have. Signature and
-Signature-Input are read from `fields` only. A verifier before this revision refuses a bundle with `trailers`
-(unknown member). `tr` goes with `sf`, `bs`, `key` and `req`.
+Signature-Input are read from both, the trailers after the fields: the signer MAY include either as a trailer (4.1, 4.2),
+the way to sign a message after its content; a label that occurs twice in the message, wherever, is
+`failed:signature_input_malformed`, as above. A component that names them without `tr` reads `fields`, as any other. No
+other check reads `trailers`: a Content-Digest sent there (RFC 9530 2) is not compared (X5 says absent). A verifier before
+this revision refuses a bundle with `trailers` (unknown member). `tr` goes with `sf`, `bs`, `key` and `req`.
 
 (d) `bs` with `sf` or with `key` is `failed:component_not_valid:<identifier>` (2.1: "not compatible"; 2.5: "mutually
 incompatible ... produce an error"). `sf`, `bs` and `tr` are Boolean flags: another value is
 `failed:signature_input_malformed`, as for `req`. Two identifiers of one label that differ only in the order of their
 parameters are the same one, a repeated component (e).
 
-(e) Two rules that hold for every component, and change two results of X7 (both against the RFCs until this revision):
+(e) Six rules that hold for every component, and change results of X7 (each against the RFCs until this revision, the
+fifth only on some versions of Python, the last in cost only):
 - every value X7 serializes, with `sf`, with `key` alone and in the signature parameters, is written as RFC 9651 4.1
   says, a Decimal too: no leading zeros, no negative zero (4.1.5: "00.5" is "0.5", "-0.0" is "0.0"; until this revision
   such a Decimal was written as received, the zeros after its last digit cut). A signature over the RFC's value was
@@ -1031,7 +1039,16 @@ parameters are the same one, a repeated component (e).
 - two identifiers that differ only in the order of their parameters are one component (RFC 9421 2), with or without
   `sf`, `bs` and `tr`: `"x";key="a";req` with `"x";req;key="a"` is `failed:signature_input_malformed`, as any
   repeated component (until this revision they were two, and the label could be `verified`). The signature base keeps
-  the order received.
+  the order received. So are `"x";key="a"` and `"x";key="a";sf`, the same member twice (2.1.2: "Each parameterized key
+  for a given field MUST NOT appear more than once in the signature base");
+- a component name is a String (2.5): a Display String of the same characters (`%"@method"`), which until this revision
+  was read as one and could be `verified`, is `failed:signature_input_malformed`, as a Token was;
+- `key` on a field that the registry gives as an Item or a List is an error (a): `"accept-ch";key="a"` could be `verified`;
+- a Byte Sequence may lack its padding, and may not have more than RFC 4648 gives it (RFC 9651 4.2.7), on every Python:
+  until this revision the base64 module decided, and `:AAAA=:` was read on Python 3.11.2 and refused on 3.9.25, 3.10.22,
+  3.12.15, 3.13.15 and 3.14.8 (a member with it, `verified` or `failed:component_not_a_dictionary` by version);
+- a member read with `key` is serialized once per check (29.2), not once per label: one Inner List of 2 MB under 64
+  labels took 47 s of CPU, and takes 5 s.
 
 Measured on this revision (2026-12-11): tests/test_http9421_sfbstr_20261211.py (the examples of RFC 9421 2.1.1, 2.1.3
 and 2.1.4; generated values, each written in two spellings, against the structure they were made of; generated lines;
@@ -1042,9 +1059,13 @@ Outside this tree: the 1607 parsing cases of httpwg/structured-field-tests at d2
 refusal they ask for (one is a refusal the case allows); 60000 generated fields, each covered in 7 ways, against
 http-message-signatures 3.1.0 with http-sf 1.5.0: the same value or both an error, but for 57, where that package does
 not read a Date outside the range of Python's datetime (24) or reads base64 with more padding than RFC 4648 gives
-it (33). A signature made by that package over `sf`, `bs` and `sf` with `key` verifies.
-On (e): 6000 generated response labels without `sf`, `bs` and `tr`, each signed over the base of e6a729f and over the
-base of this revision: the results differ on 769, 245 with one component in two orders and 524 with such a Decimal.
+it (33). `tr`, which that package does not build: 20000 generated components with `tr`, alone and with `sf`, `bs`, `key` and
+`req`, over messages with and without trailers, against @misskey-dev/node-http-message-signatures 1.1.3: no difference in
+which lines are read; the others are that package's own (no padding added to a Byte Sequence, an integral Decimal
+written without its fraction, an empty List as the empty string, `key` only on the fields of its own table).
+A signature made by http-message-signatures over `sf`, `bs` and `sf` with `key` verifies.
+On the first two of (e): 6000 generated response labels without `sf`, `bs` and `tr`, each signed over the base of e6a729f
+and over the base of this revision: the results differ on 769, 245 with one component in two orders and 524 with such a Decimal.
 
 ## 11. SPEC 0.9.1 (draft, 2026-10-26, local) — register of checks on an external device (apc_registry.py, apc-reg-0.2)
 An append-only register, kept on a device the user names (a USB drive, an SD card), of the checks apc_verify made:
@@ -2255,7 +2276,8 @@ value 900 deep (an extra member of payment_required, independent review 0.3.1) w
   once per check, kept in the message until the check ends, not once per `key` or @query-param component or per
   label (hunt of 2026-11-23; measured on 30b0ac0: 2000 `key` components over one field of 2000 members, 32 s of CPU;
   measured 2026-11-23 on Python 3.11: 17 fields of 2000 members read in turn by 1020 components, 15.9 s with the parses
-  in a cache of 16 values, 0.3 s with them kept in the message).
+  in a cache of 16 values, 0.3 s with them kept in the message). From 10.3 the member that `key` selects is serialized once
+  per check too (measured 2026-12-11 on Python 3.11: one Inner List of 2 MB read by 64 labels, 47 s of CPU before, 5 s).
 
 29.3 Internal errors. An exception that no rule of this SPEC names is reported as verdict `error` with the exception's
 type in `reason`, exit 3; never 0, 1 or 2. It is a defect of the verifier, not a judgement of the bundle.

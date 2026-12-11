@@ -49,11 +49,15 @@ python3 -m unittest discover -s tests -t .   # the suite; the modules that need 
 python3 tools/rebuild_corpus.py --check-manifest
 ```
 
-## 0.21.12, SPEC 32.21 (released 2026-12-11)
+## 0.21.12, SPEC 32.21 and 10.3 (released 2026-12-11)
 
 Security, the device register with `--tsa`: a token whose TSA certificate, or an intermediate below the root, is signed
 with MD5 was accepted. It is now refused, and so is SHA-1. With two CAs of one name in the `--tsa-ca` file the order of
-the file no longer decides. No verdict of `apc_verify` changes.
+the file no longer decides.
+
+X7, the RFC 9421 signatures of the recorded exchange: the field parameters `sf`, `bs` and `tr` are verified, with a new
+optional member `trailers` that verifiers up to 0.21.11 refuse. Where X7 is given keys, five results that did not follow
+the RFCs change; `CHANGELOG.md` lists them.
 
 ## 0.21.11, SPEC 32.20 (released 2026-12-09)
 
