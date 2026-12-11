@@ -3686,15 +3686,17 @@ A system policy that allows SHA-1 (Red Hat's `update-crypto-policies`) prevails 
 an earlier version under such a chain does not verify any more: it is damage, as any token openssl refuses. The signature
 of a root of the CA file on itself is not read. (b) openssl builds the chain on one certificate of the issuer's name; with
 two CAs of one name in the CA file and no authorityKeyIdentifier in the certificate, a valid token was refused in one
-order of the file. When the check fails and the file holds more than one certificate, those that signed the TSA
-certificate, or one another, are found one at a time (`openssl verify -auth_level 1 -partial_chain`), and the whole check
-runs again with them as the CA file: the answer is still the one of `openssl ts -verify`, and a chain that ends at no root
+order of the file; the same with two certificates of one CA, of which one leads to no root of the file, or is
+signed with SHA-1. When the check fails and the file holds more than one certificate, the shortest path of its certificates from the TSA
+certificate to a root is found (`openssl verify -auth_level 1 -partial_chain`, one certificate at a time), and the whole check
+runs again with that path as the CA file: the answer is still the one of `openssl ts -verify`, and a chain that ends at no root
 of the file is refused as before. A file that holds a PEM block of another kind, as `TRUSTED CERTIFICATE` (openssl's trust settings), is checked
 once, as openssl reads it, so that a certificate it rejects stays rejected; and nothing is looked for in a file openssl
 cannot load (`openssl verify` exits 1 on it; 0 and 2 are its answers), and a block whose `-----BEGIN` line does not start
-its line is none, as for openssl. (c) When openssl cannot make the check (it does not know an option, as LibreSSL's
-`ts -verify` with `-auth_level`; the time limit; a crash of openssl; an error of the system), `--tsa` refuses with that reason and `verify` counts
-the token in `not_rechecked`; until 0.21.11 `verify` called it damage. (d) `nucleo/` is omega-nucleo-comune 0.3.0 (commit 3018830), copied by its
+its line is none, as for openssl, and the file that holds it is checked once. (c) When openssl cannot make the check (it does not know an option, as LibreSSL's
+`ts -verify` with `-auth_level`; the time limit; a crash of openssl; no line `Verification: OK` or `Verification: FAILED`, as
+with a library or a configuration file it cannot load; a CA file that cannot be read; an error of the system), `--tsa` refuses with that reason and `verify` counts
+the token in `not_rechecked`; until 0.21.11 `verify` called it damage. (d) `nucleo/` is omega-nucleo-comune 0.3.0 (commit 15643a4), copied by its
 `nucleo_sync.py` in place of 0.2.0; (a) to (c) are its rule "A check by openssl" (`nucleo/openssl.py`). Tests: `tests/test_amend02112.py`, which fails on 0.21.11.
 
 ## 33. The real corpus as a LIST (2026-11-01, local; corpus/MANIFEST.json, format `apc-corpus-0.2`, `apc-corpus-0.3` by 33.10; tools/rebuild_corpus.py, tools/make_corpus_manifest.py) — what is distributed, what is rebuilt, what is accepted

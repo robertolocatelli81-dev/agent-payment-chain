@@ -91,6 +91,18 @@ class ChainDigestsAndOrder(unittest.TestCase):
         self.check("tsa", ["sub", "root2", "root"], True)    # the token carries no CA: the intermediate is found in the file, then its root
         self.check("tsa", ["sub", "root2"], False)
 
+    def test_two_certificates_of_one_ca(self):
+        """one key, one name: the one that leads to no root of the file, or is signed with SHA-1, does not hide the other"""
+        for n, cn, by in (("root", "r", None), ("gone", "g", None), ("sub", "s", "root")):
+            self.cert(n, cn, "ca", by)
+        self.cert("tsa", "t", "tsa", "sub")
+        for twin, by, md in (("dead", "gone", "sha256"), ("weak", "root", "sha1")):
+            self.run_("x509", "-req", "-in", self.p("sub.csr"), "-CA", self.p(by + ".crt"), "-CAkey", self.p(by + ".key"),
+                      "-set_serial", "8", "-" + md, "-days", "2", "-extfile", self.p("ext.cnf"), "-extensions", "ca", "-out",
+                      self.p(twin + ".crt"))
+            self.check("tsa", ["sub", twin, "root"], True)
+        self.check("tsa", ["weak", "root"], False)
+
     def test_a_certificate_the_file_rejects_stays_rejected(self):
         """a TRUSTED CERTIFICATE block with -addreject: no subset of the file is tried, in any order. Positive control,
         measured on f85e27a: the token verified"""
@@ -129,6 +141,8 @@ class ChainDigestsAndOrder(unittest.TestCase):
                               if "-propquery" in argv else b"")), (0, 1)),
                           (only_openssl(mock.Mock(side_effect=subprocess.TimeoutExpired("openssl", 30))), (0, 1)),
                           (only_openssl(lambda argv: subprocess.CompletedProcess(argv, -11, b"", b"")), (0, 1)),      # killed
+                          (reply(b"WARNING: can't open config file: /etc/ssl/libressl.cnf\nusage:\nts -query\n"), (0, 1)),
+                          (reply(b'ts: Error on line 2 of config file "x"\n'), (0, 1)),            # no verdict
                           (reply(b"Verification: FAILED\nunknown option '-attime'\n"), None)):      # a TSA's text, later
             with mock.patch.object(rg.subprocess, "run", run), \
                     mock.patch.object(rg, "system_bundle", lambda: self.p("ext.cnf")):
@@ -137,6 +151,8 @@ class ChainDigestsAndOrder(unittest.TestCase):
                         rg.recheck_timestamps([entry], None)
                 else:
                     self.assertEqual(rg.recheck_timestamps([entry], None), want)
+        with mock.patch.object(rg, "system_bundle", lambda: self.p("absent.pem")):     # a CA file that cannot be read
+            self.assertEqual(rg.recheck_timestamps([entry], None), (0, 1))
 
 
 if __name__ == "__main__":

@@ -7,10 +7,10 @@
     "files.py": "ddc458a2d629760aecb9b168c356e6b320e6c3e7a545ef1d467376969842dd09",
     "jsonio.py": "b9162ddd9a719d77ec6092ad4629cc9eff8b5ebd777c8a50cccedf3504ee3a9a",
     "mldsa.py": "89d5e442e4fc1b2f90ba550ba0d566dd1f0a4c946401757dab4bb48026f6bf97",
-    "openssl.py": "5d611babbc3cf7e33c5c7e0e133682eebfb1594c3232290e7e56cacf0d525190",
+    "openssl.py": "5de0858d154b4079f50e580bd329cd593cd1e96485b95608acbcfd91fec4250d",
     "programs.py": "485153a7d908345f55693e87e90ad5baab35d467f02370d86e16422a51806fa3"
   },
   "format": "omega-nucleo-manifest/1",
-  "nucleo_commit": "3018830e1294f2b86dcade270ed70d54883cf745",
+  "nucleo_commit": "15643a4c0fa94cdf36f6c6be582d3e1359ddeebe",
   "nucleo_version": "0.3.0"
 }

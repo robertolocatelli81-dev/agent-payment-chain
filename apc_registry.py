@@ -1196,6 +1196,8 @@ def openssl_verify(der, digest_hex, ca_file, gen):
         p = os.path.join(t, "r.tsr")
         with open(p, "wb") as fh:
             fh.write(der)
+        with open(ca_file, "rb"):
+            pass   # a CA file that cannot be read is a check not made (OSError below): openssl calls it a refusal
         at = ["-attime", str(int(gen.timestamp()))]
 
         def verify(cas):
