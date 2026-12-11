@@ -2,7 +2,7 @@
 
 The rules and the measurements behind each entry are in `SPEC.md`; each entry names its section.
 
-## 0.21.12 (unreleased; SPEC 32.21)
+## 0.21.12 (2026-12-11; SPEC 32.21)
 
 No verdict of `apc_verify` changes, only its version string. Each change has a test in `tests/test_amend02112.py` that
 fails on 0.21.11 (a fourth test keeps a certificate the CA file rejects rejected).

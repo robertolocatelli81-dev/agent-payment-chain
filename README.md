@@ -49,7 +49,7 @@ python3 -m unittest discover -s tests -t .   # the suite; the modules that need 
 python3 tools/rebuild_corpus.py --check-manifest
 ```
 
-## 0.21.12, SPEC 32.21 (unreleased)
+## 0.21.12, SPEC 32.21 (released 2026-12-11)
 
 Security, the device register with `--tsa`: a token whose TSA certificate, or an intermediate below the root, is signed
 with MD5 was accepted. It is now refused, and so is SHA-1. With two CAs of one name in the `--tsa-ca` file the order of
