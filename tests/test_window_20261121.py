@@ -164,7 +164,7 @@ class WindowRule(unittest.TestCase):
         self.assertEqual(m["signatures"][0]["result"], "failed:signature_invalid")
 
     def test_a_label_not_evaluated_keeps_its_reason(self):
-        # sf is not supported (SPEC 10; @query-param is, from SPEC 10.2): the label is not judged, nor its window
+        # sf on a field whose type is not known is not built (SPEC 10.3 a): the label is not judged, nor its window
         p = '("content-type";sf);created=%d;expires=%d;keyid="k"' % (T0 + 100, T0 + 200)
         ex = {"request": request(sign=False)}
         ex["request"]["fields"] += [["Signature-Input", "sig1=" + p], ["Signature", "sig1=:AAAA:"]]

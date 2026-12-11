@@ -686,12 +686,13 @@ An apc-0.3 or apc-0.5 bundle may carry `exchange`, the HTTP request that carried
 as a client or a server recorded them:
 ```
 exchange: { "request":  { "method": token, "target_uri": "http://..." | "https://...",
-                          "fields": [1..256 [name, value]], "body"?: base64 },
-            "response"?: { "status": 100..599, "fields": [0..256 [name, value]], "body"?: base64 } }
+                          "fields": [1..256 [name, value]], "body"?: base64, "trailers"?: [0..256 [name, value]] },
+            "response"?: { "status": 100..599, "fields": [0..256 [name, value]], "body"?: base64,
+                           "trailers"?: [0..256 [name, value]] } }
 ```
 Closed at every level. `name` is an HTTP field name (RFC 9110 token), `value` a field value of visible ASCII, space
 and tab without leading or trailing whitespace (RFC 9110 5.5; no obs-fold, no CR or LF); one array entry per field
-line, in message order. `body` is standard base64 with padding (RFC 4648 4), at most 8 MiB decoded: the message
+line, in message order. `trailers` (from 10.3) are the trailer fields, in the same form. `body` is standard base64 with padding (RFC 4648 4), at most 8 MiB decoded: the message
 content as transferred, after any content coding (RFC 9530 digests cover these bytes). `target_uri` has no fragment
 and no user information; its authority is read by one grammar on every Python: "[" and "]" only around the host as
 an IP literal (RFC 3986 3.2.2: an IPv6 address or an IPvFuture; no zone identifier, RFC 9844 obsoleted RFC 6874, which
@@ -738,10 +739,12 @@ Field values are read by name with case ignored; a field that occurs on several 
   Signature member (RFC 9421 3.2 step 1.2), the signature base is rebuilt (2.5) and verified under the key named by
   `keyid` with the key's algorithm (3.2 step 6; an `alg` parameter naming another algorithm fails). Algorithms:
   `ed25519` (3.3.6) and `ecdsa-p256-sha256` (3.3.4), and from 10.2 `ml-dsa-44`, `ml-dsa-65`, `ml-dsa-87`; others
-  `not_evaluated:algorithm_not_supported` (10.2 a). Components (`key` and @query-param from 10.2 b): the
+  `not_evaluated:algorithm_not_supported` (10.2 a). Components (`key` and @query-param from 10.2 b; `sf`, `bs` and
+  `tr` from 10.3): the
   derived @method, @target-uri, @authority, @scheme, @request-target, @path, @query, @status, and fields without
-  parameters; the `req` parameter on a response signature reads the request of the exchange. Other parameters (sf,
-  bs, tr; until 10.2 also key and @query-param): `not_evaluated:component_not_supported:<identifier>`; an identifier
+  parameters; the `req` parameter on a response signature reads the request of the exchange. `sf` on a field whose type
+  is not known (until 10.3 also every `sf`, `bs` and `tr`, until 10.2 also key and @query-param):
+  `not_evaluated:component_not_supported:<identifier>`; an identifier
   outside the IANA registry, `failed:component_not_valid:<identifier>` (10.2 b). `failed:signature_invalid`,
   `failed:unknown_keyid`, `failed:alg_not_the_key_algorithm`, `failed:signature_input_malformed`,
   `failed:signature_missing`, `failed:component_not_in_message:<identifier>`; a label of a Signature field with no
@@ -934,7 +937,7 @@ A derived name that is not in the IANA registry, `@signature-params` in the cove
 a parameter that is not in the registry, or one that does not apply to its component (`name` other than on
 @query-param, `key`, `sf`, `bs`, `tr` on a derived component) is `failed:component_not_valid:<identifier>` (2.5:
 "produce an error"; until this revision `not_evaluated:component_not_supported`). `sf`, `bs` and `tr` on a field stay
-`not_evaluated:component_not_supported:<identifier>`.
+`not_evaluated:component_not_supported:<identifier>` (until 10.3).
 
 (c) Visa Trusted Agent Protocol. Read 2026-11-23, only what is public and documentation: the READMEs of
 github.com/visa/trusted-agent-protocol at 16d59bd (2025-10-28); its code is under the Visa Developer Terms (its
@@ -977,6 +980,71 @@ without `keyid` is `failed:unknown_keyid` (keys are chosen by keyid, section 10)
 is `verified` (no clock is read, 10.1); a Signature field repeating a label is `failed:signature_input_malformed`
 (labels are unique, section 10). No signature the RFC rejects is `verified` except the expired one. The 1123 bundles of
 the regress list: none carries `exchange`; no verdict, exit or check changes (32.16).
+
+### 10.3 Amendment (2026-12-11, after 0.21.12; not released) — X7 builds the field parameters `sf`, `bs` and `tr`; `trailers` in the exchange
+Read 2026-12-11. RFC 9421 and RFC 9651 (which obsoletes RFC 8941) are unchanged and updated by none: the copies of
+sources/http_20261025 equal those of rfc-editor.org that day. Errata: RFC 9421 has 8102 and 8103 (Verified: the name
+"@signature-params" in 7.2.8 and 7.5.3) and 9395 (Reported 2026-12-06: the prehash of HMAC, an algorithm X7 does not
+verify); RFC 9651 has 8869 (Verified: Display String in the list of 3.3, which this parser reads); RFC 8941 none. None
+changes a rule below. The IANA registry "Hypertext Transfer Protocol (HTTP) Field Name Registry"
+(iana.org/assignments/http-fields, updated 2026-11-02, sha256 of its field-names.csv
+4f96c608a02ea36f82359e3b2c39fb3768b4267a7c88d524ea5d3bd6217c901f): 260 names, 39 with a Structured Type.
+
+(a) `sf` (RFC 9421 2.1.1). The field lines are combined, parsed as the field's type (RFC 9651 4.2) and serialized again
+(4.1). The type is known for the 39 names to which that registry gives one, and for no other (`FIELD_TYPES` of
+apc_http.py; Sec-Fetch-Storage-Access, whose registry entry says Token, is an Item, RFC 9651 3.3.4). For another field
+the RFC has the implementation "produce an error" and build no signature base: X7 has no base to judge the signature
+with, the type is not guessed, and the label is `not_evaluated:component_not_supported:<identifier>`, as until this
+revision. Among these are Content-Type and the other older fields: the types the draft draft-ietf-httpbis-retrofit-06
+proposed for them (expired 2023-10-02) are in no registry. So is Signature-Agent, not in the registry: a Dictionary in
+draft-ietf-webbotauth-httpsig-protocol-01 and a String in the earlier revisions that 5.2.1 lets a verifier accept; -01
+covers it with `key`, which X7 reads (10.2 b).
+A value that is not of its type is `failed:component_not_its_structured_type:<identifier>` (2.5: "whose value is
+malformed"); several lines of an Item field are one such value. An empty List or Dictionary is
+`not_evaluated:component_not_supported:<identifier>`: RFC 9651 4.1 does not serialize the field at all, and RFC 9421
+does not say whether its component value is then the empty string or an error.
+`sf` with `key` is `key` (2.1: "already covered"), whatever the registry says of the field.
+
+(b) `bs` (2.1.3). Each field line is a Byte Sequence, in message order, joined with ", ". The exchange holds one entry
+per field line (section 10), so the lines are known; a recorder that joined lines into one entry did not keep that
+rule, and a signature over the separate lines then fails. A line outside ASCII is refused by the grammar of section 10,
+so it reaches no signature.
+
+(c) `tr` (2.1.4). The value is read from `trailers`, never from `fields`, and no component without `tr` (and no check
+but X7) reads `trailers`. `trailers` is a new optional member of `request` and of `response`, in every bundle version
+that carries `exchange`; its absence says that the recording does not tell, and the label is
+`not_evaluated:trailers_not_recorded:<identifier>`; an empty list says that there were none, and the component is
+`failed:component_not_in_message:<identifier>`, as any field that the list does not have. Signature and
+Signature-Input are read from `fields` only. A verifier before this revision refuses a bundle with `trailers`
+(unknown member). `tr` goes with `sf`, `bs`, `key` and `req`.
+
+(d) `bs` with `sf` or with `key` is `failed:component_not_valid:<identifier>` (2.1: "not compatible"; 2.5: "mutually
+incompatible ... produce an error"). `sf`, `bs` and `tr` are Boolean flags: another value is
+`failed:signature_input_malformed`, as for `req`. Two identifiers of one label that differ only in the order of their
+parameters are the same one, a repeated component (e).
+
+(e) Two rules that hold for every component, and change two results of X7 (both against the RFCs until this revision):
+- every value X7 serializes, with `sf`, with `key` alone and in the signature parameters, is written as RFC 9651 4.1
+  says, a Decimal too: no leading zeros, no negative zero (4.1.5: "00.5" is "0.5", "-0.0" is "0.0"; until this revision
+  such a Decimal was written as received, the zeros after its last digit cut). A signature over the RFC's value was
+  `failed:signature_invalid` and is `verified`; one over the value as received, the opposite;
+- two identifiers that differ only in the order of their parameters are one component (RFC 9421 2), with or without
+  `sf`, `bs` and `tr`: `"x";key="a";req` with `"x";req;key="a"` is `failed:signature_input_malformed`, as any
+  repeated component (until this revision they were two, and the label could be `verified`). The signature base keeps
+  the order received.
+
+Measured on this revision (2026-12-11): tests/test_http9421_sfbstr_20261211.py (the examples of RFC 9421 2.1.1, 2.1.3
+and 2.1.4; generated values, each written in two spellings, against the structure they were made of; generated lines;
+edits that leave the grammar). X7 before and after (e6a729f) on the same 6359 messages, those of the 13 test files that
+name the exchange: the 5510 labels without `sf`, `bs` and `tr` have equal entries; of the 1046 others 24 changed, all
+from `not_evaluated:component_not_supported`. None of the 1123 bundles of the author's corpus carries `exchange`.
+Outside this tree: the 1607 parsing cases of httpwg/structured-field-tests at d263143 give the canonical value or the
+refusal they ask for (one is a refusal the case allows); 60000 generated fields, each covered in 7 ways, against
+http-message-signatures 3.1.0 with http-sf 1.5.0: the same value or both an error, but for 57, where that package does
+not read a Date outside the range of Python's datetime (24) or reads base64 with more padding than RFC 4648 gives
+it (33). A signature made by that package over `sf`, `bs` and `sf` with `key` verifies.
+On (e): 6000 generated response labels without `sf`, `bs` and `tr`, each signed over the base of e6a729f and over the
+base of this revision: the results differ on 769, 245 with one component in two orders and 524 with such a Decimal.
 
 ## 11. SPEC 0.9.1 (draft, 2026-10-26, local) — register of checks on an external device (apc_registry.py, apc-reg-0.2)
 An append-only register, kept on a device the user names (a USB drive, an SD card), of the checks apc_verify made:

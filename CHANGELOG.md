@@ -2,6 +2,27 @@
 
 The rules and the measurements behind each entry are in `SPEC.md`; each entry names its section.
 
+## Unreleased (SPEC 10.3)
+
+- X7 builds the field parameters `sf`, `bs` and `tr` of RFC 9421 (2.1.1, 2.1.3, 2.1.4); until 0.21.12 a label that
+  covers one was `not_evaluated:component_not_supported`.
+  - `sf`: for the 39 fields to which the IANA HTTP field name registry (2026-11-02) gives a structured type. For any
+    other field the label stays `not_evaluated:component_not_supported:<identifier>`: the type is not guessed. A value
+    that is not of its type is `failed:component_not_its_structured_type:<identifier>`.
+  - `bs`: each field line is wrapped on its own, so two lines and one line that joins them are told apart.
+  - `tr`: read from `trailers`, a new optional member of `exchange.request` and `exchange.response` (a list of
+    `[name, value]`, as `fields`). Without it the label is `not_evaluated:trailers_not_recorded:<identifier>`; a header
+    field of the same name never stands in. Verifiers up to 0.21.12 refuse a bundle with `trailers`.
+  - `bs` with `sf` or with `key` is `failed:component_not_valid:<identifier>` (RFC 9421 2.5).
+- Verdict changes, X7, two cases where it did not follow the RFCs (SPEC 10.3 e); no other label without `sf`, `bs` and
+  `tr` changes its result:
+  - a Decimal with leading zeros or a negative zero, in a member read with `key` or in the signature parameters, is
+    written as RFC 9651 4.1.5 says ("00.5" is "0.5"): a signature over that value was `failed:signature_invalid` and is
+    `verified`, one over the value as received the opposite;
+  - two identifiers that differ only in the order of their parameters (`"x";key="a";req` and `"x";req;key="a"`) are one
+    component (RFC 9421 2): a label that covers both could be `verified` and is `failed:signature_input_malformed`.
+- Tests: `tests/test_http9421_sfbstr_20261211.py`.
+
 ## 0.21.12 (2026-12-11; SPEC 32.21)
 
 No verdict of `apc_verify` changes, only its version string. Each change has a test in `tests/test_amend02112.py` that

@@ -376,9 +376,13 @@ def iana_oracle(name, params):
         ok = all(k in ("req", "key", "sf", "bs", "tr") for k in keys_)
     if not ok:
         return "failed:component_not_valid"
-    if any(k in ("sf", "bs", "tr") for k in keys_):
+    if "bs" in keys_ and ("sf" in keys_ or "key" in keys_):         # SPEC 10.3 (d), from here on
+        return "failed:component_not_valid"
+    if "req" in keys_:                                              # on a request: an error of its own
+        return "built"
+    if "sf" in keys_ and "key" not in keys_:                        # no field of this test has a known type
         return "not_evaluated:component_not_supported"
-    return "built"
+    return "not_evaluated:trailers_not_recorded" if "tr" in keys_ else "built"
 
 
 class Components(unittest.TestCase):
@@ -484,15 +488,15 @@ class Components(unittest.TestCase):
                 self.base(comp, ex)
                 got = "built"
             except h.Failed as e:
-                got = str(e).rsplit(":", 1)[0] if str(e).startswith("failed:component_not_valid") else str(e)
-                got = "failed:component_not_valid" if got.startswith("failed:component_not_valid") else got
+                got = ":".join(str(e).split(":")[:2])
             except h.NotSupported:
                 got = "not_evaluated:component_not_supported"
             except (h.Missing, h.SFError):
                 got = "built"            # past the identifier rule: the value is absent or the message refuses it
             self.assertEqual(got, want, comp)
             seen.add(want)
-        self.assertEqual(seen, {"built", "failed:component_not_valid", "not_evaluated:component_not_supported"})
+        self.assertEqual(seen, {"built", "failed:component_not_valid", "not_evaluated:component_not_supported",
+                                "not_evaluated:trailers_not_recorded"})
 
 
 class NoCrash(unittest.TestCase):

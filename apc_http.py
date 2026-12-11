@@ -5,7 +5,7 @@ Sources (sources/http_20261025): x402 specs/transports-v2/http.md @0aee759, RFC 
 P-256 of apc_ap2.py (FIPS 186-5); RFC 8785 equality of apc_ap2.py. SPEC 10.2: ML-DSA-44/65/87 (FIPS 204,
 c2sp.org/httpsig-pq v1.0.1) through the `cryptography` package when it is installed (the one dependency outside the
 standard library, README), else not_evaluated:ml_dsa_needs_cryptography; the `key` parameter and @query-param; the
-profiles named by `tag`."""
+profiles named by `tag`. SPEC 10.3: the field parameters `sf`, `bs` and `tr`."""
 import base64
 import hashlib
 import json
@@ -29,6 +29,20 @@ MLDSA = {"ml-dsa-44": (1312, 2420), "ml-dsa-65": (1952, 3309), "ml-dsa-87": (259
 FORM_SAFE = frozenset(b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789*-._")  # WHATWG URL 5.2
 PROFILES = {"web-bot-auth": "draft-ietf-webbotauth-httpsig-protocol-01",        # SPEC 10.2 (d): tag -> profile, closed
             "agent-browser-auth": "visa-tap-16d59bd", "agent-payer-auth": "visa-tap-16d59bd"}
+FIELD_TYPES = {n: t for t, names in (    # SPEC 10.3 (a): the IANA HTTP field name registry, 2026-11-02; no other name
+    ("item",
+        "activate-storage-access available-dictionary capsule-protocol client-cert concealed-auth-export "
+        "connect-udp-bind cross-origin-embedder-policy cross-origin-embedder-policy-report-only "
+        "cross-origin-opener-policy cross-origin-opener-policy-report-only deprecation dictionary-id "
+        "incremental origin-agent-cluster sec-fetch-dest sec-fetch-mode sec-fetch-site "
+        "sec-fetch-storage-access sec-fetch-user"),
+    ("list",
+        "accept-ch accept-query cache-group-invalidation cache-groups cache-status client-cert-chain "
+        "proxy-public-address proxy-status"),
+    ("dictionary",
+        "cdn-cache-control content-digest no-vary-search priority repr-digest signature signature-input "
+        "unencoded-digest use-as-dictionary want-content-digest want-repr-digest want-unencoded-digest"))
+    for n in names.split()}
 WINDOW_SKEW = 0             # SPEC 10.1 (b): the reader's margin in seconds, set by verify_bundle (0: the signer's window)
 SKEW_MAX = 300              # SPEC 10.1 (b): the largest margin accepted (--http-clock-skew 0..300)
 
@@ -87,6 +101,25 @@ def parse_dictionary(s, unique=False):
         else:
             keys[k] = len(out)
             out.append((k, m))
+        p.ows()
+        if not p.peek():
+            return out
+        if p.peek() != ",":
+            raise SFError("expected ','")
+        p.i += 1
+        p.ows()
+        if not p.peek():
+            raise SFError("trailing ','")
+    return out
+
+
+def parse_list(s):
+    """RFC 9651 4.2.1; returns a list of (item or inner list, params)"""
+    p = _P(s)
+    p.sp()
+    out = []
+    while p.peek():
+        out.append(_item_or_inner(p))
         p.ows()
         if not p.peek():
             return out
@@ -275,8 +308,7 @@ def ser_bare(v):
     if isinstance(v, bytes):
         return ":" + base64.b64encode(v).decode() + ":"
     if isinstance(v, tuple) and v[0] == "decimal":
-        ip, fp = v[1].split(".")
-        return ip + "." + (fp.rstrip("0") or "0")
+        return str(float(v[1]) + 0.0)                   # 4.1.5; + 0.0: no negative zero; 15 digits fit a float
     if isinstance(v, tuple) and v[0] == "date":
         return "@" + str(v[1])
     raise SFError("not serializable")
@@ -288,6 +320,19 @@ def ser_params(ps):
 
 def ser_inner(items, ps):
     return "(" + " ".join(ser_bare(v) + ser_params(q) for v, q in items) + ")" + ser_params(ps)
+
+
+def ser_member(v, ps):
+    return ser_inner(v, ps) if isinstance(v, list) else ser_bare(v) + ser_params(ps)
+
+
+def ser_field(s, kind):
+    """RFC 9421 2.1.1: the field value s parsed as its type and serialized again, or SFError"""
+    if kind == "item":
+        return ser_member(*_item(s))
+    if kind == "list":
+        return ", ".join(ser_member(v, q) for v, q in parse_list(s))
+    return ", ".join(k + (ser_params(q) if v is True else "=" + ser_member(v, q)) for k, (v, q) in parse_dictionary(s))
 
 
 # ------------------------------------------------------------------ the exchange member (grammar, section 10)
@@ -317,6 +362,11 @@ def _body(m, path):
     return b
 
 
+def _trailers(m, path):
+    """SPEC 10.3 (c): the trailers read as a message of their own, None when the recording does not tell"""
+    return {"fields": _fields(m["trailers"], path + ".trailers", 0)} if "trailers" in m else None
+
+
 _AUTHORITY = re.compile(r"(?i)https?://([^/?#]*)")                    # RFC 3986 3.2: up to the next "/", "?" or "#"
 _BRACKETED = re.compile(r"\[[^\[\]@]+\](?::[^\[\]@]*)?\Z")             # an IP literal, then at most a port
 _PORT = re.compile(r"(?:\[[^\]]*\]|[^:]*)(?::[0-9]*)?\Z")              # RFC 3986 3.2.3: port = *DIGIT
@@ -324,7 +374,7 @@ _PORT = re.compile(r"(?:\[[^\]]*\]|[^:]*)(?::[0-9]*)?\Z")              # RFC 398
 
 def parse_exchange(ex):
     _obj(ex, "exchange", ("request",), ("response",))
-    rq = _obj(ex["request"], "exchange.request", ("method", "target_uri", "fields"), ("body",))
+    rq = _obj(ex["request"], "exchange.request", ("method", "target_uri", "fields"), ("body", "trailers"))
     if not isinstance(rq["method"], str) or not TOKEN.match(rq["method"]):
         raise Refusal("exchange.request.method: not an RFC 9110 token")
     uri = _str(rq["target_uri"], "exchange.request.target_uri")
@@ -349,14 +399,14 @@ def parse_exchange(ex):
         raise Refusal("exchange.request.target_uri: port not a number in range")
     out = {"method": rq["method"], "uri": uri, "split": u,
            "fields": _fields(rq["fields"], "exchange.request.fields", 1),
-           "body": _body(rq, "exchange.request"), "response": None}
+           "body": _body(rq, "exchange.request"), "trailers": _trailers(rq, "exchange.request"), "response": None}
     if "response" in ex:
-        rs = _obj(ex["response"], "exchange.response", ("status", "fields"), ("body",))
+        rs = _obj(ex["response"], "exchange.response", ("status", "fields"), ("body", "trailers"))
         st = rs["status"]
         if isinstance(st, bool) or not isinstance(st, int) or not 100 <= st <= 599:
             raise Refusal("exchange.response.status: not an integer from 100 to 599")
         out["response"] = {"status": st, "fields": _fields(rs["fields"], "exchange.response.fields", 0),
-                           "body": _body(rs, "exchange.response")}
+                           "body": _body(rs, "exchange.response"), "trailers": _trailers(rs, "exchange.response")}
     return out
 
 
@@ -392,6 +442,18 @@ def _parsed_once(msg, name, as_item=False):
         except SFError:
             c[name, as_item] = None
     return c[name, as_item]
+
+
+def _strict_once(msg, name):
+    """SPEC 10.3 (a): the field `name`, lines combined, serialized strictly once per check; "" for an empty List or
+    Dictionary, None when the value is not of its type"""
+    c = msg.setdefault("strict", {})
+    if name not in c:
+        try:
+            c[name] = ser_field(_combined_once(msg, name), FIELD_TYPES[name])
+        except SFError:
+            c[name] = None
+    return c[name]
 
 
 def parse_keys(doc):
@@ -524,21 +586,20 @@ def signature_base(components, params_ser, msg, ex, is_request):
         if not isinstance(name, str) or isinstance(name, Token):
             raise SFError("a component identifier is not a String")
         ident = ser_bare(name) + ser_params(ps)
-        if ident in seen:
-            raise SFError("component repeated")
-        seen.add(ident)
         pd = dict(ps)
-        # SPEC 10.2 (b), RFC 9421 2.5: a derived name or a parameter not in the IANA registry, or a parameter that does
-        # not apply to the component, is an error; sf, bs and tr apply to a field and are not implemented here
+        same = (name, frozenset(ps))                    # RFC 9421 2: whatever the order of the parameters
+        if same in seen:
+            raise SFError("component repeated")
+        seen.add(same)
+        # SPEC 10.2 (b), 10.3 (d), RFC 9421 2.5: a derived name or a parameter not in the IANA registry, a parameter
+        # that does not apply to the component, or two that exclude each other, is an error
         applies = {"req"} | ({"name"} if name == "@query-param" else set() if name.startswith("@") else
                             {"key", "sf", "bs", "tr"})
         if name == "@signature-params" or (name.startswith("@") and name not in DERIVED) or \
-                any(k not in applies for k in pd):
+                any(k not in applies for k in pd) or ("bs" in pd and ("sf" in pd or "key" in pd)):
             raise Failed("failed:component_not_valid:%s" % ident)
-        if any(k in pd for k in ("sf", "bs", "tr")):
-            raise NotSupported(ident)
-        if pd.get("req", True) is not True:
-            raise SFError("req is a Boolean flag")
+        if any(pd.get(k, True) is not True for k in ("req", "sf", "bs", "tr")):
+            raise SFError("req, sf, bs and tr are Boolean flags")
         if any(not _is_string(pd[k]) for k in ("name", "key") if k in pd) or \
                 (name == "@query-param" and "name" not in pd):
             raise SFError("name and key are Strings; @query-param needs name")
@@ -556,17 +617,30 @@ def signature_base(components, params_ser, msg, ex, is_request):
         else:
             if name != name.lower() or not TOKEN.match(name):
                 raise SFError("a field component name must be a lowercase field name")
+            if "sf" in pd and "key" not in pd and name not in FIELD_TYPES:
+                raise NotSupported(ident)               # 2.1.1: the type is never guessed
+            if "tr" in pd:                              # 2.1.4: never the header field of the same name
+                target = target.get("trailers")
+                if target is None:
+                    raise Failed("not_evaluated:trailers_not_recorded:%s" % ident)
             val = _combined_once(target, name)
             if val is None:
                 raise Missing(ident)
-            if "key" in pd:                             # 2.1.2: one member of a Dictionary field, lines combined
+            if "bs" in pd:                              # 2.1.3: each field line on its own
+                val = ", ".join(ser_bare(v.encode("ascii")) for v in field(target["fields"], name))
+            elif "key" in pd:                           # 2.1.2: one member of a Dictionary field, lines combined
                 d = _parsed_once(target, name)
                 if d is None:
                     raise Failed("failed:component_not_a_dictionary:%s" % ident)
                 if pd["key"] not in d:
                     raise Missing(ident)
-                v, q = d[pd["key"]]
-                val = ser_inner(v, q) if isinstance(v, list) else ser_bare(v) + ser_params(q)
+                val = ser_member(*d[pd["key"]])
+            elif "sf" in pd:                            # 2.1.1
+                val = _strict_once(target, name)
+                if val is None:
+                    raise Failed("failed:component_not_its_structured_type:%s" % ident)
+                if not val:                             # SPEC 10.3 (a): RFC 9421 does not say what its value is
+                    raise NotSupported(ident)
         lines.append("%s: %s" % (ident, val))
     lines.append('"@signature-params": ' + params_ser)
     base = "\n".join(lines)
@@ -872,7 +946,7 @@ def check(doc, keys=None, block_time=None):
     if "exchange" not in doc:
         return None, [], None
     ex = parse_exchange(doc["exchange"])
-    rq, rs = {"fields": ex["fields"], "body": ex["body"]}, ex["response"]
+    rq, rs = {"fields": ex["fields"], "body": ex["body"], "trailers": ex["trailers"]}, ex["response"]
     ex["request"] = rq
     res, notes = {}, []
     pay, err = _one_json(rq["fields"], "payment-signature", "payment_signature")
