@@ -270,11 +270,12 @@ class FuzzChildLimits(unittest.TestCase):
         # the run (a system that refuses RLIMIT_AS); either way the case is a memory defect
         work = ("import os\ntry:\n    b = bytearray(b'x') * (1 << 30)\nexcept MemoryError:\n    os._exit(71)\n"
                 + self.REPORT + "os._exit(3)\n")
-        res, kind = self.run_work(work, cpu_cap=5)          # CPU cap wide: writing 1 GiB takes about a second
+        # the CPU cap must not decide here: writing 1 GiB took 5.6 s of CPU on macOS 26 (Intel), CI run of 54c7333
+        res, kind = self.run_work(work, cpu_cap=60)
         self.assertEqual(kind, "memory", res)
         res, kind = self.run_work(self.REPORT + "import os\nos._exit(3)\n")       # control: the same child, no allocation
         self.assertEqual(kind, None, res)
-        res, kind = self.run_work(work, cpu_cap=5, mem_cap=2048)            # control: the same allocation under the cap
+        res, kind = self.run_work(work, cpu_cap=60, mem_cap=2048)           # control: the same allocation under the cap
         self.assertEqual(kind, None, res)
 
     def test_a_cpu_loop_is_stopped(self):
