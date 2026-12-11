@@ -7,11 +7,12 @@ Unified from ap2-evidence-pack `_run_openssl`, `_crashed`, `_anchors_above` (com
 import os
 import re
 import subprocess
-from typing import Callable, List, Mapping, Optional, Sequence
+from typing import Callable, Dict, List, Mapping, Optional, Sequence
 
 from .programs import run_program, which_absolute
 
 CHAIN = ("-auth_level", "1", "-propquery", "")   # for `verify` and `ts -verify`; rule 2
+PATHS = 256   # the paths anchors_above tries, at most: cross-signed CAs multiply them
 NOT_RUN = ("absent", "not_started", "timeout", "crashed", "unknown_option", "no_answer")
 # LibreSSL 4.4.1 writes its usage alone; without its configuration file, as ld.so, it writes a line of its own first
 _UNKNOWN = re.compile(rb"(?:(?:WARNING: can't open config file|ERROR: ld\.so): [^\n]*\n)*"
@@ -97,17 +98,20 @@ def anchors_above(cert: str, ca_file: str, options: Sequence[str], folder: str,
         return path
     if verify(ca_file, cert, options, "-partial_chain") not in (0, 2):
         return None   # exit 1: openssl cannot load the file (a damaged block); 0 and 2 are its answers
-    found: List[bytes] = []
-    todo: List[List[bytes]] = [[]]   # the paths up from `cert`, the shortest first
-    while todo:
-        below = todo.pop(0)
-        leaf = put("nucleo_below.pem", below[-1]) if below else cert
-        for c in certs:
-            if c not in found and verify(put("nucleo_one.pem", c), leaf, above if below else options,
-                                         "-partial_chain") == 0:
-                found.append(c)
-                todo.append(below + [c])
-                anchors = put("nucleo_anchors.pem", b"\n".join(below + [c]))
-                if verify(anchors, cert, options) == 0:   # the path ends at a root
-                    return anchors if len(below) + 1 < len(certs) else None
+    signers: Dict[Optional[bytes], List[bytes]] = {}   # of `cert` (None), and of each anchor reached
+    todo: List[List[bytes]] = [[]]   # the paths up from `cert`, the shortest first; `todo` grows while it is read
+    for below in todo:
+        top = below[-1] if below else None
+        if top not in signers:
+            leaf = put("nucleo_below.pem", top) if top else cert
+            signers[top] = [c for c in dict.fromkeys(certs)
+                            if verify(put("nucleo_one.pem", c), leaf, above if top else options, "-partial_chain") == 0]
+        # every path, not the first to each anchor: a pathlen or a name constraint below can refuse one and not the other
+        for c in signers[top]:
+            if c in below or len(todo) > PATHS:
+                continue
+            todo.append(below + [c])
+            anchors = put("nucleo_anchors.pem", b"\n".join(below + [c]))
+            if verify(anchors, cert, options) == 0:   # the path ends at a root
+                return anchors if len(below) + 1 < len(certs) else None
     return None

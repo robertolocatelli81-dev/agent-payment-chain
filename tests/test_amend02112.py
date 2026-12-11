@@ -18,7 +18,8 @@ import apc_registry as rg  # noqa: E402
 OPENSSL = shutil.which("openssl")
 DIGEST = "ab" * 32
 EXT = ("[ ca ]\nbasicConstraints = critical,CA:TRUE\nkeyUsage = critical,keyCertSign\nsubjectKeyIdentifier = none\n"
-       "authorityKeyIdentifier = none\n[ tsa ]\nextendedKeyUsage = critical,timeStamping\nbasicConstraints = CA:FALSE\n"
+       "authorityKeyIdentifier = none\n[ ca0 ]\nbasicConstraints = critical,CA:TRUE,pathlen:0\n"
+       "keyUsage = critical,keyCertSign\nsubjectKeyIdentifier = none\nauthorityKeyIdentifier = none\n[ tsa ]\nextendedKeyUsage = critical,timeStamping\nbasicConstraints = CA:FALSE\n"
        "subjectKeyIdentifier = none\nauthorityKeyIdentifier = none\n")
 
 
@@ -102,6 +103,12 @@ class ChainDigestsAndOrder(unittest.TestCase):
                       self.p(twin + ".crt"))
             self.check("tsa", ["sub", twin, "root"], True)
         self.check("tsa", ["weak", "root"], False)
+        self.run_("x509", "-req", "-in", self.p("sub.csr"), "-CA", self.p("root.crt"), "-CAkey", self.p("root.key"), "-set_serial",
+                  "8", "-sha256", "-days", "2", "-extfile", self.p("ext.cnf"), "-extensions", "ca0", "-out", self.p("short.crt"))
+        self.cert("low", "l", "ca", "sub")
+        self.cert("tsa", "t", "tsa", "low")
+        self.check("tsa", ["sub", "short", "low", "root"], True)     # pathlen:0 refuses the path through `short` alone
+        self.check("tsa", ["short", "low", "root"], False)
 
     def test_a_certificate_the_file_rejects_stays_rejected(self):
         """a TRUSTED CERTIFICATE block with -addreject: no subset of the file is tried, in any order. Positive control,

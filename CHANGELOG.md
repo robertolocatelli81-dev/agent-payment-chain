@@ -15,7 +15,7 @@ fails on 0.21.11 (one test more keeps a certificate the CA file rejects rejected
   signature of a root of the CA file on itself is not read.
 - `--tsa-ca` with two CAs of one name, and a TSA certificate without authorityKeyIdentifier: a valid token was refused
   depending on the order of the file; the same with two certificates of one CA, of which one leads to no root of the file (or,
-  now that it is refused, is signed with SHA-1). A refused chain is now checked again on one path of certificates of the file, from the TSA
+  now that it is refused, is signed with SHA-1), or has a `pathlen` or a name constraint that refuses the path. A refused chain is now checked again on one path of certificates of the file, from the TSA
   certificate to a root, so the order of the file no longer decides (two certificates of one name inside the token still
   can); a chain that ends at no root of the file is refused as before. A refusal costs
   one or more runs of openssl for each certificate of the file (measured with the 148 of a system store: 1.3 s). A file
@@ -33,7 +33,7 @@ fails on 0.21.11 (one test more keeps a certificate the CA file rejects rejected
 - `verify` of a register: when openssl cannot make the check (LibreSSL or OpenSSL 1.1.1, which do not know an option
   of it; a time limit; a crash; a library or a configuration file of openssl it cannot load; a CA file that cannot be
   read) the token is counted in `not_rechecked`. Until 0.21.11 a sound register was called damaged.
-- `nucleo/` is omega-nucleo-comune 0.3.0 (commit 15643a4); it was 0.2.0. The check above is its `nucleo/openssl.py`.
+- `nucleo/` is omega-nucleo-comune 0.3.0 (commit c72c27d); it was 0.2.0. The check above is its `nucleo/openssl.py`.
 - CI: also Linux and Windows on ARM64, macOS 15 and macOS on Intel; `ruff` for unused imports and names and syntax errors.
 
 ## 0.21.11 (2026-12-09; SPEC 32.20)

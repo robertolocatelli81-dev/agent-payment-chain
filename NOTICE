@@ -83,7 +83,7 @@ Replies of public JSON-RPC endpoints and of other services (the saved reads in l
   tools/fetch_solana_feepayers.py and tools/fetch_stellar_x402org.py read such data again from an endpoint you name;
   real_chain_reads.json has no fetch tool in this tree, and tests/test_drafts2.py skips without it.
 
-omega-nucleo-comune v0.3.0 (github.com/robertolocatelli81-dev/omega-nucleo-comune, commit 15643a4), Apache-2.0, same
+omega-nucleo-comune v0.3.0 (github.com/robertolocatelli81-dev/omega-nucleo-comune, commit c72c27d), Apache-2.0, same
   author: nucleo/ (programs.py which_absolute, files.py private_tmpdir, openssl.py, and the rest of the core unmodified), copied by
   its nucleo_sync.py with NUCLEO_MANIFEST.json (sha256 of each file); its LICENSE and NOTICE are nucleo/LICENSE and
   nucleo/NOTICE. Used by apc_registry.py and apc_mandate.py (SPEC 32.17, 32.21).
