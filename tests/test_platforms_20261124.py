@@ -244,7 +244,9 @@ class FuzzChildOnThisPlatform(unittest.TestCase):
         rep = json.loads(out)
         self.assertEqual(rep["verdict"], "refused")
         self.assertEqual(fb.classify(res, out, err, "refused", rep.get("checks", {}), False, 5, 2048)[0], None)
-        self.assertTrue(5 <= res["maxrss_mib"] <= 2048, res)        # an interpreter with apc_verify: tens of MiB
+        # the unit: a wrong one is 1024 times off. 28 MiB on Linux; 4.8 on macOS 26 (Intel) with Python 3.14, CI run of
+        # d0b1e75 (why so little there was not measured)
+        self.assertTrue(1 <= res["maxrss_mib"] <= 2048, res)
         self.assertTrue(0 < res["cpu"] < 20 and fb.CHILDREN_CPU[0] > before, res)
 
 
