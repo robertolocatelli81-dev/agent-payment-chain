@@ -201,14 +201,19 @@ class CrlfCheckout(unittest.TestCase):
         library()
         with tempfile.TemporaryDirectory() as d:
             crlf_copy(pack, d, ("ap2_evidence.py", "pqcrypto/sigsuite.py"))
-            code = "import apc_mandate as m; m._load(); print(m.cause())"
-            for env_pack, said in ((d, True), (pack, False)):                      # control: the real pack, no cause
+            code = "import apc_mandate as m; print(m._load()[0] is not None); print(m.cause())"
+            # the real pack first: it must load, or the copy proves nothing (tests/test_mandate.py sets APC_AP2EV to the
+            # sibling ../ap2-evidence-pack at import; a sibling at another tag made this test fail, not skip, 2026-12-12)
+            for env_pack, said in ((pack, False), (d, True)):
                 env = dict(os.environ, APC_AP2EV=env_pack)
                 env.pop("PYTHONPATH", None)
                 r = subprocess.run([sys.executable, "-B", "-c", code], env=env, cwd=ROOT, stdout=subprocess.PIPE,
                                    stderr=subprocess.PIPE, stdin=subprocess.DEVNULL)
                 self.assertEqual(r.returncode, 0, r.stderr[-300:])
-                self.assertEqual("CRLF line ends" in r.stdout.decode(), said, r.stdout)
+                loaded, _, cause = r.stdout.decode().partition("\n")
+                if not said and loaded != "True":
+                    self.skipTest("the pack at APC_AP2EV does not load (SPEC 32.11): " + cause.strip())
+                self.assertEqual("CRLF line ends" in cause, said, r.stdout)
 
     def test_this_checkout_has_the_committed_line_ends(self):
         """.gitattributes (`* -text`): no file of this tree is converted at checkout; a Python source with CRLF here

@@ -63,6 +63,9 @@ where X7 is given keys.
     (3.9, 3.10, 3.12, 3.13, 3.14); it is refused on each.
 - X7 serializes a member read with `key` once per check (SPEC 29.2): 2 MB in one Inner List under 64 labels took 47 s of CPU.
 - Tests: `tests/test_http9421_sfbstr_20261211.py`.
+- Tests only: `test_pack_with_crlf_names_the_cause` failed, instead of skipping, when the whole suite ran beside a
+  `../ap2-evidence-pack` at a tag other than v1.7.1 (`tests/test_mandate.py` sets `APC_AP2EV` to that folder at
+  import). It now loads the real pack first and skips with the cause when that does not load.
 
 ## 0.21.11 (2026-12-09; SPEC 32.20)
 
