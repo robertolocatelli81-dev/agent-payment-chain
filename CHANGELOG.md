@@ -6,8 +6,8 @@ The rules and the measurements behind each entry are in `SPEC.md`; each entry na
 
 Two parts: the chain of a time-stamping authority in the device register (SPEC 32.21; tests in
 `tests/test_amend02112.py`, which fail on 0.21.11, but for one that keeps a certificate the CA file rejects rejected),
-and the RFC 9421 signatures of check X7 (SPEC 10.3; `tests/test_http9421_sfbstr_20261211.py`). Verdicts change only
-where X7 is given keys.
+and the RFC 9421 signatures of check X7 (SPEC 10.3; `tests/test_http9421_sfbstr_20261211.py`). Verdicts change where
+X7 is given keys, and MP7 where the time-stamping authority of a mandate's pack is signed with MD5 or SHA-1 (below).
 
 - Security, `apc_registry` (`--tsa`, and the recheck of `verify`): a time-stamping authority whose certificate, or an
   intermediate below the root, is signed with MD5 was accepted, because `openssl ts -verify` accepts it at the security
@@ -66,6 +66,13 @@ where X7 is given keys.
 - Tests only: `test_pack_with_crlf_names_the_cause` failed, instead of skipping, when the whole suite ran beside a
   `../ap2-evidence-pack` at a tag other than v1.7.1 (`tests/test_mandate.py` sets `APC_AP2EV` to that folder at
   import). It now loads the real pack first and skips with the cause when that does not load.
+- Security, the mandate (SPEC 31, `--tsa-cert`; SPEC 32.21 (e)): ap2-evidence-pack v1.7.1, which apc runs at its hashes,
+  checks the time-stamping authority without `-auth_level`, so a TSA certificate signed with MD5 or SHA-1 under the
+  supplied root made a verified `time_anchor`, and MP7 was decided on it (measured on 2026-12-12 with OpenSSL 3.0.22:
+  `verified` with SHA-256, SHA-1 and MD5). Each token it accepts is now checked again by apc's own check of the
+  register (32.21 (a) to (c)); refused there, it is no anchor and MP7 is `not_evaluated:no_time_anchor`; a check that
+  cannot be made there is a check not run. ap2-evidence-pack fixed the same check in 1.11.3; apc keeps v1.7.1.
+  `tests/test_mandate_tsa_digest_20261212.py`: 3 of its 4 tests fail before this change.
 - It updates itself (it proposes, it does not apply): Dependabot every week for the Actions; the CI also runs every
   Wednesday; `SOURCES.json` lists the sources this verifier has pinned (the x402-signature-vectors and ap2-evidence-pack
   tags it loads by their hashes, the drafts of X7, gitleaks) and `.github/workflows/sources-drift.yml` checks them every

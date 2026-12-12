@@ -3,6 +3,7 @@
 itself, loaded from the directory APC_AP2EV names (with the variable unset: ../ap2-evidence-pack beside this folder, SPEC
 32.11) and accepted only when the two loaded files have the SHA-256 of tag v1.7.1; the AP2 constraints are evaluated
 here from the AP2 text (AP2 e1ea56d), the SDK being a test oracle only."""
+import base64
 import calendar
 import datetime
 import decimal
@@ -128,8 +129,32 @@ def _load():
                 sys.modules.pop(name, None)
             else:
                 sys.modules[name] = m
+    mod._verify_rfc3161 = _tsa_rechecked(mod._verify_rfc3161)   # SPEC 32.21 (e): only in this private copy of the module
     _AP2EV.append((mod, hashes, None, None))
     return _AP2EV[0][:3]
+
+
+def _tsa_rechecked(check):
+    """SPEC 32.21 (e): ap2-evidence-pack v1.7.1 checks a time-stamping authority with `openssl ts -verify` at openssl's
+    default security level, which accepts a TSA certificate or an intermediate signed with MD5 or SHA-1 (measured on
+    0.21.12 before this change: `time_anchor` verified and MP7 decided under such a chain). Every token it calls
+    `tsa_verified: true` is checked again by apc's own check of the register (32.21 (a) to (c)); refused there, it is
+    `tsa_verified: false`; not made there, it is a check not run (`_not_run`, which v1.7.1 reports as its exit 74)."""
+    def rechecked(tsr_b64, expected_digest_hex, timeout=15, tsa_cert=None):
+        out = check(tsr_b64, expected_digest_hex, timeout, tsa_cert)
+        if tsa_cert is None or out.get("tsa_verified") is not True:
+            return out
+        import apc_registry
+        try:
+            gen = datetime.datetime.strptime(out["gen_time"].split(".")[0].rstrip("Z"), "%Y%m%d%H%M%S").replace(
+                tzinfo=datetime.timezone.utc)
+            why = apc_registry.openssl_verify(base64.b64decode(tsr_b64, validate=True), expected_digest_hex, tsa_cert, gen)
+        except apc_registry.NotRun as e:
+            return dict(out, tsa_verified=None, tsa_note="check not run here: %s" % e, _not_run=str(e))
+        except (ValueError, TypeError, AttributeError) as e:
+            return dict(out, tsa_verified=False, tsa_note="apc 32.21 (e): %s" % type(e).__name__)
+        return out if why is None else dict(out, tsa_verified=False, tsa_note="apc 32.21 (e): " + why)
+    return rechecked
 
 
 def cause():

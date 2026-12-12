@@ -3765,7 +3765,7 @@ that fails on 0.21.10, among them the bundle of (a) built by tools/synth_mandate
 
 ### 32.21 Amendment 0.21.12 (the device register, section 11) — the chain of a time-stamping authority
 
-No check of apc_verify changes. (a) `openssl ts -verify` accepts, at the security level it uses by default, a TSA
+Of the checks of apc_verify only MP7 and the mandate's `time_anchor` change, by (e). (a) `openssl ts -verify` accepts, at the security level it uses by default, a TSA
 certificate or an intermediate signed with MD5 (measured on 0.21.11 with OpenSSL 3.0.22: `apc_registry.openssl_verify` answered that such a
 token verifies). RFC 6151 section 2 (Informational, March 2011; read 2026-12-10, neither updated nor obsoleted): MD5 "is no longer
 acceptable where collision resistance is required such as digital signatures". The command takes `-auth_level 1`, in
@@ -3788,6 +3788,15 @@ its line is none, as for openssl, and the file that holds it is checked once. (c
 with a library or a configuration file it cannot load; a CA file that cannot be read; an error of the system), `--tsa` refuses with that reason and `verify` counts
 the token in `not_rechecked`; until 0.21.11 `verify` called it damage. (d) `nucleo/` is omega-nucleo-comune 0.3.0 (commit c72c27d), copied by its
 `nucleo_sync.py` in place of 0.2.0; (a) to (c) are its rule "A check by openssl" (`nucleo/openssl.py`). Tests: `tests/test_amend02112.py`, which fails on 0.21.11.
+(e) Section 31: ap2-evidence-pack v1.7.1 checks the time-stamping authority of a mandate's pack (`--tsa-cert`) with
+`openssl ts -verify` and no `-auth_level`, so a TSA certificate signed with MD5 or SHA-1 under the supplied root was a
+verified `time_anchor` and MP7 was decided on it (measured on 2026-12-12 with OpenSSL 3.0.22, before (e): `verified`
+for SHA-256, SHA-1 and MD5). Its files are run as they are, at their hashes (32.11 (e)); in apc's own copy of the
+module, every token v1.7.1 calls `tsa_verified: true` is checked again by (a) to (c) on the same token, digest and CA
+file, at its genTime. Refused there, it is `tsa_verified: false`: no anchor, and MP7 is `not_evaluated:no_time_anchor`
+where the anchor was needed. Not made there (c), it is a check not run, which v1.7.1 reports as its exit 74: every MP
+check is `not_evaluated:ap2_evidence_pack_check_not_run`. A chain signed with SHA-256 keeps its verdict. Tests:
+`tests/test_mandate_tsa_digest_20261212.py` (3 of its 4 tests fail before (e); the fourth is the SHA-256 control).
 
 ## 33. The real corpus as a LIST (2026-11-01, local; corpus/MANIFEST.json, format `apc-corpus-0.2`, `apc-corpus-0.3` by 33.10; tools/rebuild_corpus.py, tools/make_corpus_manifest.py) — what is distributed, what is rebuilt, what is accepted
 
