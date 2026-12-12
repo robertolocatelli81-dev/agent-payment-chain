@@ -66,6 +66,11 @@ where X7 is given keys.
 - Tests only: `test_pack_with_crlf_names_the_cause` failed, instead of skipping, when the whole suite ran beside a
   `../ap2-evidence-pack` at a tag other than v1.7.1 (`tests/test_mandate.py` sets `APC_AP2EV` to that folder at
   import). It now loads the real pack first and skips with the cause when that does not load.
+- It updates itself (it proposes, it does not apply): Dependabot every week for the Actions; the CI also runs every
+  Wednesday; `SOURCES.json` lists the sources this verifier has pinned (the x402-signature-vectors and ap2-evidence-pack
+  tags it loads by their hashes, the drafts of X7, gitleaks) and `.github/workflows/sources-drift.yml` checks them every
+  Wednesday with `fonti.py` of omega-nucleo-comune. On 2026-12-12 both libraries had newer tags (v1.6.1 and v1.11.2
+  against the v1.4.0 and v1.7.1 loaded); moving a pinned hash is a reviewed change of its own (SPEC 32.12 (f), 31).
 
 ## 0.21.11 (2026-12-09; SPEC 32.20)
 
