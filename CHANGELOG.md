@@ -2,12 +2,13 @@
 
 The rules and the measurements behind each entry are in `SPEC.md`; each entry names its section.
 
-## 0.21.12 (2026-12-11; SPEC 32.21 and 10.3)
+## 0.21.12 (2026-12-12; SPEC 32.21 and 10.3)
 
 Two parts: the chain of a time-stamping authority in the device register (SPEC 32.21; tests in
 `tests/test_amend02112.py`, which fail on 0.21.11, but for one that keeps a certificate the CA file rejects rejected),
 and the RFC 9421 signatures of check X7 (SPEC 10.3; `tests/test_http9421_sfbstr_20261211.py`). Verdicts change where
-X7 is given keys, and MP7 where the time-stamping authority of a mandate's pack is signed with MD5 or SHA-1 (below).
+X7 is given keys, and MP7 where the time-stamping authority of a mandate's pack is signed with MD5 or SHA-1, and every MP check of a
+mandate given `--ap2-tsa-cert` where openssl cannot make apc's check (below).
 
 - Security, `apc_registry` (`--tsa`, and the recheck of `verify`): a time-stamping authority whose certificate, or an
   intermediate below the root, is signed with MD5 was accepted, because `openssl ts -verify` accepts it at the security
@@ -71,13 +72,14 @@ X7 is given keys, and MP7 where the time-stamping authority of a mandate's pack 
   supplied root made a verified `time_anchor`, and MP7 was decided on it (measured on 2026-12-12 with OpenSSL 3.0.22:
   `verified` with SHA-256, SHA-1 and MD5). Each token it accepts is now checked again by apc's own check of the
   register (32.21 (a) to (c)); refused there, it is no anchor and MP7 is `not_evaluated:no_time_anchor`; a check that
-  cannot be made there is a check not run. ap2-evidence-pack fixed the same check in 1.11.3; apc keeps v1.7.1.
+  cannot be made there is a check not run: every MP check is `not_evaluated:ap2_evidence_pack_check_not_run`, a
+  chain signed with SHA-256 too, with an openssl without `-propquery` (OpenSSL 1.1.1, LibreSSL, the openssl of macOS). ap2-evidence-pack fixed the same check in 1.11.3; apc keeps v1.7.1.
   `tests/test_mandate_tsa_digest_20261212.py`: 3 of its 4 tests fail before this change.
 - It updates itself (it proposes, it does not apply): Dependabot every week for the Actions; the CI also runs every
   Wednesday; `SOURCES.json` lists the sources this verifier has pinned (the x402-signature-vectors and ap2-evidence-pack
   tags it loads by their hashes, the drafts of X7, gitleaks) and `.github/workflows/sources-drift.yml` checks them every
-  Wednesday with `fonti.py` of omega-nucleo-comune. On 2026-12-12 both libraries had newer tags (v1.6.1 and v1.11.2
-  against the v1.4.0 and v1.7.1 loaded); moving a pinned hash is a reviewed change of its own (SPEC 32.12 (f), 31).
+  Wednesday with `fonti.py` of omega-nucleo-comune. On 2026-12-12 both libraries had newer releases (v1.6.1 and v1.11.2
+  against the v1.4.0 and v1.7.1 loaded; ap2-evidence-pack also had the tag v1.11.3, without its release); moving a pinned hash is a reviewed change of its own (SPEC 32.12 (f), 31).
 
 ## 0.21.11 (2026-12-09; SPEC 32.20)
 

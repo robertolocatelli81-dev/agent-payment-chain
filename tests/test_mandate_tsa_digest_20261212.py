@@ -2,6 +2,7 @@
 register. ap2-evidence-pack v1.7.1 runs `openssl ts -verify` at openssl's default security level, which accepts a TSA
 certificate signed with MD5 or SHA-1 under the supplied root: on 0.21.12 before (e) the anchor was `verified` and MP7
 was decided under such a chain (both tests below fail there). Needs ap2-evidence-pack v1.7.1, as tests/test_mandate.py."""
+import datetime
 import os
 import shutil
 import sys
@@ -47,16 +48,22 @@ class ChainTSA(T.LocalTSA):
 
 
 class TsaDigests(unittest.TestCase):
-    def verdict(self, md):
+    def verdict(self, md, digits=0):
         d = tempfile.mkdtemp(prefix="apc-tsa-md-")
         self.addCleanup(shutil.rmtree, d, ignore_errors=True)
         tsa = ChainTSA(d, md)
+        if digits:   # a genTime with a fraction of a second ("...SS.123Z"), as many TSAs write it
+            with open(tsa.cnf, "a") as fh:
+                fh.write("clock_precision_digits = %d\naccuracy = secs:1\n" % digits)
         doc, _ = T.scenario(extra=[("r", lambda o: T.restriction(o, TIGHT))], tsa=tsa)
         res, notes, rep = T.direct(doc, btime=int(time.time()) + 7200, tsa_cert=tsa.root)
         return (rep.get("time_anchor") or {}).get("state"), res["MP7"]
 
     def test_sha256_under_the_root_is_a_verified_anchor(self):        # the positive control of the two below
         self.assertEqual(self.verdict("sha256"), ("verified", "failed:paid_outside_restriction_that_existed_before"))
+
+    def test_a_gen_time_with_a_fraction_keeps_its_anchor(self):
+        self.assertEqual(self.verdict("sha256", digits=3), ("verified", "failed:paid_outside_restriction_that_existed_before"))
 
     def test_md5_and_sha1_are_no_anchor(self):
         for md in ("md5", "sha1"):
@@ -79,6 +86,36 @@ class TsaDigests(unittest.TestCase):
         mod = am._load()[0]
         self.assertEqual(mod._verify_rfc3161.__name__, "rechecked")
         self.assertIsNot(sys.modules.get("ap2_evidence"), mod)        # sys.modules is left as apc found it
+
+
+class Recheck(unittest.TestCase):
+    """_tsa_rechecked alone: what it passes to apc's check, and what it leaves as it is (no openssl here)."""
+
+    def wrapped(self, answer):
+        import apc_registry
+        calls = []
+
+        def spy(der, digest_hex, ca_file, gen):
+            calls.append((der, digest_hex, ca_file, gen))
+        orig, apc_registry.openssl_verify = apc_registry.openssl_verify, spy
+        self.addCleanup(setattr, apc_registry, "openssl_verify", orig)
+        out = am._tsa_rechecked(lambda *a: dict(answer))("AAEC", "ab" * 32, 15, "ca.pem")
+        return out, calls
+
+    def test_the_gen_time_is_read_as_utc_and_its_fraction_dropped(self):
+        out, calls = self.wrapped({"tsa_verified": True, "gen_time": "20261212112233.123Z"})
+        self.assertIs(out["tsa_verified"], True)
+        self.assertEqual(calls, [(b"\x00\x01\x02", "ab" * 32, "ca.pem",
+                                  datetime.datetime(2026, 12, 12, 11, 22, 33, tzinfo=datetime.timezone.utc))])
+
+    def test_a_token_verified_without_a_readable_gen_time_is_refused(self):
+        out, calls = self.wrapped({"tsa_verified": True, "gen_time": None})
+        self.assertEqual((out["tsa_verified"], calls), (False, []))
+
+    def test_an_answer_not_true_is_left_as_it_is(self):
+        for v in (None, False):
+            answer = {"tsa_verified": v, "gen_time": "20261212112233Z"}
+            self.assertEqual(self.wrapped(answer), (answer, []), v)
 
 
 if __name__ == "__main__":

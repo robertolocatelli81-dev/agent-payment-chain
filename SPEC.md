@@ -3795,7 +3795,8 @@ for SHA-256, SHA-1 and MD5). Its files are run as they are, at their hashes (32.
 module, every token v1.7.1 calls `tsa_verified: true` is checked again by (a) to (c) on the same token, digest and CA
 file, at its genTime. Refused there, it is `tsa_verified: false`: no anchor, and MP7 is `not_evaluated:no_time_anchor`
 where the anchor was needed. Not made there (c), it is a check not run, which v1.7.1 reports as its exit 74: every MP
-check is `not_evaluated:ap2_evidence_pack_check_not_run`. A chain signed with SHA-256 keeps its verdict. Tests:
+check is `not_evaluated:ap2_evidence_pack_check_not_run`. A chain signed with SHA-256 keeps its verdict where (a) to (c) can be made; with an openssl that cannot (no
+`-propquery`: OpenSSL 1.1.1, LibreSSL) it is a check not run, as above. Tests:
 `tests/test_mandate_tsa_digest_20261212.py` (3 of its 4 tests fail before (e); the fourth is the SHA-256 control).
 
 ## 33. The real corpus as a LIST (2026-11-01, local; corpus/MANIFEST.json, format `apc-corpus-0.2`, `apc-corpus-0.3` by 33.10; tools/rebuild_corpus.py, tools/make_corpus_manifest.py) — what is distributed, what is rebuilt, what is accepted

@@ -49,11 +49,17 @@ python3 -m unittest discover -s tests -t .   # the suite; the modules that need 
 python3 tools/rebuild_corpus.py --check-manifest
 ```
 
-## 0.21.12, SPEC 32.21 and 10.3 (released 2026-12-11)
+## 0.21.12, SPEC 32.21 and 10.3 (dated 2026-12-12; released when the tag v0.21.12 has its GitHub release)
 
 Security, the device register with `--tsa`: a token whose TSA certificate, or an intermediate below the root, is signed
 with MD5 was accepted. It is now refused, and so is SHA-1. With two CAs of one name in the `--tsa-ca` file the order of
 the file no longer decides.
+
+Security, the mandate with `--ap2-tsa-cert`: ap2-evidence-pack v1.7.1 made a time anchor of a TSA certificate
+signed with MD5 or SHA-1; each token it accepts is now checked again by apc, and such a chain is no anchor (MP7
+`not_evaluated:no_time_anchor`). Where openssl cannot make that check (no `-propquery`: OpenSSL 1.1.1, LibreSSL, the
+openssl of macOS) every MP check of a mandate given `--ap2-tsa-cert` is
+`not_evaluated:ap2_evidence_pack_check_not_run`, a chain signed with SHA-256 too.
 
 X7, the RFC 9421 signatures of the recorded exchange: the field parameters `sf`, `bs` and `tr` are verified, with a new
 optional member `trailers` that verifiers up to 0.21.11 refuse. Where X7 is given keys, five results that did not follow
