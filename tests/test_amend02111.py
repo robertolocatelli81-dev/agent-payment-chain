@@ -99,7 +99,7 @@ class MandateTimes(unittest.TestCase):
     def setUpClass(cls):
         # SPEC 32.12 (i): without the pack the class is skipped with the reason; under APC_REQUIRE_DEPS=1 it fails
         if am._load()[0] is None:
-            why = "ap2-evidence-pack v1.7.1 not loaded (APC_AP2EV): " + str(am._load()[2])
+            why = "ap2-evidence-pack v1.12.0 not loaded (APC_AP2EV): " + str(am._load()[2])
             if os.environ.get("APC_REQUIRE_DEPS") == "1":
                 raise AssertionError("APC_REQUIRE_DEPS=1 and the dependency is not usable: " + why)
             raise unittest.SkipTest(why)

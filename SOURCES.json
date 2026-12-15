@@ -12,14 +12,14 @@
       "id": "x402-signature-vectors",
       "kind": "github-release",
       "ref": "robertolocatelli81-dev/x402-signature-vectors",
-      "pinned": "v1.4.0",
+      "pinned": "v1.6.2",
       "why": "the signature library loaded by its hashes (apc_siglib.py, SPEC 32.12 (f))"
     },
     {
       "id": "ap2-evidence-pack",
       "kind": "github-release",
       "ref": "robertolocatelli81-dev/ap2-evidence-pack",
-      "pinned": "v1.7.1",
+      "pinned": "v1.12.0",
       "why": "the mandate checks of SPEC 31 (apc_mandate.py)"
     },
     {

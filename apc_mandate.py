@@ -1,7 +1,7 @@
-"""SPEC 0.20 (section 31): the AP2 Payment Mandate carried as an ap2-evidence-pack 1.7.1 pack, its restriction records
+"""SPEC 0.20 (section 31): the AP2 Payment Mandate carried as an ap2-evidence-pack pack (profile ap2-evidence-pack/1.7.1, verified by v1.12.0 since 32.22), its restriction records
 (SPEC section 11 of ap2-evidence-pack), and the x402 payment (MP1-MP7). The pack is verified by ap2-evidence-pack
 itself, loaded from the directory APC_AP2EV names (with the variable unset: ../ap2-evidence-pack beside this folder, SPEC
-32.11) and accepted only when the two loaded files have the SHA-256 of tag v1.7.1; the AP2 constraints are evaluated
+32.11) and accepted only when the two loaded files have the SHA-256 of tag v1.12.0; the AP2 constraints are evaluated
 here from the AP2 text (AP2 e1ea56d), the SDK being a test oracle only."""
 import base64
 import calendar
@@ -22,8 +22,8 @@ from apc_siglib import bare_name, crlf_note, read_regular   # SPEC 32.12 (e) and
 from nucleo.files import private_tmpdir   # omega-nucleo-comune 0.3.0 (NOTICE): SPEC 32.17
 
 PROFILE = "ap2-evidence-pack/1.7.1"
-AP2EV_SHA256 = {"ap2_evidence.py": "d128823a049d522aabfe8ec70806db4db984f7aa93b4487b70bf7905b4bfb39a",
-                "sigsuite.py": "7b9126ad6530777c2fc18333186593a6b71d928e165b93107e4cdbf6ed27792b"}
+AP2EV_SHA256 = {"ap2_evidence.py": "8d0918569b96ff875d610ce1f3dc4846f603b13a57e799780b70dcc388735ab2",
+                "sigsuite.py": "68961ff14305fce5f0602329059281f64286a64b8f7aa35cf7462ab57cb1addf"}
 CHECKS = ("MP1", "MP2", "MP3", "MP4", "MP5", "MP6", "MP7")
 MAX_BLOCK_TIME = 253402300799   # 9999-12-31T23:59:59Z, as apc_verify.MAX_BLOCK_TIME (SPEC 32.20 (a))
 MAX_CHAIN = 1 << 16          # SPEC 31: the chain is hashed with Keccak-256, inside the budget of SPEC 29.2
@@ -58,17 +58,17 @@ DATE = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}")
 DATETIME = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z")
 _AP2EV = []          # [(module, hashes, None, None)] once loaded; [(None, hashes, reason, cause)] when it cannot be
 # SPEC 32.11 (0.21.2): with APC_AP2EV unset the pack is looked for beside this folder, resolved from this file's own
-# path (never from the working directory), and read at the hashes of v1.7.1 exactly as a directory the variable names.
+# path (never from the working directory), and read at the hashes of v1.12.0 exactly as a directory the variable names.
 AP2EV_SIBLING = os.path.join(os.path.dirname(os.path.abspath(__file__)), os.pardir, "ap2-evidence-pack")
-GET_PACK = ("clone github.com/robertolocatelli81-dev/ap2-evidence-pack at tag v1.7.1 beside this folder as "
+GET_PACK = ("clone github.com/robertolocatelli81-dev/ap2-evidence-pack at tag v1.12.0 beside this folder as "
             "../ap2-evidence-pack, or set APC_AP2EV to such a checkout")
 UNAVAILABLE = "not_evaluated:ap2_evidence_pack_unavailable"
-NOT_171 = "not_evaluated:ap2_evidence_pack_not_1.7.1"
+NOT_PINNED = "not_evaluated:ap2_evidence_pack_not_1.12.0"
 
 
 def _load():
     """SPEC 31 and 32.11: ap2_evidence from APC_AP2EV, or from ../ap2-evidence-pack beside this folder when the variable
-    is unset, only at the hashes of v1.7.1. (module, hashes, None) or (None, hashes, reason); the cause in words: cause()."""
+    is unset, only at the hashes of v1.12.0. (module, hashes, None) or (None, hashes, reason); the cause in words: cause()."""
     if _AP2EV:
         return _AP2EV[0][:3]
     hashes = {}
@@ -91,7 +91,7 @@ def _load():
         hashes[name] = None if src[name] is None else hashlib.sha256(src[name]).hexdigest()
     if hashes != AP2EV_SHA256:
         crlf = next((crlf_note(src[n], w) for n, w in AP2EV_SHA256.items() if crlf_note(src[n], w)), "")
-        return fail(NOT_171, "the files at %s (%s) are not those of ap2-evidence-pack tag v1.7.1 (hashes reported)%s: %s"
+        return fail(NOT_PINNED, "the files at %s (%s) are not those of ap2-evidence-pack tag v1.12.0 (hashes reported)%s: %s"
                     % (where, d, crlf, GET_PACK))
     # SPEC 32.11 (e): the code run is the bytes hashed above and nothing else. The two files are compiled from those bytes
     # (no import by name: no package, extension, cached bytecode or other file of the folder can stand in for them, and
@@ -135,11 +135,12 @@ def _load():
 
 
 def _tsa_rechecked(check):
-    """SPEC 32.21 (e): ap2-evidence-pack v1.7.1 checks a time-stamping authority with `openssl ts -verify` at openssl's
-    default security level, which accepts a TSA certificate or an intermediate signed with MD5 or SHA-1 (measured on
-    0.21.12 before this change: `time_anchor` verified and MP7 decided under such a chain). Every token it calls
+    """SPEC 32.21 (e), 32.22 (c): ap2-evidence-pack v1.7.1 checked a time-stamping authority with `openssl ts -verify` at
+    openssl's default security level, which accepts a TSA certificate or an intermediate signed with MD5 or SHA-1
+    (measured on 0.21.12 before (e): `time_anchor` verified and MP7 decided under such a chain); v1.12.0 runs it with
+    `-auth_level 1 -propquery ""` (its 1.11.3). The recheck stays, defence in depth: every token the pack calls
     `tsa_verified: true` is checked again by apc's own check of the register (32.21 (a) to (c)); refused there, it is
-    `tsa_verified: false`; not made there, it is a check not run (`_not_run`, which v1.7.1 reports as its exit 74)."""
+    `tsa_verified: false`; not made there, it is a check not run (`_not_run`, which the pack reports as its exit 74)."""
     def rechecked(tsr_b64, expected_digest_hex, timeout=15, tsa_cert=None):
         out = check(tsr_b64, expected_digest_hex, timeout, tsa_cert)
         if tsa_cert is None or out.get("tsa_verified") is not True:
@@ -538,6 +539,27 @@ def check(member, au, acc, btime, tsa_cert=None, svm=None):
             else:
                 mp2 = "verified"
                 rep["closed_hop"] = {k: cp.get(k) for k in ("aud", "nonce", "iat")}
+    if mp2 == "verified":
+        # SPEC 32.22 (e): a pack of ap2-evidence-pack 1.12.0 may seal the Status List Token of a mandate (its SPEC 2.3)
+        # and stays `valid` whatever the status says. A hop it reports as anything but `valid` (or with no token
+        # captured: `not_captured`, an ordinary claim as before 32.22) is never a verified chain, a `status` claim it
+        # cannot read (`mechanism_not_supported`, `claim_malformed`) included; the first one decides
+        status = {a.get("name"): a.get("status") for a in er.get("artifacts") or [] if isinstance(a, dict)}
+        for hop in (o, c):
+            st = status.get(hop["name"])
+            if st is None:
+                continue
+            state = st.get("state") if isinstance(st, dict) else None
+            if state in ("valid", "not_captured"):
+                notes.append("MP2: %s names a Token Status List entry; the pack says `%s` (SPEC 32.22 (e))" % (bare_name(hop["name"]), state))
+            else:
+                if state not in ("invalid", "suspended", "application_specific", "reserved", "mechanism_not_supported", "claim_malformed"):
+                    state = "unknown"
+                mp2 = "not_evaluated:mandate_status_" + state
+                at = st.get("at") if isinstance(st, dict) else None      # present when a sealed Status List Token was read
+                notes.append("MP2: the pack says the status of %s is `%s`%s: the chain is not verified (SPEC 32.22 (e))"
+                             % (bare_name(hop["name"]), state, "" if at is None else " at the time of its sealed Status List Token (%s)" % bare_name(str(at))))
+                break
     res["MP2"] = mp2
     rep["open"], rep["closed"] = (o["name"] if o else None), (c["name"] if c else None)
     if mp2 != "verified":

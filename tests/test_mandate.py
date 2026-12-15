@@ -1,6 +1,6 @@
-"""SPEC 0.20 (section 31): MP1-MP7, the AP2 mandate as an ap2-evidence-pack 1.7.1 pack.
+"""SPEC 0.20 (section 31): MP1-MP7, the AP2 mandate as a pack of profile ap2-evidence-pack/1.7.1 (verified by v1.12.0, 32.22).
 
-Needs ap2-evidence-pack v1.7.1 (APC_AP2EV; default: a sibling checkout ../ap2-evidence-pack at tag v1.7.1 for this suite only), the
+Needs ap2-evidence-pack v1.12.0 (APC_AP2EV; default: a sibling checkout ../ap2-evidence-pack at tag v1.12.0 for this suite only), the
 `cryptography` it needs, and openssl (a local RFC 3161 TSA for MP7). A missing one SKIPS the whole module with the
 dependency named and how to get it (SPEC 32.11 (d); until 0.21.1 a RuntimeError, exit 1): a skip is counted and shown,
 it never reads as a passed check. Tokens are issued here (ES256, keys made per run) in the forms of the AP2
@@ -33,7 +33,7 @@ AP2, HASHES, WHY = am._load()
 # SPEC 32.12 (i): with APC_REQUIRE_DEPS=1 (the CI's dependency step) a missing dependency is an error, never a skip
 _NOT_RUN = RuntimeError if os.environ.get("APC_REQUIRE_DEPS") == "1" else unittest.SkipTest
 if AP2 is None:
-    raise _NOT_RUN("the tests of SPEC 31 do not run: ap2-evidence-pack v1.7.1 is not usable from APC_AP2EV=%s "
+    raise _NOT_RUN("the tests of SPEC 31 do not run: ap2-evidence-pack v1.12.0 is not usable from APC_AP2EV=%s "
                    "(%s; hashes %s): %s" % (os.environ.get("APC_AP2EV"), WHY, HASHES, am.cause()))
 if shutil.which("openssl") is None:
     raise _NOT_RUN("the tests of SPEC 31 do not run: openssl is absent (the local RFC 3161 TSA of the MP7 tests "
@@ -828,12 +828,12 @@ class TestPackAndLoader(unittest.TestCase):
         os.mkdir(os.path.join(other, "pqcrypto"))
         for rel in ("ap2_evidence.py", os.path.join("pqcrypto", "sigsuite.py")):
             with open(os.path.join(other, rel), "w") as fh:
-                fh.write("# not tag v1.7.1\n")
+                fh.write("# not tag v1.12.0\n")
         try:
-            for env, sib, want in ((None, other, "not_evaluated:ap2_evidence_pack_not_1.7.1"),
+            for env, sib, want in ((None, other, "not_evaluated:ap2_evidence_pack_not_1.12.0"),
                                    (None, "/nonexistent-sibling", "not_evaluated:ap2_evidence_pack_unavailable"),
-                                   (os.environ.get("APC_AP2EV_170", "/nonexistent"), pack, "not_evaluated:ap2_evidence_pack_not_1.7.1"),
-                                   ("/nonexistent", pack, "not_evaluated:ap2_evidence_pack_not_1.7.1")):
+                                   (os.environ.get("APC_AP2EV_170", "/nonexistent"), pack, "not_evaluated:ap2_evidence_pack_not_1.12.0"),
+                                   ("/nonexistent", pack, "not_evaluated:ap2_evidence_pack_not_1.12.0")):
                 am._AP2EV.clear()
                 am.AP2EV_SIBLING = sib
                 old = os.environ.pop("APC_AP2EV", None)
@@ -844,7 +844,7 @@ class TestPackAndLoader(unittest.TestCase):
                     r = run(doc)
                     self.assertEqual({r["checks"][k] for k in am.CHECKS}, {want}, (env, sib))
                     self.assertEqual(r["verdict"], "chain_incomplete")
-                    self.assertIn("tag v1.7.1", am.cause())          # 32.11 (b): the note says how to get the pack
+                    self.assertIn("tag v1.12.0", am.cause())          # 32.11 (b): the note says how to get the pack
                 finally:
                     os.environ["APC_AP2EV"] = old
         finally:
@@ -1079,7 +1079,7 @@ class TestIndependentReview(unittest.TestCase):
         self.assertNotIn("existed_before_payment", rep["restrictions"][0])
 
     def test_check_not_run_is_not_evaluated(self):
-        # a check ap2-evidence-pack could not run (its exit 74, e.g. a TSA certificate path that is a FIFO): every MP
+        # a check ap2-evidence-pack could not run (its exit 74, e.g. no private temporary folder for openssl): every MP
         # check not_evaluated:ap2_evidence_pack_check_not_run (mutant N12: the exception not caught)
         doc, _ = scenario()
         real = AP2.verify_restrictions
@@ -1108,17 +1108,139 @@ class TestIndependentReview(unittest.TestCase):
                                                       None)[1]])
 
     def test_cli_ap2_tsa_cert_value(self):
-        # the flag's value: missing, empty, or another option is usage (64), never a path (mutant N15)
+        # the flag's value: missing, empty, or another option is usage (64), never a path (mutant N15); since 32.22 (d)
+        # also a file that holds no PEM certificate or is not a regular file (ap2-evidence-pack v1.12.0, its SPEC 6.10)
         f = os.path.join(ROOT, "tests", "fixtures_mandate", "base.json")
         env = dict(os.environ)
         env.pop("PYTHONPATH", None)
-        for args in (["--ap2-tsa-cert"], ["--ap2-tsa-cert", ""], ["--ap2-tsa-cert", "--json"], ["--ap2-tsa-cert", "-"]):
+        d = tempfile.mkdtemp(prefix="apc-tsa-cert-")
+        self.addCleanup(shutil.rmtree, d, ignore_errors=True)
+        cert = LocalTSA(d).crt
+        for args in (["--ap2-tsa-cert"], ["--ap2-tsa-cert", ""], ["--ap2-tsa-cert", "--json"], ["--ap2-tsa-cert", "-"],
+                     ["--ap2-tsa-cert", f], ["--ap2-tsa-cert", d], ["--ap2-tsa-cert", os.path.join(d, "absent.pem")],
+                     ["--ap2-tsa-cert", os.path.join(d, "tsa.key")]):
             p = subprocess.run([sys.executable, os.path.join(ROOT, "apc_verify.py"), f] + args, capture_output=True,
                                env=env, timeout=120)
             self.assertEqual(p.returncode, 64, args)
-        p = subprocess.run([sys.executable, os.path.join(ROOT, "apc_verify.py"), f, "--ap2-tsa-cert", f], capture_output=True,
-                           env=env, timeout=120)                    # positive control: a value is taken as a path
+            self.assertIn(b"python3 apc_verify.py BUNDLE.json", p.stdout, args)     # the usage text, as for every option
+        p = subprocess.run([sys.executable, os.path.join(ROOT, "apc_verify.py"), f, "--ap2-tsa-cert", cert], capture_output=True,
+                           env=env, timeout=120)                    # positive control: a certificate is taken as a path
         self.assertEqual(p.returncode, 2, p.stdout[-300:])
+        # 32.22 (d): without a usable pack the file is not read (the pack's test is not there): a verdict, MP1-MP7 not evaluated
+        p = subprocess.run([sys.executable, os.path.join(ROOT, "apc_verify.py"), f, "--json", "--ap2-tsa-cert", f], capture_output=True,
+                           env=dict(env, APC_AP2EV=os.path.join(d, "no-pack-here")), timeout=120)
+        self.assertEqual(p.returncode, 2, p.stderr[-300:])
+        self.assertEqual(json.loads(p.stdout)["checks"]["MP1"], "not_evaluated:ap2_evidence_pack_not_1.12.0")
+
+
+class TestPackOf1120(unittest.TestCase):
+    """SPEC 32.22 (b), (e): what the pack of v1.12.0 reads differently from v1.7.1, on the two cases a reader meets first.
+    Measured 2026-12-15 on 0.21.12 with v1.7.1: the first bundle is MP1 `failed:ap2_pack_not_valid` there (a pack with
+    `status_snapshots` is of a later format), the second MP1 `verified`."""
+
+    def status_doc(self, vals, bits=1, where="open", sealed=True, claim=None):
+        import zlib
+        uri, idx = "https://status.example/lists/1", 3
+        top = {"status": {"status_list": {"idx": idx, "uri": uri}} if claim is None else claim}
+        if where == "open":
+            d = disc(open_content(BASE))
+            o = USER.jws({"alg": "ES256", "typ": "example+sd-jwt"}, dict(top, _sd_alg="sha-256", delegate_payload=[{"...": digest(d)}])) + "~" + d + "~"
+            hop, chain = present(o, closed_content())
+        else:
+            o = issue(open_content(BASE))
+            d = disc(closed_content())
+            hop = AGENT.jws({"alg": "ES256", "typ": "kb+sd-jwt"}, dict(top, _sd_alg="sha-256", delegate_payload=[{"...": digest(d)}], iat=NOW, aud="a", nonce="n",
+                                                                    sd_hash=b64u(hashlib.sha256(o.encode("ascii")).digest()))) + "~" + d + "~"
+            chain = o[:-1] + "~~" + hop
+        name = where + "_payment"
+        raw = bytearray((max(idx + 1, 1) * bits + 7) // 8)
+        for i, v in vals.items():
+            raw[(i * bits) // 8] |= v << ((i * bits) % 8)
+        token = OTHER.jws({"alg": "ES256", "typ": "statuslist+jwt"}, {"sub": uri, "iat": NOW - 10, "exp": NOW + 10 ** 6,
+                                                                    "status_list": {"bits": bits, "lst": b64u(zlib.compress(bytes(raw), 9))}})
+        tmp = tempfile.mkdtemp(prefix="apc-status-")
+        self.addCleanup(shutil.rmtree, tmp, ignore_errors=True)
+        kw = {"status_tokens": {name: token}, "status_keys": {name: OTHER.jwk}} if sealed else {}
+        AP2.build_evidence([{"name": "open_payment", "sd_jwt": o}, {"name": "closed_payment", "sd_jwt": hop}], os.path.join(tmp, "p.json"),
+                           keys={"open_payment": USER.jwk, "closed_payment": AGENT.jwk}, **kw)
+        with open(os.path.join(tmp, "p.json"), encoding="utf-8") as fh:
+            p = json.load(fh)
+        return {"bundle_version": "apc-0.1", "payment_payload": payload(chain, 1250 * 10000), "mandate": {"profile": am.PROFILE, "pack": p, "chain": chain}}
+
+    def test_a_hop_the_pack_reports_revoked_or_suspended_is_no_verified_chain(self):
+        for where in ("open", "closed"):
+            for vals, bits, sealed, want in (({3: 1}, 1, True, "not_evaluated:mandate_status_invalid"), ({3: 2}, 2, True, "not_evaluated:mandate_status_suspended"),
+                                             ({3: 3}, 2, True, "not_evaluated:mandate_status_application_specific"),
+                                             ({3: 5}, 4, True, "not_evaluated:mandate_status_reserved"),
+                                             ({}, 1, True, "verified"), ({2: 1}, 1, True, "verified"), ({}, 1, False, "verified")):
+                with self.subTest(where=where, vals=vals, bits=bits, sealed=sealed):
+                    r = run(self.status_doc(vals, bits, where, sealed))
+                    self.assertEqual(r["checks"]["MP1"], "verified", r.get("notes"))      # the pack itself stays valid
+                    self.assertEqual(r["checks"]["MP2"], want)
+                    self.assertEqual(r["checks"]["MP3"], "verified" if want == "verified" else "not_evaluated:chain_not_verified")
+                    said = [n for n in r["notes"] if n.startswith("MP2: ") and "32.22 (e)" in n]
+                    self.assertEqual(len(said), 1, r["notes"])
+                    self.assertIn(where + "_payment", said[0])
+                    self.assertIn("`%s`" % (want.rsplit("_status_", 1)[1] if want != "verified" else "valid" if sealed else "not_captured"), said[0])
+                    if want != "verified":      # a token was read: the note says at what time the status holds
+                        self.assertRegex(said[0], r"at the time of its sealed Status List Token \(\d{4}-\d\d-\d\dT[0-9:]+Z\)")
+
+    def test_a_status_claim_the_pack_cannot_read_is_no_verified_chain(self):
+        """32.22 (e): `status` without `status_list`, or malformed. 0.21.12 said MP2 `verified` (v1.7.1 does not read the claim)."""
+        for where in ("open", "closed"):
+            for claim, want in (("x", "claim_malformed"), ({"status_list": {"idx": -1, "uri": 5}}, "claim_malformed"),
+                                ({"another_mechanism": {"uri": "https://status.example/2"}}, "mechanism_not_supported")):
+                with self.subTest(where=where, claim=claim):
+                    r = run(self.status_doc({}, 1, where, sealed=False, claim=claim))
+                    self.assertEqual(r["checks"]["MP1"], "verified", r.get("notes"))
+                    self.assertEqual(r["checks"]["MP2"], "not_evaluated:mandate_status_" + want)
+                    self.assertEqual(r["checks"]["MP3"], "not_evaluated:chain_not_verified")
+                    said = [n for n in r["notes"] if n.startswith("MP2: ") and "32.22 (e)" in n]
+                    self.assertEqual(len(said), 1, r["notes"])
+                    self.assertIn("the status of %s_payment is `%s`:" % (where, want), said[0])     # no token was read: none is named
+                    self.assertNotIn("Status List Token", said[0])
+
+    def test_a_status_the_pack_does_not_name_is_no_verified_chain(self):
+        doc = self.status_doc({}, 1)
+        real = AP2.verify_evidence
+        for st in ({"state": "new_state"}, {"state": None}, {}, "invalid", 1, ["valid"]):
+            def changed(path, **kw):
+                er = real(path, **kw)
+                er["artifacts"][0]["status"] = st
+                return er
+            AP2.verify_evidence = changed
+            try:
+                r = run(doc)
+            finally:
+                AP2.verify_evidence = real
+            self.assertEqual(r["checks"]["MP2"], "not_evaluated:mandate_status_unknown", st)
+
+        def both(path, **kw):       # the two hops with two states: the open hop is read first and decides, one note
+            er = real(path, **kw)
+            er["artifacts"][0]["status"], er["artifacts"][1]["status"] = {"state": "suspended"}, {"state": "invalid"}
+            return er
+        AP2.verify_evidence = both
+        try:
+            r = run(doc)
+        finally:
+            AP2.verify_evidence = real
+        self.assertEqual(r["checks"]["MP2"], "not_evaluated:mandate_status_suspended")
+        self.assertEqual(len([n for n in r["notes"] if "32.22 (e)" in n]), 1, r["notes"])
+
+    def test_a_signed_header_that_names_another_alg_is_no_valid_pack(self):
+        doc, parts = scenario()
+        d = parts["hop"].split("~")[1]
+        pl = json.loads(base64.urlsafe_b64decode(parts["hop"].split(".")[1] + "=="))
+        for alg in ("none", "HS256", "ES256K"):
+            hop = AGENT.jws({"alg": alg, "typ": "kb+sd-jwt"}, pl) + "~" + d + "~"
+            p = copy.deepcopy(doc["mandate"]["pack"])
+            p["artifacts"][1].update(sd_jwt_compact=hop, header={"alg": alg, "typ": "kb+sd-jwt"})
+            p["evidence_digest_sha256"] = hashlib.sha256(AP2._canon({k: v for k, v in p.items() if k not in (
+                "evidence_digest_sha256", "rfc3161_timestamp", "producer_signatures", "anchors")})).hexdigest()
+            chain = parts["open"][:-1] + "~~" + hop
+            r = run({"bundle_version": "apc-0.1", "payment_payload": payload(chain, 1250 * 10000), "mandate": {"profile": am.PROFILE, "pack": p, "chain": chain}})
+            self.assertEqual(r["checks"]["MP1"], "failed:ap2_pack_not_valid", alg)
+        self.assertEqual(run(doc)["checks"]["MP2"], "verified")       # the control: the same pack with the header as signed
 
 
 if __name__ == "__main__":

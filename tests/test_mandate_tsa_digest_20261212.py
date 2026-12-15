@@ -1,7 +1,9 @@
-"""SPEC 32.21 (e): the time-stamping authority of a mandate's pack (SPEC 31) is checked again by apc's own check of the
-register. ap2-evidence-pack v1.7.1 runs `openssl ts -verify` at openssl's default security level, which accepts a TSA
-certificate signed with MD5 or SHA-1 under the supplied root: on 0.21.12 before (e) the anchor was `verified` and MP7
-was decided under such a chain (both tests below fail there). Needs ap2-evidence-pack v1.7.1, as tests/test_mandate.py."""
+"""SPEC 32.21 (e), 32.22 (c): the time-stamping authority of a mandate's pack (SPEC 31) is checked again by apc's own check
+of the register. ap2-evidence-pack v1.7.1 ran `openssl ts -verify` at openssl's default security level, which accepts a
+TSA certificate signed with MD5 or SHA-1 under the supplied root: on 0.21.12 before (e) the anchor was `verified` and MP7
+was decided under such a chain. v1.12.0 refuses such a chain itself; the recheck stays, and
+test_a_pack_that_accepts_md5_is_still_refused_by_apc shows it working on a pack that would accept one. Needs
+ap2-evidence-pack v1.12.0, as tests/test_mandate.py."""
 import datetime
 import os
 import shutil
@@ -11,7 +13,7 @@ import tempfile
 import time
 import unittest
 
-from tests import test_mandate as T   # raises SkipTest, with the cause, when ap2-evidence-pack v1.7.1 is not there
+from tests import test_mandate as T   # raises SkipTest, with the cause, when ap2-evidence-pack v1.12.0 is not there
 
 import apc_mandate as am  # noqa: E402
 
@@ -76,11 +78,27 @@ class TsaDigests(unittest.TestCase):
         def not_run(*a):
             raise apc_registry.NotRun("openssl: no -propquery")
         orig, apc_registry.openssl_verify = apc_registry.openssl_verify, not_run
-        try:
-            state, mp7 = self.verdict("md5")
+        try:   # SHA-256: the chain the pack accepts, so apc's recheck is the step not made (32.22 (c): with v1.12.0
+            state, mp7 = self.verdict("sha256")   # an MD5 chain is refused by the pack before any recheck)
         finally:
             apc_registry.openssl_verify = orig
-        self.assertEqual((state, mp7), (None, "not_evaluated:ap2_evidence_pack_check_not_run"))   # v1.7.1's exit 74
+        self.assertEqual((state, mp7), (None, "not_evaluated:ap2_evidence_pack_check_not_run"))   # the pack's exit 74
+
+    def test_a_pack_that_accepts_md5_is_still_refused_by_apc(self):
+        """32.22 (c), defence in depth: the pack's own check made lax (MD5 chain called `tsa_verified: true`, as v1.7.1
+        did) is an anchor without apc's recheck (the control) and no anchor with it."""
+        mod = am._load()[0]
+        wrapped = mod._verify_rfc3161
+        inner = dict(zip(wrapped.__code__.co_freevars, (c.cell_contents for c in wrapped.__closure__)))["check"]
+
+        def lax(tsr_b64, digest_hex, timeout=15, tsa_cert=None):
+            out = inner(tsr_b64, digest_hex, timeout, tsa_cert)
+            return dict(out, tsa_verified=True) if out.get("verified") else out
+        self.addCleanup(setattr, mod, "_verify_rfc3161", wrapped)
+        mod._verify_rfc3161 = lax
+        self.assertEqual(self.verdict("md5"), ("verified", "failed:paid_outside_restriction_that_existed_before"))
+        mod._verify_rfc3161 = am._tsa_rechecked(lax)
+        self.assertEqual(self.verdict("md5"), ("not_evaluated", "not_evaluated:no_time_anchor"))
 
     def test_the_recheck_is_only_in_apcs_copy_of_the_module(self):
         mod = am._load()[0]

@@ -1,5 +1,5 @@
 """agent-payment-chain, block inclusion (SPEC 0.3 draft, rule B1-B3). Standard library only, plus the keccak256 of
-x402-signature-vectors tag v1.4.0 at its hashes (apc_siglib, SPEC 32.12; same APC_SIGLIB as apc_verify).
+x402-signature-vectors tag v1.6.2 at its hashes (apc_siglib, SPEC 32.12; same APC_SIGLIB as apc_verify).
 
 Given the JSON-RPC replies for one block (eth_getBlockByNumber with hashes only, eth_getBlockReceipts), it recomputes
   - the block hash = keccak256(rlp(header)) from the header fields, and
@@ -16,7 +16,7 @@ import sys
 
 import apc_siglib  # noqa: E402
 
-# SPEC 32.12 (f): x402-signature-vectors v1.4.0 run from the bytes hashed, never by name; without it, as the program run,
+# SPEC 32.12 (f): x402-signature-vectors v1.6.2 run from the bytes hashed, never by name; without it, as the program run,
 # one line on standard error and exit 64 (apc_siglib.guard; SPEC 32.11 (c)), as a module a SiglibError (an ImportError)
 _eip712 = apc_siglib.guard("apc_block", __name__ == "__main__").eip712
 

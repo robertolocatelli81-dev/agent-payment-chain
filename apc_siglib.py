@@ -1,6 +1,6 @@
-"""agent-payment-chain, SPEC 32.12 (f): the signature library of x402-signature-vectors, tag v1.4.0, loaded as the bytes
+"""agent-payment-chain, SPEC 32.12 (f): the signature library of x402-signature-vectors, tag v1.6.2, loaded as the bytes
 hashed. `lib/eip712.py` and `lib/secp256k1.py` are read from the directory APC_SIGLIB names (non-empty) or from the
-default: a sibling checkout ../x402-signature-vectors (tag v1.4.0), as regular files, hashed, and when both hashes are those of the tag THOSE bytes
+default: a sibling checkout ../x402-signature-vectors (tag v1.6.2), as regular files, hashed, and when both hashes are those of the tag THOSE bytes
 are compiled and run as the modules `lib.eip712` and `lib.secp256k1` of a package `lib` that holds nothing else. No
 import by name: the directory is never put on sys.path, so no `lib/__init__.py`, cached bytecode or other file of the
 folder runs. Any other content: SiglibError (an ImportError) naming the path, the file and the hash found, and the two
@@ -17,9 +17,9 @@ import re
 import stat
 import sys
 
-SIGLIB_TAG = "v1.4.0"
-SIGLIB_SHA256 = {    # git show v1.4.0:lib/<file> of github.com/robertolocatelli81-dev/x402-signature-vectors (985b46d), 2026-11-02
-    "lib/eip712.py": "8f1ae28568fdeab8713c3595631ab313ec9cc14bddc6772e0dd78946b804e608",
+SIGLIB_TAG = "v1.6.2"
+SIGLIB_SHA256 = {    # git show v1.6.2:lib/<file> of github.com/robertolocatelli81-dev/x402-signature-vectors (5cf57a8), 2026-12-15; same bytes as v1.6.1
+    "lib/eip712.py": "637b50e9ff634d2e80943d3c38fe02abd1883d9e6071d198db4fe65cbc35feff",
     "lib/secp256k1.py": "7e10ceb85840d1049dc2fbdef4c03e14a5af9a29c78eba54d4393695402a1f69",
 }
 NAMES = ("lib", "lib.eip712", "lib.secp256k1")
@@ -111,7 +111,7 @@ def crlf_note(data, want):
 
 
 class SiglibError(ImportError):
-    """SPEC 32.12 (f): the signature library is absent, not that of tag v1.4.0, or a module of its name was loaded from
+    """SPEC 32.12 (f): the signature library is absent, not that of tag v1.6.2, or a module of its name was loaded from
     another place: there is no verifier (apc_verify.py: one line on standard error, exit 64)."""
 
 

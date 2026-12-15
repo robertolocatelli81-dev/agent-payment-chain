@@ -1,5 +1,5 @@
 """agent-payment-chain verifier, SPEC 0.3 to 0.16.1, 0.17 (SPEC.md section 28), 0.18.1 (section 29) 0.18.2 (section 25, C1 block), 0.18.3 (section 29: drafts' own Keccak budget, RLP bound per list, exit 74), 0.18.4 (sections 17 and 29: the budget in apc_drafts too, exit 74 with standard error unwritable), 0.19.0 (section 30: evidence_level, --require-level) and 0.19.1 (section 30: neutral levels, facilitator_reply, finality_proven with l1_state proven, closed list of qualified outcomes) and 0.20.0 (section 31: the AP2 mandate as an ap2-evidence-pack 1.7.1 pack, MP1-MP7) and 0.21.0 (section 32: a 65-byte signature of a payer with code, `payer_state`, the ERC-1271 of Circle_SingleOwnerMSCA 1.0.0; apc_msca.py) and 0.21.1 (32.10: a `verified (ERC-1271 …)` read from the payer's state needs the block anchored, canonical final with l1_state proven) and 0.21.2 (32.11: the verifier's environment — the pack beside the verifier when APC_AP2EV is unset, the cause named when MP1-MP7 are not evaluated, exit 64 with one line on standard error when the signature library is absent) and 0.21.3 (32.12: the code run is the code hashed — the pack's two files and the signature library's two files of tag v1.4.0 are run from the bytes hashed, never imported by name; exit 64 also for a library of other bytes) and 0.21.4 (32.13: the x402 ResourceInfo as the specification writes it, serviceName, tags and iconUrl read by one rule in every reader) and 0.21.5 (32.14: a member of the PaymentRequired that x402 does not define is ignored and reported in notes, not refused) and 0.21.6 (32.15: the X7 window of an RFC 9421 signature read at the block time the bundle proves, never at a clock, with --http-clock-skew; with --http-keys the keys read for every bundle; --require-http-signature; apc_mcp.py a dual-era MCP server, section 8) and 0.21.7 (32.16: X7 under draft-ietf-webbotauth-httpsig-protocol-01, ML-DSA-44/65/87, `key` and @query-param, identifiers closed on the IANA registry, the profiles named by `tag`; with it 32.12 names a CRLF checkout as the cause, and 33.11 counts JSON nesting before the parser, 29.1); reads apc-0.1, apc-0.2, apc-0.3, apc-0.5, apc-0.10, apc-0.12, apc-0.13, apc-0.15, apc-0.16 bundles). Offline; Python 3 standard library plus the stdlib EIP-712 and
-secp256k1 of x402-signature-vectors tag v1.4.0 (path in APC_SIGLIB, default: a sibling checkout ../x402-signature-vectors (tag v1.4.0); the two files at their
+secp256k1 of x402-signature-vectors tag v1.6.2 (path in APC_SIGLIB, default: a sibling checkout ../x402-signature-vectors (tag v1.6.2); the two files at their
 hashes, apc_siglib, SPEC 32.12).
 
   python3 apc_verify.py BUNDLE.json [--json] [--l1-checkpoint L1_BLOCK_HASH] [--http-keys KEYS.json]
@@ -17,12 +17,12 @@ hashes, apc_siglib, SPEC 32.12).
       --http-clock-skew (with --http-keys only): the margin, 0 to 300 seconds (default 0), around the block time an
       X7 signature window is read at, SPEC 10.1 (b); --ap2-tsa-cert: the TSA certificate the reader trusts for the
       RFC 3161 anchors of a mandate pack, SPEC 31.7;
-      a mandate pack is verified by ap2-evidence-pack v1.7.1 from the directory APC_AP2EV names, or from
+      a mandate pack is verified by ap2-evidence-pack v1.12.0 from the directory APC_AP2EV names, or from
       ../ap2-evidence-pack beside this folder when the variable is unset, SPEC 31 and 32.11; it needs `cryptography`)
 
 Exit 0 chain_verified, 1 chain_failed, 2 chain_incomplete, 3 bundle outside the grammar (or unsupported, or a file that
 cannot be read, or verdict `error`: an internal error of the verifier, SPEC 29.3), 64 usage (an option outside the
-grammar; or the signature library of APC_SIGLIB absent or not that of tag v1.4.0: one line on standard error, no report, SPEC 32.11 and
+grammar; or the signature library of APC_SIGLIB absent or not that of tag v1.6.2: one line on standard error, no report, SPEC 32.11 and
 32.12), 74 the
 report could not be written (standard output closed or full, SPEC 29.3).
 """
@@ -36,7 +36,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import apc_siglib  # noqa: E402
 try:
-    # SPEC 32.12 (f): the signature library is the bytes of x402-signature-vectors tag v1.4.0 at their hashes, read from
+    # SPEC 32.12 (f): the signature library is the bytes of x402-signature-vectors tag v1.6.2 at their hashes, read from
     # APC_SIGLIB or its default and run as lib.eip712 and lib.secp256k1 (apc_siglib); never an import by name from a path.
     apc_siglib.load()
 except apc_siglib.SiglibError as _e:
@@ -2091,6 +2091,12 @@ def main(argv):
         AP2_TSA_CERT[0] = args[i + 1] if i + 1 < len(args) else ""
         del args[i:i + 2]
         if not AP2_TSA_CERT[0] or AP2_TSA_CERT[0].startswith("-"):
+            print(__doc__)
+            return 64
+        # SPEC 32.22 (d): a file that holds no PEM certificate (or is not a regular file) is usage, by the pack's own
+        # rule (ap2-evidence-pack SPEC 6.10, whose library raises ValueError on it); without the pack it is never read
+        ap2ev = apc_mandate._load()[0]
+        if ap2ev is not None and not ap2ev._holds_pem_certificate(AP2_TSA_CERT[0]):
             print(__doc__)
             return 64
     skew = 0

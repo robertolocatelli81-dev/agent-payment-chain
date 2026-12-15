@@ -224,7 +224,7 @@ inclusion proof is checked; with `inclusion` it notes what B1-B3 bind and that c
 O1-O4, from the L1 replies the bundle carries).
 Exit codes 0 / 1 / 2; 3 for a bundle outside the grammar, unsupported, or a file that cannot be read (also one that is
 not a regular file, or larger than 64 MiB: 0.3.1); 64 usage (an option outside the grammar; since 0.21.2 also the signature
-library `APC_SIGLIB` names, or its sibling default, absent, and since 0.21.3 not the two files of tag v1.4.0 at their hashes:
+library `APC_SIGLIB` names, or its sibling default, absent, and since 0.21.3 not the two files of the pinned tag at their hashes, v1.4.0 until 32.22 and v1.6.2 since:
 one line on standard error, no report, 32.11 and 32.12 (f)); 74 the report
 could not be written (0.18.3, section 29.3).
 The verdict does not say how much evidence stands behind it: from 0.19 the report member `evidence_level` does
@@ -2575,7 +2575,9 @@ GitHub API; local clone): `docs/ap2/payment_mandate.md`, `agent_authorization.md
 (`code/sdk/python/ap2/sdk/{mandate,constraints,payment_mandate_chain}.py`). ap2-evidence-pack 1.7.1 (tag `v1.7.1`,
 commit `158047d81c1082603312ab381013343bf39e8c95`; `ap2_evidence.py` SHA-256
 `d128823a049d522aabfe8ec70806db4db984f7aa93b4487b70bf7905b4bfb39a`, `pqcrypto/sigsuite.py`
-`7b9126ad6530777c2fc18333186593a6b71d928e165b93107e4cdbf6ed27792b`), its SPEC §2, §4, §6, §11.
+`7b9126ad6530777c2fc18333186593a6b71d928e165b93107e4cdbf6ed27792b`), its SPEC §2, §4, §6, §11. Since 32.22
+(2026-12-14) the pack run is ap2-evidence-pack 1.12.0 (tag `v1.12.0`, commit `968c231fb5c8a1787f8ce23bc713b66a157a6b4a`),
+with the hashes given there; the profile name of the bundle member below is unchanged.
 
 **What AP2 says about x402, and what it does not.** The normative documents and the schemas of AP2 at `e1ea56d` do not
 name x402. The only binding of an AP2 Payment Mandate to an x402 payment is in a SAMPLE, not normative:
@@ -2615,12 +2617,14 @@ with the default policy on one snapshot and then evaluates §11), loaded from th
 variable unset, since 0.21.2 (32.11), from `../ap2-evidence-pack` beside the verifier's folder; apc
 computes the SHA-256 of `ap2_evidence.py` and `pqcrypto/sigsuite.py` (read as regular files; since 0.21.3 the bytes it
 runs, 32.12 (e)) and evaluates MP1-MP7 only when both equal the
-values above (otherwise every MP check is `not_evaluated:ap2_evidence_pack_not_1.7.1`, and the hashes are reported);
+values above, since 32.22 those of v1.12.0 (otherwise every MP check is `not_evaluated:ap2_evidence_pack_not_1.12.0`,
+`..._not_1.7.1` until 32.22, and the hashes are reported);
 no directory (`APC_AP2EV` unset and no sibling), a pack that does not import (it needs the `cryptography` package), or a
 module `ap2_evidence` (since 0.21.3 also `sigsuite`) already loaded from another place, gives
 `not_evaluated:ap2_evidence_pack_unavailable`, and since
 0.21.2 the note names the cause in words (32.11); a check ap2-evidence-pack could not run (its exit 74, e.g.
-an `--ap2-tsa-cert` that is a FIFO) gives `not_evaluated:ap2_evidence_pack_check_not_run` for every MP check. The
+no private temporary folder for openssl; until 32.22 also an `--ap2-tsa-cert` that is a FIFO, since 32.22 (d) a usage
+error) gives `not_evaluated:ap2_evidence_pack_check_not_run` for every MP check. The
 evaluation of AP2 constraints (MP3, MP5) is written in apc from the AP2 text; the SDK is a test oracle (31.8), never run
 by the verifier.
 
@@ -3350,7 +3354,7 @@ of either name already loaded from another place is refused as in 32.11 (b). The
 `tempfile`, ...) resolve on the process's sys.path, and the `openssl` it runs for the TSA and x5c checks is the one on PATH:
 that is trust in the interpreter's environment, as for the verifier itself.
 (f) The signature library: the code run is the code hashed (section 5, exit codes; apc_siglib.py). `lib/eip712.py` and
-`lib/secp256k1.py` of x402-signature-vectors tag v1.4.0 have the SHA-256
+`lib/secp256k1.py` of x402-signature-vectors tag v1.4.0 (since 32.22, tag v1.6.2 and the hashes given there) have the SHA-256
 8f1ae28568fdeab8713c3595631ab313ec9cc14bddc6772e0dd78946b804e608 and
 7e10ceb85840d1049dc2fbdef4c03e14a5af9a29c78eba54d4393695402a1f69 (read 2026-11-02 from `git show v1.4.0:lib/...` of the
 public repository, github.com/robertolocatelli81-dev/x402-signature-vectors, commit 985b46d; the same bytes in a fresh
@@ -3797,7 +3801,92 @@ file, at its genTime. Refused there, it is `tsa_verified: false`: no anchor, and
 where the anchor was needed. Not made there (c), it is a check not run, which v1.7.1 reports as its exit 74: every MP
 check is `not_evaluated:ap2_evidence_pack_check_not_run`. A chain signed with SHA-256 keeps its verdict where (a) to (c) can be made; with an openssl that cannot (no
 `-propquery`: OpenSSL 1.1.1, LibreSSL) it is a check not run, as above. Tests:
-`tests/test_mandate_tsa_digest_20261212.py` (3 of its 4 tests fail before (e); the fourth is the SHA-256 control).
+`tests/test_mandate_tsa_digest_20261212.py` (3 of its 4 tests fail before (e); the fourth is the SHA-256 control;
+errata: the file released holds 8 tests and 6 do not pass before (e), see the CHANGELOG under 32.22).
+Since 32.22 (c) the pack run is v1.12.0, which refuses such a chain itself; the recheck of (e) stays.
+
+### 32.22 Amendment, unreleased (2026-12-14; every bundle version) — the two dependencies moved: x402-signature-vectors v1.6.2, ap2-evidence-pack v1.12.0
+
+Why: the check of the pinned sources (SOURCES.json, sources-drift: every week and on every push) named both as moved on
+2026-12-12, on main; v1.6.1 and v1.12.0 were the last releases of each on 2026-12-14; x402-signature-vectors v1.6.2 (2026-12-15) carries the same two files at the same hashes and is the pin since. The rules of 32.11 and 32.12 are unchanged: only the tag, the hashes and the words
+that name the tag change. Where 31, 32.11, 32.12 and 32.21 name tag v1.4.0, tag v1.7.1, their hashes or the outcome
+`not_evaluated:ap2_evidence_pack_not_1.7.1` as the pins in force, read them from here on as (a) and (b); the dated
+measurements of those sections stay as they were made.
+(a) The signature library is x402-signature-vectors tag v1.6.2 (commit 5cf57a800c0cc812b9f33a5089f0c53c1004baa8; the two files are the bytes of v1.6.1, commit 07af95dbb61de22df912607f9805b6f99b030a9f):
+`lib/eip712.py` SHA-256 637b50e9ff634d2e80943d3c38fe02abd1883d9e6071d198db4fe65cbc35feff, `lib/secp256k1.py`
+7e10ceb85840d1049dc2fbdef4c03e14a5af9a29c78eba54d4393695402a1f69 (the same bytes as in v1.4.0), read 2026-12-14 with
+`git show v1.6.1:lib/<file>` and again 2026-12-15 with `git show v1.6.2:lib/<file>`. What changed in `lib/eip712.py` between the tags (`git diff v1.4.0 v1.6.1 -- lib/eip712.py`,
+71 lines added, 10 removed): `encode_type` walks the referenced structs without recursion; `valida_struttura` takes the
+primary type and refuses, as `ValoreNonConforme` (a ValueError), a struct that is not a list of members, a member without
+string `name` and `type`, a primary type that is not a struct of `types`, and a struct not reachable from it (encodeType
+does not sign it); every other exception of that check is a `ValoreNonConforme` too. apc calls `signing_digest`,
+`domain_separator` and `keccak256` of it and `recover_public_key`, `public_key_to_address`, `sign` and the curve constants
+of `lib/secp256k1.py`; every `types` apc passes is one of its own constants, one struct, the primary type among them, so
+none of the new refusals can be reached from a bundle; `keccak256`, `domain_separator` and `encode_value` are unchanged.
+(b) The pack is ap2-evidence-pack tag v1.12.0 (commit 968c231fb5c8a1787f8ce23bc713b66a157a6b4a; also on PyPI as 1.12.0):
+`ap2_evidence.py` SHA-256 8d0918569b96ff875d610ce1f3dc4846f603b13a57e799780b70dcc388735ab2, `pqcrypto/sigsuite.py`
+68961ff14305fce5f0602329059281f64286a64b8f7aa35cf7462ab57cb1addf, read 2026-12-14. The outcome for other files is
+`not_evaluated:ap2_evidence_pack_not_1.12.0` (until this amendment `..._not_1.7.1`), and the note names tag v1.12.0. The
+profile name of the bundle member, `ap2-evidence-pack/1.7.1` (section 31), is an identifier of this specification, not
+the version run: it is unchanged, and no bundle of section 31 has to be written again. What the pack admits did change
+between the two tags, in both directions, so since this amendment the name stands for the packs v1.12.0 admits, and this
+verifier and one of 0.21.12 or before can differ on a bundle. Measured on 2026-12-15, 401 bundles made for the comparison
+(241 written by the `build` of either tag from 184 variants of the tokens, the keys and the pack; 160 sealed by hand from
+80 variants), each read by 0.21.12 with v1.7.1 and by this code with v1.12.0: 310 the same exit, verdict, MP outcomes and
+`time_anchor`, 91 not (76 refused now, 5 read now, 8 not evaluated now by (e), 2 only in `time_anchor`); none of the 1123 bundles of the corpus, of
+the 11 fixtures or of the 3 fuzz cases is among them.
+Refused now, MP1 `failed:ap2_pack_not_valid`, where 0.21.12 gave MP1 `verified`: a hop whose signed header names an `alg`
+other than ES256 under a valid ES256 signature (the pack's 1.10.0; fourteen values tried, `none` and `HS256` among them);
+a header `jwk` that is not the key the hop verifies under; a header `x5c` whose leaf is no certificate; an artifact that
+is an issuer JWT with no `~`, or has an empty component between two `~` (in a hop of the chain these two were an MP2
+failure before); a `tsr_b64` under `rfc3161_timestamp.anchored: false`. Read now, where 0.21.12 gave MP1
+`failed:ap2_pack_not_valid` because v1.7.1 refused a member it did not know: a pack written by the `build` of a later
+version with a binding `over: "issuer_jwt"` (every chain whose closed hop carries `issuer_jwt_hash`), a `mandate_type`, a
+`chain_from` (an AP2 chain given as one artifact: MP2 is then `failed:chain_hop_in_pack_twice`), or `status_snapshots`
+((e)). apc calls `verify_restrictions`,
+`verify_evidence`, `parse_sd_jwt`, `resolve_disclosures`, `issuer_jwt_hash`, `_constraint_shape`, `_verify_rfc3161` (wrapped,
+32.21 (e)) and `Ap2WriteError`; each is there in v1.12.0 with the parameters apc passes (`verify_restrictions` gained an
+optional `accept_integral_floats`, not passed: false). The pack's CHANGELOG says of 1.12.0 that "a pack without them [its
+new members] is read as by 1.11.2"; the versions before it, from 1.7.2 on, add refusals too, the ones measured above among them.
+(c) The recheck of 32.21 (e) stays. v1.12.0 runs `openssl ts -verify` with `-auth_level 1 -propquery ""` (its 1.11.3), so it
+refuses an MD5 or SHA-1 chain itself; apc's recheck is now defence in depth, kept because the pack is an outside
+component and the check is cheap. Shown on the real module: the pack's check made to accept an MD5 chain is an anchor
+without the recheck and no anchor with it (tests/test_mandate_tsa_digest_20261212.py,
+test_a_pack_that_accepts_md5_is_still_refused_by_apc). With v1.12.0 an MD5 chain no longer reaches the recheck, so the
+test of a recheck not made uses the SHA-256 chain the pack accepts.
+(d) `--ap2-tsa-cert`: v1.12.0 (its 1.10.0, SPEC 6.10) raises ValueError when the file holds no PEM certificate or is not a
+regular file; under apc that was verdict `error` (exit 3, 29.3), measured on base.json with `--ap2-tsa-cert base.json`.
+apc_verify now reads the file with the pack's own test (`_holds_pem_certificate`, from the hashed bytes) right after the
+options, when the pack loads, and such a value is usage: exit 64, as a missing or empty value. With v1.7.1 the same
+invocation gave `chain_incomplete`, exit 2, the MP checks evaluated as without the option when the pack carries no token,
+since openssl was not run; a FIFO there, with a token in the pack, was `ap2_evidence_pack_check_not_run` (section 31). Without a usable pack the file is not read
+(MP1-MP7 are not evaluated then).
+(e) A Status List Token in the pack (ap2-evidence-pack SPEC 2.3, new in 1.12.0). For an artifact whose claims name
+`status.status_list` the pack reports the status at the sealed token's `iat` (`valid`, `invalid` for a revoked one,
+`suspended`, `application_specific`, `reserved`) or `not_captured` when no token was sealed; for a `status` claim with no
+`status_list` it reports `mechanism_not_supported`, for one that is not an object or whose `status_list` is malformed
+`claim_malformed`; and the pack stays `valid` whatever the status is. Under 0.21.12 a pack with `status_snapshots` was MP1
+`failed:ap2_pack_not_valid`, and a hop with a `status` claim of the last two kinds was MP2 `verified`, since v1.7.1 does
+not read the claim (the 8 bundles of (b): two such claims, on either hop, written by either `build`); with v1.12.0
+and no rule here a chain whose open or closed hop the pack reports `invalid` was MP2 `verified` with no note (measured
+2026-12-15 on this code before the rule). MP2 therefore reads that report for the two hops of the chain: `valid`, or
+`not_captured` (an ordinary claim, as before this amendment), leaves MP2 as it is, with a note; any other state is
+`not_evaluated:mandate_status_<state>` (`unknown` for a state outside these eight), the open hop read first, and MP3-MP7 are
+then `not_evaluated:chain_not_verified`. It is not `failed`: the status holds at the token's time, which this
+specification does not order against the payment, and for the two kinds with no token nothing is known of the status.
+Tests: tests/test_mandate.py, TestPackOf1120 (its three tests of the rule fail without it; the fourth is the `alg` case
+of (b)).
+Tests and measures (2026-12-14 and 15, the author's working tree with the corpus; OpenSSL 3.0.22, `cryptography` 51.0.1).
+Positive control: the code before this amendment with the new tags, and this code with the old ones, fail the three test
+files of 32.12 (i) under `APC_REQUIRE_DEPS=1` (57 failures and 3 errors each); this code with the new tags passes them (46
+tests). The whole suite with the new tags: 1261 tests, OK (skipped=42) on Python 3.9.25 and on 3.14.8, none skipped for the
+pack or the library; the code before with the old tags, 1256 tests, OK (skipped=42), the same skips. `tools/regress.py
+check`, 1123 bundles: 0 differences with the old code and tags and 0 with this code and the new tags. The 11 mandate
+fixtures and the 3 fuzz cases of `tests/`: the same report (the hashes of the pack apart). Every `signing_digest` call of
+twelve test modules that sign or recover EIP-712 (1392 calls) computed by both libraries: the same digest each time (the
+comparison reports a difference on a `types` with an unreachable struct, accepted by v1.4.0 and refused by v1.6.1).
+Mutants on the new lines: the PEM test of (d) removed, and the recheck of (c) turned off, each killed; so are the rule
+of (e) turned off, read on one hop only, and with a state let through.
 
 ## 33. The real corpus as a LIST (2026-11-01, local; corpus/MANIFEST.json, format `apc-corpus-0.2`, `apc-corpus-0.3` by 33.10; tools/rebuild_corpus.py, tools/make_corpus_manifest.py) — what is distributed, what is rebuilt, what is accepted
 

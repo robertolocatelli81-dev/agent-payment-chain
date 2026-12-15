@@ -1,6 +1,6 @@
 """SPEC 32.11 (Amendment 0.21.2; apc_verify 0.21.2): the verifier's environment, measured as a reader meets it (review of
 the public tree built from 95d2c11, 2026-11-02, F1-F4). F1: with APC_AP2EV unset the pack beside the verifier's folder is
-read, at the hashes of v1.7.1. F2: when the pack cannot be used the note names the true cause (`cryptography` absent, not
+read, at the hashes of v1.12.0. F2: when the pack cannot be used the note names the true cause (`cryptography` absent, not
 the path). F3: without the signature library the verifier writes one line on standard error and exits 64, never a
 traceback's 1. F4: the mandate suite skips with the reason. No test here needs the real corpus but the last class; the
 ones that need the pack skip, naming it. Six of the first seven failed on 95d2c11 with an AssertionError (measured 2026-11-02); the seventh,
@@ -36,11 +36,11 @@ UNAVAILABLE = "not_evaluated:ap2_evidence_pack_unavailable"
 # for Windows, on PATH on the CI runners (no /bin/sh there: CI run 45334985210, WinError 2)
 SH = shutil.which("sh")
 NO_SH = "no POSIX sh on PATH (on Windows: install Git for Windows, whose sh the CI runners have)"
-NOT_171 = "not_evaluated:ap2_evidence_pack_not_1.7.1"
+NOT_PINNED = "not_evaluated:ap2_evidence_pack_not_1.12.0"
 
 
 def _pack_usable():
-    """(ok, why): the two files of PACK at the hashes of v1.7.1, and `cryptography` importable by this interpreter."""
+    """(ok, why): the two files of PACK at the hashes of v1.12.0, and `cryptography` importable by this interpreter."""
     for name, rel in (("ap2_evidence.py", "ap2_evidence.py"), ("sigsuite.py", os.path.join("pqcrypto", "sigsuite.py"))):
         try:
             with open(os.path.join(PACK, rel), "rb") as fh:
@@ -48,7 +48,7 @@ def _pack_usable():
         except OSError:
             h = None
         if h != am.AP2EV_SHA256[name]:
-            return False, "needs ap2-evidence-pack v1.7.1 at APC_AP2EV or beside the repository (%s: %s is not the file of the tag)" % (PACK, rel)
+            return False, "needs ap2-evidence-pack v1.12.0 at APC_AP2EV or beside the repository (%s: %s is not the file of the tag)" % (PACK, rel)
     if importlib.util.find_spec("cryptography") is None:
         return False, "needs the `cryptography` package in this interpreter (%s): pip install cryptography" % sys.executable
     return True, ""
@@ -56,7 +56,7 @@ def _pack_usable():
 
 PACK_OK, PACK_WHY = _pack_usable()
 REQUIRE_DEPS = os.environ.get("APC_REQUIRE_DEPS") == "1"    # SPEC 32.12 (i): the CI's dependency step; a skip becomes a failure
-EIP712_SHA256 = "8f1ae28568fdeab8713c3595631ab313ec9cc14bddc6772e0dd78946b804e608"      # SPEC 32.12 (f), tag v1.4.0
+EIP712_SHA256 = "637b50e9ff634d2e80943d3c38fe02abd1883d9e6071d198db4fe65cbc35feff"      # SPEC 32.12 (f), tag v1.6.2
 SECP_SHA256 = "7e10ceb85840d1049dc2fbdef4c03e14a5af9a29c78eba54d4393695402a1f69"
 
 
@@ -120,30 +120,30 @@ class SiblingPack(unittest.TestCase):
             self.assertEqual(r.returncode, 2)
             self.assertEqual(rep["checks"]["MP1"], UNAVAILABLE)
             self.assertIn("APC_AP2EV is unset", notes[0])              # 32.11 (b): the cause, and how to get the pack
-            self.assertIn("tag v1.7.1", notes[0])
+            self.assertIn("tag v1.12.0", notes[0])
             os.symlink(PACK, os.path.join(tmp, "ap2-evidence-pack"))
             rep, notes = report(verify(FIX, env(), script))
             self.assertEqual(rep["checks"]["MP1"], "verified", rep.get("notes"))
             self.assertEqual(rep["checks"]["MP2"], "verified")
             # the variable, when set, wins over the sibling whatever it names
             rep, notes = report(verify(FIX, env(APC_AP2EV=os.path.join(tmp, "nowhere")), script))
-            self.assertEqual(rep["checks"]["MP1"], NOT_171)
+            self.assertEqual(rep["checks"]["MP1"], NOT_PINNED)
             self.assertIn("APC_AP2EV", notes[0])
 
-    def test_sibling_at_another_tag_is_not_1_7_1(self):
+    def test_sibling_at_another_tag_is_not_the_pinned_one(self):
         with tempfile.TemporaryDirectory() as tmp:
             script = self.copy_beside(tmp)
             other = os.path.join(tmp, "ap2-evidence-pack")
             os.makedirs(os.path.join(other, "pqcrypto"))
             for rel in ("ap2_evidence.py", os.path.join("pqcrypto", "sigsuite.py")):
                 with open(os.path.join(other, rel), "w") as fh:
-                    fh.write("# not tag v1.7.1\n")
+                    fh.write("# not tag v1.12.0\n")
             r = verify(FIX, env(), script)
             self.assertEqual(r.returncode, 2, r.stdout[-300:])          # a verdict, not an error of the verifier (exit 3)
             rep, notes = report(r)
-            self.assertEqual(rep["checks"]["MP1"], NOT_171, rep.get("notes"))
+            self.assertEqual(rep["checks"]["MP1"], NOT_PINNED, rep.get("notes"))
             self.assertEqual(set(rep["mandate"]["ap2_evidence_sha256"]), {"ap2_evidence.py", "sigsuite.py"})
-            self.assertIn("not those of ap2-evidence-pack tag v1.7.1", notes[0])
+            self.assertIn("not those of ap2-evidence-pack tag v1.12.0", notes[0])
 
 
 class CauseNamed(unittest.TestCase):
@@ -328,7 +328,7 @@ class PackCodeIsTheHashedBytes(unittest.TestCase):
             except subprocess.TimeoutExpired:
                 self.fail("a FIFO named ap2_evidence.py stalled the verifier")
             rep, _ = report(r)
-            self.assertEqual(rep["checks"]["MP1"], NOT_171)
+            self.assertEqual(rep["checks"]["MP1"], NOT_PINNED)
             self.assertIsNone(rep["mandate"]["ap2_evidence_sha256"]["ap2_evidence.py"])
 
     def test_empty_variable_is_said(self):
@@ -353,7 +353,7 @@ class PackCodeIsTheHashedBytes(unittest.TestCase):
 
 
 class SignatureLibraryIsTheHashedBytes(unittest.TestCase):
-    """32.12 (f): the library run is the two files of x402-signature-vectors v1.4.0 at their hashes, from the bytes hashed:
+    """32.12 (f): the library run is the two files of x402-signature-vectors v1.6.2 at their hashes, from the bytes hashed:
     other bytes are exit 64, nothing else of the folder runs, the folder is never on sys.path, a module of the name loaded
     from elsewhere is refused, an empty APC_SIGLIB counts as unset."""
 
@@ -388,7 +388,7 @@ class SignatureLibraryIsTheHashedBytes(unittest.TestCase):
                     self.assertEqual(err.count("\n"), 1, err)
                     self.assertIn(d, err)
                     self.assertIn(said, err)
-                    self.assertIn("v1.4.0", err)
+                    self.assertIn("v1.6.2", err)
                     self.assertIn("APC_SIGLIB", err)
 
     def test_no_other_file_of_the_folder_runs(self):
@@ -510,7 +510,7 @@ class OtherProgramsWithoutTheLibrary(unittest.TestCase):
             changed = SignatureLibraryIsTheHashedBytes.lib_copy(self, tmp, "changed")
             with open(os.path.join(changed, "lib", "eip712.py"), "ab") as fh:
                 fh.write(b"\n# one byte more\n")
-            cases = [("absent", os.path.join(tmp, "nowhere"), "APC_SIGLIB"), ("one byte appended", changed, "v1.4.0")]
+            cases = [("absent", os.path.join(tmp, "nowhere"), "APC_SIGLIB"), ("one byte appended", changed, "v1.6.2")]
             for prog, args, rc_with in self.PROGRAMS:
                 r = self.run_program(prog, args, env())                               # control: with the library
                 self.assertEqual(r.returncode, rc_with, (prog, r.stderr[-300:]))
@@ -584,7 +584,7 @@ class ToolsWithoutTheLibrary(unittest.TestCase):
         2026-12-07: the reason was fixed to the corpus's, and with the corpus present the test failed on the pack's.
         0.21.10: the real corpus is no longer a precondition (only TestSolana reads it; the block's header is synthetic)."""
         if not PACK_OK:
-            return "unittest.case.SkipTest: the tests of SPEC 31 do not run: ap2-evidence-pack v1.7.1 is not usable from APC_AP2EV=%s " % PACK
+            return "unittest.case.SkipTest: the tests of SPEC 31 do not run: ap2-evidence-pack v1.12.0 is not usable from APC_AP2EV=%s " % PACK
         if shutil.which("openssl") is None:
             return "unittest.case.SkipTest: the tests of SPEC 31 do not run: openssl is absent"
         return None
@@ -613,7 +613,7 @@ class ToolsWithoutTheLibrary(unittest.TestCase):
             changed = SignatureLibraryIsTheHashedBytes.lib_copy(self, tmp, "changed")
             with open(os.path.join(changed, "lib", "eip712.py"), "ab") as fh:
                 fh.write(b"\n# one byte more\n")
-            cases = [("absent", os.path.join(tmp, "nowhere"), "APC_SIGLIB"), ("one byte appended", changed, "v1.4.0")]
+            cases = [("absent", os.path.join(tmp, "nowhere"), "APC_SIGLIB"), ("one byte appended", changed, "v1.6.2")]
             for t in self.TOOLS:
                 for name, d, said in cases:
                     with self.subTest(t, case=name):
@@ -689,7 +689,7 @@ class RequireDepsSwitch(unittest.TestCase):
 
 @unittest.skipUnless(REQUIRE_DEPS, "APC_REQUIRE_DEPS=1 is not set: the CI's dependency step alone runs this class (SPEC 32.12 (i))")
 class DependenciesRequired(unittest.TestCase):
-    """32.12 (i): in the CI the library of v1.4.0 and the pack of v1.7.1 MUST load here; a skip is not a pass."""
+    """32.12 (i): in the CI the library of v1.6.2 and the pack of v1.12.0 MUST load here; a skip is not a pass."""
 
     def test_library_and_pack_load_here(self):
         code = ("import json, apc_verify, apc_mandate, lib.eip712, lib.secp256k1\nm, h, why = apc_mandate._load()\n"
@@ -720,7 +720,7 @@ class MandateSuiteSkips(unittest.TestCase):
             self.assertEqual(rc, 0, out[-600:])
             self.assertIn("OK (skipped=1)", out)
             self.assertIn("not usable from APC_AP2EV=", out)
-            self.assertIn("tag v1.7.1", out)
+            self.assertIn("tag v1.12.0", out)
             self.assertNotIn("RuntimeError", out)
 
     def test_pack_absent_is_an_error_under_require_deps(self):

@@ -8,7 +8,7 @@ The AP2 SDK is not a dependency of this repository: the tool is run here against
 (skipped with the reason when it is not usable, as the other tests of the pack). The stand-in makes every one of the
 six outcomes non-zero, so a sum that leaves one out is seen. Positive control (2026-11-02): with `compared` written as
 `agree` alone the first test fails on every seed; with the tool of 3095ea5 (no `compared`) it fails with a KeyError.
-Needs ap2-evidence-pack v1.7.1 and the signature library (APC_SIGLIB), as the other tests."""
+Needs ap2-evidence-pack v1.12.0 and the signature library (APC_SIGLIB), as the other tests."""
 import json
 import os
 import subprocess

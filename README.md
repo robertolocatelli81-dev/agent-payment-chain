@@ -20,19 +20,19 @@ Python 3.9 or later, standard library only (the mandate checks of SPEC 31 and th
 apart: below). Two sibling checkouts by the
 same author are read, both public:
 
-- [x402-signature-vectors](https://github.com/robertolocatelli81-dev/x402-signature-vectors) at tag `v1.4.0`
+- [x402-signature-vectors](https://github.com/robertolocatelli81-dev/x402-signature-vectors) at tag `v1.6.2`
   (`lib/eip712.py`, `lib/secp256k1.py`): path in `APC_SIGLIB` (when set and not empty), default
   `../x402-signature-vectors`. The two files are read and hashed, and only when both have the SHA-256 of that tag are
   those bytes run as the library; nothing else of the folder runs, and the folder is never on `sys.path` (SPEC 32.12).
   Without them, or with files of another version, the verifier does not start: one line on standard error naming the
   path tried (and the hash found), no report, exit 64 (SPEC 32.11; not a verdict);
-- [ap2-evidence-pack](https://github.com/robertolocatelli81-dev/ap2-evidence-pack) at tag `v1.7.1`, for the mandate
+- [ap2-evidence-pack](https://github.com/robertolocatelli81-dev/ap2-evidence-pack) at tag `v1.12.0`, for the mandate
   checks of SPEC 31: path in `APC_AP2EV`, default `../ap2-evidence-pack` (used only when its two files have the hashes
   of that tag, and only those two files are run; the variable, when set and not empty, wins). It imports the
   `cryptography` package (`pip install cryptography`), the one dependency outside the standard library. Without the
   pack (no `APC_AP2EV` and no sibling), or without that package, those seven checks say
   `not_evaluated:ap2_evidence_pack_unavailable`; files of another version, or an `APC_AP2EV` naming a folder without
-  them, `not_evaluated:ap2_evidence_pack_not_1.7.1`; the note names the cause (SPEC 32.11). `tests/test_mandate.py`
+  them, `not_evaluated:ap2_evidence_pack_not_1.12.0`; the note names the cause (SPEC 32.11). `tests/test_mandate.py`
   runs in this tree (since 0.21.10; its Solana class skips until `real_svm_mandate` is rebuilt) and skips with the
   reason if the pack, `cryptography` or `openssl` is missing.
 
@@ -48,6 +48,25 @@ python3 apc_verify.py BUNDLE.json            # verdict on standard output, exit 
 python3 -m unittest discover -s tests -t .   # the suite; the modules that need the real corpus skip and say why
 python3 tools/rebuild_corpus.py --check-manifest
 ```
+
+## Unreleased, SPEC 32.22 (dated 2026-12-14; not released)
+
+The two dependencies moved to their last releases: x402-signature-vectors `v1.6.2` (was `v1.4.0`) and
+ap2-evidence-pack `v1.12.0` (was `v1.7.1`), each still run only from the bytes of its two files at the hashes of the tag.
+Measured on 2026-12-14: the frozen regression corpus of the author (1123 bundles, `tools/regress.py check`) gives the same
+verdict and the same outcome of every check with the new tags as with the old ones, and so do the 11 mandate fixtures and
+the 3 fuzz cases of `tests/`. What changes: with files of another version the outcome is
+`not_evaluated:ap2_evidence_pack_not_1.12.0`; an `--ap2-tsa-cert` file that holds no PEM certificate, or is not a regular
+file, is a usage error (exit 64), where v1.12.0 would otherwise have made the verdict `error`. The recheck of a mandate's
+time-stamping authority added in 0.21.12 stays, though v1.12.0 now refuses an MD5 or SHA-1 chain itself.
+The profile name `ap2-evidence-pack/1.7.1` of the bundle member is unchanged, but what the pack admits is not (SPEC 32.22
+(b), measured on 401 bundles made for the comparison: 76 refused now, 5 read now, 8 not evaluated now). Refused now, where 0.21.12 said MP1 `verified`:
+a mandate whose signed header names an `alg` other than ES256 under a valid ES256 signature (`none` among them), a header
+`jwk` of another key, an unusable header `x5c`, an issuer JWT with no `~`. Read now, where 0.21.12 said MP1
+`failed:ap2_pack_not_valid`: a pack written by the `build` of a later ap2-evidence-pack (a closed hop bound by
+`issuer_jwt_hash`, a `mandate_type`, a Status List Token). A hop that such a pack reports revoked or suspended is MP2
+`not_evaluated:mandate_status_...`, never a verified chain, and so is a hop whose `status` claim names no status list or
+is malformed, which 0.21.12 said `verified` (SPEC 32.22 (e)).
 
 ## 0.21.12, SPEC 32.21 and 10.3 (dated 2026-12-12; released when the tag v0.21.12 has its GitHub release)
 
@@ -88,7 +107,7 @@ one while comparing the bundle's logs as a log missing from the receipt (such a 
 The mandate checks MP1-MP7 can now be rerun from this tree alone: the synthetic fixtures of
 `tests/fixtures_mandate` (11 cases, two new ones for the payee address) are all checked by a public test, and
 `tests/test_mandate.py` runs without the real corpus, its synthetic block included (MP6 `paid_after_mandate_expiry`,
-MP7). To rerun one case by hand, with ap2-evidence-pack at `v1.7.1` and the signature library as above:
+MP7). To rerun one case by hand, with ap2-evidence-pack at the tag the list above names and the signature library as above:
 
 ```
 python3 apc_verify.py tests/fixtures_mandate/payee_address_not_pay_to.json
