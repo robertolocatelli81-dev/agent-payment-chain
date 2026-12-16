@@ -28,7 +28,8 @@ jobs:
   tests:
     name: tests without the real corpus (python ${{ matrix.python }}, ${{ matrix.os }})
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 60
+    # 2026-12-16 a Mac Intel runner ran every step 1.8 times slower than on 2026-12-15 (35 min) and hit 60
+    timeout-minutes: 120
     defaults:
       run:
         shell: bash

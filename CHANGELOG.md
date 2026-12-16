@@ -39,6 +39,8 @@ The rules and the measurements behind each entry are in `SPEC.md`; each entry na
   Advisory: GHSA-wjqq-264g-jcmh.
 - `sources/l1proof_20261024/SHA256SUMS.txt`: the line of `fetch_l1proof.py`, whose comment names the tag.
 - CI: the two curl downloads of gitleaks retry (`--retry 5 --retry-delay 15`); the sha256 check after each is unchanged.
+- CI: the test job may run 120 minutes (was 60): on 2026-12-16 a Mac Intel runner took 1.8 times as long on every step
+  as the day before (35 minutes then) and the job was stopped at 60.
 
 ## 0.21.12 (2026-12-12; SPEC 32.21 and 10.3)
 
