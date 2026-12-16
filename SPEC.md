@@ -2885,7 +2885,7 @@ transaction as executed; MP4a not evaluated (a throwaway mint, not USDC); MP6 no
   `risk_data`, 9 on a pre-set payee and 0 disagree; 744 apc not_evaluated and 0 SDK errors outside the comparison (33.14:
   until 2026-11-03 "0 disagreements on 13 549 pairs"). apc-0.10 keeps M1 of section 9; apc-0.12, apc-0.15 and apc-0.16 refuse the member.
 
-## 32. SPEC 0.21 (draft, 2026-11-01, local; apc_verify 0.21.0, 0.21.1 by Amendment 32.10, 0.21.2 by Amendment 32.11, 0.21.3 by Amendment 32.12, 0.21.4 by Amendment 32.13, 0.21.5 by Amendment 32.14, 0.21.6 by Amendment 32.15, 0.21.7 by Amendment 32.16, 0.21.8 by Amendment 32.17, 0.21.9 by Amendment 32.18, 0.21.10 by Amendment 32.19, 0.21.11 by Amendment 32.20, and 0.21.12 by Amendment 32.21, apc_msca.py, apc_siglib.py; bundle versions apc-0.2 and apc-0.3, apc-0.13 read as v2; 32.2 in every bundle version this file reads) — a 65-byte signature of a payer with code: USDC's (v,r,s) path, and the ERC-1271 of Circle_SingleOwnerMSCA 1.0.0 proven from state
+## 32. SPEC 0.21 (draft, 2026-11-01, local; apc_verify 0.21.0, 0.21.1 by Amendment 32.10, 0.21.2 by Amendment 32.11, 0.21.3 by Amendment 32.12, 0.21.4 by Amendment 32.13, 0.21.5 by Amendment 32.14, 0.21.6 by Amendment 32.15, 0.21.7 by Amendment 32.16, 0.21.8 by Amendment 32.17, 0.21.9 by Amendment 32.18, 0.21.10 by Amendment 32.19, 0.21.11 by Amendment 32.20, and 0.21.12 by Amendment 32.21, 0.21.13 by Amendment 32.22, apc_msca.py, apc_siglib.py; bundle versions apc-0.2 and apc-0.3, apc-0.13 read as v2; 32.2 in every bundle version this file reads) — a 65-byte signature of a payer with code: USDC's (v,r,s) path, and the ERC-1271 of Circle_SingleOwnerMSCA 1.0.0 proven from state
 
 **Sources, read 2026-11-01.** Circle stablecoin-evm fc85788 (sources/circle_stablecoin-evm_fc85788): `EIP3009.sol` 84-104
 (`transferWithAuthorization(…, uint8 v, bytes32 r, bytes32 s)` forwards `abi.encodePacked(r, s, v)` to the `bytes` form),
@@ -3805,7 +3805,7 @@ check is `not_evaluated:ap2_evidence_pack_check_not_run`. A chain signed with SH
 errata: the file released holds 8 tests and 6 do not pass before (e), see the CHANGELOG under 32.22).
 Since 32.22 (c) the pack run is v1.12.0, which refuses such a chain itself; the recheck of (e) stays.
 
-### 32.22 Amendment, unreleased (2026-12-14; every bundle version) — the two dependencies moved: x402-signature-vectors v1.6.2, ap2-evidence-pack v1.12.0
+### 32.22 Amendment 0.21.13 (2026-12-14; every bundle version) — the two dependencies moved: x402-signature-vectors v1.6.2, ap2-evidence-pack v1.12.0
 
 Why: the check of the pinned sources (SOURCES.json, sources-drift: every week and on every push) named both as moved on
 2026-12-12, on main; v1.6.1 and v1.12.0 were the last releases of each on 2026-12-14; x402-signature-vectors v1.6.2 (2026-12-15) carries the same two files at the same hashes and is the pin since. The rules of 32.11 and 32.12 are unchanged: only the tag, the hashes and the words
