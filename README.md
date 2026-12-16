@@ -5,7 +5,7 @@ produced the bundle nor any service. It checks the authorization (an AP2 mandate
 (x402 schemes: EIP-3009, Permit2, ERC-7710, auth-capture, Solana, XRPL, Stellar), the acceptance record, and the links
 between them (amount, asset, payee, time windows, hashes), against the chain data carried in the bundle (headers,
 transactions, receipts, inclusion proofs, state proofs). The specification is `SPEC.md` (0.21); the verifier is
-`apc_verify.py` (0.21.12) with its modules `apc_*.py`; the tools that built and measured it are in `tools/`; the tests in
+`apc_verify.py` (0.21.13) with its modules `apc_*.py`; the tools that built and measured it are in `tools/`; the tests in
 `tests/`. Code identifiers and docstrings are in English.
 
 The first commit of this repository (37a506f, 2026-11-02) was built from the author's working tree by a publication
@@ -49,7 +49,7 @@ python3 -m unittest discover -s tests -t .   # the suite; the modules that need 
 python3 tools/rebuild_corpus.py --check-manifest
 ```
 
-## Unreleased, SPEC 32.22 (dated 2026-12-14; not released)
+## 0.21.13, SPEC 32.22 (dated 2026-12-16; released when the tag v0.21.13 has its GitHub release)
 
 The two dependencies moved to their last releases: x402-signature-vectors `v1.6.2` (was `v1.4.0`) and
 ap2-evidence-pack `v1.12.0` (was `v1.7.1`), each still run only from the bytes of its two files at the hashes of the tag.
@@ -68,7 +68,7 @@ a mandate whose signed header names an `alg` other than ES256 under a valid ES25
 `not_evaluated:mandate_status_...`, never a verified chain, and so is a hop whose `status` claim names no status list or
 is malformed, which 0.21.12 said `verified` (SPEC 32.22 (e)).
 
-## 0.21.12, SPEC 32.21 and 10.3 (dated 2026-12-12; released when the tag v0.21.12 has its GitHub release)
+## 0.21.12, SPEC 32.21 and 10.3 (released 2026-12-12)
 
 Security, the device register with `--tsa`: a token whose TSA certificate, or an intermediate below the root, is signed
 with MD5 was accepted. It is now refused, and so is SHA-1. With two CAs of one name in the `--tsa-ca` file the order of

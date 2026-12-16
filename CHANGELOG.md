@@ -2,7 +2,7 @@
 
 The rules and the measurements behind each entry are in `SPEC.md`; each entry names its section.
 
-## Unreleased (2026-12-14; SPEC 32.22)
+## 0.21.13 (2026-12-16; SPEC 32.22)
 
 - Dependencies: x402-signature-vectors `v1.4.0` -> `v1.6.2` (`lib/eip712.py` changed, `lib/secp256k1.py` the same bytes) and
   ap2-evidence-pack `v1.7.1` -> `v1.12.0` (both files changed); the hashes in `apc_siglib.py` and `apc_mandate.py`, the CI
@@ -11,8 +11,9 @@ The rules and the measurements behind each entry are in `SPEC.md`; each entry na
 - Verdicts, measured on 2026-12-14 old code with the old tags against new code with the new tags: the author's frozen
   regression corpus, 1123 bundles, 0 differences in any verdict or check (`tools/regress.py check`); the 11 mandate
   fixtures and the 3 fuzz cases of `tests/`, the same report. Every `signing_digest` call of the EIP-712 suites computed
-  by both libraries (1392 calls, twelve test modules): the same digest. The suite, 1261 tests, OK on Python 3.9 and
-  3.14 with the new tags.
+  by both libraries (1392 calls, twelve test modules): the same digest. The suite, 1261 tests with the author's real
+  corpus, OK on Python 3.9 and 3.14 with the new tags (the public tree, without the corpus, runs 585: the modules that
+  need it skip and say why).
 - Changed outcomes, outside the corpus: files of another version of the pack are
   `not_evaluated:ap2_evidence_pack_not_1.12.0` (was `..._not_1.7.1`); an `--ap2-tsa-cert` file without a PEM certificate,
   or not a regular file, is usage, exit 64 (v1.12.0 raises ValueError on it, which would have been verdict `error`; with
@@ -38,6 +39,7 @@ The rules and the measurements behind each entry are in `SPEC.md`; each entry na
   did not exist yet; the 2 that pass are the controls (SHA-256, a genTime with a fraction). Measured again on 2026-12-15.
   Advisory: GHSA-wjqq-264g-jcmh.
 - `sources/l1proof_20261024/SHA256SUMS.txt`: the line of `fetch_l1proof.py`, whose comment names the tag.
+- CI: the two curl downloads of gitleaks retry (`--retry 5 --retry-delay 15`); the sha256 check after each is unchanged.
 
 ## 0.21.12 (2026-12-12; SPEC 32.21 and 10.3)
 
