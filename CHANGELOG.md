@@ -2,6 +2,13 @@
 
 The rules and the measurements behind each entry are in `SPEC.md`; each entry names its section.
 
+## Unreleased
+
+- CI: the two unit-test steps run the suite with `-v` and a watchdog (`faulthandler.dump_traceback_later`, 40 minutes):
+  a test that hangs ends the step red with the stack of every thread and the name of the test, where twice on
+  2026-12-16 a macos-26-intel runner was lost about 50 minutes into the step (a finished step takes 13 to 18 minutes
+  there, 31 on a slow runner) and the job left no log.
+
 ## 0.21.13 (2026-12-16; SPEC 32.22)
 
 - Dependencies: x402-signature-vectors `v1.4.0` -> `v1.6.2` (`lib/eip712.py` changed, `lib/secp256k1.py` the same bytes) and

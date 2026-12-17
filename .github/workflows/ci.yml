@@ -50,6 +50,12 @@ jobs:
     env:
       APC_SIGLIB: ${{ github.workspace }}/deps/x402-signature-vectors
       APC_AP2EV: ${{ github.workspace }}/deps/ap2-evidence-pack
+      # the suite as `python -m unittest discover -s tests -t . -p 'test_*.py' -v` runs it, with a watchdog: a test that
+      # hangs is stopped after 40 minutes (the slowest finished run took 31) with every thread's stack in the log, and the
+      # step fails. Twice on 2026-12-16 a macos-26-intel runner was lost about 50 minutes into this step with no log at all
+      TESTS: >-
+        import faulthandler, unittest; faulthandler.dump_traceback_later(2400, exit=True);
+        unittest.main(module=None, argv=["unittest", "discover", "-s", "tests", "-t", ".", "-p", "test_*.py", "-v"])
     steps:
       # the bytes as committed: Git for Windows turns LF into CRLF by default (core.autocrlf=true), and the library and
       # pack files are pinned by their sha256 (SPEC 32.12); this repository says it in .gitattributes, the two tags cannot
@@ -91,9 +97,9 @@ jobs:
         run: |
           openssl version
           case "$(openssl version)" in "OpenSSL "[3-9].*) ;; *) exit 1 ;; esac
-      - name: unit tests (the tests that need the real corpus skip with their reason; none may fail)
+      - name: unit tests (the tests that need the real corpus skip with their reason; none may fail; a hang stops at 40 min)
         working-directory: agent-payment-chain
-        run: python -m unittest discover -s tests -t . -p 'test_*.py'
+        run: python -c "$TESTS"
       - name: the two dependencies must load here (SPEC 32.12 (i); a skip for the pack or the library is a failure)
         working-directory: agent-payment-chain
         env:
@@ -105,7 +111,7 @@ jobs:
           python -m venv --without-pip "$RUNNER_TEMP/nocrypto"
           py="$RUNNER_TEMP/nocrypto/bin/python"; [ -x "$py" ] || py="$RUNNER_TEMP/nocrypto/Scripts/python.exe"
           if "$py" -c "import cryptography" 2>/dev/null; then echo "::error::the venv has cryptography"; exit 1; fi
-          "$py" -m unittest discover -s tests -t . -p 'test_*.py'
+          "$py" -c "$TESTS"
 
   gitleaks:
     name: gitleaks (pinned release, the tree's .gitleaks.toml)
