@@ -5,7 +5,7 @@ produced the bundle nor any service. It checks the authorization (an AP2 mandate
 (x402 schemes: EIP-3009, Permit2, ERC-7710, auth-capture, Solana, XRPL, Stellar), the acceptance record, and the links
 between them (amount, asset, payee, time windows, hashes), against the chain data carried in the bundle (headers,
 transactions, receipts, inclusion proofs, state proofs). The specification is `SPEC.md` (0.21); the verifier is
-`apc_verify.py` (0.21.13) with its modules `apc_*.py`; the tools that built and measured it are in `tools/`; the tests in
+`apc_verify.py` (0.21.14) with its modules `apc_*.py`; the tools that built and measured it are in `tools/`; the tests in
 `tests/`. Code identifiers and docstrings are in English.
 
 The first commit of this repository (37a506f, 2026-11-02) was built from the author's working tree by a publication
@@ -49,7 +49,15 @@ python3 -m unittest discover -s tests -t .   # the suite; the modules that need 
 python3 tools/rebuild_corpus.py --check-manifest
 ```
 
-## 0.21.13, SPEC 32.22 (dated 2026-12-16; released when the tag v0.21.13 has its GitHub release)
+## 0.21.14, SPEC 32.23 (unreleased; released when the tag v0.21.14 has its GitHub release)
+
+Security: the token of a time-stamping authority is refused unless every SignerInfo names a digest of SHA-2 or SHA-3.
+`-auth_level 1` checks the certificates of the chain, not the token's own signature: on 0.21.13 a token signed over SHA-1
+or MD5 under a SHA-256 chain verified in `--tsa`, in the recheck of `verify` and in the mandate's `time_anchor`, and so did
+a SHA-1 token whose digestAlgorithm is written as sha1WithRSAEncryption (OpenSSL 3.0.22, 2026-12-17). The frozen
+regression corpus of the author (1123 bundles, `tools/regress.py check`) gives the same verdicts as before.
+
+## 0.21.13, SPEC 32.22 (released 2026-12-16)
 
 The two dependencies moved to their last releases: x402-signature-vectors `v1.6.2` (was `v1.4.0`) and
 ap2-evidence-pack `v1.12.0` (was `v1.7.1`), each still run only from the bytes of its two files at the hashes of the tag.

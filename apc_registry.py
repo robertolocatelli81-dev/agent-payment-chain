@@ -1190,7 +1190,11 @@ def _signing_cas(tsr, ca_file, at, t):
 
 
 def openssl_verify(der, digest_hex, ca_file, gen):
-    """openssl ts -verify of the reply on the digest, at its genTime -> None when it holds, else the reason; NotRun."""
+    """openssl ts -verify of the reply on the digest, at its genTime -> None when it holds, else the reason; NotRun.
+    SPEC 32.23: first the token's own signature, which -auth_level does not look at (nucleo rule 5)."""
+    why = nucleo_openssl.weak_token_signature(der)
+    if why is not None:
+        return why
     t = private_tmpdir("apc_tsr_")
     try:
         p = os.path.join(t, "r.tsr")

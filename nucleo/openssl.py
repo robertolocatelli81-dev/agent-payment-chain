@@ -7,7 +7,7 @@ Unified from ap2-evidence-pack `_run_openssl`, `_crashed`, `_anchors_above` (com
 import os
 import re
 import subprocess
-from typing import Callable, Dict, List, Mapping, Optional, Sequence
+from typing import Callable, Dict, List, Mapping, Optional, Sequence, Tuple
 
 from .programs import run_program, which_absolute
 
@@ -64,6 +64,83 @@ def run_openssl(args: Sequence[str], *, env: Mapping[str, str],
             or what == "verify" and r.returncode == 0 and not _OK.search(r.stdout)):
         raise NotRun("no_answer", "`%s` ended (exit %d) without a verdict" % (what, r.returncode))
     return r
+
+
+WEAK_DIGESTS = {"1.2.840.113549.2.2": "MD2", "1.2.840.113549.2.4": "MD4", "1.2.840.113549.2.5": "MD5",
+                "1.3.14.3.2.26": "SHA-1"}
+# the digests a token's signature may be made over: a closed list, SHA-2 (FIPS 180-4) and SHA-3 (FIPS 202). Anything else
+# is a reason, a name of WEAK_DIGESTS or not: openssl also reads a signature identifier there as its digest
+# (sha1WithRSAEncryption as SHA-1, md5WithRSAEncryption as MD5; measured with OpenSSL 3.0.22 on 2026-12-17)
+SIGNER_DIGESTS = frozenset("2.16.840.1.101.3.4.2.%d" % n for n in range(1, 11))
+
+
+def _der_items(buf: bytes) -> List[Tuple[int, bytes]]:
+    """Every TLV of `buf`: [(tag, value)]. DER only: low tag numbers, definite length in its shortest form, the elements
+    fill `buf` exactly; ValueError otherwise."""
+    out, i, n = [], 0, len(buf)
+    while i < n:
+        if i + 2 > n or buf[i] & 0x1F == 0x1F:
+            raise ValueError("not DER")
+        tag, ln, i = buf[i], buf[i + 1], i + 2
+        if ln & 0x80:
+            k = ln & 0x7F
+            if k == 0 or k > 4 or i + k > n or buf[i] == 0:
+                raise ValueError("not DER")
+            ln, i = int.from_bytes(buf[i:i + k], "big"), i + k
+            if ln < 0x80:
+                raise ValueError("not DER")
+        if i + ln > n:
+            raise ValueError("not DER")
+        out.append((tag, buf[i:i + ln]))
+        i += ln
+    return out
+
+
+def _oid(v: bytes) -> str:
+    if not v or v[-1] & 0x80:
+        raise ValueError("not an OID")
+    arcs, x = [], 0
+    for b in v:
+        if x == 0 and b == 0x80:
+            raise ValueError("not an OID")
+        x = (x << 7) | (b & 0x7F)
+        if not b & 0x80:
+            arcs.append(x)
+            x = 0
+    first = min(arcs[0] // 40, 2)
+    return ".".join(str(a) for a in [first, arcs[0] - 40 * first] + arcs[1:])
+
+
+def weak_token_signature(reply: bytes) -> Optional[str]:
+    """Rule 5: why the token's own signature is not taken, or None. A SignerInfo whose digestAlgorithm is not one of
+    SIGNER_DIGESTS (MD2, MD4, MD5 and SHA-1 are named) is a reason, and so is a token whose SignerInfos are not read as
+    DER here. `reply` is a TimeStampResp
+    (RFC 3161 §2.4.2); a reply without a token is left to its status (None)."""
+    try:
+        top = _der_items(bytes(reply))
+        if len(top) != 1 or top[0][0] != 0x30:
+            return "the reply is not read"
+        kids = _der_items(top[0][1])
+        if len(kids) != 2:
+            return None if len(kids) == 1 else "the reply is not read"
+        ci = _der_items(kids[1][1]) if kids[1][0] == 0x30 else []
+        sd = _der_items(ci[1][1]) if len(ci) == 2 and ci[1][0] == 0xA0 else []
+        sd = _der_items(sd[0][1]) if len(sd) == 1 and sd[0][0] == 0x30 else []
+        sis = _der_items(sd[-1][1]) if sd and sd[-1][0] == 0x31 else []
+        if not sis:
+            return "the token's SignerInfo is not read"
+        for tag, val in sis:
+            si = _der_items(val) if tag == 0x30 else []
+            alg = _der_items(si[2][1]) if len(si) > 2 and si[2][0] == 0x30 else []
+            if not alg or alg[0][0] != 0x06:
+                return "the token's SignerInfo is not read"
+            oid = _oid(alg[0][1])
+            if oid not in SIGNER_DIGESTS:
+                return ("the token's signature is made over %s (SignerInfo digestAlgorithm)"
+                        % WEAK_DIGESTS.get(oid, "the algorithm " + oid))
+    except ValueError:
+        return "the token's SignerInfo is not read"
+    return None
 
 
 def _certificates(pem: bytes) -> List[bytes]:

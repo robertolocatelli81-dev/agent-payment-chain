@@ -2885,7 +2885,7 @@ transaction as executed; MP4a not evaluated (a throwaway mint, not USDC); MP6 no
   `risk_data`, 9 on a pre-set payee and 0 disagree; 744 apc not_evaluated and 0 SDK errors outside the comparison (33.14:
   until 2026-11-03 "0 disagreements on 13 549 pairs"). apc-0.10 keeps M1 of section 9; apc-0.12, apc-0.15 and apc-0.16 refuse the member.
 
-## 32. SPEC 0.21 (draft, 2026-11-01, local; apc_verify 0.21.0, 0.21.1 by Amendment 32.10, 0.21.2 by Amendment 32.11, 0.21.3 by Amendment 32.12, 0.21.4 by Amendment 32.13, 0.21.5 by Amendment 32.14, 0.21.6 by Amendment 32.15, 0.21.7 by Amendment 32.16, 0.21.8 by Amendment 32.17, 0.21.9 by Amendment 32.18, 0.21.10 by Amendment 32.19, 0.21.11 by Amendment 32.20, and 0.21.12 by Amendment 32.21, 0.21.13 by Amendment 32.22, apc_msca.py, apc_siglib.py; bundle versions apc-0.2 and apc-0.3, apc-0.13 read as v2; 32.2 in every bundle version this file reads) — a 65-byte signature of a payer with code: USDC's (v,r,s) path, and the ERC-1271 of Circle_SingleOwnerMSCA 1.0.0 proven from state
+## 32. SPEC 0.21 (draft, 2026-11-01, local; apc_verify 0.21.0, 0.21.1 by Amendment 32.10, 0.21.2 by Amendment 32.11, 0.21.3 by Amendment 32.12, 0.21.4 by Amendment 32.13, 0.21.5 by Amendment 32.14, 0.21.6 by Amendment 32.15, 0.21.7 by Amendment 32.16, 0.21.8 by Amendment 32.17, 0.21.9 by Amendment 32.18, 0.21.10 by Amendment 32.19, 0.21.11 by Amendment 32.20, and 0.21.12 by Amendment 32.21, 0.21.13 by Amendment 32.22, 0.21.14 by Amendment 32.23, apc_msca.py, apc_siglib.py; bundle versions apc-0.2 and apc-0.3, apc-0.13 read as v2; 32.2 in every bundle version this file reads) — a 65-byte signature of a payer with code: USDC's (v,r,s) path, and the ERC-1271 of Circle_SingleOwnerMSCA 1.0.0 proven from state
 
 **Sources, read 2026-11-01.** Circle stablecoin-evm fc85788 (sources/circle_stablecoin-evm_fc85788): `EIP3009.sol` 84-104
 (`transferWithAuthorization(…, uint8 v, bytes32 r, bytes32 s)` forwards `abi.encodePacked(r, s, v)` to the `bytes` form),
@@ -3887,6 +3887,21 @@ twelve test modules that sign or recover EIP-712 (1392 calls) computed by both l
 comparison reports a difference on a `types` with an unreachable struct, accepted by v1.4.0 and refused by v1.6.1).
 Mutants on the new lines: the PEM test of (d) removed, and the recheck of (c) turned off, each killed; so are the rule
 of (e) turned off, read on one hop only, and with a state let through.
+
+### 32.23 Amendment 0.21.14 (unreleased, 2026-12-17; the device register, section 11, and the mandate's `time_anchor`) — the token's own signature
+
+Why: `-auth_level 1` (32.21 (a)) looks at the certificates of the chain, not at the digest the TSA signed the token
+with. Measured on 0.21.13 with OpenSSL 3.0.22 on 2026-12-17: `apc_registry.openssl_verify` answered that a token of
+`openssl ts -reply` with `signer_digest = sha1`, or `md5`, under a chain of SHA-256 certificates verifies, and so did the
+same SHA-1 token with sha1WithRSAEncryption (1.2.840.113549.1.1.5) written as the digestAlgorithm of its SignerInfo and
+in digestAlgorithms, which no signature covers. Now, before openssl runs, every SignerInfo of the token (RFC 5652
+section 5.3) must name a digest of SHA-2 or SHA-3, a closed list of ten identifiers (FIPS 180-4, FIPS 202):
+`nucleo.openssl.weak_token_signature` of omega-nucleo-comune 0.5.0 (its rule 5), copied into `nucleo/`. Any other
+identifier, and a SignerInfo that is not read as DER (RFC 3161 sends a reply DER-encoded), is the reason the check
+gives: in `--tsa`, in the recheck of `verify` and in the mandate's recheck of the AP2 pack, the three callers of
+`openssl_verify`. A token recorded by an earlier version and signed so does not verify any more: it is damage, as in
+32.21 (a). tests/test_token_signature_20261217.py: SHA-256 verifies (positive control), SHA-1, MD5, the SHA-1 token
+under the other name and a cut reply are refused; with the new lines removed all three tests fail.
 
 ## 33. The real corpus as a LIST (2026-11-01, local; corpus/MANIFEST.json, format `apc-corpus-0.2`, `apc-corpus-0.3` by 33.10; tools/rebuild_corpus.py, tools/make_corpus_manifest.py) — what is distributed, what is rebuilt, what is accepted
 

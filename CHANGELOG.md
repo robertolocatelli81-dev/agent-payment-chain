@@ -2,8 +2,14 @@
 
 The rules and the measurements behind each entry are in `SPEC.md`; each entry names its section.
 
-## Unreleased
+## 0.21.14 (unreleased; SPEC 32.23)
 
+- Security (SPEC 32.23): the token of a time-stamping authority is refused unless every SignerInfo names a digest of
+  SHA-2 or SHA-3. `-auth_level 1` checks the chain's certificates, not the token's own signature: on 0.21.13 a token
+  signed over SHA-1 or MD5 under a SHA-256 chain verified in `--tsa`, in the recheck of `verify` and in the mandate's
+  `time_anchor`, and so did a SHA-1 token whose digestAlgorithm is written as sha1WithRSAEncryption (OpenSSL 3.0.22,
+  2026-12-17). The check is `weak_token_signature` of omega-nucleo-comune 0.5.0, whose copy in `nucleo/` moves from
+  0.3.0 to 0.5.0 (`openssl.py`, and `isolation.py` of 0.4.0, which apc does not call).
 - CI: the two unit-test steps run the suite with `-v` and a watchdog (`faulthandler.dump_traceback_later`, 40 minutes
   from the start of the step): a test that hangs ends the step red with the stack of every thread and the name of the
   test, where twice on 2026-12-16 a macos-26-intel runner was lost about 50 minutes into the step (a finished step

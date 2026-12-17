@@ -128,7 +128,9 @@ class ChainDigestsAndOrder(unittest.TestCase):
         self.check("sub", ["hid", "other"], False)
 
     def test_a_check_openssl_cannot_make_is_not_damage(self):
-        der = b"0"
+        # a TimeStampResp of a status alone (DER, no token): SPEC 32.23 leaves it to openssl, whose answers decide here.
+        # Up to 0.21.13 this was b"0", which 32.23 refuses as damage before openssl runs
+        der = bytes.fromhex("30053003020100")
         self.assertTrue(issubclass(rg.NotRun, rg.Bad))       # --tsa: a refusal with its reason (exit 3), as any Bad
         entry = {"kind": "timestamp", "seq": 1, "body": {"ca_sha256": "00" * 32, "trust": "system_store", "of_hash": DIGEST,
                                                          "token_b64": base64.b64encode(der).decode(),
