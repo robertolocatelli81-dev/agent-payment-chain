@@ -10,6 +10,12 @@ The rules and the measurements behind each entry are in `SPEC.md`; each entry na
   `time_anchor`, and so did a SHA-1 token whose digestAlgorithm is written as sha1WithRSAEncryption (OpenSSL 3.0.22,
   2026-12-17). The check is `weak_token_signature` of omega-nucleo-comune 0.5.0, whose copy in `nucleo/` moves from
   0.3.0 to 0.5.0 (`openssl.py`, and `isolation.py` of 0.4.0, which apc does not call).
+  What changes for a register and a mandate written before: a register that holds such a token, checked with openssl
+  (`verify --tsa-ca`, or a `system_store` token), is now damaged at that line (`register damaged`, exit 1); without
+  the recheck the token stays in `not_rechecked`, as before. A mandate whose pack is anchored by such a token has
+  `time_anchor` `not_evaluated` (`tsa_invalid`) and MP7 `not_evaluated:no_time_anchor`, where 0.21.13 decided MP7. A
+  reply that is not read as DER (bytes after it, for one) is refused the same way. Of four public authorities asked once
+  each on 2026-12-17, three sign over SHA-256, SHA-384 or SHA-512 and pass; one signs over SHA-1 and is refused.
 - CI: the two unit-test steps run the suite with `-v` and a watchdog (`faulthandler.dump_traceback_later`, 40 minutes
   from the start of the step): a test that hangs ends the step red with the stack of every thread and the name of the
   test, where twice on 2026-12-16 a macos-26-intel runner was lost about 50 minutes into the step (a finished step

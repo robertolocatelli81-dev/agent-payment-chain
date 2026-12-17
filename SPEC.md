@@ -3900,8 +3900,12 @@ section 5.3) must name a digest of SHA-2 or SHA-3, a closed list of ten identifi
 identifier, and a SignerInfo that is not read as DER (RFC 3161 sends a reply DER-encoded), is the reason the check
 gives: in `--tsa`, in the recheck of `verify` and in the mandate's recheck of the AP2 pack, the three callers of
 `openssl_verify`. A token recorded by an earlier version and signed so does not verify any more: it is damage, as in
-32.21 (a). tests/test_token_signature_20261217.py: SHA-256 verifies (positive control), SHA-1, MD5, the SHA-1 token
-under the other name and a cut reply are refused; with the new lines removed all three tests fail.
+32.21 (a), where openssl checks it (`verify --tsa-ca`, or a `system_store` token); without that recheck it stays in
+`not_rechecked`. In a mandate, `time_anchor` is `not_evaluated` (`tsa_invalid`) and MP7 `not_evaluated:no_time_anchor`,
+where 0.21.13 decided MP7. Of four public authorities asked once each on 2026-12-17, three sign over SHA-256, SHA-384
+or SHA-512; one signs over SHA-1, so its tokens are refused. tests/test_token_signature_20261217.py: SHA-256 verifies
+(positive control), SHA-1, MD5, the SHA-1 token under the other name and a cut reply are refused; with the new lines
+removed four of its five tests fail (the fifth checks the copy in `nucleo/` against its manifest).
 
 ## 33. The real corpus as a LIST (2026-11-01, local; corpus/MANIFEST.json, format `apc-corpus-0.2`, `apc-corpus-0.3` by 33.10; tools/rebuild_corpus.py, tools/make_corpus_manifest.py) — what is distributed, what is rebuilt, what is accepted
 

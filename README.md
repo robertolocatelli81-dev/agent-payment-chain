@@ -56,6 +56,8 @@ Security: the token of a time-stamping authority is refused unless every SignerI
 or MD5 under a SHA-256 chain verified in `--tsa`, in the recheck of `verify` and in the mandate's `time_anchor`, and so did
 a SHA-1 token whose digestAlgorithm is written as sha1WithRSAEncryption (OpenSSL 3.0.22, 2026-12-17). The frozen
 regression corpus of the author (1123 bundles, `tools/regress.py check`) gives the same verdicts as before.
+A register that holds such a token, checked with openssl (`verify --tsa-ca`), is now damaged at that line; a mandate
+anchored by one has `time_anchor` `not_evaluated` and MP7 `not_evaluated:no_time_anchor` (CHANGELOG.md, SPEC 32.23).
 
 ## 0.21.13, SPEC 32.22 (released 2026-12-16)
 
