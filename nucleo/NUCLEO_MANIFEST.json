@@ -12,6 +12,6 @@
     "programs.py": "485153a7d908345f55693e87e90ad5baab35d467f02370d86e16422a51806fa3"
   },
   "format": "omega-nucleo-manifest/1",
-  "nucleo_commit": "44eb09ecd15bdfaee9098b4e5f43271840766d45",
+  "nucleo_commit": "404584101666109e9e54aab3742a34415971a9bb",
   "nucleo_version": "0.5.0"
 }
