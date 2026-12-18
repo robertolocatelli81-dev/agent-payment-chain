@@ -49,7 +49,7 @@ python3 -m unittest discover -s tests -t .   # the suite; the modules that need 
 python3 tools/rebuild_corpus.py --check-manifest
 ```
 
-## 0.21.14, SPEC 32.23 (unreleased; released when the tag v0.21.14 has its GitHub release)
+## 0.21.14, SPEC 32.23 (dated 2026-12-18; released when the tag v0.21.14 has its GitHub release)
 
 Security: the token of a time-stamping authority is refused unless every SignerInfo names a digest of SHA-2 or SHA-3.
 `-auth_level 1` checks the certificates of the chain, not the token's own signature: on 0.21.13 a token signed over SHA-1

@@ -2,7 +2,7 @@
 
 The rules and the measurements behind each entry are in `SPEC.md`; each entry names its section.
 
-## 0.21.14 (unreleased; SPEC 32.23)
+## 0.21.14 (2026-12-18; SPEC 32.23)
 
 - Security (SPEC 32.23): the token of a time-stamping authority is refused unless every SignerInfo names a digest of
   SHA-2 or SHA-3. `-auth_level 1` checks the chain's certificates, not the token's own signature: on 0.21.13 a token

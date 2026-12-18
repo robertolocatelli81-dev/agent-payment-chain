@@ -3888,7 +3888,7 @@ comparison reports a difference on a `types` with an unreachable struct, accepte
 Mutants on the new lines: the PEM test of (d) removed, and the recheck of (c) turned off, each killed; so are the rule
 of (e) turned off, read on one hop only, and with a state let through.
 
-### 32.23 Amendment 0.21.14 (unreleased, 2026-12-17; the device register, section 11, and the mandate's `time_anchor`) — the token's own signature
+### 32.23 Amendment 0.21.14 (2026-12-17; the device register, section 11, and the mandate's `time_anchor`) — the token's own signature
 
 Why: `-auth_level 1` (32.21 (a)) looks at the certificates of the chain, not at the digest the TSA signed the token
 with. Measured on 0.21.13 with OpenSSL 3.0.22 on 2026-12-17: `apc_registry.openssl_verify` answered that a token of
