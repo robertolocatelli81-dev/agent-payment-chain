@@ -1,11 +1,12 @@
 # agent-payment-chain
 
-A verifier of payments made by AI agents: one bundle in, one verdict out, offline, trusting neither the party that
-produced the bundle nor any service. It checks the authorization (an AP2 mandate as an ap2-evidence-pack), the payment
+A verifier of payments made by AI agents: one bundle in, one verdict out, offline; `apc_verify.py` calls no service,
+and what the verdict rests on is said level by level below ("What exit 0 stands on"). It checks the authorization (an
+AP2 mandate as an ap2-evidence-pack), the payment
 (x402 schemes: EIP-3009, Permit2, ERC-7710, auth-capture, Solana, XRPL, Stellar), the acceptance record, and the links
 between them (amount, asset, payee, time windows, hashes), against the chain data carried in the bundle (headers,
 transactions, receipts, inclusion proofs, state proofs). The specification is `SPEC.md` (0.21); the verifier is
-`apc_verify.py` (0.21.14) with its modules `apc_*.py`; the tools that built and measured it are in `tools/`; the tests in
+`apc_verify.py` (0.22.0) with its modules `apc_*.py`; the tools that built and measured it are in `tools/`; the tests in
 `tests/`. Code identifiers and docstrings are in English.
 
 The first commit of this repository (37a506f, 2026-11-02) was built from the author's working tree by a publication
@@ -20,19 +21,22 @@ Python 3.9 or later, standard library only (the mandate checks of SPEC 31 and th
 apart: below). Two sibling checkouts by the
 same author are read, both public:
 
-- [x402-signature-vectors](https://github.com/robertolocatelli81-dev/x402-signature-vectors) at tag `v1.6.2`
+- [x402-signature-vectors](https://github.com/robertolocatelli81-dev/x402-signature-vectors) at tag `v1.7.0`
   (`lib/eip712.py`, `lib/secp256k1.py`): path in `APC_SIGLIB` (when set and not empty), default
   `../x402-signature-vectors`. The two files are read and hashed, and only when both have the SHA-256 of that tag are
-  those bytes run as the library; nothing else of the folder runs, and the folder is never on `sys.path` (SPEC 32.12).
+  those bytes run as the library, in pure Python (its optional native backends are turned off for the load, SPEC
+  32.28 (a)); nothing else of the folder runs, and the folder is never on `sys.path` (SPEC 32.12).
   Without them, or with files of another version, the verifier does not start: one line on standard error naming the
   path tried (and the hash found), no report, exit 64 (SPEC 32.11; not a verdict);
-- [ap2-evidence-pack](https://github.com/robertolocatelli81-dev/ap2-evidence-pack) at tag `v1.12.0`, for the mandate
-  checks of SPEC 31: path in `APC_AP2EV`, default `../ap2-evidence-pack` (used only when its two files have the hashes
-  of that tag, and only those two files are run; the variable, when set and not empty, wins). It imports the
-  `cryptography` package (`pip install cryptography`), the one dependency outside the standard library. Without the
+- [ap2-evidence-pack](https://github.com/robertolocatelli81-dev/ap2-evidence-pack) at tag `v1.14.0`, for the mandate
+  checks of SPEC 31: path in `APC_AP2EV`, default `../ap2-evidence-pack` (used only when the ten files its own code
+  imports have the hashes of that tag, and only those ten files are run, SPEC 32.28 (b); the variable, when set and
+  not empty, wins). It imports the
+  `cryptography` package (`pip install cryptography`), the one dependency outside the standard library it needs
+  (PyNaCl, when installed, is used by the core's `ed25519_order` for a key in the subgroup, SPEC 32.28 (b)). Without the
   pack (no `APC_AP2EV` and no sibling), or without that package, those seven checks say
   `not_evaluated:ap2_evidence_pack_unavailable`; files of another version, or an `APC_AP2EV` naming a folder without
-  them, `not_evaluated:ap2_evidence_pack_not_1.12.0`; the note names the cause (SPEC 32.11). `tests/test_mandate.py`
+  them, `not_evaluated:ap2_evidence_pack_not_1.14.0`; the note names the cause (SPEC 32.11). `tests/test_mandate.py`
   runs in this tree (since 0.21.10; its Solana class skips until `real_svm_mandate` is rebuilt) and skips with the
   reason if the pack, `cryptography` or `openssl` is missing.
 
@@ -44,12 +48,76 @@ The CI workflow (.github/workflows/ci.yml) runs the suite on Linux, macOS and Wi
 platform lacks skips with the reason.
 
 ```
-python3 apc_verify.py BUNDLE.json            # verdict on standard output, exit code by SPEC section 5
+python3 apc_verify.py BUNDLE.json            # verdict on standard output, exit code by SPEC section 5 and 32.24
 python3 -m unittest discover -s tests -t .   # the suite; the modules that need the real corpus skip and say why
 python3 tools/rebuild_corpus.py --check-manifest
 ```
 
-## 0.21.14, SPEC 32.23 (dated 2026-12-18; released when the tag v0.21.14 has its GitHub release)
+## What exit 0 stands on (0.22.0, SPEC 32.24; not released)
+
+Exit 0 is the verdict `chain_verified`: no check failed, no check of an artifact the bundle carries is left open, the
+payer's signature covers the terms the payload states and, since 0.22.0, the bundle carries the record of the
+settlement bound to that authorization, unless the reader accepts less with `--require-level signature`. The report
+member `evidence_level` names what that record is:
+
+| `evidence_level` | what the bundle carries | what it rests on |
+|---|---|---|
+| `signature` | a signed authorization | nothing shows it executed: exit 2 since 0.22.0, exit 0 only with `--require-level signature` |
+| `settlement_record` | the transaction with its logs or metadata | RPC data that the maker of the bundle supplies; not shown to be on a chain |
+| `inclusion_proof` | proofs up to a block header | the block the bundle names; a block made for the bundle passes (`tools/synth_mandate_block.py` makes one) |
+| `finality_proven` | the L1 replies, proven | the L1 block hash the reader gives with `--l1-checkpoint` |
+
+The last row is the one that rests on something the reader supplies (on the XRP Ledger, bundle `apc-0.16`, the row
+`inclusion_proof` does: the ledger hash given with `--l1-checkpoint`; SPEC 30.2). `--require-level LEVEL` asks for more
+than the default (`settlement_record`).
+
+Changed in 0.22.0: up to 0.21.14 a bundle with a signed payload alone was exit 0, whatever the server had asked and
+whatever its validity window (no clock is read: a window is compared with the block time of the execution, check B4,
+and without a block it is not judged). Such a bundle is now `chain_incomplete`, exit 2.
+
+A signature shows what the payer authorized, not that the payment was executed: x402 counts a payment as successful
+once it is "verified and settled" (x402-specification-v2 §4, at x402-foundation/x402 2637197, 2026-12-23), and
+`/verify` is "read-only" (§7.1). Exit 2 (`chain_incomplete`) is the third outcome of ETSI EN 319 102-1 V1.4.1
+(2024-06), clause 5.1.1: INDETERMINATE, "the results of the performed checks do not allow to ascertain" either PASSED
+or FAILED. A missing record of settlement is not a failed payment, so it is not exit 1; the report says what stands in
+its place: "declared, not proven" (the facilitator's settlement reply, no chain data) or "absent" (SPEC 32.27).
+`--require-level signature` accepts the signature alone, as a verifier's policy may (ETSI EN 319 102-1 V1.4.1, 5.1.1:
+the driving application decides); the report then says that the payment is not shown executed. Under ERC-3009 (Draft)
+the validity window is checked against the block's time (`now`, i.e. `block.timestamp`): without a block it cannot be
+judged, and apc does not judge it by the reader's clock. AP2 (google-agentic-commerce/AP2 e1ea56d) names a Payment Receipt with `status`
+Success as the record of a payment; a mandate is an authorization.
+
+The verdict covers the artifacts present, and the report lists the absent ones. What the maker of the bundle leaves out
+is not judged, so the reader says what it requires:
+
+- `--payment-required FILE`: the x402 PaymentRequired your own server issued. The payload's `accepted` must be one of
+  its `accepts`, else `chain_failed`. Without it, a payment for less than you asked, in another asset or to another
+  payee is not seen when the bundle leaves `payment_required` out or carries one written to agree with the payment
+  (check K4 reads the bundle's copy). The same file is taken by the MCP tools (`payment_required_json`), by
+  `apc_report.py policy` and by `apc_registry.py record --bundle` (`--payment-required FILE`). `apc_batch.py` takes
+  none: it reads bundles of many resources, and one PaymentRequired is the offer of one resource; check each bundle
+  with `apc_verify.py --payment-required` against the PaymentRequired of its own resource.
+- `--require-http-signature` (with `--http-keys`): a verified RFC 9421 signature on the recorded exchange.
+- `apc_batch.py BUNDLE...`: one authorization shown for two deliveries, or with two settlements. One bundle carries one
+  authorization, so a nonce used twice is not seen by `apc_verify.py` on one bundle.
+- `apc_registry.py verify REGISTER --head HASH`: a register whose last lines were removed is a valid shorter register
+  (SPEC 11.3); `--head`, with a head you kept from an earlier run, shows it.
+
+A mandate that names no payee address is never a failure for the address: check MP4 is
+`not_evaluated:mandate_names_no_address` and the verdict `chain_incomplete` (AP2 has no address field).
+`python3 -m unittest tests.test_amend0220` builds its own bundles and checks the default level, `--payment-required`,
+`--head` and the `jwk` header of an offer or receipt (SPEC 32.24 (d)).
+
+Also in 0.22.0: `nucleo/` is omega-nucleo-comune 0.9.0, and a time-stamping token is judged on the day of the check by
+its rules 5 and 6 (the digest of the token's signature, every key of its path: SPEC 32.25); the x402 files were read
+again at 2637197 of 2026-12-23 (fourteen files pinned; multi-payee `splits` is `unsupported`, `errorMessage` and the builder code under `info`
+are read, SVM `transactionVersions`, Lighthouse guards and ATA creation: SPEC 32.26), and are pinned in SOURCES.json.
+The two dependencies moved to x402-signature-vectors `v1.7.0` and ap2-evidence-pack `v1.14.0`; every file the pack's
+own code imports is now hashed and run from those bytes (on 0.21.13 and 0.21.14 its `ap2_nist_beacon.py` was imported
+by name from the folder, unhashed), and a pack whose Ed25519 producer signature is under a key of mixed order, or has
+an R of small order, is MP1 `failed:ap2_pack_not_valid` (SPEC 32.28).
+
+## 0.21.14, SPEC 32.23 (released 2026-12-18)
 
 Security: the token of a time-stamping authority is refused unless every SignerInfo names a digest of SHA-2 or SHA-3.
 `-auth_level 1` checks the certificates of the chain, not the token's own signature: on 0.21.13 a token signed over SHA-1
@@ -62,7 +130,8 @@ anchored by one has `time_anchor` `not_evaluated` and MP7 `not_evaluated:no_time
 ## 0.21.13, SPEC 32.22 (released 2026-12-16)
 
 The two dependencies moved to their last releases: x402-signature-vectors `v1.6.2` (was `v1.4.0`) and
-ap2-evidence-pack `v1.12.0` (was `v1.7.1`), each still run only from the bytes of its two files at the hashes of the tag.
+ap2-evidence-pack `v1.12.0` (was `v1.7.1`), each still run only from the bytes of its two files at the hashes of the tag (not so: v1.12.0 also imported
+`ap2_nist_beacon.py` by name, unhashed, closed in 0.22.0, SPEC 32.28 (b)).
 Measured on 2026-12-14: the frozen regression corpus of the author (1123 bundles, `tools/regress.py check`) gives the same
 verdict and the same outcome of every check with the new tags as with the old ones, and so do the 11 mandate fixtures and
 the 3 fuzz cases of `tests/`. What changes: with files of another version the outcome is

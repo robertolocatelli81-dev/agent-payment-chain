@@ -6,8 +6,10 @@ read-only (it verifies what it is given; it reads no file, opens no connection, 
 MCP revisions (SPEC 8): 2026-07-28 (modern: the version and the client's capabilities in each request's _meta,
 server/discover) and 2025-11-25, 2025-06-18, 2025-03-26, 2024-11-05 (legacy: initialize first).
 
-Tools: verify_bundle {bundle_json, l1_checkpoint?} -> apc_verify's report; apply_policy {policy_json, bundle_json} ->
-the report with P1-P5 (apc_report.py). The bundle is passed as JSON text so that apc_verify's strict parser reads it
+Tools: verify_bundle {bundle_json, l1_checkpoint?, require_level?, payment_required_json?} -> apc_verify's report
+(require_level as the option --require-level; without it the level required is settlement_record, SPEC 32.24 (a);
+payment_required_json as --payment-required, SPEC 32.26 (e)); apply_policy {policy_json, bundle_json,
+payment_required_json?} -> the report with P1-P5 (apc_report.py). The bundle is passed as JSON text so that apc_verify's strict parser reads it
 (duplicate members, non-JSON numbers and surrogates are refused as on the command line).
 """
 import json
@@ -33,6 +35,8 @@ SESSION = {"version": None}                                 # the legacy revisio
 MAX_TEXT = av.MAX_BUNDLE_BYTES
 MAX_LINE = 2 * MAX_TEXT + (1 << 20)   # SPEC 29.2: one JSON-RPC message line; longer = refused, never held in memory
 
+REQUIRED_ARG = {"type": "string", "description": "the x402 PaymentRequired your own server issued, as JSON text: the "
+                                               "payload's accepted must be one of its accepts (SPEC 32.24 (b))"}
 TOOLS = {
     "verify_bundle": {
         "description": "Verify an agent-payment-chain bundle (x402 payment evidence: EVM apc-0.1..0.3, Solana apc-0.5) "
@@ -40,12 +44,17 @@ TOOLS = {
         "inputSchema": {"type": "object", "required": ["bundle_json"], "additionalProperties": False,
                         "properties": {"bundle_json": {"type": "string", "description": "the bundle as JSON text"},
                                        "l1_checkpoint": {"type": "string",
-                                                         "description": "an L1 block hash you trust (SPEC 0.4)"}}}},
+                                                         "description": "an L1 block hash you trust (SPEC 0.4)"},
+                                       "require_level": {"type": "string", "enum": list(av.EVIDENCE_LEVELS[1:]),
+                                                         "description": "the evidence you require for chain_verified "
+                                                                        "(SPEC 30.3; default settlement_record)"},
+                                       "payment_required_json": REQUIRED_ARG}}},
     "apply_policy": {
         "description": "Verify a bundle and apply a reader policy (networks, assets, pay_to, max_amount, hosts): "
                        "the report with the checks P1-P5 and policy_verdict.",
         "inputSchema": {"type": "object", "required": ["policy_json", "bundle_json"], "additionalProperties": False,
-                        "properties": {"policy_json": {"type": "string"}, "bundle_json": {"type": "string"}}}},
+                        "properties": {"policy_json": {"type": "string"}, "bundle_json": {"type": "string"},
+                                       "payment_required_json": REQUIRED_ARG}}},
 }
 
 
@@ -66,12 +75,20 @@ def call(name, args):
     cp = args.get("l1_checkpoint")
     if cp is not None and (not isinstance(cp, str) or not av.HASH32.match(cp)):
         raise av.Refusal("l1_checkpoint: not a 32-byte 0x hex hash")
+    lv = args.get("require_level")
+    if lv is not None and lv not in av.EVIDENCE_LEVELS[1:]:
+        raise av.Refusal("require_level: not one of %s" % ", ".join(av.EVIDENCE_LEVELS[1:]))
+    rq = args.get("payment_required_json")
+    if rq is not None:
+        rq = av.strict_json(_text(args, "payment_required_json"))
+        if rq is None:                          # as --payment-required: a JSON null is not "no argument"
+            raise av.Refusal("payment_required_json: not an object")
     try:
         doc = av.strict_json(texts["bundle_json"])
         if name == "verify_bundle":
-            return av.verify_bundle(doc, cp.lower() if cp else None), False
+            return av.verify_bundle(doc, cp.lower() if cp else None, level=lv, payment_required=rq), False
         policy = apc_report.parse_policy(av.strict_json(texts["policy_json"]))
-        return apc_report.apply_policy(policy, doc, av.verify_bundle(doc)), False
+        return apc_report.apply_policy(policy, doc, av.verify_bundle(doc, payment_required=rq)), False
     except av.Unsupported as e:
         return {"verifier": av.VERSION, "verdict": "unsupported", "reason": str(e)}, True
     except (av.Refusal, apc_report.Bad) as e:

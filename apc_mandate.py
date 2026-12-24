@@ -1,7 +1,7 @@
-"""SPEC 0.20 (section 31): the AP2 Payment Mandate carried as an ap2-evidence-pack pack (profile ap2-evidence-pack/1.7.1, verified by v1.12.0 since 32.22), its restriction records
+"""SPEC 0.20 (section 31): the AP2 Payment Mandate carried as an ap2-evidence-pack pack (profile ap2-evidence-pack/1.7.1, verified by v1.14.0 since 32.28), its restriction records
 (SPEC section 11 of ap2-evidence-pack), and the x402 payment (MP1-MP7). The pack is verified by ap2-evidence-pack
 itself, loaded from the directory APC_AP2EV names (with the variable unset: ../ap2-evidence-pack beside this folder, SPEC
-32.11) and accepted only when the two loaded files have the SHA-256 of tag v1.12.0; the AP2 constraints are evaluated
+32.11) and accepted only when the ten loaded files have the SHA-256 of tag v1.14.0 (SPEC 32.28 (b)); the AP2 constraints are evaluated
 here from the AP2 text (AP2 e1ea56d), the SDK being a test oracle only."""
 import base64
 import calendar
@@ -19,11 +19,34 @@ import sys
 import time
 
 from apc_siglib import bare_name, crlf_note, read_regular   # SPEC 32.12 (e) and (f): the same reader for the pack and the library
-from nucleo.files import private_tmpdir   # omega-nucleo-comune 0.5.0 (NOTICE): SPEC 32.17
+from nucleo.files import private_tmpdir   # omega-nucleo-comune 0.9.0 (NOTICE): SPEC 32.17
 
 PROFILE = "ap2-evidence-pack/1.7.1"
-AP2EV_SHA256 = {"ap2_evidence.py": "8d0918569b96ff875d610ce1f3dc4846f603b13a57e799780b70dcc388735ab2",
-                "sigsuite.py": "68961ff14305fce5f0602329059281f64286a64b8f7aa35cf7462ab57cb1addf"}
+# SPEC 32.28 (b): every file of tag v1.14.0 (6a86323, read 2026-12-24) that the pack's own code imports, run in this
+# order from the hashed bytes: (key in the report, path in the pack, module). ap2_nucleo/ is omega-nucleo-comune 0.9.0,
+# byte for byte apc's nucleo/; the package holds these six modules and nothing else.
+PACK_FILES = (
+    ("ap2_nucleo/__init__.py", "ap2_nucleo/__init__.py", "ap2_nucleo"),
+    ("ap2_nucleo/registry.py", "ap2_nucleo/registry.py", "ap2_nucleo.registry"),
+    ("ap2_nucleo/programs.py", "ap2_nucleo/programs.py", "ap2_nucleo.programs"),
+    ("ap2_nucleo/ed25519_order.py", "ap2_nucleo/ed25519_order.py", "ap2_nucleo.ed25519_order"),
+    ("ap2_nucleo/ed448_order.py", "ap2_nucleo/ed448_order.py", "ap2_nucleo.ed448_order"),
+    ("ap2_nucleo/files.py", "ap2_nucleo/files.py", "ap2_nucleo.files"),
+    ("ap2_nucleo/openssl.py", "ap2_nucleo/openssl.py", "ap2_nucleo.openssl"),
+    ("ap2_nist_beacon.py", "ap2_nist_beacon.py", "ap2_nist_beacon"),
+    ("sigsuite.py", "pqcrypto/sigsuite.py", "sigsuite"),
+    ("ap2_evidence.py", "ap2_evidence.py", "ap2_evidence"),
+)
+AP2EV_SHA256 = {"ap2_evidence.py": "afa565b8af1b7d2035d66a4795bab7acfa193b0e6ea142db193c3d25409c3f11",
+                "sigsuite.py": "2bf8af916ebe9cf0e00ca44419119ec20ac8dc0348a14ed8f09fc8dc9b072312",
+                "ap2_nist_beacon.py": "20868f91883935ff21f12a937ae0e77b0cb3381a1e0742bf21b449de166d4621",
+                "ap2_nucleo/__init__.py": "89e756bb651a0758f21f9a6b99ef4917a92a6c21a110c555b73db839e0a8607c",
+                "ap2_nucleo/registry.py": "fc40e977e5e819fc520bf6a40c5b9334524bf6f3ae58aea644b950d1ee9017a0",
+                "ap2_nucleo/programs.py": "485153a7d908345f55693e87e90ad5baab35d467f02370d86e16422a51806fa3",
+                "ap2_nucleo/ed25519_order.py": "300307edff1d069096a5645183819b7a4821bea32b0b3b04adb2cecb21205235",
+                "ap2_nucleo/ed448_order.py": "c4c47d5a75fd06a54f6f0358a771acf6d13b6fc60dc3812fb2b5f9bd60c2479a",
+                "ap2_nucleo/files.py": "36069fcddc6f372eb94dd6de4ae401b892f533c158fd02e7f37c73489bcdd5b8",
+                "ap2_nucleo/openssl.py": "ace7f3edba330d6976414f6320e2611c459014a1a481e0802cac8c54a845559f"}
 CHECKS = ("MP1", "MP2", "MP3", "MP4", "MP5", "MP6", "MP7")
 MAX_BLOCK_TIME = 253402300799   # 9999-12-31T23:59:59Z, as apc_verify.MAX_BLOCK_TIME (SPEC 32.20 (a))
 MAX_CHAIN = 1 << 16          # SPEC 31: the chain is hashed with Keccak-256, inside the budget of SPEC 29.2
@@ -58,17 +81,17 @@ DATE = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}")
 DATETIME = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z")
 _AP2EV = []          # [(module, hashes, None, None)] once loaded; [(None, hashes, reason, cause)] when it cannot be
 # SPEC 32.11 (0.21.2): with APC_AP2EV unset the pack is looked for beside this folder, resolved from this file's own
-# path (never from the working directory), and read at the hashes of v1.12.0 exactly as a directory the variable names.
+# path (never from the working directory), and read at the hashes of the pinned tag exactly as a directory the variable names.
 AP2EV_SIBLING = os.path.join(os.path.dirname(os.path.abspath(__file__)), os.pardir, "ap2-evidence-pack")
-GET_PACK = ("clone github.com/robertolocatelli81-dev/ap2-evidence-pack at tag v1.12.0 beside this folder as "
+GET_PACK = ("clone github.com/robertolocatelli81-dev/ap2-evidence-pack at tag v1.14.0 beside this folder as "
             "../ap2-evidence-pack, or set APC_AP2EV to such a checkout")
 UNAVAILABLE = "not_evaluated:ap2_evidence_pack_unavailable"
-NOT_PINNED = "not_evaluated:ap2_evidence_pack_not_1.12.0"
+NOT_PINNED = "not_evaluated:ap2_evidence_pack_not_1.14.0"
 
 
 def _load():
     """SPEC 31 and 32.11: ap2_evidence from APC_AP2EV, or from ../ap2-evidence-pack beside this folder when the variable
-    is unset, only at the hashes of v1.12.0. (module, hashes, None) or (None, hashes, reason); the cause in words: cause()."""
+    is unset, only at the hashes of v1.14.0. (module, hashes, None) or (None, hashes, reason); the cause in words: cause()."""
     if _AP2EV:
         return _AP2EV[0][:3]
     hashes = {}
@@ -86,18 +109,20 @@ def _load():
             return fail(UNAVAILABLE, "APC_AP2EV is unset (or empty) and there is no ap2-evidence-pack beside the verifier (%s): %s"
                         % (d, GET_PACK))
     src = {}
-    for name, rel in (("ap2_evidence.py", "ap2_evidence.py"), ("sigsuite.py", os.path.join("pqcrypto", "sigsuite.py"))):
-        src[name] = read_regular(os.path.join(d, rel))
+    for name, rel, _ in PACK_FILES:
+        src[name] = read_regular(os.path.join(d, *rel.split("/")))
         hashes[name] = None if src[name] is None else hashlib.sha256(src[name]).hexdigest()
     if hashes != AP2EV_SHA256:
         crlf = next((crlf_note(src[n], w) for n, w in AP2EV_SHA256.items() if crlf_note(src[n], w)), "")
-        return fail(NOT_PINNED, "the files at %s (%s) are not those of ap2-evidence-pack tag v1.12.0 (hashes reported)%s: %s"
+        return fail(NOT_PINNED, "the files at %s (%s) are not those of ap2-evidence-pack tag v1.14.0 (hashes reported)%s: %s"
                     % (where, d, crlf, GET_PACK))
-    # SPEC 32.11 (e): the code run is the bytes hashed above and nothing else. The two files are compiled from those bytes
-    # (no import by name: no package, extension, cached bytecode or other file of the folder can stand in for them, and
-    # apc never puts the folder on sys.path: the pack's own code does, and its only import after that, sigsuite, is the module
-    # already run below from the hashed bytes); a module of either name already loaded from another place is refused as before.
-    files = {"ap2_evidence": os.path.join(d, "ap2_evidence.py"), "sigsuite": os.path.join(d, "pqcrypto", "sigsuite.py")}
+    # SPEC 32.11 (e), 32.28 (b): the code run is the bytes hashed above and nothing else. The files are compiled from
+    # those bytes (no import by name: no package, extension, cached bytecode or other file of the folder can stand in for
+    # them, and apc never puts the folder on sys.path: the pack's own code does, and its imports after that, sigsuite,
+    # ap2_nucleo and ap2_nist_beacon, are the modules already run below from the hashed bytes; the package ap2_nucleo
+    # has no search path, so a module of it not run here is not found); a module of any of these names already loaded
+    # from another place is refused as before.
+    files = {mname: os.path.join(d, *rel.split("/")) for _, rel, mname in PACK_FILES}
     for name, path in files.items():
         m = sys.modules.get(name)
         if m is not None and os.path.realpath(getattr(m, "__file__", None) or "") != os.path.realpath(path):
@@ -106,12 +131,16 @@ def _load():
     saved, before = list(sys.path), {n: sys.modules.get(n) for n in files}
     try:
         mods = {}
-        for name, key in (("sigsuite", "sigsuite.py"), ("ap2_evidence", "ap2_evidence.py")):   # sigsuite first
-            spec = importlib.util.spec_from_loader(name, loader=None, origin=files[name])
+        for key, _, name in PACK_FILES:                 # in the order of PACK_FILES: what a module imports runs first
+            spec = importlib.util.spec_from_loader(name, loader=None, origin=files[name], is_package=name == "ap2_nucleo")
             m = importlib.util.module_from_spec(spec)
             m.__file__ = files[name]
+            if name == "ap2_nucleo":
+                m.__path__ = []
             sys.modules[name] = m
             exec(compile(src[key], files[name], "exec", dont_inherit=True), m.__dict__)
+            if name.startswith("ap2_nucleo."):
+                setattr(mods["ap2_nucleo"], name.split(".")[1], m)
             mods[name] = m
         mod = mods["ap2_evidence"]
     except ModuleNotFoundError as e:

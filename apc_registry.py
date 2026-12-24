@@ -8,21 +8,24 @@ leaves the machine unless the user names a time-stamping authority with --tsa: t
 
   python3 apc_registry.py init REGISTER
   python3 apc_registry.py record REGISTER (--bundle BUNDLE.json [--l1-checkpoint HASH] [--http-keys KEYS.json]
-                                [--report REPORT.json] | --report REPORT.json)
+                                [--payment-required FILE] [--report REPORT.json] | --report REPORT.json)
                                 [--nmea FILE | --gps DEVICE [--baud N] [--seconds S] | --gpsd-json FILE |
                                  --gpsd PORT [--seconds S]] [--tzdb FILE] [--admin FILE] [--key SEED_FILE]
                                 [--tsa URL [--tsa-ca CA.pem]]
-  python3 apc_registry.py verify REGISTER [--public-key HEX] [--tsa-ca CA.pem]
+  python3 apc_registry.py verify REGISTER [--public-key HEX] [--tsa-ca CA.pem] [--head HASH]
   python3 apc_registry.py show REGISTER [--zones Europe/Rome,America/New_York,... | --zones all]
 
 REGISTER is a file on the external device (a USB drive or an SD card path). With --bundle the register runs
-apc_verify on the bundle itself (with --l1-checkpoint / --http-keys as apc_verify takes them) and records that report;
+apc_verify on the bundle itself (with --l1-checkpoint / --http-keys / --payment-required as apc_verify takes them) and
+records that report;
 a --report given as well must be the same report, else nothing is recorded. --nmea / --gps read NMEA 0183 (a file or
 a serial device at 9600 baud unless --baud, up to --seconds, default 5); --gpsd-json / --gpsd read gpsd JSON (a file,
 or the gpsd daemon on 127.0.0.1:PORT only). --tzdb and --admin are the line files of tools/fetch_tz_boundaries.py and
 tools/fetch_admin_boundaries.py. --key: a file holding one line, a 32-byte Ed25519 seed in hex: the entries since the
 last seal are sealed. --tsa: an RFC 3161 token on the SHA-256 of the check entry, verified by openssl against the
 FreeTSA root pinned by its SHA-256 (freetsa.org: --tsa-ca must be that root), --tsa-ca, or the system trust store.
+verify --head: a `head` the reader kept from an earlier record, verify or show; a register that no longer holds the
+entry with that hash is damaged (lines removed at the end leave a valid shorter register: SPEC 11.3, 32.24 (c)).
 
 Exit codes. init: 0 opened, 3 refused, 64 usage. record: 0 recorded, 1 the register is damaged (nothing written),
 3 an input refused (nothing written), 64 usage. verify: 0 intact, 1 damaged, 2 intact but a torn last line not yet
@@ -37,6 +40,7 @@ import math
 import os
 import re
 import shutil
+import stat
 import subprocess
 import sys
 import time
@@ -45,7 +49,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import apc_solana as sol  # noqa: E402  (Ed25519, RFC 8032, standard library)
 import apc_siglib  # noqa: E402  (json_too_deep, nameable, bare_name: nothing runs at import, the library is not loaded)
 from nucleo import openssl as nucleo_openssl  # noqa: E402
-from nucleo.files import private_tmpdir  # noqa: E402  (omega-nucleo-comune 0.5.0, NOTICE)
+from nucleo.files import private_tmpdir  # noqa: E402  (omega-nucleo-comune 0.9.0, NOTICE)
 from nucleo.programs import which_absolute  # noqa: E402
 
 VERSION = "apc_registry 0.2.0"
@@ -431,7 +435,9 @@ def _check_body(b, path):
         _members(rr, rp, ("verifier", "options", "report_sha256", "verdict"))
         _str(rr["verifier"], rp + ".verifier", maxlen=64)
         _t(rr["verifier"] == pr["report"].get("verifier"), rp + ".verifier", "not the report's verifier")
-        _members(rr["options"], rp + ".options", ("l1_checkpoint", "http_keys_sha256"))
+        _members(rr["options"], rp + ".options", ("l1_checkpoint", "http_keys_sha256"), ("payment_required_sha256",))
+        if "payment_required_sha256" in rr["options"]:   # SPEC 32.26 (e): present only when the option was given
+            _str(rr["options"]["payment_required_sha256"], rp + ".options.payment_required_sha256", HEX64)
         _opt(rr["options"]["l1_checkpoint"], _str, rp + ".options.l1_checkpoint", re.compile(r"0x[0-9a-f]{64}\Z"))
         _opt(rr["options"]["http_keys_sha256"], _str, rp + ".options.http_keys_sha256", HEX64)
         _t(rr["report_sha256"] == pr["report_sha256"], rp + ".report_sha256", "not the recorded report's")
@@ -1079,8 +1085,9 @@ def region_record(fix, admin):
 
 
 # ------------------------------------------------------------------ apc_verify run by the register (SPEC 11.6)
-def rerun_verify(bundle_path, checkpoint, keys_path):
-    """apc_verify's report on the bundle, as `apc_verify.py BUNDLE [--l1-checkpoint] [--http-keys]` prints it."""
+def rerun_verify(bundle_path, checkpoint, keys_path, required_bytes=None):
+    """apc_verify's report on the bundle, as `apc_verify.py BUNDLE [--l1-checkpoint] [--http-keys]
+    [--payment-required]` prints it (required_bytes: the bytes of the reader's PaymentRequired, SPEC 32.26 (e))."""
     try:
         import apc_verify as av
     except Exception as e:      # noqa: BLE001  the verifier or its signature library cannot be loaded
@@ -1096,7 +1103,12 @@ def rerun_verify(bundle_path, checkpoint, keys_path):
                 keys = av.strict_json(av.read_bundle_bytes(keys_path).decode("utf-8"))
             except OSError as e:
                 raise av.Refusal("cannot read %s: %s" % (keys_path, e.strerror or e))
-        rep = av.verify_bundle(doc, checkpoint, keys)
+        required = None
+        if required_bytes is not None:
+            required = av.strict_json(required_bytes.decode("utf-8"))
+            if required is None:            # as apc_verify: a JSON null is not "no option"
+                raise av.Refusal("--payment-required: not an object")
+        rep = av.verify_bundle(doc, checkpoint, keys, payment_required=required)
     except av.Unsupported as e:
         rep = {"verifier": av.VERSION, "verdict": "unsupported", "reason": str(e)}
     except (av.Refusal, UnicodeDecodeError) as e:
@@ -1189,30 +1201,66 @@ def _signing_cas(tsr, ca_file, at, t):
     return nucleo_openssl.anchors_above(signer, ca_file, ["-untrusted", up] + at, t, lambda args: _run_openssl(*args))
 
 
+def _check_day():
+    """SPEC 32.25: the UTC day of the check, "YYYY-MM-DD", on which the digest of a token's signature and the keys of
+    its path are judged (rules 5 and 6 of omega-nucleo-comune 0.9.0), as ap2-evidence-pack 1.14.0 does: the token proves
+    when the evidence existed, not that its own keys were still reliable later"""
+    return datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%d")
+
+
+def _left_out(left, day):
+    """SPEC 32.25: why a check refused on the certificates kept by rule 6 names what was left out"""
+    if "eddsa_point" in left:
+        why = "an Ed25519 or Ed448 key under which anyone signs (eddsa_point)"
+    elif "rsa_key" in left:
+        why = "an RSA key that fails NIST SP 800-89 5.3.3 (rsa_key)"
+    else:
+        why = "a key not admitted on %s (%s)" % (day, ", ".join(sorted(set(left)))[:60])
+    return "a certificate given holds " + why + "; rule 6 of omega-nucleo-comune 0.9.0"
+
+
 def openssl_verify(der, digest_hex, ca_file, gen):
     """openssl ts -verify of the reply on the digest, at its genTime -> None when it holds, else the reason; NotRun.
-    SPEC 32.23: first the token's own signature, which -auth_level does not look at (nucleo rule 5)."""
-    why = nucleo_openssl.weak_token_signature(der)
+    SPEC 32.23: first the token's own signature, which -auth_level does not look at (nucleo rule 5). SPEC 32.25: openssl
+    gets only the certificates, of the token and of ca_file, whose key rule 6 admits on the day of the check."""
+    day = _check_day()
+    why = nucleo_openssl.weak_token_signature(der, at=day)
     if why is not None:
         return why
+    kept = nucleo_openssl.token_with_admitted_certificates(der, at=day)
+    if kept is None:
+        return "the reply is not read"
     t = private_tmpdir("apc_tsr_")
     try:
         p = os.path.join(t, "r.tsr")
         with open(p, "wb") as fh:
-            fh.write(der)
-        with open(ca_file, "rb"):
-            pass   # a CA file that cannot be read is a check not made (OSError below): openssl calls it a refusal
+            fh.write(kept[0])
+        with open(ca_file, "rb") as fh:
+            pem, left_ca = nucleo_openssl.admitted_certificates(fh.read(), at=day)
+        left = kept[1] + left_ca
+        cas = ca_file
+        as_given = bool(set(left_ca) & {"not a file of certificates alone", "not_read"})
+        if as_given:   # a block the core does not read: openssl reads the file as given (32.21 (b)), and its OK is no verdict
+            pem = b"-"
+        elif left_ca:   # shortcut: no second run on the files as given (ap2 1.14.0 makes one only to word its refusal)
+            cas = os.path.join(t, "anchors.pem")
+            with open(cas, "wb") as fh:
+                fh.write(pem)
         at = ["-attime", str(int(gen.timestamp()))]
 
-        def verify(cas):
-            return _run_openssl("ts", "-verify", *nucleo_openssl.CHAIN, "-digest", digest_hex, "-in", p, "-CAfile", cas, *at)
-        r = verify(ca_file)
-        if r.returncode != 0:
-            some = _signing_cas(p, ca_file, at, t)
+        def verify(anchors):
+            return _run_openssl("ts", "-verify", *nucleo_openssl.LOOSE, "-digest", digest_hex, "-in", p, "-CAfile", anchors,
+                                *at)
+        r = verify(cas) if pem else None
+        if r is not None and r.returncode != 0:
+            some = _signing_cas(p, cas, at, t)
             r = verify(some) if some else r
-        out = (r.stdout + r.stderr).decode(errors="replace")
-        if r.returncode == 0 and "Verification: OK" in out:
+        out = (r.stdout + r.stderr).decode(errors="replace") if r is not None else ""
+        ok = r is not None and r.returncode == 0 and "Verification: OK" in out
+        if ok and not as_given:
             return None
+        if left and (ok or not as_given):   # as given and refused: openssl's own reason, as up to 0.21.14
+            return _left_out(left, day)
         return (out.strip().splitlines() or ["exit %d" % r.returncode])[-1][:200]
     except OSError as e:
         raise NotRun("openssl: %s" % type(e).__name__)
@@ -1368,24 +1416,26 @@ def read_seed(path):
 
 
 def build_check(report, bundle, gps_input, tzdb, admin, clock):
-    """report: a parsed report or None; bundle: None or (path, bytes, l1 checkpoint, http keys path, keys bytes)."""
+    """report: a parsed report or None; bundle: None or (path, bytes, l1 checkpoint, http keys path, keys bytes,
+    and, sixth and optional, the bytes of the reader's PaymentRequired or None)."""
     if report is not None and (not isinstance(report, dict) or not isinstance(report.get("verdict"), str)
                                or not isinstance(report.get("verifier"), str)
                                or not report["verifier"].startswith("apc_verify ")):
         raise Bad("--report: not an apc_verify report (an object with verifier and verdict)")
     block_time, bsha, rerun = None, None, None
     if bundle is not None:
-        bpath, bbytes, checkpoint, kpath, kbytes = bundle
+        (bpath, bbytes, checkpoint, kpath, kbytes), rbytes = bundle[:5], (bundle[5:] or (None,))[0]
         bsha = sha256(bbytes)
-        rep = rerun_verify(bpath, checkpoint, kpath)
+        rep = rerun_verify(bpath, checkpoint, kpath, rbytes)
         if sha256(bbytes) != _file_sha256(bpath):
             raise Bad("--bundle: the file changed while it was verified")
         if report is not None and canonical(report) != canonical(rep):
             raise Bad("--report: not the report apc_verify gives on this bundle now (report %s, re-run %s)"
                       % (report.get("verdict"), rep.get("verdict")))
         report = rep
-        rerun = {"verifier": rep["verifier"], "options": {"l1_checkpoint": checkpoint,
-                                                          "http_keys_sha256": sha256(kbytes) if kbytes else None},
+        rerun = {"verifier": rep["verifier"], "options": dict({"l1_checkpoint": checkpoint,
+                                                               "http_keys_sha256": sha256(kbytes) if kbytes else None},
+                                                              **({"payment_required_sha256": sha256(rbytes)} if rbytes is not None else {})),
                  "report_sha256": sha256(canonical(rep)), "verdict": rep["verdict"]}
         try:
             doc = strict_json(bbytes.decode("utf-8"))
@@ -1515,26 +1565,35 @@ def summary(e, zones, stamped):
             "other_zones_at": "gps" if gps_t else "clock", "other_zones": other}
 
 
-FLAGS = {"init": (), "verify": ("--public-key", "--tsa-ca"), "show": ("--zones",),
-         "record": ("--report", "--bundle", "--l1-checkpoint", "--http-keys", "--nmea", "--gps", "--baud",
+FLAGS = {"init": (), "verify": ("--public-key", "--tsa-ca", "--head"), "show": ("--zones",),
+         "record": ("--report", "--bundle", "--l1-checkpoint", "--http-keys", "--payment-required", "--nmea", "--gps", "--baud",
                     "--seconds", "--gpsd-json", "--gpsd", "--tzdb", "--admin", "--key", "--tsa", "--tsa-ca")}
 
 
 def _usage_ok(cmd, opts):
     if cmd != "record":
-        return cmd != "verify" or "--public-key" not in opts or HEX64.match(opts["--public-key"].lower())
+        return cmd != "verify" or all(k not in opts or HEX64.match(opts[k].lower()) for k in ("--public-key", "--head"))
     src = [k for k in ("--nmea", "--gps", "--gpsd-json", "--gpsd") if k in opts]
     return (("--report" in opts or "--bundle" in opts) and len(src) <= 1
             and ("--baud" not in opts or "--gps" in opts)
             and ("--seconds" not in opts or "--gps" in opts or "--gpsd" in opts)
-            and (("--l1-checkpoint" not in opts and "--http-keys" not in opts) or "--bundle" in opts)
+            and (all(k not in opts for k in ("--l1-checkpoint", "--http-keys", "--payment-required")) or "--bundle" in opts)
             and ("--tsa-ca" not in opts or "--tsa" in opts))
 
 
 def _load(p, what, limit=MAX_LINE):
+    """The bytes of a regular file (0.22.0: a FIFO blocked open() for ever, as apc_verify.read_bundle_bytes says)"""
     try:
-        with open(p, "rb") as fh:
-            b = apc_siglib.read_bounded(fh, limit)
+        fd = os.open(p, os.O_RDONLY | getattr(os, "O_NONBLOCK", 0))
+        try:
+            if not stat.S_ISREG(os.fstat(fd).st_mode):
+                raise Bad("%s: cannot read %s: not a regular file" % (what, p))
+            with os.fdopen(fd, "rb") as fh:
+                fd = None
+                b = apc_siglib.read_bounded(fh, limit)
+        finally:
+            if fd is not None:
+                os.close(fd)
     except OSError as e:
         raise Bad("%s: cannot read %s: %s" % (what, p, e.strerror or e))
     if len(b) > limit:
@@ -1560,8 +1619,9 @@ def _record_inputs(opts):
             if not re.fullmatch(r"0x[0-9a-f]{64}", cp):
                 raise Bad("--l1-checkpoint: not a 32-byte 0x hash")
         kp = opts.get("--http-keys")
+        rq = opts.get("--payment-required")
         bundle = (opts["--bundle"], _load(opts["--bundle"], "--bundle", 1 << 26), cp, kp,
-                  _load(kp, "--http-keys") if kp else None)
+                  _load(kp, "--http-keys") if kp else None, _load(rq, "--payment-required", 1 << 26) if rq else None)
     secs = 5.0
     if "--seconds" in opts:
         try:
@@ -1638,7 +1698,16 @@ def main(argv):
             pk = opts.get("--public-key")
             entries, torn = read_register(reg, pk.lower() if pk else None)
             done, skipped = recheck_timestamps(entries, opts.get("--tsa-ca"))
-            out = {"intact": True, "entries": len(entries), "head": entries[-1]["hash"],
+            kept = None
+            if "--head" in opts:
+                # SPEC 11.3, 32.24 (c): whole lines removed at the end leave a shorter valid register; the head the
+                # reader kept elsewhere shows it, since the hash of an entry removed is the hash of no entry left
+                at = [e["seq"] for e in entries if e["hash"] == opts["--head"].lower()]
+                if not at:
+                    raise Damaged("--head: no entry has this hash (entries removed at the end, or another register; "
+                                  "SPEC 11.3)")
+                kept = {"seq": at[0], "entries_after": len(entries) - 1 - at[0]}
+            out = {"intact": True, "head_given": kept, "entries": len(entries), "head": entries[-1]["hash"],
                    "seals": sum(1 for e in entries if e["kind"] == "seal"),
                    "unsealed_after_last_seal": len(entries) - 1 - max(
                        [i for i, e in enumerate(entries) if e["kind"] == "seal"], default=-1),

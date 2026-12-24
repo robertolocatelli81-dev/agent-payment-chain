@@ -122,7 +122,7 @@ class CopyOfTheCore(unittest.TestCase):
         d = os.path.dirname(os.path.abspath(O.__file__))
         with open(os.path.join(d, "NUCLEO_MANIFEST.json"), encoding="utf-8") as fh:
             man = json.load(fh)
-        self.assertEqual(man["nucleo_version"], "0.5.0")
+        self.assertEqual(man["nucleo_version"], "0.9.0")
         here = sorted(n for n in os.listdir(d) if n not in ("NUCLEO_MANIFEST.json", "__pycache__"))
         self.assertEqual(here, sorted(man["files"]))
         for name, want in man["files"].items():

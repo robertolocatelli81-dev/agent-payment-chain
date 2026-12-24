@@ -12,14 +12,14 @@
       "id": "x402-signature-vectors",
       "kind": "github-release",
       "ref": "robertolocatelli81-dev/x402-signature-vectors",
-      "pinned": "v1.6.2",
+      "pinned": "v1.7.0",
       "why": "the signature library loaded by its hashes (apc_siglib.py, SPEC 32.12 (f))"
     },
     {
       "id": "ap2-evidence-pack",
       "kind": "github-release",
       "ref": "robertolocatelli81-dev/ap2-evidence-pack",
-      "pinned": "v1.12.0",
+      "pinned": "v1.14.0",
       "why": "the mandate checks of SPEC 31 (apc_mandate.py)"
     },
     {
@@ -37,11 +37,116 @@
       "why": "retrofit structured fields (SPEC.md)"
     },
     {
+      "id": "x402-offer-receipt-spec",
+      "kind": "github-commit",
+      "ref": "x402-foundation/x402@main:specs/extensions/extension-offer-and-receipt.md",
+      "pinned": "7a540555acb798e0039f2728685455019ee42665",
+      "why": "the offer-receipt extension read by apc_offer.py (OR1-OR3; copy in sources/x402_offer_receipt_20261223, SPEC 32.24 (d))"
+    },
+    {
       "id": "omega-nucleo-fonti",
       "kind": "github-commit",
       "ref": "robertolocatelli81-dev/omega-nucleo-comune@main:fonti.py",
       "pinned": "7f2abea28a98e2c5972e202340a13456ccaf144d",
       "why": "this check itself (.github/workflows/sources-drift.yml checks out fonti.py at this commit)"
+    },
+    {
+      "id": "x402-scheme-exact-evm",
+      "kind": "github-commit",
+      "ref": "x402-foundation/x402@main:specs/schemes/exact/scheme_exact_evm.md",
+      "pinned": "b56fe0f98045568fc7a8a38ffdb67bdac966b67e",
+      "why": "the EVM exact scheme read by apc_verify.py and apc_permit2.py (eip3009, permit2, erc7710; transaction-proof is unsupported, SPEC 32.26); copy in sources/x402_specs_20261223 (sha256 dd9efac6...ac11)"
+    },
+    {
+      "id": "x402-scheme-exact",
+      "kind": "github-commit",
+      "ref": "x402-foundation/x402@main:specs/schemes/exact/scheme_exact.md",
+      "pinned": "b56fe0f98045568fc7a8a38ffdb67bdac966b67e",
+      "why": "the exact scheme across networks: multi-payee splits are unsupported here (SPEC 32.26 (a)); copy in sources/x402_specs_20261223 (sha256 26eba41a...ed3d)"
+    },
+    {
+      "id": "x402-specification-v2",
+      "kind": "github-commit",
+      "ref": "x402-foundation/x402@main:specs/x402-specification-v2.md",
+      "pinned": "b56fe0f98045568fc7a8a38ffdb67bdac966b67e",
+      "why": "the x402 v2 objects: PaymentRequired, PaymentPayload, SettlementResponse (errorMessage, SPEC 32.26 (b)); copy in sources/x402_specs_20261223 (sha256 03bf4260...9234)"
+    },
+    {
+      "id": "x402-scheme-exact-svm",
+      "kind": "github-commit",
+      "ref": "x402-foundation/x402@main:specs/schemes/exact/scheme_exact_svm.md",
+      "pinned": "737fae0faf2fab5ea7e81e99e8b4d39ba32432a3",
+      "why": "the SVM exact scheme read by apc_svm.py (S1-S7, SPEC 7 and 32.26 (d)); copy in sources/x402_specs_20261223 (sha256 3a4f5407...548b)"
+    },
+    {
+      "id": "x402-scheme-exact-stellar",
+      "kind": "github-commit",
+      "ref": "x402-foundation/x402@main:specs/schemes/exact/scheme_exact_stellar.md",
+      "pinned": "ea714835cac6e81971da1db619f60bf0e26e00d7",
+      "why": "the Stellar exact scheme read by apc_xlm.py (SPEC 32.26: examples only changed); copy in sources/x402_specs_20261223 (sha256 88e14577...daac)"
+    },
+    {
+      "id": "x402-builder-code",
+      "kind": "github-commit",
+      "ref": "x402-foundation/x402@main:specs/extensions/builder_code.md",
+      "pinned": "361f9be2806529889e6b3ff37385f00e3e17b757",
+      "why": "the builder-code extension read by apc_builder.py and BC1 (SPEC 14 and 32.26 (c)); copy in sources/x402_specs_20261223 (sha256 d3a8adb4...0a49)"
+    },
+    {
+      "id": "x402-transport-mcp",
+      "kind": "github-commit",
+      "ref": "x402-foundation/x402@main:specs/transports-v2/mcp.md",
+      "pinned": "26119fd95054358343524c300af42a58dccdf699",
+      "why": "the MCP transport read by apc_transport.py (SPEC 32.26: an example only changed); copy in sources/x402_specs_20261223 (sha256 51ee14fb...68da)"
+    },
+    {
+      "id": "x402-transport-http",
+      "kind": "github-commit",
+      "ref": "x402-foundation/x402@main:specs/transports-v2/http.md",
+      "pinned": "1c627b6c3ea76aece1415ea39b725842747eef8a",
+      "why": "the HTTP transport read by apc_http.py (SPEC 32.26: a header size a server should keep); copy in sources/x402_specs_20261223 (sha256 48201798...da71)"
+    },
+    {
+      "id": "x402-scheme-auth-capture-evm",
+      "kind": "github-commit",
+      "ref": "x402-foundation/x402@main:specs/schemes/auth-capture/scheme_auth_capture_evm.md",
+      "pinned": "cf2ccc57eadf5baa36b825c7bbd013a5aca77257",
+      "why": "the EVM auth-capture scheme read by apc_authcap.py (SPEC 25; read at 2ff672c, moved by a8bd9a3 and cf2ccc5, SPEC 32.26); copy in sources/x402_specs_20261223 (sha256 5875939d...c726)"
+    },
+    {
+      "id": "x402-scheme-auth-capture",
+      "kind": "github-commit",
+      "ref": "x402-foundation/x402@main:specs/schemes/auth-capture/scheme_auth_capture.md",
+      "pinned": "f8a3682de3e65d18670bd837212ed49985094e13",
+      "why": "the auth-capture scheme across networks read by apc_authcap.py (SPEC 25; unchanged since read, SPEC 32.26); copy in sources/x402_specs_20261223 (sha256 ad1dfd09...04f3)"
+    },
+    {
+      "id": "x402-scheme-exact-xrpl",
+      "kind": "github-commit",
+      "ref": "x402-foundation/x402@main:specs/schemes/exact/scheme_exact_xrpl.md",
+      "pinned": "08a3b46dcdbf411f36f4cbea022b2e2c7cff7b11",
+      "why": "the XRPL exact scheme read by apc_xrp.py (SPEC 26; unchanged since read, SPEC 32.26); copy in sources/x402_specs_20261223 (sha256 c8defedd...8bf9)"
+    },
+    {
+      "id": "x402-payment-identifier",
+      "kind": "github-commit",
+      "ref": "x402-foundation/x402@main:specs/extensions/payment_identifier.md",
+      "pinned": "5e907d8a40b870111c2531c58c10fc880f9ebceb",
+      "why": "the payment-identifier extension read by apc_payid.py (PI1, D4; unchanged since read, SPEC 32.26); copy in sources/x402_specs_20261223 (sha256 a48b79d0...d2d3)"
+    },
+    {
+      "id": "x402-specification-v1",
+      "kind": "github-commit",
+      "ref": "x402-foundation/x402@main:specs/x402-specification-v1.md",
+      "pinned": "2250caec830f553caeb7ee8f8997803139f9dda1",
+      "why": "the x402 v1 objects read by apc_v1.py (SPEC 21; unchanged since read, SPEC 32.26); copy in sources/x402_specs_20261223 (sha256 4484cd85...b7b6)"
+    },
+    {
+      "id": "x402-transport-a2a",
+      "kind": "github-commit",
+      "ref": "x402-foundation/x402@main:specs/transports-v2/a2a.md",
+      "pinned": "1a79feaf94d49578eba18774ac7eff0c47247b01",
+      "why": "the A2A transport read by apc_transport.py (SPEC 16; unchanged since read, SPEC 32.26); copy in sources/x402_specs_20261223 (sha256 bbf07836...d878)"
     }
   ]
 }

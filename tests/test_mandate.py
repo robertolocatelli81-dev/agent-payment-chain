@@ -1,6 +1,6 @@
-"""SPEC 0.20 (section 31): MP1-MP7, the AP2 mandate as a pack of profile ap2-evidence-pack/1.7.1 (verified by v1.12.0, 32.22).
+"""SPEC 0.20 (section 31): MP1-MP7, the AP2 mandate as a pack of profile ap2-evidence-pack/1.7.1 (verified by v1.14.0, 32.28).
 
-Needs ap2-evidence-pack v1.12.0 (APC_AP2EV; default: a sibling checkout ../ap2-evidence-pack at tag v1.12.0 for this suite only), the
+Needs ap2-evidence-pack v1.14.0 (APC_AP2EV; default: a sibling checkout ../ap2-evidence-pack at tag v1.14.0 for this suite only), the
 `cryptography` it needs, and openssl (a local RFC 3161 TSA for MP7). A missing one SKIPS the whole module with the
 dependency named and how to get it (SPEC 32.11 (d); until 0.21.1 a RuntimeError, exit 1): a skip is counted and shown,
 it never reads as a passed check. Tokens are issued here (ES256, keys made per run) in the forms of the AP2
@@ -33,7 +33,7 @@ AP2, HASHES, WHY = am._load()
 # SPEC 32.12 (i): with APC_REQUIRE_DEPS=1 (the CI's dependency step) a missing dependency is an error, never a skip
 _NOT_RUN = RuntimeError if os.environ.get("APC_REQUIRE_DEPS") == "1" else unittest.SkipTest
 if AP2 is None:
-    raise _NOT_RUN("the tests of SPEC 31 do not run: ap2-evidence-pack v1.12.0 is not usable from APC_AP2EV=%s "
+    raise _NOT_RUN("the tests of SPEC 31 do not run: ap2-evidence-pack v1.14.0 is not usable from APC_AP2EV=%s "
                    "(%s; hashes %s): %s" % (os.environ.get("APC_AP2EV"), WHY, HASHES, am.cause()))
 if shutil.which("openssl") is None:
     raise _NOT_RUN("the tests of SPEC 31 do not run: openssl is absent (the local RFC 3161 TSA of the MP7 tests "
@@ -828,12 +828,12 @@ class TestPackAndLoader(unittest.TestCase):
         os.mkdir(os.path.join(other, "pqcrypto"))
         for rel in ("ap2_evidence.py", os.path.join("pqcrypto", "sigsuite.py")):
             with open(os.path.join(other, rel), "w") as fh:
-                fh.write("# not tag v1.12.0\n")
+                fh.write("# not tag v1.14.0\n")
         try:
-            for env, sib, want in ((None, other, "not_evaluated:ap2_evidence_pack_not_1.12.0"),
+            for env, sib, want in ((None, other, "not_evaluated:ap2_evidence_pack_not_1.14.0"),
                                    (None, "/nonexistent-sibling", "not_evaluated:ap2_evidence_pack_unavailable"),
-                                   (os.environ.get("APC_AP2EV_170", "/nonexistent"), pack, "not_evaluated:ap2_evidence_pack_not_1.12.0"),
-                                   ("/nonexistent", pack, "not_evaluated:ap2_evidence_pack_not_1.12.0")):
+                                   (os.environ.get("APC_AP2EV_170", "/nonexistent"), pack, "not_evaluated:ap2_evidence_pack_not_1.14.0"),
+                                   ("/nonexistent", pack, "not_evaluated:ap2_evidence_pack_not_1.14.0")):
                 am._AP2EV.clear()
                 am.AP2EV_SIBLING = sib
                 old = os.environ.pop("APC_AP2EV", None)
@@ -844,7 +844,7 @@ class TestPackAndLoader(unittest.TestCase):
                     r = run(doc)
                     self.assertEqual({r["checks"][k] for k in am.CHECKS}, {want}, (env, sib))
                     self.assertEqual(r["verdict"], "chain_incomplete")
-                    self.assertIn("tag v1.12.0", am.cause())          # 32.11 (b): the note says how to get the pack
+                    self.assertIn("tag v1.14.0", am.cause())          # 32.11 (b): the note says how to get the pack
                 finally:
                     os.environ["APC_AP2EV"] = old
         finally:
@@ -1130,7 +1130,7 @@ class TestIndependentReview(unittest.TestCase):
         p = subprocess.run([sys.executable, os.path.join(ROOT, "apc_verify.py"), f, "--json", "--ap2-tsa-cert", f], capture_output=True,
                            env=dict(env, APC_AP2EV=os.path.join(d, "no-pack-here")), timeout=120)
         self.assertEqual(p.returncode, 2, p.stderr[-300:])
-        self.assertEqual(json.loads(p.stdout)["checks"]["MP1"], "not_evaluated:ap2_evidence_pack_not_1.12.0")
+        self.assertEqual(json.loads(p.stdout)["checks"]["MP1"], "not_evaluated:ap2_evidence_pack_not_1.14.0")
 
 
 class TestPackOf1120(unittest.TestCase):

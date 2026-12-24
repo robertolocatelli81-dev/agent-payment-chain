@@ -35,6 +35,11 @@ def old_tree(tmp):
     subprocess.run(["tar", "-x", "-C", tmp], input=r.stdout, check=True)
 
 
+def signed(d):
+    """The report with the level `signature` accepted by name (SPEC 32.24 (a))."""
+    return av.verify_bundle(copy.deepcopy(d), level="signature")
+
+
 def run(d):
     try:
         return av.verify_bundle(copy.deepcopy(d))
@@ -73,14 +78,17 @@ def as_v1(p):
 class Spec(unittest.TestCase):
     def test_examples(self):
         self.assertEqual((REQ["x402Version"], PAY["x402Version"], SET["network"]), (1, 1, "base-sepolia"))
-        r = run(spec_bundle())
+        # the specification's example carries no transaction: its level is `signature`, accepted here by name; by
+        # default it is chain_incomplete (SPEC 32.24 (a))
+        r = signed(spec_bundle())
         self.assertEqual(r["checks"]["L2.sig"], "verified")
-        self.assertEqual((r["verdict"], r["x402_version"]), ("chain_verified", 1))
+        self.assertEqual((r["verdict"], r["x402_version"], run(spec_bundle())["verdict"]),
+                         ("chain_verified", 1, "chain_incomplete"))
 
     def test_amount_rule(self):
         d = spec_bundle()
         d["payment_required"]["accepts"][0]["maxAmountRequired"] = "9999"           # the value exceeds it: v1 accepts
-        r = run(d)
+        r = signed(d)
         self.assertTrue(r["checks"]["K2"].startswith("verified (v1: value 10000 exceeds"))
         self.assertEqual(r["verdict"], "chain_verified")
         d["payment_required"]["accepts"][0]["maxAmountRequired"] = "10001"
@@ -103,7 +111,7 @@ class Spec(unittest.TestCase):
         other = copy.deepcopy(d["payment_required"]["accepts"][0])
         other["payTo"] = "0x" + "11" * 20
         d["payment_required"]["accepts"].insert(0, other)
-        self.assertEqual(run(d)["verdict"], "chain_verified")
+        self.assertEqual(signed(d)["verdict"], "chain_verified")
 
 
 class Real(unittest.TestCase):

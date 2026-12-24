@@ -1,7 +1,7 @@
 """Stand-in for x402-signature-vectors lib/eip712 (keccak256, signing_digest), written from the Keccak reference
 (FIPS 202 permutation, original Keccak padding 0x01) and EIP-712, a second implementation checked in tests/test_standin.py
 against known digests and real data; the real library stays the reference. The verifier does not accept it as its library
-(apc_verify 0.21.3, SPEC 32.12 (f): only the bytes of tag v1.6.2 at their hashes run; APC_SIGLIB=tools/siglib_standin is exit 64)."""
+(apc_verify 0.21.3, SPEC 32.12 (f): only the bytes of tag v1.7.0 at their hashes run; APC_SIGLIB=tools/siglib_standin is exit 64)."""
 
 _RC = [0x0000000000000001, 0x0000000000008082, 0x800000000000808A, 0x8000000080008000, 0x000000000000808B,
        0x0000000080000001, 0x8000000080008081, 0x8000000000008009, 0x000000000000008A, 0x0000000000000088,

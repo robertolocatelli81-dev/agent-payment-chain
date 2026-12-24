@@ -7,7 +7,9 @@
                                                           -> exit 0 when the signature holds (and is by that key,
                                                              valid at signed_at in KEYS, SPEC 0.14)
   python3 apc_report.py sarif BUNDLE.json [...]           -> a SARIF 2.1.0 log of the failed and not evaluated checks
-  python3 apc_report.py policy POLICY.json BUNDLE.json    -> the report with the policy checks P1-P5
+  python3 apc_report.py policy POLICY.json BUNDLE.json [--payment-required FILE]
+                                                          -> the report with the policy checks P1-P5 (and the
+                                                             reader's own PaymentRequired, SPEC 32.24 (b), 32.26 (e))
   python3 apc_report.py merkle REPORT.json [...]          -> the RFC 6962 Merkle root over the canonical reports
 
 SEED_FILE holds one line, the 32-byte Ed25519 seed in hex; it is read and never printed. A report is apc_verify's JSON
@@ -165,6 +167,12 @@ def sarif(items):
             results.append({"ruleId": k, "level": "error" if k in rep["failed"] else "warning",
                             "message": {"text": "%s: %s (verdict %s)" % (k, rep["checks"][k], rep["verdict"])},
                             "locations": [{"physicalLocation": {"artifactLocation": {"uri": path}}}]})
+        for n in rep.get("notes", []):   # SPEC 32.27: what a signature alone does not show, with no check to carry it
+            if n.startswith("evidence_level signature: "):
+                rules.setdefault("evidence_level", {"id": "evidence_level",
+                                                    "shortDescription": {"text": "SPEC 30.1, 32.27 evidence level"}})
+                results.append({"ruleId": "evidence_level", "level": "warning", "message": {"text": n},
+                                "locations": [{"physicalLocation": {"artifactLocation": {"uri": path}}}]})
     return {"$schema": "https://json.schemastore.org/sarif-2.1.0.json", "version": "2.1.0",
             "runs": [{"tool": {"driver": {"name": "apc_verify", "informationUri": "SPEC.md",
                                           "rules": [rules[k] for k in sorted(rules)]}},
@@ -302,9 +310,11 @@ def main(argv):
                 except av.Refusal as e:
                     items.append((p, {"verdict": "refused", "reason": str(e)}))
             out = sarif(items)
-        elif cmd == "policy" and len(args) == 2:
-            doc = _load(args[1])
-            out = apply_policy(parse_policy(_load(args[0])), doc, av.verify_bundle(doc))
+        elif cmd == "policy" and len(args) in (2, 4) and args[2:3] in ([], ["--payment-required"]):
+            doc, rq = _load(args[1]), _load(args[3]) if len(args) == 4 else None
+            if len(args) == 4 and rq is None:   # as apc_verify: a JSON null is not "no option"
+                raise Bad("--payment-required: not an object")
+            out = apply_policy(parse_policy(_load(args[0])), doc, av.verify_bundle(doc, payment_required=rq))
             print(json.dumps(out, indent=1, sort_keys=True))
             return 1 if out["policy_verdict"] == "policy_failed" else 0
         elif cmd == "merkle":

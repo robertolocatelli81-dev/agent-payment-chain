@@ -10,7 +10,7 @@ import apc_block
 import apc_l1proof
 import apc_assets
 from apc_siglib import bare_name  # noqa: E402  (SPEC 32.17 (c))
-from apc_verify import (CAIP2_EIP155, ERC6492_MAGIC, HASH32, MAX_BLOCK_TIME, SECP_N, TRANSFER_TOPIC, Refusal, Unsupported, _addr, _d,
+from apc_verify import (CAIP2_EIP155, no_splits, ERC6492_MAGIC, HASH32, MAX_BLOCK_TIME, SECP_N, TRANSFER_TOPIC, Refusal, Unsupported, _addr, _d,
                         _from_is_signer, _header_obj, _int_json, _json_eq, _obj, _q, _removed, _reply, _str, _uint,
                         bound_report, builder_code_checks, check_acceptance, check_canonical, check_inclusion,
                         check_mandate, eip55_ok, eq, resource_info,
@@ -64,6 +64,7 @@ def parse_requirements(v, path):
     extra = v.get("extra")
     if not isinstance(extra, dict):
         raise Refusal("%s.extra: required, an object with assetTransferMethod (apc-0.10)" % path)
+    no_splits(extra, path)
     method = extra.get("assetTransferMethod")
     if method not in METHODS:
         if method is None or method == "eip3009":
@@ -628,9 +629,11 @@ def _settlement(doc, acc, payer, res):
         res["T1"] = res["T2"] = "not_evaluated:absent:no_settlement"
         return None
     st = _obj(doc["settlement"], "settlement", ("success", "transaction", "network"),
-              ("errorReason", "payer", "amount", "extensions"))
+              ("errorReason", "errorMessage", "payer", "amount", "extensions"))
     if not isinstance(st["success"], bool):
         raise Refusal("settlement.success: not a boolean")
+    if "errorMessage" in st and not isinstance(st["errorMessage"], str):   # x402 v2 5.3.2 (b56fe0f): free text, not read
+        raise Refusal("settlement.errorMessage: not a string")
     if "extensions" in st and not isinstance(st["extensions"], dict):
         raise Refusal("settlement.extensions: not an object")
     tx_hash = None

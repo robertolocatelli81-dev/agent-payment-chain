@@ -54,7 +54,7 @@ def rpc(url, method, params, _n=[0], _last=[0.0]):
 
 def keccak(b):
     sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), os.pardir, os.pardir))
-    import apc_siglib      # SPEC 32.12 (f): x402-signature-vectors v1.6.2 run from the bytes hashed (APC_SIGLIB or its default)
+    import apc_siglib      # SPEC 32.12 (f): x402-signature-vectors v1.7.0 run from the bytes hashed (APC_SIGLIB or its default)
     return apc_siglib.load().eip712.keccak256(b)
 
 

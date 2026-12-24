@@ -7,7 +7,7 @@ flipped must revert. Prints the raw replies.
 import json, os, sys, urllib.request, secrets
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import apc_siglib  # noqa: E402
-apc_siglib.load()      # SPEC 32.12 (f): x402-signature-vectors v1.6.2 run from the bytes hashed, never by name from a path
+apc_siglib.load()      # SPEC 32.12 (f): x402-signature-vectors v1.7.0 run from the bytes hashed, never by name from a path
 from lib.secp256k1 import sign, N, _mul, GX, GY, public_key_to_address  # noqa: E402
 from lib.eip712 import signing_digest, keccak256, domain_separator  # noqa: E402
 # defaults: USDC on Base mainnet; for another token: RPC CHAIN_ID ASSET NAME VERSION

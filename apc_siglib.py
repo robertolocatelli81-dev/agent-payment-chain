@@ -1,9 +1,10 @@
-"""agent-payment-chain, SPEC 32.12 (f): the signature library of x402-signature-vectors, tag v1.6.2, loaded as the bytes
+"""agent-payment-chain, SPEC 32.12 (f): the signature library of x402-signature-vectors, tag v1.7.0, loaded as the bytes
 hashed. `lib/eip712.py` and `lib/secp256k1.py` are read from the directory APC_SIGLIB names (non-empty) or from the
-default: a sibling checkout ../x402-signature-vectors (tag v1.6.2), as regular files, hashed, and when both hashes are those of the tag THOSE bytes
+default: a sibling checkout ../x402-signature-vectors (tag v1.7.0), as regular files, hashed, and when both hashes are those of the tag THOSE bytes
 are compiled and run as the modules `lib.eip712` and `lib.secp256k1` of a package `lib` that holds nothing else. No
 import by name: the directory is never put on sys.path, so no `lib/__init__.py`, cached bytecode or other file of the
-folder runs. Any other content: SiglibError (an ImportError) naming the path, the file and the hash found, and the two
+folder runs, and the optional native backends of v1.7.0 (coincurve, pycryptodome, the KECCAK-256 of OpenSSL) are
+turned off while the two modules run, so the arithmetic is the hashed Python (SPEC 32.28 (a)). Any other content: SiglibError (an ImportError) naming the path, the file and the hash found, and the two
 ways to have the library; apc_verify.py turns it into one line on standard error and exit 64 (SPEC 32.11 (c)).
 
   import apc_siglib
@@ -17,11 +18,13 @@ import re
 import stat
 import sys
 
-SIGLIB_TAG = "v1.6.2"
-SIGLIB_SHA256 = {    # git show v1.6.2:lib/<file> of github.com/robertolocatelli81-dev/x402-signature-vectors (5cf57a8), 2026-12-15; same bytes as v1.6.1
-    "lib/eip712.py": "637b50e9ff634d2e80943d3c38fe02abd1883d9e6071d198db4fe65cbc35feff",
-    "lib/secp256k1.py": "7e10ceb85840d1049dc2fbdef4c03e14a5af9a29c78eba54d4393695402a1f69",
+SIGLIB_TAG = "v1.7.0"
+SIGLIB_SHA256 = {    # git show v1.7.0:lib/<file> of github.com/robertolocatelli81-dev/x402-signature-vectors (3c130ed), 2026-12-24
+    "lib/eip712.py": "8061731864110632c242e1ab73f6941e13b63c2edd042b5c2746036b1a8ca477",
+    "lib/secp256k1.py": "c8e7321dd08287c4760053e480b06e375837e94768984153289e2c45dc6d3b3c",
 }
+# SPEC 32.28 (a): v1.7.0 picks a native backend at import unless these say "python"; set for the load, then put back
+PURE = {"X402_KECCAK_BACKEND": "python", "X402_SECP256K1_BACKEND": "python"}
 NAMES = ("lib", "lib.eip712", "lib.secp256k1")
 GET_LIB = ("clone github.com/robertolocatelli81-dev/x402-signature-vectors at tag %s beside this folder as "
            "../x402-signature-vectors, or set APC_SIGLIB to such a checkout" % SIGLIB_TAG)
@@ -111,7 +114,7 @@ def crlf_note(data, want):
 
 
 class SiglibError(ImportError):
-    """SPEC 32.12 (f): the signature library is absent, not that of tag v1.6.2, or a module of its name was loaded from
+    """SPEC 32.12 (f): the signature library is absent, not that of the pinned tag, or a module of its name was loaded from
     another place: there is no verifier (apc_verify.py: one line on standard error, exit 64)."""
 
 
@@ -183,11 +186,17 @@ def load():
         setattr(m, MARK, SIGLIB_SHA256[rel])
         made[name] = m
     saved = {n: sys.modules.get(n) for n in NAMES}
+    env = {k: os.environ.get(k) for k in PURE}
     try:
         sys.modules.update(made)
+        os.environ.update(PURE)
         for rel, name in (("lib/eip712.py", "lib.eip712"), ("lib/secp256k1.py", "lib.secp256k1")):
             exec(compile(src[rel], made[name].__file__, "exec", dont_inherit=True), made[name].__dict__)
             setattr(pkg, name.split(".")[1], made[name])
+        used = (made["lib.eip712"].__dict__.get("KECCAK_BACKEND"), made["lib.secp256k1"].__dict__.get("BACKEND"))
+        if used != ("python", "python"):     # closed: the hashed Python and nothing else (SPEC 32.28 (a))
+            raise SiglibError("the signature library at %s runs the backends %s, not the hashed Python (SPEC 32.28; no "
+                              "report, exit 64)" % (d, used))
     except BaseException:
         for n, m in saved.items():     # the load failed half-way: sys.modules as it was found
             if m is None:
@@ -195,6 +204,12 @@ def load():
             else:
                 sys.modules[n] = m
         raise
+    finally:
+        for k, v in env.items():
+            if v is None:
+                os.environ.pop(k, None)
+            else:
+                os.environ[k] = v
     return pkg
 
 

@@ -317,12 +317,13 @@ class ChainCallSites(unittest.TestCase):
                     self.sign = lambda m: ChainCallSites.any_sig()
         good = ts.run(ts.built())
         self.assertEqual(good["checks"]["S1"], "verified")
-        orig = ts.Key
-        ts.Key = Ident
+        sb = sys.modules[ts.built.__module__]              # built() lives in tests/svm_built.py since 0.22.0
+        orig = sb.Key
+        sb.Key = Ident
         try:
             d = ts.built()
         finally:
-            ts.Key = orig
+            sb.Key = orig
         self.assertTrue(sol.ed25519_verify(self.IDENT, b"", self.any_sig(), "rfc8032"))
         self.assertEqual(ts.run(d)["checks"]["S1"], "failed:signer_1_signature_invalid")
 
@@ -334,11 +335,11 @@ class ChainCallSites(unittest.TestCase):
                     self.addr = sol.b58encode(self.pub)
                     self.sign = lambda m: ChainCallSites.any_sig()
         self.assertEqual(ts.run(ts.built(chain=True))["checks"]["C1"], "verified")
-        ts.Key = IdentFeePayer
+        sb.Key = IdentFeePayer
         try:
             d = ts.built(chain=True)
         finally:
-            ts.Key = orig
+            sb.Key = orig
         self.assertEqual(ts.run(d)["checks"]["C1"], "failed:fee_payer_signature_invalid")
 
     def test_soroban_key_of_small_order_is_refused(self):

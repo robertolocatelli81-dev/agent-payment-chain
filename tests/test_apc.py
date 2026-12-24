@@ -747,7 +747,8 @@ class ReviewV02(unittest.TestCase):
         d = load(WALLET02[1])
         del d["chain_tx"]
         d.pop("settlement", None)
-        self.assertEqual(run(d)["verdict"], "chain_verified")   # without chain_tx there is no transaction block to tie to
+        # without chain_tx there is no transaction block to tie to (the level `signature` accepted by name, SPEC 32.24 (a))
+        self.assertEqual(av.verify_bundle(d, level="signature")["verdict"], "chain_verified")
 
     def test_logs_must_claim_the_transaction_block(self):
         for p in KINDS02:

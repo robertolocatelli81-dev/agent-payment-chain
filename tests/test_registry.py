@@ -775,6 +775,9 @@ class Register(unittest.TestCase):
                  (c1, pr + ("rerun", "verdict"), "chain_failed"), (c1, pr + ("rerun", "report_sha256"), "0" * 64),
                  (c1, pr + ("rerun", "verifier"), "apc_verify 9"),
                  (c1, pr + ("rerun", "options", "l1_checkpoint"), "0x" + "A" * 64),
+                 (c1, pr + ("rerun", "options", "payment_required_sha256"), "A" * 64),   # 0.22.0, SPEC 32.26 (e)
+                 (c1, pr + ("rerun", "options", "payment_required_sha256"), None),
+                 (c1, pr + ("rerun", "options", "payment_required_sha256"), "0" * 63),
                  (c1, pr + ("block_time", "block_bound"), not self.lines[c1]["body"]["proven"]["block_time"][
                      "block_bound"]),
                  (c1, ("body", "tz", "boundaries"), None), (c1, ("body", "tz", "tzdata_version"), "26e"),

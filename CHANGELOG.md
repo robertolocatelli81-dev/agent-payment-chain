@@ -2,6 +2,109 @@
 
 The rules and the measurements behind each entry are in `SPEC.md`; each entry names its section.
 
+## 0.22.0 (unreleased; SPEC 32.24 to 32.28)
+
+- Exit 0 changes meaning. Up to 0.21.14 exit 0 (`chain_verified`) was also given to a bundle that carries only a signed
+  payment payload; from 0.22.0 such a bundle gives exit 2 (`chain_incomplete`), because without `--require-level` the
+  level required is `settlement_record`. `--require-level signature` gives the verdict and exit of 0.21.14. A script
+  that reads exit 0 as "paid" reads it now with a record of the execution under it.
+- Changed: a bundle whose evidence is only the payer's signature is no longer exit 0. A signature shows what the payer
+  authorized, not that the payment was executed: x402 counts a payment as successful once it is "verified and
+  settled" (x402-specification-v2 §4, at x402-foundation/x402 2637197, 2026-12-23), and `/verify` is "read-only"
+  (§7.1). Exit 2 (`chain_incomplete`) is the third outcome of ETSI EN 319 102-1 V1.4.1 (2024-06), clause 5.1.1:
+  INDETERMINATE, "the results of the performed checks do not allow to ascertain" either PASSED or FAILED. A missing
+  record of settlement is not a failed payment, so it is not exit 1. `--require-level signature` accepts the
+  signature alone, as a verifier's policy may (ETSI EN 319 102-1 V1.4.1, 5.1.1: the driving application decides);
+  the report then says that the payment is not shown executed. Under ERC-3009 (Draft) the validity window is checked
+  against the block's time (`now`, i.e. `block.timestamp`): without a block it cannot be judged, and apc does not
+  judge it by the reader's clock (the day of the check is read only for the time-stamping keys of SPEC 32.25). AP2 (google-agentic-commerce/AP2 e1ea56d) names a Payment Receipt with `status` Success as the record of a
+  payment; a mandate is an authorization.
+- Added (SPEC 32.27): at exit 0 under `--require-level signature` the report carries the note "evidence_level
+  signature: the payment is not shown executed …"; at exit 2 for a bundle at `evidence_level` `signature` a note says
+  what stands in place of the record of the execution: "declared, not proven" (the facilitator's settlement reply and
+  no `chain_tx`) or "absent". `apc_report.py sarif` gives these notes as `evidence_level` warnings. No verdict or exit
+  changes.
+- Changed (SPEC 32.24 (a)): without `--require-level` the level required is `settlement_record`. A bundle that carries
+  a signed authorization and no record of its execution was `chain_verified`, exit 0; it is `chain_incomplete`, exit
+  2, and `--require-level signature` gives the old verdict and exit. Every report that carries `evidence_level`
+  now carries `evidence_required`. The same default holds in `apc_registry.py record --bundle`, `apc_report.py`,
+  `apc_batch.py` (the verdict listed for each bundle) and the MCP tool `verify_bundle`, which takes a new optional argument
+  `require_level`. No check changes; a `chain_verified` at `settlement_record` or above stays exit 0. Why: measured on
+  0.21.14, a payload consistent with itself was exit 0 when it paid less than the server had asked, another asset or
+  another payee (the bundle carrying no `payment_required`), and when its `validBefore` was already past; x402 verifies
+  a payload against the chain (balance, window, simulation), which an offline reader cannot do.
+- Added (SPEC 32.24 (b)): `--payment-required FILE`, the x402 PaymentRequired of the reader's own server; the payload's
+  `accepted` must be one of its `accepts` and the resource URL its URL, else `chain_failed`. Report member
+  `payment_required_given`. Check K4 still reads the copy in the bundle, which the maker of the bundle writes.
+- Added (SPEC 32.24 (c)): `apc_registry.py verify --head HASH`: a register that no longer holds the entry with that
+  hash is damaged (exit 1). `verify` prints `head_given`. Lines removed at the end still leave a valid shorter
+  register for a reader who kept no head (SPEC 11.3).
+- Changed (SPEC 32.24 (d)): the `jwk` member of the JWS header of an x402 offer or receipt, which x402 added to the
+  offer-receipt extension on 2026-12-17 and 2026-12-23 (#3519, #4811; apc read the file as of 2026-10-24). Up to
+  0.21.14 it was ignored with a note. Now: another key than that of `kid` is
+  `failed:…_jws_header_jwk_not_the_key_of_kid` (the extension: MUST reject), a `jwk` that is not an object is
+  `failed:…_jws_header_jwk_not_an_object`, a `jwk` with a private member is `refused`. The key that verifies is that
+  of `kid`, as before. The file is pinned in SOURCES.json and copied in sources/x402_offer_receipt_20261223.
+- Added (SPEC 32.26 (e)): the reader's PaymentRequired of (b) in the other tools that give a verdict on one bundle: the
+  MCP tools `verify_bundle` and `apply_policy` (argument `payment_required_json`), `apc_report.py policy …
+  --payment-required FILE` and `apc_registry.py record --bundle … --payment-required FILE` (the register records the
+  file's sha256 in `proven.rerun.options.payment_required_sha256`, present only with the option). `apc_batch.py` takes
+  none: a set of bundles is of many resources (README).
+- Security (SPEC 32.25): `nucleo/` moves from omega-nucleo-comune 0.5.0 to 0.9.0 (commit ff5f0e4), and the register's
+  time-stamping check (`--tsa`, the recheck of `verify`, the mandate's `time_anchor`) applies its rules 5 and 6 on the
+  UTC day of the check. Measured on 0.21.14 with tokens and certificates made by openssl: a token signed over
+  SHA-512/224 or SHA3-224, a root with an RSA-1024 key, and a forged Ed25519 root (key 01||0^31, under which the
+  signature 01||0^63 verifies on every message) all verified; now they are refused ("admitted on no day", `weak_key`,
+  `eddsa_point`). SHA-224 is admitted until 2028-12-31, RSA keys from 1900 bits too (from
+  2029-01-01 RSA from 3000 bits): a register or a mandate rechecked from
+  2029-01-01 on whose TSA uses them is damage at that line (register) or `tsa_invalid` (mandate). An RSA key failing
+  NIST SP 800-89 5.3.3 is `rsa_key`. A CA file with a block the core does not read (`TRUSTED CERTIFICATE`, not base64)
+  is read by openssl as given and never gives a verified token: a `TRUSTED CERTIFICATE` file that verified in 0.21.14
+  is refused now. openssl runs at `-auth_level 1` on the certificates admitted (the core's `LOOSE`).
+- Changed (SPEC 32.26, x402 read again at 2637197 of 2026-12-23; it was 4241d56 of 2026-10-24):
+  - `extra.splits` (multi-payee, scheme_exact.md v1.3) non-empty is `unsupported`, exit 3; up to 0.21.14 it was exit
+    0 when `payTo` got the whole amount. Not an array: `refused`. Empty: as absent.
+  - `settlement.errorMessage` (a string) is read in every bundle version with an x402 v2 settlement reply (x402 v1
+    defines none); up to 0.21.14 it
+    made the bundle `refused` (unknown member).
+  - the builder-code echo under `info` ({`info`, `schema`?}) is read and checked by BC1; up to 0.21.14 it was
+    `refused`. The flat form stays; both at once is `refused`.
+  - SVM (737fae0): `extra.transactionVersions` (else `refused`) and the new check S7 (a version 0 message not
+    advertised: `failed:transaction_version_not_advertised`; a Lighthouse instruction that is not an assertion 2..17:
+    `failed:lighthouse_instruction_not_an_assertion`); `extra.ataCreationRequired` (a boolean, else `refused`): the
+    fee payer inside a CreateIdempotent of the ATA program is S3 `not_evaluated:fee_payer_funds_ata_creation` (exit 2)
+    with the flag, `failed` as before without it; a `settlement.payer` equal to the fee payer is still accepted, with a
+    note. In the frozen corpus 8 real SVM bundles now carry S7 `verified`; no verdict changes.
+  - The fourteen x402 files the code reads are pinned in SOURCES.json and copied with their sha256 in
+    sources/x402_specs_20261223; of the six not listed above, only scheme_auth_capture_evm.md moved (a8bd9a3,
+    cf2ccc5), and no check of apc changes for it (SPEC 32.26).
+- Security (SPEC 32.28 (b)): on 0.21.13 and 0.21.14 the pack of v1.12.0 imported `ap2_nist_beacon.py` by name from
+  its folder, unhashed: a line appended to that one file ran in the verifier, and MP1 stayed `verified` (measured on
+  2026-12-24). The pin of SPEC 32.11 (e), "the code run is the code hashed", did not hold for that file. Now every file
+  of the tag that the pack's own code imports is hashed and run from those bytes.
+- Dependencies (SPEC 32.28): x402-signature-vectors `v1.6.2` -> `v1.7.0` (commit 3c130ed) and ap2-evidence-pack
+  `v1.12.0` -> `v1.14.0` (commit 6a86323); the hashes in `apc_siglib.py` and `apc_mandate.py`, the CI checkouts and
+  SOURCES.json follow (the sources-drift check: 21 of 21 the same). What changes, measured on 2026-12-24:
+  - the signature library: both files changed, for speed. apc runs them in pure Python: v1.7.0 takes coincurve, or
+    the Keccak-256 of OpenSSL 3.2 or later or of pycryptodome, when importable, and apc_siglib turns that off for the
+    load (a library that still names another backend is exit 64). Compared with v1.6.2 on 3000 Keccak-256, 1500
+    recoveries at edge and random values, 1500 signatures, 1500 addresses and 1500 EIP-3009 digests: 0 differences.
+  - the pack: from v1.13.0 it imports its copy of omega-nucleo-comune (`ap2_nucleo/`, 0.9.0, byte for byte apc's
+    `nucleo/`). With the old loader and the new hashes it would not load at all (every MP check
+    `not_evaluated:ap2_evidence_pack_unavailable`). apc now hashes and runs ten files of the tag (the report member
+    `ap2_evidence_sha256` names the ten), and other files give `not_evaluated:ap2_evidence_pack_not_1.14.0` (was
+    `..._not_1.12.0`). On 18 mandate bundles built for the measure, 16 read the same and 2 do not: a pack whose
+    Ed25519 producer signature is under a key of mixed order, or has an R of small order, was MP1 `verified` and is
+    `failed:ap2_pack_not_valid` (the pack's 1.13.0). The 13 time-stamping cases read the same. Three of them (a byte
+    after the reply, an RSA-1024 root, a token over SHA-1) are refused by apc's own recheck (SPEC 32.21 (e), 32.25)
+    under both tags; without the recheck they are verified with v1.12.0 and refused with v1.14.0. The other ten read
+    the same under both packs without the recheck: SHA-1 and MD5 certificates refused, tokens over SHA3-224 and
+    SHA-512/224 contradicted, tokens over SHA-224 and SHA-384, SHA-256 certificates and RSA-2048 and 3072 roots
+    verified, a token without `--ap2-tsa-cert` not checked. The recheck stays. apc gives the pack no x5c anchor, so
+    the x5c changes of v1.14.0 are not reached.
+- README: the opening sentence no longer says that the verdict trusts neither the maker of the bundle nor any service;
+  a new section says, level by level, what exit 0 rests on.
+
 ## 0.21.14 (2026-12-18; SPEC 32.23)
 
 - Security (SPEC 32.23): the token of a time-stamping authority is refused unless every SignerInfo names a digest of

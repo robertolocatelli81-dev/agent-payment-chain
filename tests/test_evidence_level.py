@@ -137,7 +137,9 @@ class Corpus(unittest.TestCase):
             r = run(load(rel), cp)
             self.assertEqual((r["verdict"], r.get("evidence_level"), r.get("facilitator_reply")), (verdict, level, reply),
                              rel)
-            self.assertNotIn("evidence_required", r, rel)
+            # SPEC 32.24 (a): the default level is in every report; every chain_verified of the corpus meets it
+            self.assertEqual(r["evidence_required"], {"level": "settlement_record",
+                                                      "met": LEVELS.index(level) >= LEVELS.index("settlement_record")}, rel)
             self.assertFalse([n for n in r["notes"] if OUTSIDE_NOTE in n], rel)
             self.assertEqual(any(DECLARED_NOTE in n for n in r["notes"]), rel == CANON, rel)
 
@@ -265,11 +267,18 @@ class Ladder(unittest.TestCase):
                     d = without(d, *m)
                     r = run(d, cp)
                     self.assertIn(r["verdict"], ("chain_verified", "chain_incomplete"), (name, m, r.get("reason")))
+                    # SPEC 32.24 (a): below settlement_record never chain_verified by default
+                    self.assertFalse(r["verdict"] == "chain_verified" and r["evidence_level"] in ("none", "signature"),
+                                     (name, m))
                     got.append(r["evidence_level"])
             self.assertEqual(got, want, name)
             covered.update(got)
-            # without chain data, and without the reply: still signature, and chain_verified (SPEC 5)
+            # without chain data, and without the reply: still signature; chain_verified (SPEC 5) for the reader who
+            # accepts that level, chain_incomplete by default (SPEC 32.24 (a))
             r = run(payer_only(d, cp), cp)
+            self.assertEqual((r["verdict"], r["evidence_level"], r["facilitator_reply"]),
+                             ("chain_incomplete", "signature", "absent"), name)
+            r = av.verify_bundle(copy.deepcopy(payer_only(d, cp)), l1_checkpoint=cp, level="signature")
             self.assertEqual((r["verdict"], r["evidence_level"], r["facilitator_reply"]),
                              ("chain_verified", "signature", "absent"), name)
         self.assertEqual(covered, set(LEVELS) - {"none"})
@@ -323,6 +332,9 @@ class PayerOnly(unittest.TestCase):
         # the reply without chain data does not lift the level (0.19.0 named this facilitator_claim)
         d = without(load("bundles/real_v02/b001_direct_envelope_reconstructed.json"), "chain_tx")
         r = run(d)
+        self.assertEqual((r["verdict"], r["evidence_level"], r["facilitator_reply"]), ("chain_incomplete", "signature",
+                                                                                      "verified"))      # SPEC 32.24 (a)
+        r = av.verify_bundle(copy.deepcopy(d), level="signature")
         self.assertEqual((r["verdict"], r["evidence_level"], r["facilitator_reply"]), ("chain_verified", "signature",
                                                                                       "verified"))
 
@@ -525,14 +537,14 @@ class Table(unittest.TestCase):
 class RequireLevel(unittest.TestCase):
     def test_signature_only(self):
         d = {"bundle_version": "apc-0.3", "payment_payload": load(CANON)["payment_payload"]}
-        code, r = cli(d)
-        self.assertEqual((code, r["verdict"], r["evidence_level"], r["facilitator_reply"]),
-                         (0, "chain_verified", "signature", "absent"))
-        self.assertNotIn("evidence_required", r)
+        code, r = cli(d)                                    # SPEC 32.24 (a): the default is settlement_record
+        self.assertEqual((code, r["verdict"], r["evidence_level"], r["facilitator_reply"], r["evidence_required"]),
+                         (2, "chain_incomplete", "signature", "absent", {"level": "settlement_record", "met": False}))
         code, r = cli(d, "--require-level", "settlement_record")
         self.assertEqual((code, r["verdict"], r["evidence_required"]),
                          (2, "chain_incomplete", {"level": "settlement_record", "met": False}))
-        self.assertIn("below the required settlement_record", r["notes"][-1])
+        self.assertIn("below the required settlement_record", r["notes"][-2])
+        self.assertTrue(r["notes"][-1].startswith("evidence_level signature: the record of the execution is absent"))   # 32.27
         self.assertEqual(r["checks"], run(d)["checks"])
         code, r = cli(d, "--require-level", "signature")
         self.assertEqual((code, r["verdict"], r["evidence_required"]),
@@ -545,7 +557,8 @@ class RequireLevel(unittest.TestCase):
                   without(d, "canonical", "inclusion", "chain_tx", "settlement")]
         seen = set()
         for b in series + [load(CANON)]:
-            base = run(b, L1CP)
+            # the merged rules with the lowest level accepted (SPEC 32.24 (a)): require_level is applied below
+            base = av.verify_bundle(copy.deepcopy(b), l1_checkpoint=L1CP, level="signature")
             seen.add(base["evidence_level"])
             for req in LEVELS[1:]:
                 rep = av.require_level(copy.deepcopy(base), req)

@@ -141,7 +141,8 @@ class EveryPlaceAppliesTheRule(unittest.TestCase):
     """Independent review 03/11: the file naming resource_info is not the place calling it. Each `X["resource"]` passed to a call
     goes to resource_info, two places per reader; and on the real corpus each reader refuses a member out of rule."""
 
-    PLACES = {"apc_verify.py": 2, "apc_svm.py": 2, "apc_xlm.py": 2, "apc_xrp.py": 2, "apc_authcap.py": 2, "apc_permit2.py": 2}
+    # apc_verify.py: 3 since SPEC 32.24 (b), the reader's own PaymentRequired (--payment-required) is read by the rule too
+    PLACES = {"apc_verify.py": 3, "apc_svm.py": 2, "apc_xlm.py": 2, "apc_xrp.py": 2, "apc_authcap.py": 2, "apc_permit2.py": 2}
 
     def test_each_resource_argument_goes_to_the_rule(self):
         got, other = {}, []

@@ -7,7 +7,7 @@ import re
 
 import apc_solana as sol
 from apc_siglib import bare_name  # noqa: E402  (SPEC 32.17 (c))
-from apc_verify import (Refusal, Unsupported, _int_json, _json_eq, _obj, _str, exchange_checks, payment_required_obj,
+from apc_verify import (Refusal, Unsupported, _int_json, no_splits, _json_eq, _obj, _str, exchange_checks, payment_required_obj,
                         provenance, resource_info)
 
 NETWORK = re.compile(r"solana:[1-9A-HJ-NP-Za-km-z]{32}\Z")
@@ -78,9 +78,19 @@ def parse_requirements(v, path):
         raise Refusal("%s.extra: not an object" % path)
     if "feePayer" not in ex:
         raise Refusal("%s.extra.feePayer missing (SVM: required)" % path)
+    no_splits(ex, path)
     r = {"network": v["network"], "amount": _u64(v["amount"], path + ".amount"), "asset": _key(v["asset"], path + ".asset"),
          "pay_to": _key(v["payTo"], path + ".payTo"), "fee_payer": _key(ex["feePayer"], path + ".extra.feePayer"),
-         "max_timeout": _int_json(v["maxTimeoutSeconds"], path + ".maxTimeoutSeconds"), "memo": None, "notes": []}
+         "max_timeout": _int_json(v["maxTimeoutSeconds"], path + ".maxTimeoutSeconds"), "memo": None, "notes": [],
+         "ata_creation": ex.get("ataCreationRequired", False), "versions": None}
+    if not isinstance(r["ata_creation"], bool):          # SPEC 32.26 (d): SVM 5.4 at x402 737fae0, a boolean
+        raise Refusal("%s.extra.ataCreationRequired: not a boolean" % path)
+    if "transactionVersions" in ex:                      # SPEC 32.26 (d): SVM 1.5, "the JSON integers 0 and 1 only"
+        tv = ex["transactionVersions"]
+        if not isinstance(tv, list) or not all(type(x) is int and x in (0, 1) for x in tv):
+            raise Refusal("%s.extra.transactionVersions: not an array of the integers 0 and 1 "
+                          "(unsupported_transaction_version)" % path)
+        r["versions"] = set(tv)
     if "memo" in ex:
         m = _str(ex["memo"], path + ".extra.memo")
         if len(m.encode("utf-8")) > 256:
@@ -90,7 +100,8 @@ def parse_requirements(v, path):
         _key(ex["recentBlockhash"], path + ".extra.recentBlockhash")
     if "lastValidBlockHeight" in ex:
         _u64(ex["lastValidBlockHeight"], path + ".extra.lastValidBlockHeight")
-    for k in sorted(set(ex) - {"feePayer", "memo", "recentBlockhash", "lastValidBlockHeight"}):
+    for k in sorted(set(ex) - {"feePayer", "memo", "recentBlockhash", "lastValidBlockHeight", "ataCreationRequired",
+                               "transactionVersions"}):
         r["notes"].append("%s.extra.%s present (scheme-specific, not interpreted)" % (path, bare_name(k)))
     return r
 
@@ -256,8 +267,15 @@ def verify(doc, http_keys=None, signer_trust=None):
 
     # S3 fee payer isolation
     every = ixs + [x for _, x in inner]
-    if any(ix["program"] == 0 or 0 in ix["accounts"] for ix in every):     # an authority is one of the accounts
+    # SPEC 32.26 (d): SVM 2.1.1 and 5.4 at x402 737fae0, the one bounded exception: a top-level CreateIdempotent of the
+    # ATA program and its CPI, for a recipient marked ataCreationRequired; its positions are not checked here
+    ata = {i for i, ix in enumerate(ixs) if keys[ix["program"]] == sol.ATA_PROGRAM and ix["data"] == b"\x01"}
+    outside = [ix for i, ix in enumerate(ixs) if i not in ata] + [x for i, x in inner if i not in ata]
+    if any(ix["program"] == 0 or 0 in ix["accounts"] for ix in outside):     # an authority is one of the accounts
         res["S3"] = "failed:fee_payer_in_an_instruction"
+    elif any(ix["program"] == 0 or 0 in ix["accounts"] for ix in every):
+        res["S3"] = ("not_evaluated:fee_payer_funds_ata_creation" if acc["ata_creation"]
+                     else "failed:fee_payer_in_an_instruction")
     elif not resolved:
         res["S3"] = "not_evaluated:lookup_tables_not_resolved"
     elif keys[0] in (loaded or []):
@@ -328,17 +346,30 @@ def verify(doc, http_keys=None, signer_trust=None):
     else:
         res["K4"] = "not_evaluated:absent:no_payment_required"
 
+    # S7 (SPEC 32.26 (d)): SVM 1.5 and 3.1 at x402 737fae0, only when the requirements name transactionVersions or the
+    # payload carries a Lighthouse instruction
+    guards = [ix for ix in ixs if keys[ix["program"]] == LIGHTHOUSE]
+    if acc["versions"] is not None or guards:
+        res["S7"] = "verified"
+        if tx["version"] == "legacy":
+            notes.append("S7: a legacy message (SVM 1.5: deprecated, never advertised; a facilitator MAY still accept it)")
+        elif acc["versions"] is not None and tx["version"] not in acc["versions"]:
+            res["S7"] = "failed:transaction_version_not_advertised"
+        if any(not ix["data"] or not 2 <= ix["data"][0] <= 17 for ix in guards):
+            res["S7"] = "failed:lighthouse_instruction_not_an_assertion"   # MemoryWrite, MemoryClose, empty, unknown
+
     # T1 settlement reply
     st_id = None
     if "settlement" in doc:
         st = _obj(doc["settlement"], "settlement", ("success", "transaction", "network"),
-                  ("payer", "errorReason", "amount", "extensions"))
+                  ("payer", "errorReason", "errorMessage", "amount", "extensions"))
         if not isinstance(st["success"], bool):
             raise Refusal("settlement.success: not a boolean")
         if "extensions" in st and not isinstance(st["extensions"], dict):
             raise Refusal("settlement.extensions: not an object")
-        if "errorReason" in st and not isinstance(st["errorReason"], str):
-            raise Refusal("settlement.errorReason: not a string")
+        for k in ("errorReason", "errorMessage"):        # errorMessage: x402 v2 5.3.2 (b56fe0f), free text, not read
+            if k in st and not isinstance(st[k], str):
+                raise Refusal("settlement.%s: not a string" % k)
         st_payer = _key(st["payer"], "settlement.payer") if "payer" in st else None
         st_amount = _u64(st["amount"], "settlement.amount") if "amount" in st else None
         if st["transaction"] != "":
@@ -358,8 +389,11 @@ def verify(doc, http_keys=None, signer_trust=None):
             res["T1"] = "failed:settlement_without_transaction"
         else:
             res["T1"] = "verified"
-        # payer: x402 v2 5.3.2 says the payer's wallet, the SVM SettlementResponse the fee payer; either is accepted,
-        # anything else contradicts the transaction. amount: "the actual amount settled" = the matching transfer's.
+        # payer: x402 v2 5.3.2 says the payer's wallet, the SVM SettlementResponse said the fee payer up to 4241d56 and
+        # the payer's wallet from 737fae0; either is accepted (a note for the fee payer), anything else contradicts the
+        # transaction. amount: "the actual amount settled" = the matching transfer's.
+        if st_payer is not None and st_payer == keys[0] != payer:
+            notes.append("T1: settlement.payer is the fee payer (SVM at x402 737fae0: the payer's wallet)")
         if res["T1"] == "verified" and st_payer is not None and st_payer not in (keys[0], payer):
             res["T1"] = "failed:settlement_payer_mismatch"
         elif res["T1"] == "verified" and st_amount is not None and len(match) == 1 and st_amount != match[0]["amount"]:

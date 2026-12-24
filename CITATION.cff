@@ -9,7 +9,7 @@ authors:
   - family-names: Locatelli
     given-names: Roberto
 repository-code: "https://github.com/robertolocatelli81-dev/agent-payment-chain"
-abstract: "One bundle in, one verdict out, offline, trusting neither the party that produced the bundle nor any service: the authorization (an AP2 mandate), the payment (x402 schemes on EVM, Solana, XRPL, Stellar), the acceptance record and the links between them, checked against the chain data the bundle carries. The rules are SPEC.md; the verifier is apc_verify.py."
+abstract: "One bundle in, one verdict out, offline, calling no service: the authorization (an AP2 mandate), the payment (x402 schemes on EVM, Solana, XRPL, Stellar), the acceptance record and the links between them, checked against the chain data the bundle carries. The rules are SPEC.md; the verifier is apc_verify.py."
 keywords:
   - x402
   - AP2

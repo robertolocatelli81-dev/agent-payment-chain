@@ -12,10 +12,12 @@ licences; the licence texts are in LICENSES/ (origin, commit and sha256 of each 
 Some file names have '/' replaced by '_'. Nothing of a third-party service's replies is redistributed: the real
 corpus (bundles/, oracle/) is not in this tree and is rebuilt from the chain by whoever runs tools/rebuild_corpus.py.
 
-x402 (x402-foundation/x402, commits 0aee759, c2a8924, 4241d56, 2ff672c), Apache-2.0; NOTICE of the origin
+x402 (x402-foundation/x402, commits 0aee759, c2a8924, 4241d56, 2ff672c, 7a54055, b56fe0f, 737fae0, ea71483, 361f9be,
+  26119fd, 1c627b6, cf2ccc5, f8a3682, 08a3b46, 5e907d8, 2250cae, 1a79fea), Apache-2.0; NOTICE of the origin
   (LICENSES/x402-NOTICE.txt): "Copyright 2026 x402 Foundation. Licensed under the Apache License, Version 2.0".
   Folders: x402_0aee759, x402_4241d56, x402_4241d56_permit2_20261026, x402_c2a8924_contracts, x402_spec_c2a8924,
-  x402_offer_receipt_20261026, x402_schemes_20261026, x402_stellar_20261026 (the .ts files), x402_transports_20261026,
+  x402_offer_receipt_20261026, x402_offer_receipt_20261223, x402_schemes_20261026, x402_specs_20261223, x402_stellar_20261026 (the .ts
+  files), x402_transports_20261026,
   x402_world_20261026/defaultAssets.ts, http_20261025/http.md; x402_prs_20261026 (patches and texts of pull requests
   opened on that repository, under its licence per GitHub Terms of Service D.6; the texts of two issues are not
   included) and x402_pr3827_20261026/*.patch.
@@ -83,7 +85,8 @@ Replies of public JSON-RPC endpoints and of other services (the saved reads in l
   tools/fetch_solana_feepayers.py and tools/fetch_stellar_x402org.py read such data again from an endpoint you name;
   real_chain_reads.json has no fetch tool in this tree, and tests/test_drafts2.py skips without it.
 
-omega-nucleo-comune v0.5.0 (github.com/robertolocatelli81-dev/omega-nucleo-comune, commit 4045841), Apache-2.0, same
+omega-nucleo-comune v0.9.0 (github.com/robertolocatelli81-dev/omega-nucleo-comune, commit ff5f0e4), Apache-2.0, same
   author: nucleo/ (programs.py which_absolute, files.py private_tmpdir, openssl.py, and the rest of the core unmodified), copied by
   its nucleo_sync.py with NUCLEO_MANIFEST.json (sha256 of each file); its LICENSE and NOTICE are nucleo/LICENSE and
-  nucleo/NOTICE. Used by apc_registry.py and apc_mandate.py (SPEC 32.17, 32.21, 32.23).
+  nucleo/NOTICE (which names the sources of its own rules). Used by apc_registry.py and apc_mandate.py (SPEC 32.17, 32.21,
+  32.23, 32.25).

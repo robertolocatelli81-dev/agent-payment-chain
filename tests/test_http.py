@@ -331,8 +331,9 @@ class X402HttpMd(unittest.TestCase):
         self.assertEqual([av.strict_json(h.b64decode(v).decode()) for v in vals], blocks[:4])
 
     def test_spec_example_bundle(self):
-        r = run(md_bundle())
-        self.assertEqual(r["verdict"], "chain_verified")
+        # the http.md payment is a signed payload alone: its level is accepted by name (SPEC 32.24 (a))
+        r = av.verify_bundle(md_bundle(), level="signature")
+        self.assertEqual((r["verdict"], run(md_bundle())["verdict"]), ("chain_verified", "chain_incomplete"))
         self.assertEqual({k: v for k, v in r["checks"].items() if k.startswith("X")},
                          {"X1": "verified", "X2": "verified", "X3": "verified", "X4": "verified",
                           "X5q": "not_evaluated:absent:no_content_digest", "X5r": "not_evaluated:absent:no_content_digest",
@@ -436,7 +437,8 @@ class X402HttpMd(unittest.TestCase):
                 json.dump(KEYS, fh)
             env = dict(os.environ)
             env.pop("PYTHONPATH", None)
-            outs = [subprocess.run([sys.executable, "-B", os.path.join(ROOT, "apc_verify.py"), bp] + a,
+            outs = [subprocess.run([sys.executable, "-B", os.path.join(ROOT, "apc_verify.py"), bp, "--require-level",
+                                    "signature"] + a,      # a signed payload alone: SPEC 32.24 (a)
                                    capture_output=True, text=True, env=env) for a in ([], ["--http-keys", kp])]
         r0, r1 = (json.loads(o.stdout) for o in outs)
         self.assertEqual((outs[0].returncode, r0["checks"]["X7"]), (0, "not_evaluated:absent:no_http_keys"))

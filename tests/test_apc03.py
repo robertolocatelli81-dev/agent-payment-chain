@@ -357,7 +357,10 @@ class SetChecks(unittest.TestCase):
         for k in ("chain_tx", "inclusion", "canonical"):
             b.pop(k, None)
         b["settlement"]["transaction"] = "0x" + "ab" * 32
-        self.assertEqual((run(a)["verdict"], run(b)["verdict"]), ("chain_verified", "chain_verified"))   # each alone
+        # each alone: b, the reply without the transaction, is chain_incomplete since SPEC 32.24 (a) (chain_verified
+        # when the reader accepts the level `signature`)
+        self.assertEqual((run(a)["verdict"], run(b)["verdict"], av.verify_bundle(copy.deepcopy(b), level="signature")["verdict"]),
+                         ("chain_verified", "chain_incomplete", "chain_verified"))
         r = apc_batch.check_set([("a", a), ("b", b)])
         self.assertEqual((r["verdict"], r["D3"][0]["check"]), ("set_failed", "failed:same_authorization_two_settlements"))
         b["settlement"]["transaction"] = a["settlement"]["transaction"].upper().replace("0X", "0x")

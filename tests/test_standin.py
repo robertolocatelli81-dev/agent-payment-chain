@@ -1,6 +1,6 @@
 """The stand-in of tools/siglib_standin: a second implementation of keccak256, EIP-712 and the recovery, written from the
 references, checked here against the real data. Since apc_verify 0.21.3 (SPEC 32.12 (f)) the verifier runs only the bytes
-of x402-signature-vectors v1.6.2 at their hashes: APC_SIGLIB=tools/siglib_standin is exit 64, the stand-in is never the
+of x402-signature-vectors v1.7.0 at their hashes: APC_SIGLIB=tools/siglib_standin is exit 64, the stand-in is never the
 verifier's library. Its modules are loaded here by file path under their own names: `from lib...` would return the real
 library, which apc_siglib registers under those names. keccak256 on known digests and real block headers; recovery of the payer of real payments."""
 import glob

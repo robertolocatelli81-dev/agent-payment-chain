@@ -233,7 +233,7 @@ class KeysGiven(unittest.TestCase):
         for ver in ("apc-0.1", "apc-0.2", "apc-0.3"):     # apc-0.1 and apc-0.2 cannot carry exchange
             d = md_bundle()
             d["bundle_version"] = ver
-            r = av.verify_bundle(d, None, KEYS)
+            r = av.verify_bundle(d, None, KEYS, level="signature")     # a signed payload alone: SPEC 32.24 (a)
             self.assertEqual((r["verdict"], r["checks"]["X7"]), ("chain_verified", "not_evaluated:absent:no_exchange"),
                              ver)
 
@@ -304,8 +304,9 @@ class Required(unittest.TestCase):
         self.assertEqual(self.cli("--require-http-signature", "@B", "--require-level", "signature")[0], 64)
 
     def test_cli_with_keys(self):
-        rc0, r0 = self.cli("@B", "--http-keys", "@K")
-        rc, r = self.cli("@B", "--http-keys", "@K", "--require-http-signature")
+        # the http.md payment is a signed payload alone: the level is accepted by name (SPEC 32.24 (a))
+        rc0, r0 = self.cli("@B", "--http-keys", "@K", "--require-level", "signature")
+        rc, r = self.cli("@B", "--http-keys", "@K", "--require-http-signature", "--require-level", "signature")
         self.assertNotIn("http_signature_required", r0)
         self.assertEqual(r["http_signature_required"], {"profile": "apc-http-coverage/1", "met": False,
                                                         "X7": "not_evaluated:absent:no_exchange",
@@ -406,10 +407,10 @@ class Coverage(unittest.TestCase):
         return d
 
     def test_end_to_end_on_the_http_md_payment(self):
-        r = av.require_http_signature(av.verify_bundle(self.signed_md(T0, T0 + 60), None, KEYS))
+        r = av.require_http_signature(av.verify_bundle(self.signed_md(T0, T0 + 60), None, KEYS, level="signature"))
         self.assertEqual((r["checks"]["X7"], r["verdict"], r["http_signature_required"]["missing"]),
                          ("verified", "chain_verified", []))
-        r = av.require_http_signature(av.verify_bundle(self.signed_md(T0, None), None, KEYS))
+        r = av.require_http_signature(av.verify_bundle(self.signed_md(T0, None), None, KEYS, level="signature"))
         self.assertEqual((r["checks"]["X7"], r["verdict"], r["http_signature_required"]["missing"]),
                          ("verified", "chain_incomplete", [{"where": "request", "label": "sig1", "missing": ["expires"]}]))
         # the response carries the settlement (X3); signed over @status only, then over @status and payment-response
@@ -420,7 +421,7 @@ class Coverage(unittest.TestCase):
             lines = ['"@status": 200', '"payment-response": %s' % st][:len(comps)]
             resp = {"status": 200, "fields": [["Content-Type", "application/json"], ["PAYMENT-RESPONSE", st]]
                     + signed(lines, comps, T0, T0 + 60)}
-            r0 = av.verify_bundle(self.signed_md(T0, T0 + 60, resp), None, KEYS)
+            r0 = av.verify_bundle(self.signed_md(T0, T0 + 60, resp), None, KEYS, level="signature")
             self.assertEqual((r0["verdict"], r0["checks"]["X3"], r0["checks"]["X7"]),
                              ("chain_verified", "verified", "verified"))
             r = av.require_http_signature(r0)
@@ -501,7 +502,8 @@ class ClockSkew(unittest.TestCase):
             with self.assertRaises(av.Refusal, msg=repr(n)):
                 av.verify_bundle(md_bundle(), None, KEYS, http_clock_skew=n)
         for n in (0, 1, 300):
-            self.assertEqual(av.verify_bundle(md_bundle(), None, KEYS, http_clock_skew=n)["verdict"], "chain_verified")
+            self.assertEqual(av.verify_bundle(md_bundle(), None, KEYS, http_clock_skew=n, level="signature")["verdict"],
+                             "chain_verified")
         self.assertEqual(h.WINDOW_SKEW, 0)
 
     def cli(self, *args, bundle=None):
@@ -510,12 +512,12 @@ class ClockSkew(unittest.TestCase):
     def test_cli_margin_reaches_the_report(self):
         d = Coverage.signed_md(self, T0, T0 + 60)
         for extra, n in (((), 0), (("--http-clock-skew", "7"), 7), (("--http-clock-skew", "300"), 300)):
-            rc, r = self.cli("@B", "--http-keys", "@K", *extra, bundle=d)
+            rc, r = self.cli("@B", "--http-keys", "@K", "--require-level", "signature", *extra, bundle=d)
             self.assertEqual((rc, r["exchange"]["clock_skew"], r["checks"]["X7"]), (0, n, "verified"), extra)
 
     def test_cli_grammar(self):
         for v in ("0", "5", "300"):
-            self.assertEqual(self.cli("@B", "--http-keys", "@K", "--http-clock-skew", v)[0], 0, v)
+            self.assertEqual(self.cli("@B", "--http-keys", "@K", "--http-clock-skew", v, "--require-level", "signature")[0], 0, v)
         for v in ("301", "-1", "+5", "05", "00", "5.0", " 5", "5 ", "1e2", "\u0663", "", "0x5", "1000"):
             self.assertEqual(self.cli("@B", "--http-keys", "@K", "--http-clock-skew", v)[0], 64, repr(v))
         self.assertEqual(self.cli("@B", "--http-keys", "@K", "--http-clock-skew")[0], 64)
@@ -717,8 +719,8 @@ class RequiredAtTheCli(unittest.TestCase):
         self.assertEqual(len([n for n in r["notes"] if "--require-http-signature" in n]), 0)
 
     def test_the_note_is_added_to_the_notes_the_report_already_has(self):
-        rc0, r0 = self.run_main(md_bundle(), "--http-keys", "@K")
-        rc, r = self.run_main(md_bundle(), "--http-keys", "@K", "--require-http-signature")
+        rc0, r0 = self.run_main(md_bundle(), "--http-keys", "@K", "--require-level", "signature")
+        rc, r = self.run_main(md_bundle(), "--http-keys", "@K", "--require-http-signature", "--require-level", "signature")
         self.assertTrue(r0["notes"])                             # (the report has notes of its own: 10.1 c)
         self.assertEqual(r["notes"][:-1], r0["notes"])
         self.assertEqual(r["notes"][-1], "X7 is not_evaluated:absent:no_exchange and `missing` has 1 entry(ies) under "
@@ -726,8 +728,8 @@ class RequiredAtTheCli(unittest.TestCase):
                          "(--require-http-signature, SPEC 10.1 d): verdict chain_incomplete")
 
     def test_the_option_does_not_stay_for_the_next_call(self):
-        self.assertEqual(self.run_main(md_bundle(), "--http-keys", "@K", "--require-http-signature")[0], 2)
-        rc, r = self.run_main(md_bundle(), "--http-keys", "@K")
+        self.assertEqual(self.run_main(md_bundle(), "--http-keys", "@K", "--require-http-signature", "--require-level", "signature")[0], 2)
+        rc, r = self.run_main(md_bundle(), "--http-keys", "@K", "--require-level", "signature")
         self.assertEqual((rc, r["verdict"]), (0, "chain_verified"))
         self.assertNotIn("http_signature_required", r)
 

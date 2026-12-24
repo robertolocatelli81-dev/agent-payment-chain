@@ -192,7 +192,9 @@ def verify(doc, l1_checkpoint=None, http_keys=None, signer_trust=None):
     st_id = None
     if "settlement" in doc:
         st = _obj(doc["settlement"], "settlement", ("success", "transaction", "network"),
-                  ("errorReason", "payer", "amount", "extensions"))
+                  ("errorReason", "errorMessage", "payer", "amount", "extensions"))
+        if "errorMessage" in st and not isinstance(st["errorMessage"], str):   # x402 v2 5.3.2 (b56fe0f): free text, not read
+            raise Refusal("settlement.errorMessage: not a string")
         if not isinstance(st["success"], bool) or "errorReason" in st and not isinstance(st["errorReason"], str) or \
                 "extensions" in st and not isinstance(st["extensions"], dict):
             raise Refusal("settlement: success / errorReason / extensions outside the grammar")

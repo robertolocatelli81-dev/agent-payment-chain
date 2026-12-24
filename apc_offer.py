@@ -1,5 +1,5 @@
 """SPEC 0.11 (section 13): the x402 `offer-receipt` extension — signed offers in PaymentRequired, a signed receipt in the
-SettlementResponse (x402 4241d56 specs/extensions/extension-offer-and-receipt.md, cited OR §n). Checks OR1 (offers),
+SettlementResponse (x402 7a54055 specs/extensions/extension-offer-and-receipt.md, cited OR §n). Checks OR1 (offers),
 OR2 (receipt), OR3 (signer authorization). Offline, standard library only: EIP-712 over secp256k1 (x402-signature-
 vectors lib), JWS ES256K / EdDSA / ES256 with keys from did:key, did:jwk or the reader's signer_trust document."""
 import base64
@@ -23,7 +23,7 @@ RECEIPT_TYPES = {"Receipt": [{"name": n, "type": t} for n, t in (
     ("issuedAt", "uint256"), ("transaction", "string"))]}
 OFFER_MEMBERS = (("version", "resourceUrl", "scheme", "network", "asset", "payTo", "amount"), ("validUntil",))
 RECEIPT_MEMBERS = (("version", "network", "resourceUrl", "payer", "issuedAt"), ("transaction",))
-# the merged extension (OR at 4241d56): payload version -> (members, EIP-712 types)
+# the merged extension (OR at 7a54055; the payloads as at 4241d56): payload version -> (members, EIP-712 types)
 SPEC_MERGED = {"offer": {1: (OFFER_MEMBERS, OFFER_TYPES)}, "receipt": {1: (RECEIPT_MEMBERS, RECEIPT_TYPES)}}
 ALGS = ("EdDSA", "ES256K", "ES256")
 # secp256k1 and P-256: (p, a, b, n, G)
@@ -161,6 +161,16 @@ def _jwk_key(jwk, notes):
     if k is None:
         raise Bad("did_jwk_not_a_valid_key")
     return k
+
+
+def _public_jwk(alg, key):
+    """The required members of the public JWK of a resolved key: the input of its RFC 7638 thumbprint (3.2)."""
+    def enc(b):
+        return base64.urlsafe_b64encode(b).rstrip(b"=").decode()
+    if alg == "EdDSA":
+        return {"crv": "Ed25519", "kty": "OKP", "x": enc(key)}
+    return {"crv": "secp256k1" if alg == "ES256K" else "P-256", "kty": "EC",
+            "x": enc(key[0].to_bytes(32, "big")), "y": enc(key[1].to_bytes(32, "big"))}
 
 
 def resolve(kid, trust, notes):
@@ -331,7 +341,13 @@ def _jws(art, kind, trust, notes, spec=None):
         raise Bad("jws_header_needs_alg_and_kid")
     if "crit" in hdr:                   # RFC 7515 4.1.11: extensions not understood -> the JWS is invalid
         raise Bad("jws_crit_not_understood")
-    extra = sorted(set(hdr) - {"alg", "kid"})
+    if "jwk" in hdr:                    # OR table of 3.3 at 7a54055: "object", "Public key", "Key material only"
+        if not isinstance(hdr["jwk"], dict):
+            raise Bad("jws_header_jwk_not_an_object")
+        private = sorted(set(hdr["jwk"]) & set(JWK_PRIVATE))
+        if private:                     # as a did:jwk that carries one (_jwk_key)
+            raise Refusal("JWS header jwk carries a private key member %s" % ", ".join(private))
+    extra = sorted(set(hdr) - {"alg", "kid", "jwk"})
     if extra:                           # RFC 7515 4: header parameters not understood MUST be ignored
         notes.append("%s: JWS header members ignored (RFC 7515 4): %s" % (kind, ", ".join(apc_siglib.bare_name(n) for n in extra)))
     raw = _b64u(p64, "jws_payload")
@@ -352,6 +368,11 @@ def _jws(art, kind, trust, notes, spec=None):
     alg, key = resolve(hdr["kid"], trust, notes)
     if hdr["alg"] != alg:
         raise Bad("alg_not_the_key_algorithm")
+    # OR 4.5 / 5.5 step 4 at 7a54055: `jwk` present and `kid` resolved -> the two keys MUST have the same RFC 7638
+    # thumbprint, the SHA-256 of the required members compared here. The key that verifies is always that of `kid`.
+    want = _public_jwk(alg, key)
+    if "jwk" in hdr and {k: hdr["jwk"].get(k) for k in want} != want:
+        raise Bad("jws_header_jwk_not_the_key_of_kid")
     sig = _b64u(s64, "jws_signature")
     data = (h64 + "." + p64).encode("ascii")
     if alg == "EdDSA":

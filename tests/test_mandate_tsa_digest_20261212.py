@@ -3,7 +3,7 @@ of the register. ap2-evidence-pack v1.7.1 ran `openssl ts -verify` at openssl's 
 TSA certificate signed with MD5 or SHA-1 under the supplied root: on 0.21.12 before (e) the anchor was `verified` and MP7
 was decided under such a chain. v1.12.0 refuses such a chain itself; the recheck stays, and
 test_a_pack_that_accepts_md5_is_still_refused_by_apc shows it working on a pack that would accept one. Needs
-ap2-evidence-pack v1.12.0, as tests/test_mandate.py."""
+ap2-evidence-pack v1.14.0, as tests/test_mandate.py."""
 import datetime
 import os
 import shutil
@@ -13,7 +13,7 @@ import tempfile
 import time
 import unittest
 
-from tests import test_mandate as T   # raises SkipTest, with the cause, when ap2-evidence-pack v1.12.0 is not there
+from tests import test_mandate as T   # raises SkipTest, with the cause, when ap2-evidence-pack v1.14.0 is not there
 
 import apc_mandate as am  # noqa: E402
 

@@ -440,7 +440,9 @@ class Broken(unittest.TestCase):
 class Built(unittest.TestCase):
     """Signed with a TEST key: cases the real set does not hold."""
     def test_valid_and_limits(self):
-        self.assertEqual(run(built_permit2())["verdict"], "chain_verified")
+        # built_permit2 is a signed payload alone: chain_verified when the level is accepted by name (SPEC 32.24 (a))
+        self.assertEqual((av.verify_bundle(built_permit2(), level="signature")["verdict"], run(built_permit2())["verdict"]),
+                         ("chain_verified", "chain_incomplete"))
         r = run(built_permit2(spender="0x" + "ab" * 20))
         self.assertEqual(r["checks"]["L2.sig"], "verified")
         self.assertEqual(r["checks"]["K7"], "failed:spender_not_x402_exact_permit2_proxy")
@@ -455,7 +457,7 @@ class Built(unittest.TestCase):
         P(d)["witness"]["to"] = test_addr()
         self.assertTrue(run(d)["payer_is_payee"])
         big = built_permit2(nonce=(1 << 256) - 1, deadline=(1 << 256) - 1)
-        self.assertEqual(run(big)["verdict"], "chain_verified")
+        self.assertEqual(av.verify_bundle(big, level="signature")["verdict"], "chain_verified")
 
     def test_exchange_and_mandate(self):
         d = built_permit2()

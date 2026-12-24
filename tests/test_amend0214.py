@@ -122,7 +122,9 @@ class EveryReaderUsesTheRule(unittest.TestCase):
                     got.setdefault(os.path.basename(f), []).append((list(args[0]), list(args[1]) if len(args) > 1 else []))
         self.assertEqual(sorted(got), sorted(self.PLACES))
         for f, calls in got.items():
-            self.assertEqual(calls, [want.get(f, (["x402Version", "resource", "accepts"], ["error", "extensions"]))], f)
+            # apc_verify.py calls it twice since SPEC 32.24 (b): the bundle member and the reader's own file
+            self.assertEqual(calls, [want.get(f, (["x402Version", "resource", "accepts"], ["error", "extensions"]))]
+                             * (2 if f == "apc_verify.py" else 1), f)
 
 
 class BundleLevel(unittest.TestCase):

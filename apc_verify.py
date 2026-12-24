@@ -1,10 +1,10 @@
 """agent-payment-chain verifier, SPEC 0.3 to 0.16.1, 0.17 (SPEC.md section 28), 0.18.1 (section 29) 0.18.2 (section 25, C1 block), 0.18.3 (section 29: drafts' own Keccak budget, RLP bound per list, exit 74), 0.18.4 (sections 17 and 29: the budget in apc_drafts too, exit 74 with standard error unwritable), 0.19.0 (section 30: evidence_level, --require-level) and 0.19.1 (section 30: neutral levels, facilitator_reply, finality_proven with l1_state proven, closed list of qualified outcomes) and 0.20.0 (section 31: the AP2 mandate as an ap2-evidence-pack 1.7.1 pack, MP1-MP7) and 0.21.0 (section 32: a 65-byte signature of a payer with code, `payer_state`, the ERC-1271 of Circle_SingleOwnerMSCA 1.0.0; apc_msca.py) and 0.21.1 (32.10: a `verified (ERC-1271 …)` read from the payer's state needs the block anchored, canonical final with l1_state proven) and 0.21.2 (32.11: the verifier's environment — the pack beside the verifier when APC_AP2EV is unset, the cause named when MP1-MP7 are not evaluated, exit 64 with one line on standard error when the signature library is absent) and 0.21.3 (32.12: the code run is the code hashed — the pack's two files and the signature library's two files of tag v1.4.0 are run from the bytes hashed, never imported by name; exit 64 also for a library of other bytes) and 0.21.4 (32.13: the x402 ResourceInfo as the specification writes it, serviceName, tags and iconUrl read by one rule in every reader) and 0.21.5 (32.14: a member of the PaymentRequired that x402 does not define is ignored and reported in notes, not refused) and 0.21.6 (32.15: the X7 window of an RFC 9421 signature read at the block time the bundle proves, never at a clock, with --http-clock-skew; with --http-keys the keys read for every bundle; --require-http-signature; apc_mcp.py a dual-era MCP server, section 8) and 0.21.7 (32.16: X7 under draft-ietf-webbotauth-httpsig-protocol-01, ML-DSA-44/65/87, `key` and @query-param, identifiers closed on the IANA registry, the profiles named by `tag`; with it 32.12 names a CRLF checkout as the cause, and 33.11 counts JSON nesting before the parser, 29.1); reads apc-0.1, apc-0.2, apc-0.3, apc-0.5, apc-0.10, apc-0.12, apc-0.13, apc-0.15, apc-0.16 bundles). Offline; Python 3 standard library plus the stdlib EIP-712 and
-secp256k1 of x402-signature-vectors tag v1.6.2 (path in APC_SIGLIB, default: a sibling checkout ../x402-signature-vectors (tag v1.6.2); the two files at their
+secp256k1 of x402-signature-vectors tag v1.7.0 (path in APC_SIGLIB, default: a sibling checkout ../x402-signature-vectors (tag v1.7.0); the two files at their
 hashes, apc_siglib, SPEC 32.12).
 
   python3 apc_verify.py BUNDLE.json [--json] [--l1-checkpoint L1_BLOCK_HASH] [--http-keys KEYS.json]
       [--signer-trust TRUST.json] [--drafts] [--require-level LEVEL] [--ap2-tsa-cert TSA.pem]
-      [--require-http-signature] [--http-clock-skew SECONDS]
+      [--require-http-signature] [--http-clock-skew SECONDS] [--payment-required REQUIRED.json]
       (the report is always JSON; --json is accepted and changes nothing; --l1-checkpoint: the hash of an L1 block the
       reader trusts, from which canonical.l1_state is proven, SPEC 0.4; --http-keys: the keys the reader trusts for
       the RFC 9421 signatures of exchange, SPEC 0.8 and 10.2 (ed25519, ecdsa-p256-sha256; ml-dsa-44/65/87 only with the
@@ -12,17 +12,20 @@ hashes, apc_siglib, SPEC 32.12).
       signed offers and receipts, SPEC 0.11; --drafts: also the draft profiles of proposed x402 rules, SPEC section 17,
       reported apart in `drafts`, the verdict unchanged; --require-level: signature, settlement_record,
       inclusion_proof or finality_proven, a chain_verified whose evidence_level is lower becomes chain_incomplete, SPEC
-      30.3; --require-http-signature (with --http-keys only): a chain_verified whose X7 is not verified, or whose
+      30.3; without the option the level required is settlement_record (since 0.22.0, SPEC 32.24 (a): a signed
+      authorization that no record carried shows executed is not exit 0; --require-level signature accepts it);
+      --payment-required: the x402 PaymentRequired the reader's own server issued; the payload's `accepted` must be
+      one of its `accepts` (and the resource URL its URL), else chain_failed, SPEC 32.24 (b); --require-http-signature (with --http-keys only): a chain_verified whose X7 is not verified, or whose
       labels do not cover what profile apc-http-coverage/1 names, becomes chain_incomplete, SPEC 10.1 (d);
       --http-clock-skew (with --http-keys only): the margin, 0 to 300 seconds (default 0), around the block time an
       X7 signature window is read at, SPEC 10.1 (b); --ap2-tsa-cert: the TSA certificate the reader trusts for the
       RFC 3161 anchors of a mandate pack, SPEC 31.7;
-      a mandate pack is verified by ap2-evidence-pack v1.12.0 from the directory APC_AP2EV names, or from
+      a mandate pack is verified by ap2-evidence-pack v1.14.0 from the directory APC_AP2EV names, or from
       ../ap2-evidence-pack beside this folder when the variable is unset, SPEC 31 and 32.11; it needs `cryptography`)
 
 Exit 0 chain_verified, 1 chain_failed, 2 chain_incomplete, 3 bundle outside the grammar (or unsupported, or a file that
 cannot be read, or verdict `error`: an internal error of the verifier, SPEC 29.3), 64 usage (an option outside the
-grammar; or the signature library of APC_SIGLIB absent or not that of tag v1.6.2: one line on standard error, no report, SPEC 32.11 and
+grammar; or the signature library of APC_SIGLIB absent or not that of tag v1.7.0: one line on standard error, no report, SPEC 32.11 and
 32.12), 74 the
 report could not be written (standard output closed or full, SPEC 29.3).
 """
@@ -36,7 +39,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import apc_siglib  # noqa: E402
 try:
-    # SPEC 32.12 (f): the signature library is the bytes of x402-signature-vectors tag v1.6.2 at their hashes, read from
+    # SPEC 32.12 (f): the signature library is the bytes of x402-signature-vectors tag v1.7.0 at their hashes, read from
     # APC_SIGLIB or its default and run as lib.eip712 and lib.secp256k1 (apc_siglib); never an import by name from a path.
     apc_siglib.load()
 except apc_siglib.SiglibError as _e:
@@ -62,7 +65,7 @@ import apc_mandate  # noqa: E402
 from lib.eip712 import signing_digest  # noqa: E402
 from lib.secp256k1 import public_key_to_address, recover_public_key  # noqa: E402
 
-VERSION = "apc_verify 0.21.14"
+VERSION = "apc_verify 0.22.0"
 import apc_l1proof  # noqa: E402
 import apc_webauthn  # noqa: E402
 SECP_N = 0xFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFEBAAEDCE6AF48A03BBFD25E8CD0364141
@@ -265,6 +268,17 @@ def eip55_ok(a):
 REQ_MEMBERS = ("scheme", "network", "amount", "asset", "payTo", "maxTimeoutSeconds")
 
 
+def no_splits(extra, path):
+    """SPEC 32.26 (a): x402 scheme_exact.md v1.3 (b56fe0f): "Networks that do not implement the extension MUST reject
+    requirements that carry a non-empty `splits` array"; absent or empty, a single-payee payment. Not implemented here."""
+    if "splits" in extra:
+        if not isinstance(extra["splits"], list):
+            raise Refusal("%s.extra.splits: not an array" % path)
+        if extra["splits"]:
+            raise Unsupported("%s.extra.splits: a multi-payee payment (x402 scheme_exact.md v1.3), not verified here"
+                              % path)
+
+
 def parse_requirements(v, path):
     _obj(v, path, REQ_MEMBERS, ("extra",))
     if _str(v["scheme"], path + ".scheme") != "exact":
@@ -280,6 +294,7 @@ def parse_requirements(v, path):
     extra = v.get("extra", {})
     if not isinstance(extra, dict):
         raise Refusal("%s.extra: not an object" % path)
+    no_splits(extra, path)
     method = extra.get("assetTransferMethod", "eip3009")
     if method != "eip3009":
         raise Unsupported("%s.extra.assetTransferMethod %r (0.1: eip3009 only; permit2 and erc7710 are read in an apc-0.10 "
@@ -656,20 +671,32 @@ def _split_drafts(doc, drafts):
     return out, taken
 
 
-def verify_bundle(doc, l1_checkpoint=None, http_keys=None, signer_trust=None, drafts=False, http_clock_skew=0):
-    """drafts: also run the draft profiles of SPEC sections 17 and 23 (report member `drafts`, never the verdict).
+def verify_bundle(doc, l1_checkpoint=None, http_keys=None, signer_trust=None, drafts=False, http_clock_skew=0,
+                  level=None, payment_required=None):
+    """level: the evidence the reader requires (SPEC 30.3), DEFAULT_LEVEL when None (SPEC 32.24 (a)); payment_required:
+    the reader's own x402 PaymentRequired, parsed JSON, or None (SPEC 32.24 (b)). drafts: also run the draft profiles of SPEC sections 17 and 23 (report member `drafts`, never the verdict).
     The bytes hashed with Keccak-256 are counted against apc_block.KECCAK_BUDGET (SPEC 29.2). http_clock_skew: the
     reader's margin in seconds for the X7 windows, an integer from 0 to 300 (SPEC 10.1 b)."""
     import apc_http
     if isinstance(http_clock_skew, bool) or not isinstance(http_clock_skew, int) \
             or not 0 <= http_clock_skew <= apc_http.SKEW_MAX:
         raise Refusal("http_clock_skew: not an integer from 0 to %d (SPEC 10.1 b)" % apc_http.SKEW_MAX)
+    asked = level is not None
+    if not asked:
+        level = DEFAULT_LEVEL
+    if level not in EVIDENCE_LEVELS[1:]:
+        raise Refusal("level: not one of %s (SPEC 30.3)" % ", ".join(EVIDENCE_LEVELS[1:]))
+    if payment_required is not None:
+        payment_required = parse_reader_required(payment_required)
     outer = apc_block.KECCAK_SPENT is None
     if outer:
         apc_block.KECCAK_SPENT = 0
     skew, apc_http.WINDOW_SKEW = apc_http.WINDOW_SKEW, http_clock_skew
     try:
-        return _verify_counted(doc, l1_checkpoint, http_keys, signer_trust, drafts)
+        rep = _verify_counted(doc, l1_checkpoint, http_keys, signer_trust, drafts)
+        if payment_required is not None:
+            rep = require_payment_required(rep, doc, payment_required)
+        return require_level(rep, level, asked, doc)
     except apc_block.HashBudget as e:
         raise Refusal(str(e))
     finally:
@@ -801,9 +828,11 @@ def _verify_bundle(doc, l1_checkpoint=None, http_keys=None, signer_trust=None):
     reverted = False
     if "settlement" in doc:
         st = _obj(doc["settlement"], "settlement", ("success", "transaction", "network"),
-                  ("errorReason", "payer", "amount", "extensions"))
+                  ("errorReason", "errorMessage", "payer", "amount", "extensions"))
         if not isinstance(st["success"], bool):     # x402 v2 5.3.2: success is a boolean, required
             raise Refusal("settlement.success: not a boolean")
+        if "errorMessage" in st and not isinstance(st["errorMessage"], str):   # x402 v2 5.3.2 (b56fe0f): free text, not read
+            raise Refusal("settlement.errorMessage: not a string")
         if st["success"] is not True:
             res["T1"] = "failed:settlement_not_successful"
             if isinstance(st["transaction"], str) and HASH32.match(st["transaction"]):
@@ -1537,8 +1566,10 @@ BC_CODE = re.compile(r"[a-z0-9_]{1,32}\Z")
 
 
 def _bc_decl(v, path, inner):
-    """The builder-code object of PaymentRequired ({info: {a?, s?}, schema?}) or PaymentPayload ({a?, s?}), closed."""
-    if inner:
+    """The builder-code object of PaymentRequired ({info: {a?, s?}, schema?}) or PaymentPayload, closed. SPEC 32.26 (c):
+    the payload's is {info: {a?, s?}, schema?} too from x402 361f9be (2026-12-01, BC "The client places a and s under
+    info"), {a?, s?} up to 4241d56; either form is read, one of them, never both."""
+    if inner or isinstance(v, dict) and "info" in v:
         v = _obj(v, path, ("info",), ("schema",))
         if "schema" in v and not isinstance(v["schema"], dict):
             raise Refusal(path + ".schema: not an object")
@@ -1886,6 +1917,10 @@ AP2_TSA_CERT = [None]       # SPEC 0.20: --ap2-tsa-cert, the reader's trust (nev
 
 # SPEC section 30 (0.19, revised by 0.19.1): the evidence level of a verdict, the facilitator's reply apart
 EVIDENCE_LEVELS = ("none", "signature", "settlement_record", "inclusion_proof", "finality_proven")
+# SPEC 32.24 (a): the level required when the reader names none. Below it the bundle carries a signed authorization and
+# no record of its execution: x402 calls such a payload valid only after balance, validity window and a simulation are
+# checked against the chain (scheme_exact_evm.md, phase 2, steps 2, 3 and 5), which an offline reader cannot do.
+DEFAULT_LEVEL = "settlement_record"
 FACILITATOR_REPLY = ("verified", "failed", "absent", "not_evaluated")
 NO_SETTLEMENT = "not_evaluated:absent:no_settlement"
 
@@ -1989,15 +2024,89 @@ def evidence_level(version, out):
     return evidence(version, out)[0]
 
 
-def require_level(rep, level):
+NOT_SHOWN_EXECUTED = ("evidence_level signature: the payment is not shown executed (accepted by --require-level "
+                      "signature; SPEC 32.27 (a))")
+
+
+def record_in_place(rep, doc):
+    """SPEC 32.27 (b): what stands where the record of the execution is missing, for a report at evidence_level
+    signature: 'declared, not proven' (the facilitator's settlement reply, read and consistent, and no chain_tx),
+    'absent' (no settlement reply and no chain_tx), else 'not proven' with what the bundle carries."""
+    reply, chain = rep.get("facilitator_reply"), isinstance(doc, dict) and "chain_tx" in doc
+    if reply == "verified" and not chain:
+        what = "declared, not proven (the facilitator's settlement reply, facilitator_reply verified; no chain_tx)"
+    elif reply == "absent" and not chain:
+        what = "absent (no settlement reply, no chain_tx)"
+    else:
+        what = "not proven (facilitator_reply %s; chain_tx %s)" % (reply, "present" if chain else "absent")
+    return "evidence_level signature: the record of the execution is " + what + " (SPEC 32.27 (b))"
+
+
+def require_level(rep, level, asked=True, doc=None):
     """SPEC 30.3: `evidence_required` on a report of verify_bundle (every one carries evidence_level); chain_verified
-    below LEVEL becomes chain_incomplete. No other verdict changes."""
+    below LEVEL becomes chain_incomplete. No other verdict changes. asked False: LEVEL is the default of SPEC 32.24
+    (a), and the note says how the reader accepts less. SPEC 32.27: a report at evidence_level signature that is
+    chain_verified says the payment is not shown executed; one made chain_incomplete names what stands in place of
+    the record of the execution (doc: the bundle)."""
     met = EVIDENCE_LEVELS.index(rep["evidence_level"]) >= EVIDENCE_LEVELS.index(level)
     rep["evidence_required"] = {"level": level, "met": met}
     if rep["verdict"] == "chain_verified" and not met:
         rep["verdict"] = "chain_incomplete"
-        rep["notes"] = rep["notes"] + ["evidence_level %s is below the required %s (--require-level, SPEC 30.3): "
-                                       "verdict chain_incomplete" % (rep["evidence_level"], level)]
+        why = "--require-level, SPEC 30.3" if asked else \
+            "the default, SPEC 32.24 (a); `--require-level %s` accepts it" % rep["evidence_level"]
+        rep["notes"] = rep["notes"] + ["evidence_level %s is below the required %s (%s): verdict chain_incomplete"
+                                       % (rep["evidence_level"], level, why)]
+        if rep["evidence_level"] == "signature":
+            rep["notes"] = rep["notes"] + [record_in_place(rep, doc)]
+    elif rep["verdict"] == "chain_verified" and rep["evidence_level"] == "signature":
+        rep["notes"] = rep["notes"] + [NOT_SHOWN_EXECUTED]
+    return rep
+
+
+def parse_reader_required(v):
+    """SPEC 32.24 (b): the reader's own x402 PaymentRequired, read by the grammar of the bundle member (section 1,
+    32.14); a file outside it is a refusal, never a requirement read in part. Returns it with the notes of 32.14 (a
+    member of the PaymentRequired that x402 does not define: ignored and named)."""
+    pr, notes = payment_required_obj(v, "--payment-required", ("x402Version", "resource", "accepts"), ("error", "extensions"))
+    if _int_json(pr["x402Version"], "--payment-required.x402Version") != 2:
+        raise Unsupported("--payment-required.x402Version %r (2 only)" % (pr["x402Version"],))
+    if "error" in pr and not isinstance(pr["error"], str):
+        raise Refusal("--payment-required.error: not a string")
+    if not isinstance(pr["accepts"], list) or not pr["accepts"] or not all(isinstance(a, dict) for a in pr["accepts"]):
+        raise Refusal("--payment-required.accepts: not a non-empty array of objects")
+    resource_info(pr["resource"], "--payment-required.resource")
+    if "extensions" in pr and not isinstance(pr["extensions"], dict):
+        raise Refusal("--payment-required.extensions: not an object")
+    return pr, notes
+
+
+def require_payment_required(rep, doc, given):
+    """SPEC 32.24 (b): `payment_required_given` on a report of the merged rules. K4 compares `accepted` with the
+    PaymentRequired the BUNDLE carries, which its maker wrote or left out; this compares it with the one the reader's
+    server issued. A failure is chain_failed (evidence_level none, 30.1); not evaluated, a chain_verified becomes
+    chain_incomplete."""
+    pr, prn = given
+    pp = doc.get("payment_payload")
+    acc = pp.get("accepted") if isinstance(pp, dict) else None
+    res = pp.get("resource") if isinstance(pp, dict) else None
+    if not isinstance(acc, dict):           # apc-0.13: an x402 v1 payload names no `accepted`
+        out = "not_evaluated:payload_names_no_accepted"
+    elif not any(_json_eq(acc, a) for a in pr["accepts"]):
+        out = "failed:accepted_not_required_by_reader"
+    elif isinstance(res, dict) and "url" in res and res["url"] != pr["resource"]["url"]:
+        out = "failed:resource_url_not_the_reader_s"
+    else:
+        out = "verified"
+    rep["payment_required_given"] = {"met": out == "verified", "outcome": out}
+    if out.startswith("failed:"):
+        rep["verdict"], rep["evidence_level"] = "chain_failed", "none"
+    elif out != "verified" and rep["verdict"] == "chain_verified":
+        rep["verdict"] = "chain_incomplete"
+    rep["notes"] = rep["notes"] + prn
+    if out != "verified":
+        rep["notes"] = rep["notes"] + ["payment_required_given %s: the payment is not shown to be one the reader's "
+                                       "PaymentRequired asked for (--payment-required, SPEC 32.24 (b)): verdict %s"
+                                       % (out, rep["verdict"])]
     return rep
 
 
@@ -2116,6 +2225,14 @@ def main(argv):
         if level not in EVIDENCE_LEVELS[1:]:
             print(__doc__)
             return 64
+    required_path = None
+    if "--payment-required" in args:                    # SPEC 32.24 (b): the PaymentRequired of the reader's own server
+        i = args.index("--payment-required")
+        required_path = args[i + 1] if i + 1 < len(args) else ""
+        del args[i:i + 2]
+        if not required_path or required_path.startswith("-"):
+            print(__doc__)
+            return 64
     if len(args) != 1 or args[0].startswith("-") or (need_sig and keys_path is None):
         print(__doc__)
         return 64
@@ -2136,9 +2253,15 @@ def main(argv):
                 trust = strict_json(read_bundle_bytes(trust_path).decode("utf-8"))
             except OSError as e:
                 raise Refusal("cannot read %s: %s" % (trust_path, e.strerror or e))
-        rep = verify_bundle(doc, checkpoint, keys, trust, drafts, skew)
-        if level is not None:
-            rep = require_level(rep, level)
+        required = None
+        if required_path is not None:
+            try:
+                required = strict_json(read_bundle_bytes(required_path).decode("utf-8"))
+            except OSError as e:
+                raise Refusal("cannot read %s: %s" % (required_path, e.strerror or e))
+            if required is None:            # a JSON null is not "no option": verify_bundle reads None as that
+                raise Refusal("--payment-required: not an object")
+        rep = verify_bundle(doc, checkpoint, keys, trust, drafts, skew, level, required)
         if need_sig:
             rep = require_http_signature(rep)
     except Unsupported as e:

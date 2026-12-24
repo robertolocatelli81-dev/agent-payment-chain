@@ -64,7 +64,8 @@ def init(i, version):
 
 class ModernClient(unittest.TestCase):
     def test_discover_list_call(self):
-        good = {"name": "verify_bundle", "arguments": {"bundle_json": md_bundle_text()}}
+        # the http.md payment is a signed payload alone: its level is accepted by name (SPEC 32.24 (a))
+        good = {"name": "verify_bundle", "arguments": {"bundle_json": md_bundle_text(), "require_level": "signature"}}
         out = session([modern(1, "server/discover"), modern(2, "tools/list"), modern(3, "tools/call", good),
                        modern(4, "tools/call", {"name": "verify_bundle", "arguments": {"bundle_json": 5}}),
                        modern(5, "tools/call", {"name": "nope", "arguments": {}})])

@@ -22323,6 +22323,6 @@
    }
   }
  },
- "verifier": "apc_verify 0.21.14",
+ "verifier": "apc_verify 0.22.0",
  "written": "2026-12-10T19:35:45Z"
 }
