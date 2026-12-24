@@ -53,7 +53,7 @@ python3 -m unittest discover -s tests -t .   # the suite; the modules that need 
 python3 tools/rebuild_corpus.py --check-manifest
 ```
 
-## What exit 0 stands on (0.22.0, SPEC 32.24; not released)
+## What exit 0 stands on (0.22.0, SPEC 32.24; dated 2026-12-24; released when the tag v0.22.0 has its GitHub release)
 
 Exit 0 is the verdict `chain_verified`: no check failed, no check of an artifact the bundle carries is left open, the
 payer's signature covers the terms the payload states and, since 0.22.0, the bundle carries the record of the

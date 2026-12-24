@@ -2,7 +2,7 @@
 
 The rules and the measurements behind each entry are in `SPEC.md`; each entry names its section.
 
-## 0.22.0 (unreleased; SPEC 32.24 to 32.28)
+## 0.22.0 (2026-12-24; SPEC 32.24 to 32.28)
 
 - Exit 0 changes meaning. Up to 0.21.14 exit 0 (`chain_verified`) was also given to a bundle that carries only a signed
   payment payload; from 0.22.0 such a bundle gives exit 2 (`chain_incomplete`), because without `--require-level` the
