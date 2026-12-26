@@ -53,11 +53,11 @@ MAX_CHAIN = 1 << 16          # SPEC 31: the chain is hashed with Keccak-256, ins
 RESTRICTS = "io.github.robertolocatelli81.restricts"
 PRESET = ("payee", "payment_amount", "payment_instrument", "pisp", "execution_date", "risk_data")
 # SPEC 31.4 MP4a: the issuers' naming of the measured tokens (apc_assets.py), a closed list; ISO 4217 minor units
-TOKEN_CURRENCY = {"USDC": "USD", "USD₮": "USD", "USDT0": "USD", "USD₮0": "USD", "USAT": "USD", "EURC": "EUR", "JPYC": "JPY"}
-MINOR_UNIT = {"USD": 2, "EUR": 2, "JPY": 0}
+TOKEN_CURRENCY = {"USDC": "USD", "USD₮": "USD", "USDT0": "USD", "USD₮0": "USD", "USAT": "USD", "EURC": "EUR", "JPYC": "JPY",
+                  "USDC.e": "USD", "USDG": "USD", "XUSD": "USD", "XSGD": "SGD", "MXNB": "MXN", "GBPA": "GBP", "TRYB": "TRY"}
 # SPEC 31.3 amendment c: ISO 4217 exponents (CcyMnrUnts) of List One published 2026-09-17, downloaded 2026-11-01 from
 # six-group.com (list-one.xml, sha256 33139b438657d1cee116ba737807ea71d19d6de4b90f799a09c56f0cc6a1b0ff): 165 codes;
-# the 13 codes listed "N.A." (XAU, XDR, XXX, ...) are absent. Separate from MINOR_UNIT, which MP4 uses.
+# the 13 codes listed "N.A." (XAU, XDR, XXX, ...) are absent.
 ISO4217_EXPONENT = {
     "AED": 2, "AFN": 2, "ALL": 2, "AMD": 2, "AOA": 2, "ARS": 2, "AUD": 2, "AWG": 2, "AZN": 2, "BAM": 2, "BBD": 2,
     "BDT": 2, "BHD": 3, "BIF": 0, "BMD": 2, "BND": 2, "BOB": 2, "BOV": 2, "BRL": 2, "BSD": 2, "BTN": 2, "BWP": 2,
@@ -625,10 +625,10 @@ def check(member, au, acc, btime, tsa_cert=None, svm=None):
         a = "failed:payment_amount_malformed"
     elif amt[1] != cur:
         a = "failed:currency_not_the_token_currency"
-    elif ai[1] < MINOR_UNIT[cur]:
+    elif ai[1] < ISO4217_EXPONENT[cur]:
         a = "not_evaluated:asset_currency_unknown"
     else:
-        a = "verified" if value == amt[0] * 10 ** (ai[1] - MINOR_UNIT[cur]) else "failed:value_not_the_mandate_amount"
+        a = "verified" if value == amt[0] * 10 ** (ai[1] - ISO4217_EXPONENT[cur]) else "failed:value_not_the_mandate_amount"
     pi = cc.get("payment_instrument")
     if isinstance(pi, dict) and "payee_address" in pi:
         pa = pi["payee_address"]

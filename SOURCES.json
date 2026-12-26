@@ -154,6 +154,34 @@
       "ref": "x402-foundation/x402@main:specs/transports-v2/a2a.md",
       "pinned": "1a79feaf94d49578eba18774ac7eff0c47247b01",
       "why": "the A2A transport read by apc_transport.py (SPEC 16; unchanged since read, SPEC 32.26); copy in sources/x402_specs_20261223 (sha256 bbf07836...d878)"
+    },
+    {
+      "id": "x402-default-assets-evm",
+      "kind": "github-commit",
+      "ref": "x402-foundation/x402@main:python/x402/mechanisms/evm/default_assets.py",
+      "pinned": "b4e03091ab9ea57f642937ce6de651f609b05c93",
+      "why": "tokens x402 pays in by default: a change means tokens for tools/measure_assets.py to measure (SPEC 32.29 (g))"
+    },
+    {
+      "id": "circle-usdc",
+      "kind": "url-sha256",
+      "ref": "https://developers.circle.com/stablecoins/usdc-contract-addresses.md",
+      "pinned": "70c5797a7212241bfbd431a9506e2ccd6f7eeaef2d50f4af629cf378d49dac72",
+      "why": "token addresses published by Circle, measured by tools/measure_assets.py (SPEC 32.29 (g))"
+    },
+    {
+      "id": "circle-eurc",
+      "kind": "url-sha256",
+      "ref": "https://developers.circle.com/stablecoins/eurc-contract-addresses.md",
+      "pinned": "a2ec89d732ba327485eefb45463701705768f5b7aaeea4fd7a32865b343d92ee",
+      "why": "token addresses published by Circle, measured by tools/measure_assets.py (SPEC 32.29 (g))"
+    },
+    {
+      "id": "circle-stablefx",
+      "kind": "url-sha256",
+      "ref": "https://developers.circle.com/stablefx/references/supported-currencies.md",
+      "pinned": "33c7649b4aad3aafdf03bf741d9738df76db874e86a86d2b2683f1d083ec7002",
+      "why": "token addresses published by Circle, measured by tools/measure_assets.py (SPEC 32.29 (g))"
     }
   ]
 }

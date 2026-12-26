@@ -299,13 +299,13 @@ class TestOutcomes(unittest.TestCase):
         for (net, asset), a in apc_assets.ASSETS.items():
             if a[5] != "32.29 (g)":
                 continue
-            cur = "EUR" if a[0] == "EURC" else "USD"
+            cur = am.TOKEN_CURRENCY[a[0]]
             doc, _ = scenario(closed_kw={"payment_amount": {"amount": 1250, "currency": cur}}, asset=asset, domain=a[2:4],
                               cons=[{"type": "payment.amount_range", "currency": cur, "max": 5000}],
-                              chain_id=int(net.split(":")[1]))
+                              value=1250 * 10 ** (a[1] - am.ISO4217_EXPONENT[cur]), chain_id=int(net.split(":")[1]))
             r = run(doc)
             self.assertEqual((r["checks"]["L2.sig"], r["mandate"]["x402"]["amount"], r["asset"]["amount"]),
-                             ("verified", "verified", "12.5"), net)
+                             ("verified", "verified", "1250" if cur == "JPY" else "12.5"), net)
             p = doc["payment_payload"]["payload"]
             sig = bytes.fromhex(p["signature"][2:])
             p["signature"] = "0x" + (sig[:32] + (av.SECP_N - int.from_bytes(sig[32:64], "big")).to_bytes(32, "big")

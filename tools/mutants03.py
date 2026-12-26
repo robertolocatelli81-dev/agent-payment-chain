@@ -1225,7 +1225,7 @@ M = [
     ("apc_mandate.py", "MD31 malformed ok", '        if shape != "ok" or (c["type"] in ALLOWED_TYPE and any(', '        if (c["type"] in ALLOWED_TYPE and any('),
     ("apc_mandate.py", "MD32 first prefers not_evaluated", '    return next((x for x in outcomes if x.startswith("failed")), None) or \\', '    return next((x for x in outcomes if x.startswith("not_evaluated")), None) or \\'),
     ("apc_mandate.py", "MD33 nonce unchecked", '    n = "verified" if au["nonce"] == _keccak_hex(member["chain"].encode("ascii")) else "failed:nonce_not_the_chain_hash"', '    n = "verified"'),
-    ("apc_mandate.py", "MD34 amount decimals off", '        a = "verified" if value == amt[0] * 10 ** (ai[1] - MINOR_UNIT[cur]) else "failed:value_not_the_mandate_amount"', '        a = "verified" if value == amt[0] * 10 ** ai[1] else "failed:value_not_the_mandate_amount"'),
+    ("apc_mandate.py", "MD34 amount decimals off", '        a = "verified" if value == amt[0] * 10 ** (ai[1] - ISO4217_EXPONENT[cur]) else "failed:value_not_the_mandate_amount"', '        a = "verified" if value == amt[0] * 10 ** ai[1] else "failed:value_not_the_mandate_amount"'),
     ("apc_mandate.py", "MD35 currency of token ignored", '    elif amt[1] != cur:\n        a = "failed:currency_not_the_token_currency"', '    elif False:\n        a = "failed:currency_not_the_token_currency"'),
     ("apc_mandate.py", "MD36 payee address case-sensitive", 'addr_eq = re.compile(r"0x[0-9a-fA-F]{40}").fullmatch, lambda x: x.lower() == to', 'addr_eq = re.compile(r"0x[0-9a-fA-F]{40}").fullmatch, lambda x: x == to'),
     ("apc_mandate.py", "MD37 payee address form free", 'addr_ok, addr_eq = re.compile(r"0x[0-9a-fA-F]{40}").fullmatch', 'addr_ok, addr_eq = re.compile(r".*").fullmatch'),
