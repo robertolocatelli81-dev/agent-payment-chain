@@ -156,7 +156,7 @@ Chain evidence (offline over the supplied objects; the RPC answer is data, not t
   same transaction hash and, when both carry them (always in apc-0.2), the same `blockHash` and `blockNumber` as the
   transaction (`failed:log_block_not_tx_block`); for an EIP-1559 transaction (type 0x2) the hash is recomputed as keccak256(0x02 || rlp([chainId,
   nonce, maxPriorityFeePerGas, maxFeePerGas, gas, to, value, data, accessList, yParity, r, s])) and must equal
-  `tx.hash`, and `tx.chainId` must equal the network's chain id. Other transaction types: C2
+  `tx.hash`, and `tx.chainId` must equal the network's chain id. A legacy transaction (0x0): 32.29 (i). Other types: C2
   `not_evaluated:tx_type_<t>_hash_not_recomputed`. Measured: 34/34 real hashes recomputed. What C2 does not show: that
   the transaction is in a block of the canonical chain (no block header or receipt proof in 0.1).
 
@@ -4347,15 +4347,21 @@ and value 0: the domain is the one its `DOMAIN_SEPARATOR()` or the signature its
 one with s + 1 reverts (the control), and n - s reverts on all 83 measured. Eleven of those were in the table and gave the row
 they had; JPYC on Polygon was not among the candidates, and USDT0 on Plasma was measured alone, by the probe of 0.3.2. Not in the table: 45 have no EIP-3009 functions, seven networks had no endpoint here, XDC mainnet did not
 answer, and USDC on Linea Sepolia answers `authorizationState` under a domain not found.
-Of these tokens five executed payments were read, in USDT0 on Plasma, each called on the token directly: 5 chain_verified, `inclusion_proof`.
+Executed payments read on 2026-12-26 (the bundles name third parties and are not in the repository): 148, at most five per token,
+in 32 of the 85 tokens on 26 networks; for the others the public endpoints gave no EIP-3009 payment this tool could read. On the code before (i): 131
+chain_verified (58 `inclusion_proof`, 73 `settlement_record`); 8 chain_failed, each a payment of zero (K6); 9 chain_incomplete, 6 whose payer
+has code (32.2) and 3 legacy transactions. One changed member at a time, 654 altered copies: all chain_failed.
 x402's list names USDT0 the domain of the Stable testnet token (0x78cf2437…c9a9); the contract's is USD₮0, and a signature under
 the listed name reverts "TetherToken: invalid signature".
 The currency list of 31.4 (MP4a) gains `USDT0`, `USD₮0`, `USDC.e`, `USDG`, `XUSD` → `USD`, `XSGD` → `SGD`, `MXNB` → `MXN`,
 `GBPA` → `GBP`, `TRYB` → `TRY`; e is read from the ISO 4217 list of 31.3. Before, a high-s signature on a token not listed was
 `not_evaluated:high_s_token_rule_not_measured`, and a mandate's amount `not_evaluated:asset_currency_unknown`; it still is.
-The four lists are in SOURCES.json: the weekly job turns red when one changes, and the tool measures what it added.
+Four of the lists are in SOURCES.json (x402's and Circle's three): the weekly job turns red when one changes, and the tool
+measures what it added. The pages of StraitsX and of Mento are not watched.
 `tools/probe_lows_usdc.py` asked for BASE_RPC even with the RPC argument given. Tests: `test_amount_rules` of
-tests/test_mandate.py, tests/test_measure_assets.py.
+tests/test_mandate.py, which takes each row from the table; tests/test_measure_assets.py; `MeasuredTokens` of
+tests/test_amend0221_review.py, which holds the 73 rows and the separator of each, as a second reader measured them on
+2026-12-26 through other endpoints (64 from `DOMAIN_SEPARATOR()`, 9 by the signature the token took).
 
 (h) C3 and B3: the chain's own transfer log. EIP-7708 (Last Call on 2026-12-26) has the protocol emit a `Transfer` from
 0xffff…fffe when the native coin moves. On Arc USDC is the native coin, so that log (18 decimals) sits between the
@@ -4368,9 +4374,21 @@ accepts the later index only when B1 and B3 are verified with that log in the re
 an onward Transfer on such a chain still reads `failed:log_forward_not_next` (reported, never decisive).
 Tests: four in tests/test_apc03.py (`ConsistentForgeries`), which need the corpus.
 
-Tests: tests/test_amend0221.py (14 tests; on 0.22.0 12 of them fail or end in an error, 2 are controls). The suite, `PYTHONPATH`
-unset, the two dependencies at the tags of 32.28: CPython 3.9.25 (`cryptography` 51.0.1) and 3.14.8 (50.0.1; 652 tests, 137 skipped, on
-each), 3.12.15 without it (591, 155), 3.13.15 with `cryptography` 51.0.1 and the corpus (1328, 42); none fails.
+(i) C2: legacy transactions (type 0x0), until here `not_evaluated:tx_type_0x0_hash_not_recomputed`. The hash is
+keccak256(rlp([nonce, gasPrice, gas, to, value, data, v, r, s])). The chain is the one signed, (v - 35) // 2 (EIP-155),
+never the reply's `chainId`; another chain is `failed:tx_chainId_not_network`. With v 27 or 28 the transaction names no chain:
+`not_evaluated:tx_signed_for_no_chain`. The sender is recovered over what was signed and compared with `from`. The same
+function serves sections 0.2, 12 and 25; in 25 (auth-capture) C1 gains the chain and the sender, which it did not compare,
+and its reason for another type is `not_evaluated:tx_type_not_read`. Types 0x1, 0x3 and 0x4 stay not evaluated. Tests: tests/test_legacy_tx.py (6, on the
+example EIP-155 prints and on transactions signed there); 11 mutants of these lines, all killed. Read on executed payments: two on
+Arc, chain_verified with `inclusion_proof`, and one on Flare, `settlement_record`.
+
+Tests: tests/test_amend0221.py (14 tests; on 0.22.0 12 of them fail or end in an error, 2 are controls). tests/test_amend0221_review.py
+(11 tests, from the review of 2026-12-26; on 0.22.0 8 of them fail or end in an error): the arguments counted, the exit status of
+each verdict of a set, the two members of `show`, no `\d` left in a pattern, the register of one user (on Windows its access list is read
+with icacls), the rows of (g). The suite, `PYTHONPATH`
+unset, the two dependencies at the tags of 32.28: CPython 3.9.25 and 3.14.8 (`cryptography` 51.0.1; 666 tests, 137 skipped, on
+each), 3.12.15 without it (605, 155), 3.13.15 with `cryptography` 51.0.1 and the corpus (1342, 42); none fails.
 `tools/regress.py check` on the author's 1123 bundles: 0 differences; refrozen, only the verifier string moves. Mutants of
 the new lines of apc_solana, apc_batch, apc_ap2, apc_block and apc_report, each against tests/test_amend0221.py: 13 of 13 fail
 it. Not run here: Windows (the access list of (e)) and macOS.

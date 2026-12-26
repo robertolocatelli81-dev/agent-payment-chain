@@ -81,7 +81,7 @@ class HighSAcceptedOnChain(unittest.TestCase):
         tx = d["chain_tx"]["tx"]
         tx["input"] = "0x" + b.hex()
         tx["hash"] = d["chain_tx"]["log_authorization_used"]["transactionHash"] = d["settlement"]["transaction"] = \
-            av.tx_hash_eip1559(tx)
+            av.tx_hash_of(tx)
         r = run(d)
         self.assertEqual((r["checks"]["C1"], r["checks"]["C2"]), ("verified", "verified"))
         self.assertEqual(r["checks"]["L2.sig"], "not_evaluated:high_s_accepted_on_chain")

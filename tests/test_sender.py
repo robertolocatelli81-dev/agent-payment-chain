@@ -70,11 +70,11 @@ class Sender(unittest.TestCase):
             e["s"] = hex(av.SECP_N - int(tx["s"], 16))
             y = "yParity" if "yParity" in tx else "v"
             e[y] = hex(1 - int(tx[y], 16))
-            self.assertIsNone(av.tx_sender_eip1559(e), p)
+            self.assertIsNone(av.tx_sender(e), p)
             self.assertEqual(av._from_is_signer(e), "failed:tx_signature_does_not_recover", p)
             e = copy.deepcopy(tx)
-            e["type"] = "0x0"                              # another type: not recovered over the 1559 preimage
-            self.assertIsNone(av.tx_sender_eip1559(e), p)
+            e["type"] = "0x1"                              # another type: not recovered over the 1559 preimage
+            self.assertIsNone(av.tx_sender(e), p)
             n += 1
             if n == 20:
                 break

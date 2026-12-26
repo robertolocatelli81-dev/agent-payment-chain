@@ -35,7 +35,7 @@ M = [
     ("absent blocks nothing -> present blocks nothing", 'open_ = sorted(k for k, x in res.items() if x.startswith("not_evaluated") and k not in absent)', 'open_ = []'),
     ("K3 always verified", 'res["K3"] = ("verified (by L2.sig)" if res["L2.sig"].startswith("verified")', 'res["K3"] = ("verified (by L2.sig)" if True'),
     ("address padding unchecked", 'if any(_words(b, i)[:12] != bytes(12) for i in (0, 1)):', 'if False:'),
-    ("rlp hash unchecked", 'c2.append("verified" if h == tx["hash"].lower() else "failed:tx_hash_not_its_rlp")\n        if int(_q(tx["chainId"], "chain_tx.tx.chainId").hex() or "0", 16) != acc["chain_id"]:\n            c2.append("failed:tx_chainId_not_network")\n        c2.append(_from_is_signer(tx))\n    c2r = ', 'pass\n        if int(_q(tx["chainId"], "chain_tx.tx.chainId").hex() or "0", 16) != acc["chain_id"]:\n            c2.append("failed:tx_chainId_not_network")\n        c2.append(_from_is_signer(tx))\n    c2r = '),
+    ("rlp hash unchecked", '"verified" if h == tx["hash"].lower() else "failed:tx_hash_not_its_rlp"', '"verified"'),
     ("rlp drops the access list", '_d(tx.get("input"), p + "input"), acc,', '_d(tx.get("input"), p + "input"), [],'),
     ("quantities with leading zeros", 're.fullmatch(r"0x(0|[1-9a-f][0-9a-f]{0,63})", v)', 're.fullmatch(r"0x[0-9a-fA-F]{1,64}", v)'),
     ("eip155 malformed is unsupported", '        if v["network"].startswith("eip155:"):', '        if False:'),

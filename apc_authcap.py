@@ -14,7 +14,7 @@ from apc_siglib import bare_name  # noqa: E402  (SPEC 32.17 (c))
 from apc_verify import (ADDR, HASH32, HEXDATA, HIGH_S_REFUSED, REQ_MEMBERS, SECP_N, ERC6492_MAGIC, Refusal,
                         Unsupported, _addr, _int_json, _json_eq, _obj, _str, _uint, builder_code_checks, exchange_checks,
                         _q, keccak256, offer_receipt_checks, payment_required_obj, provenance, public_key_to_address, recover_public_key, resource_info,
-                        tx_hash_eip1559)
+                        tx_hash_of, _tx_alone)
 
 ZERO = "0x" + "00" * 20
 # Commerce-payments deployments (scheme_auth_capture_evm.md): escrow -> (set, EIP-3009 collector, fee field)
@@ -375,11 +375,12 @@ def chain_checks(ct, r, w, pi, dep, amount, tx_id):
     tx, rc = ct["tx"], ct["receipt"]
     if not isinstance(tx, dict) or not isinstance(rc, dict):
         raise Refusal("chain_tx.tx / chain_tx.receipt: not objects")
-    h = tx_hash_eip1559(tx)
+    h = tx_hash_of(tx)
     th = _hex(rc.get("transactionHash"), "chain_tx.receipt.transactionHash", 32)
-    res["C1"] = ("not_evaluated:tx_type_not_eip1559" if h is None else
+    res["C1"] = ("not_evaluated:tx_type_not_read" if h is None else
                  "failed:tx_hash_not_the_transaction" if h != "0x" + th.hex() or str(tx.get("hash", "")).lower() != h else
-                 "failed:settlement_names_another_transaction" if tx_id is not None and tx_id != h else "verified")
+                 "failed:settlement_names_another_transaction" if tx_id is not None and tx_id != h else
+                 next((x for x in _tx_alone(tx, r["chain_id"]) if x != "verified"), "verified"))
     res["C2"] = "verified" if rc.get("status") == "0x1" else "failed:transaction_reverted"
     logs = _logs(rc, "chain_tx.receipt")
     if any(lg["tx"] and lg["tx"] != "0x" + th.hex() for lg in logs):

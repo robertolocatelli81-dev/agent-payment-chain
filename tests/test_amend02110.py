@@ -1,6 +1,6 @@
 """SPEC 32.19 (f), (g), (h): three closures of the verifier, each failing on 0.21.9.
 
-(f) tx_sender_eip1559 maps to None (failed:tx_signature_does_not_recover) only a signature from which no
+(f) tx_sender maps to None (failed:tx_signature_does_not_recover) only a signature from which no
 public key is recovered; an error while computing the transaction's digest is the verifier's own and propagates. Until
 0.21.9 the digest was computed inside the same `try`, so such an error read as a signature that does not recover.
 The other readers that recover a key (apc_authcap, apc_permit2, apc_drafts2) did the same with the address.
@@ -33,19 +33,19 @@ class TxSenderClosed(unittest.TestCase):
         # r = 5: x = 5 gives 5^3 + 7 = 132, not a square mod p, so no point R; the recovery refuses (ValueError)
         with self.assertRaises(ValueError):
             av.recover_public_key(av.keccak256(b"x"), 5, 7, 0)
-        self.assertIsNone(av.tx_sender_eip1559(TX))
+        self.assertIsNone(av.tx_sender(TX))
 
     def test_an_error_in_the_digest_propagates(self):
         with mock.patch.object(av, "_rlp", side_effect=ValueError("the verifier's own error")):
             with self.assertRaises(ValueError):
-                av.tx_sender_eip1559(TX)
+                av.tx_sender(TX)
 
     def test_an_error_after_the_recovery_propagates(self):
         tx = dict(TX, r=hex(av.SECP_N - 3))         # a signature that recovers a key
-        self.assertRegex(av.tx_sender_eip1559(tx), r"\A0x[0-9a-f]{40}\Z")
+        self.assertRegex(av.tx_sender(tx), r"\A0x[0-9a-f]{40}\Z")
         with mock.patch.object(av, "public_key_to_address", side_effect=ValueError("the verifier's own error")):
             with self.assertRaises(ValueError):
-                av.tx_sender_eip1559(tx)
+                av.tx_sender(tx)
 
 
 class OtherReadersClosed(unittest.TestCase):

@@ -40,3 +40,5 @@ C41 SPEC.md:4047 storia datata: l'emendamento dice la versione del nucleo di all
 C41 SPEC.md:4068 storia datata: l'emendamento dice la versione del nucleo di allora, o quella dentro il pacchetto AP2 v1.14.0
 C41 SPEC.md:4241 storia datata: l'emendamento dice la versione del nucleo di allora, o quella dentro il pacchetto AP2 v1.14.0
 C41 tests/test_nucleo090.py:1 storia datata: la docstring dice che cosa c'era nella 0.22.0
+C10 apc_mandate.py:43 hash del file ap2_nucleo/__init__.py DENTRO ap2-evidence-pack v1.14.0 (nucleo 0.9.0), non della copia nucleo/ di apc (SPEC 32.29 (f))
+C10 apc_mandate.py:49 hash del file ap2_nucleo/openssl.py DENTRO ap2-evidence-pack v1.14.0 (nucleo 0.9.0), non della copia nucleo/ di apc (SPEC 32.29 (f))

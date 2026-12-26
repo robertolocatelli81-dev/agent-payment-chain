@@ -4,7 +4,10 @@ version under which real executed EIP-3009 signatures recover their `from` (orac
 real_world_20261026), and whether the deployed token refuses a high-s signature (tools/probe_lows_usdc.py: eth_call of
 transferWithAuthorization, value 0, a throwaway key: the low-s call returns, the same signature with s' = n - s
 reverts "ECRecover: invalid signature 's' value"). Read only by the report (member `asset`) and by the high-s rule of
-Amendment 0.3.2; an asset outside the table is not guessed."""
+Amendment 0.3.2; an asset outside the table is not guessed.
+The rows of SPEC 32.29 (g) (2026-12-26) were measured by tools/measure_assets.py, not from executed payments (read
+for some of them only, SPEC 32.29 (g)): the name and version are the ones the token's DOMAIN_SEPARATOR() gives, or, where it has no such
+function, the ones under which it takes a low-s signature; n - s reverts, with the token's own message."""
 
 # (network, asset lower case): (symbol, decimals, EIP-712 name, version, high_s_refused, evidence)
 ASSETS = {

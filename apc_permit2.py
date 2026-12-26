@@ -11,12 +11,12 @@ import apc_l1proof
 import apc_assets
 from apc_siglib import bare_name  # noqa: E402  (SPEC 32.17 (c))
 from apc_verify import (CAIP2_EIP155, no_splits, ERC6492_MAGIC, HASH32, MAX_BLOCK_TIME, SECP_N, TRANSFER_TOPIC, Refusal, Unsupported, _addr, _d,
-                        _from_is_signer, _header_obj, _int_json, _json_eq, _obj, _q, _removed, _reply, _str, _uint,
+                        _header_obj, _int_json, _json_eq, _obj, _q, _removed, _reply, _str, _uint,
                         bound_report, builder_code_checks, check_acceptance, check_canonical, check_inclusion,
                         check_mandate, eip55_ok, eq, resource_info,
                         erc8021_schema0, erc8021_schema2, exchange_checks, keccak256, offer_receipt_checks, provenance,
                         public_key_to_address,
-                        recover_public_key, tx_hash_eip1559, tx_sender_eip1559)
+                        recover_public_key, _tx_alone, tx_sender)
 
 METHODS = ("permit2", "erc7710")
 # Uniswap permit2 @ cc56ad0: the canonical address (x402BasePermit2Proxy.sol, measured as PERMIT2() of the proxy on
@@ -338,18 +338,11 @@ def _log(lg, name, n_topics):
 
 
 def _c2(acc, tx, tx_hash):
-    """The transaction alone: its hash recomputed (EIP-1559), equal to the settlement's, its chainId, its sender."""
+    """The transaction alone: its hash recomputed, equal to the settlement's, its chainId, its sender."""
     c2 = []
     if tx_hash is not None:
         c2.append("verified" if tx["hash"].lower() == tx_hash else "failed:tx_hash_not_settlement_transaction")
-    h = tx_hash_eip1559(tx)
-    if h is None:
-        c2.append("not_evaluated:tx_type_%s_hash_not_recomputed" % tx.get("type"))
-    else:
-        c2.append("verified" if h == tx["hash"].lower() else "failed:tx_hash_not_its_rlp")
-        if int(_q(tx["chainId"], "chain_tx.tx.chainId").hex() or "0", 16) != acc["chain_id"]:
-            c2.append("failed:tx_chainId_not_network")
-        c2.append(_from_is_signer(tx))
+    c2 += _tx_alone(tx, acc["chain_id"])
     return c2
 
 
@@ -765,7 +758,7 @@ def verify(doc, http_keys=None, l1_checkpoint=None, signer_trust=None):
         notes.append("chain_tx is RPC data carried by the bundle: C2 recomputes the transaction hash from its fields; "
                      "nothing here shows that the transaction or its logs are in a block of the canonical chain")
         if res["C2"] == "verified":
-            settled_by = tx_sender_eip1559(doc["chain_tx"]["tx"])
+            settled_by = tx_sender(doc["chain_tx"]["tx"])
         executed = res["C2"] == "verified" and res["C3"] == "verified" and (
             res["C1"] == "verified" or res["C1"].startswith("not_applicable:"))
         if executed and res["T1"] in ("failed:settlement_not_successful", "not_evaluated:settlement_pending"):

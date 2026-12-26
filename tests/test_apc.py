@@ -311,9 +311,9 @@ class TxHash(unittest.TestCase):
 
     def test_other_tx_types_are_not_evaluated(self):
         d = load(REAL[0])
-        d["chain_tx"]["tx"]["type"] = "0x0"
+        d["chain_tx"]["tx"]["type"] = "0x3"
         r = run(d)
-        self.assertEqual(r["checks"]["C2"], "not_evaluated:tx_type_0x0_hash_not_recomputed")
+        self.assertEqual(r["checks"]["C2"], "not_evaluated:tx_type_0x3_hash_not_recomputed")
         self.assertEqual(r["verdict"], "chain_incomplete")
 
 
@@ -526,7 +526,7 @@ class LogTransferV02(unittest.TestCase):
         # recomputation is replaced by the identity and the sender check by "verified" here, to isolate the
         # indirect-call rule; C2's hash check is tested in TxHash, the sender check in tests/test_sender.py
         from unittest import mock
-        with mock.patch.object(av, "tx_hash_eip1559", lambda tx: tx["hash"].lower()), \
+        with mock.patch.object(av, "tx_hash_of", lambda tx: tx["hash"].lower()), \
                 mock.patch.object(av, "_from_is_signer", lambda tx: "verified"):
             d = load(REAL02[0])
             d["chain_tx"]["tx"]["to"] = "0xca11bde05977b3631167028862be2a173976ca11"

@@ -21,6 +21,8 @@ x402 (x402-foundation/x402, commits 0aee759, c2a8924, 4241d56, 2ff672c, 7a54055,
   x402_world_20261026/defaultAssets.ts, http_20261025/http.md; x402_prs_20261026 (patches and texts of pull requests
   opened on that repository, under its licence per GitHub Terms of Service D.6; the texts of two issues are not
   included) and x402_pr3827_20261026/*.patch.
+  The candidates of SPEC 32.29 (g) were read from python/x402/mechanisms/evm/default_assets.py at b4e0309 (the same
+  licence); that file is not copied here, and each row of apc_assets.py is what the token answered.
 Circle stablecoin-evm @fc85788, Apache-2.0: circle_stablecoin-evm_fc85788.
 Circle buidl-wallet-contracts @3c8cd8fb, GPL-3.0-or-later, Copyright 2024 Circle Internet Group, Inc.:
   circle_msca_v1_3c8cd8fb_20261101 (src_*, docs_*). Verbatim copies, an aggregate with this project (GPL-3.0 section 5,

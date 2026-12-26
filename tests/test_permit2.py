@@ -116,7 +116,7 @@ def built_7710(inp=None, transfer_from=DELEGATOR, to=None):
     tx = {"type": "0x2", "chainId": "0x2105", "nonce": "0x1", "maxPriorityFeePerGas": "0x1", "maxFeePerGas": "0x2",
           "gas": "0x30000", "to": to or MANAGER, "value": "0x0", "input": inp or redeem_input(), "accessList": [],
           "yParity": "0x0", "r": "0x1", "s": "0x1", "blockHash": "0x" + "ab" * 32, "blockNumber": "0x100"}
-    tx["hash"] = av.tx_hash_eip1559(tx)
+    tx["hash"] = av.tx_hash_of(tx)
     pad = "0x" + "0" * 24
     lt = {"address": USDC, "topics": [p2.TRANSFER_TOPIC, pad + transfer_from[2:], pad + PAYTO[2:]],
           "data": "0x" + w(10000).hex(), "transactionHash": tx["hash"], "blockHash": tx["blockHash"],

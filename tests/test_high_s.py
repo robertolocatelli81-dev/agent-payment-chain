@@ -70,9 +70,10 @@ class HighS(unittest.TestCase):
             self.assertTrue(any("upper half" in n and "low-s twin" in n for n in r["notes"]), p)
 
     def test_measured_list(self):
-        # Amendment 0.3.2 measured these two; Amendment 0.11.5 (apc_assets.py, tests/test_world.py) added ten more
+        # Amendment 0.3.2 measured these two; Amendment 0.11.5 (apc_assets.py, tests/test_world.py) added ten more,
+        # SPEC 32.29 (g) 73
         self.assertTrue({BASE_USDC, ("eip155:84532", "0x036cbd53842c5426634e7929541ec2318f3dcf7e")} <= av.HIGH_S_REFUSED)
-        self.assertEqual(len(av.HIGH_S_REFUSED), 12)
+        self.assertEqual(len(av.HIGH_S_REFUSED), 85)
 
     def test_other_token_not_evaluated(self):
         """an asset outside the measured list: the rule is not known, so not verified and not failed"""

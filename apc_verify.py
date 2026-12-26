@@ -893,7 +893,7 @@ def _verify_bundle(doc, l1_checkpoint=None, http_keys=None, signer_trust=None):
                 ct = doc["chain_tx"]
                 res["C3"] = _c3(ct["log_transfer"], ct["log_authorization_used"], acc, au, tx, gap)
             if res["B3"] == "failed:receipt_status_not_success" and res["B1"] == "verified" and res["B2"] == "verified" \
-                    and res["C1"] == "verified" and tx_hash_eip1559(tx) == str(tx.get("hash", "")).lower():
+                    and res["C1"] == "verified" and tx_hash_of(tx) == str(tx.get("hash", "")).lower():
                 # SPEC Amendment 0.3.3: the proven receipt says the transaction reverted; B2 binds its hash to the
                 # block, the recomputed hash binds the fields C1 read to that hash
                 reverted = True
@@ -945,7 +945,7 @@ def _verify_bundle(doc, l1_checkpoint=None, http_keys=None, signer_trust=None):
         settled_by = None
         if isinstance(doc.get("chain_tx"), dict) and isinstance(doc["chain_tx"].get("tx"), dict) \
                 and res.get("C2") in ("verified", "not_evaluated:no_log_authorization_used"):
-            settled_by = tx_sender_eip1559(doc["chain_tx"]["tx"])
+            settled_by = tx_sender(doc["chain_tx"]["tx"])
         if "facilitator" in doc:
             fc = _obj(doc["facilitator"], "facilitator", ("signers", "source", "fetched"))
             if not isinstance(fc["signers"], list) or not 1 <= len(fc["signers"]) <= 256:
@@ -1127,36 +1127,19 @@ def _d(v, path, size=None):
     return b
 
 
-def tx_sender_eip1559(tx):
-    """SPEC Amendment 0.3.3: the address that signed an EIP-1559 transaction, recovered from yParity, r, s over
-    keccak256(0x02 || rlp([chainId .. accessList])); None for another type or a signature that does not recover."""
+def _tx_fields(tx):
+    """(type prefix, signed fields, yParity, chain id) of an EIP-1559 (0x2) or a legacy (0x0) transaction; None for another
+    type. A legacy one signs chainId, 0, 0 after its fields when v = 35 + 2 chainId + yParity (EIP-155); with v 27 or 28 it
+    names no chain (chain id None)."""
+    p = "chain_tx.tx."
+    if tx.get("type") == "0x0":
+        v = int(_q(tx.get("v"), p + "v").hex() or "0", 16)
+        chain = (v - 35) // 2 if v >= 35 else None
+        fields = [_q(tx.get(k), p + k) for k in ("nonce", "gasPrice", "gas")]
+        fields += [_d(tx.get("to"), p + "to", 20), _q(tx.get("value"), p + "value"), _d(tx.get("input"), p + "input")]
+        return b"", fields, (v - 35) % 2 if v >= 35 else v - 27, chain
     if tx.get("type") != "0x2":
         return None
-    p = "chain_tx.tx."
-    acc = [[_d(e["address"], p + "accessList.address", 20), [_d(k, p + "storageKeys", 32) for k in e["storageKeys"]]]
-           for e in tx["accessList"]]
-    fields = [_q(tx.get("chainId"), p + "chainId"), _q(tx.get("nonce"), p + "nonce"),
-              _q(tx.get("maxPriorityFeePerGas"), p + "maxPriorityFeePerGas"), _q(tx.get("maxFeePerGas"), p + "maxFeePerGas"),
-              _q(tx.get("gas"), p + "gas"), _d(tx.get("to"), p + "to", 20), _q(tx.get("value"), p + "value"),
-              _d(tx.get("input"), p + "input"), acc]
-    y = int(_q(tx.get("yParity", tx.get("v")), p + "yParity").hex() or "0", 16)
-    r, s_ = (int(_q(tx.get(k), p + k).hex() or "0", 16) for k in ("r", "s"))
-    if y not in (0, 1) or not 0 < r < SECP_N or not 0 < s_ <= SECP_N // 2:      # EIP-2: transactions are low-s
-        return None
-    digest = keccak256(b"\x02" + _rlp(fields))      # outside the try: an error here is the verifier's, not the signature's
-    try:
-        pub = recover_public_key(digest, r, s_, y)  # ValueError only when the signature gives no point (off the curve, infinity)
-    except ValueError:
-        return None
-    return public_key_to_address(pub, keccak256)
-
-
-def tx_hash_eip1559(tx):
-    """keccak256(0x02 || rlp([chainId, nonce, maxPriorityFeePerGas, maxFeePerGas, gas, to, value, data,
-    accessList, yParity, r, s])) (EIP-1559). Returns None for any other transaction type."""
-    if tx.get("type") != "0x2":
-        return None
-    p = "chain_tx.tx."
     al = tx.get("accessList")
     if not isinstance(al, list):
         raise Refusal(p + "accessList: not a list")
@@ -1168,9 +1151,53 @@ def tx_hash_eip1559(tx):
     fields = [_q(tx.get("chainId"), p + "chainId"), _q(tx.get("nonce"), p + "nonce"),
               _q(tx.get("maxPriorityFeePerGas"), p + "maxPriorityFeePerGas"), _q(tx.get("maxFeePerGas"), p + "maxFeePerGas"),
               _q(tx.get("gas"), p + "gas"), _d(tx.get("to"), p + "to", 20), _q(tx.get("value"), p + "value"),
-              _d(tx.get("input"), p + "input"), acc, _q(tx.get("yParity", tx.get("v")), p + "yParity"),
-              _q(tx.get("r"), p + "r"), _q(tx.get("s"), p + "s")]
-    return "0x" + keccak256(b"\x02" + _rlp(fields)).hex()
+              _d(tx.get("input"), p + "input"), acc]
+    return (b"\x02", fields, int(_q(tx.get("yParity", tx.get("v")), p + "yParity").hex() or "0", 16),
+            int(_q(tx["chainId"], p + "chainId").hex() or "0", 16))
+
+
+def tx_sender(tx):
+    """SPEC Amendment 0.3.3, 32.29 (i): the address that signed an EIP-1559 or legacy transaction, recovered from yParity,
+    r, s over what it signed; None for another type or a signature that does not recover."""
+    parts = _tx_fields(tx)
+    if parts is None:
+        return None
+    prefix, fields, y, chain = parts
+    if not prefix and chain is not None:
+        fields = fields + [apc_block._int_bytes(chain), b"", b""]
+    r, s_ = (int(_q(tx.get(k), "chain_tx.tx." + k).hex() or "0", 16) for k in ("r", "s"))
+    if y not in (0, 1) or not 0 < r < SECP_N or not 0 < s_ <= SECP_N // 2:      # EIP-2: transactions are low-s
+        return None
+    digest = keccak256(prefix + _rlp(fields))      # outside the try: an error here is the verifier's, not the signature's
+    try:
+        pub = recover_public_key(digest, r, s_, y)  # ValueError only when the signature gives no point (off the curve, infinity)
+    except ValueError:
+        return None
+    return public_key_to_address(pub, keccak256)
+
+
+def tx_hash_of(tx):
+    """keccak256(0x02 || rlp([chainId, nonce, maxPriorityFeePerGas, maxFeePerGas, gas, to, value, data, accessList,
+    yParity, r, s])) (EIP-1559), or keccak256(rlp([nonce, gasPrice, gas, to, value, data, v, r, s])) for a legacy
+    transaction (SPEC 32.29 (i)). None for any other type."""
+    parts = _tx_fields(tx)
+    if parts is None:
+        return None
+    prefix, fields = parts[:2]
+    p = "chain_tx.tx."
+    y = _q(tx.get("yParity", tx.get("v")), p + "yParity") if prefix else _q(tx.get("v"), p + "v")
+    return "0x" + keccak256(prefix + _rlp(fields + [y, _q(tx.get("r"), p + "r"), _q(tx.get("s"), p + "s")])).hex()
+
+
+def _tx_alone(tx, chain_id):
+    """C2 on the transaction itself: its hash recomputed, the chain it was signed for, its sender."""
+    h = tx_hash_of(tx)
+    if h is None:
+        return ["not_evaluated:tx_type_%s_hash_not_recomputed" % tx.get("type")]
+    chain = _tx_fields(tx)[3]
+    return ["verified" if h == tx["hash"].lower() else "failed:tx_hash_not_its_rlp",
+            "verified" if chain in (None, chain_id) else "failed:tx_chainId_not_network", _from_is_signer(tx),
+            "verified" if chain is not None else "not_evaluated:tx_signed_for_no_chain"]
 
 
 ERC8021_MARKER = bytes.fromhex("80218021802180218021802180218021")
@@ -1324,14 +1351,7 @@ def _c2_c3(ct, acc, au, tx, tx_hash, indirect, v02=False):
             raise Refusal("chain_tx.tx / log_authorization_used: needs string %s" % k)
     if tx_hash is not None:
         c2.append("verified" if tx["hash"].lower() == tx_hash else "failed:tx_hash_not_settlement_transaction")
-    h = tx_hash_eip1559(tx)
-    if h is None:
-        c2.append("not_evaluated:tx_type_%s_hash_not_recomputed" % tx.get("type"))
-    else:
-        c2.append("verified" if h == tx["hash"].lower() else "failed:tx_hash_not_its_rlp")
-        if int(_q(tx["chainId"], "chain_tx.tx.chainId").hex() or "0", 16) != acc["chain_id"]:
-            c2.append("failed:tx_chainId_not_network")
-        c2.append(_from_is_signer(tx))
+    c2 += _tx_alone(tx, acc["chain_id"])
     c2r = next((x for x in c2 if x != "verified"), "verified")
     if "log_transfer" not in ct:
         c3 = ("not_evaluated:indirect_call_needs_log_transfer" if indirect else "not_evaluated:absent:no_log_transfer")
@@ -1347,14 +1367,7 @@ def _c2_tx_only(acc, tx, tx_hash):
         raise Refusal("chain_tx.tx: needs a string hash")
     if tx_hash is not None:
         c2.append("verified" if tx["hash"].lower() == tx_hash else "failed:tx_hash_not_settlement_transaction")
-    h = tx_hash_eip1559(tx)
-    if h is None:
-        c2.append("not_evaluated:tx_type_%s_hash_not_recomputed" % tx.get("type"))
-    else:
-        c2.append("verified" if h == tx["hash"].lower() else "failed:tx_hash_not_its_rlp")
-        if int(_q(tx["chainId"], "chain_tx.tx.chainId").hex() or "0", 16) != acc["chain_id"]:
-            c2.append("failed:tx_chainId_not_network")
-        c2.append(_from_is_signer(tx))
+    c2 += _tx_alone(tx, acc["chain_id"])
     c2.append("not_evaluated:no_log_authorization_used")
     return next(x for x in c2 if x != "verified")
 
@@ -1363,7 +1376,7 @@ def _from_is_signer(tx):
     """SPEC Amendment 0.3.3: chain_tx.tx.from, when present, must be the address that signed the transaction."""
     if "from" not in tx:
         return "verified"
-    who = tx_sender_eip1559(tx)
+    who = tx_sender(tx)
     if who is None:
         return "failed:tx_signature_does_not_recover"
     return "verified" if str(tx["from"]).lower() == who else "failed:tx_from_not_its_signer"

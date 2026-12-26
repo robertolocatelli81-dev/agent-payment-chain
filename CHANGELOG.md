@@ -16,18 +16,27 @@ The rules and the measurements behind each entry are in `SPEC.md`; each entry na
 - Changed (SPEC 32.29 (c)): `apc_batch.py` with a bundle not read or refused is `set_incomplete`, exit 3, unless a check
   failed (exit 1); it was `set_consistent`, exit 0, even with no file read. `apc_ap2.py` on a file with no case is an
   error; it was exit 0. `apc_block.py` refuses NaN and Infinity.
+- Compatibility (SPEC 32.29 (c)): `apc_batch.py` ends with exit 3 where 0.22.0 ended with exit 0 whenever a file it is
+  given is listed under `refused`: a file that is not a bundle (a `MANIFEST.json` taken by `*.json`), a bundle that
+  `apc_verify.py` refuses, and an ERC-7710 bundle, also one that verifies, since D1-D4 cannot key it. The verdict
+  `set_incomplete` is new in the output. A caller that waits for exit 0 gives it the bundles D1-D4 can key, or reads
+  `refused`. On the author's 21 folders of real bundles, one file at a time: 21 files move from 0 to 3 (10 bundles that
+  `apc_verify.py` refuses and 11 files that are not bundles); no bundle that verifies moves.
 - Changed (SPEC 32.29 (d)): `apc_registry.py show` adds the token's accuracy to genTime in `check_time_proven_not_after`,
   and prints the accuracy in the new `check_time_accuracy_seconds` (null when the token states none).
 - Changed (SPEC 32.29 (e)): a register created on Windows is readable by its user alone (an access list; not run on Windows
   before the CI of this version); times are written in the digits 0 to 9 only.
 - Added (SPEC 32.29 (g)): the measured table goes from 12 tokens to 85, on 54 networks: dollar, euro, yen, Singapore dollar,
   Mexican peso, pound and Turkish lira. The amount of a mandate is compared with a payment in them, and their high-s
-  signatures are refused. `tools/measure_assets.py` measures a token for free; the lists it starts from are watched weekly.
+  signatures are refused. `tools/measure_assets.py` measures a token for free; four of the lists it starts
+  from (x402's and Circle's three) are watched weekly, the pages of StraitsX and of Mento are not.
 - Fixed (SPEC 32.29 (h)): a valid USDC payment on Arc was `chain_failed`, because the chain writes a log of its own (EIP-7708)
   between the token's two. That one log, with the payment's payer, payee and value, is now read; any other still fails.
+- Added (SPEC 32.29 (i)): the hash, the chain and the sender of a legacy transaction are checked; such a payment was
+  `chain_incomplete`. In auth-capture the chain and the sender of the transaction are now compared too.
 - `nucleo/` moves from omega-nucleo-comune 0.9.0 to 0.10.0 (SPEC 32.29 (f)). The two dependencies stay at
   x402-signature-vectors `v1.7.0` and ap2-evidence-pack `v1.14.0`.
-- CI: the macOS jobs run at most five at a time; ruff 0.17.8 (was 0.15.12), now in SOURCES.json. The tools open text files as
+- CI: the macOS jobs of one run run at most five at a time; ruff 0.17.8 (was 0.15.12), now in SOURCES.json. The tools open text files as
   UTF-8 with LF line ends, and write through a new file at a random name.
 
 ## 0.22.0 (2026-12-24; SPEC 32.24 to 32.28)

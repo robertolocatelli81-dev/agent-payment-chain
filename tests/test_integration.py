@@ -436,7 +436,7 @@ def _chain(d, pi, transfers=None):
     tx = {"type": "0x2", "chainId": "0x2105", "nonce": "0x1", "maxPriorityFeePerGas": "0x1", "maxFeePerGas": "0x2",
           "gas": "0x30000", "to": "0x" + "cd" * 20, "value": "0x0", "input": "0x", "accessList": [], "yParity": "0x1",
           "r": "0x1", "s": "0x2"}
-    tx["hash"] = av.tx_hash_eip1559(tx)
+    tx["hash"] = av.tx_hash_of(tx)
     blk = {"blockHash": "0x" + "b1" * 32, "blockNumber": "0x3291d38"}     # 27/10: SPEC 25 C1 binds the logs' block
     tx.update(blk)
     flow = r["paymentFlow"]

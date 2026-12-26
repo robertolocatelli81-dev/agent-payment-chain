@@ -476,7 +476,7 @@ def check_tx(tx, c):
     # `from` is not in the RLP: it must be the address the signature recovers (every EVM bundle of the list is type 0x2;
     # another type is refused, not trusted)
     try:
-        sender = av.tx_sender_eip1559(tx)
+        sender = av.tx_sender(tx)
     except (av.Refusal, KeyError, TypeError) as e:
         raise Rejected("tx_sender_not_recovered:%s" % e)
     if sender is None or (tx.get("from") or "").lower() != sender.lower():

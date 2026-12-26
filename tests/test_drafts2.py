@@ -101,7 +101,7 @@ class Pr3604(unittest.TestCase):
         b["draft_artifacts"] = [{"profile": d2.P3604, "artifact": claim}]
         r = run(b)
         self.assertEqual(r["drafts"][d2.P3604]["verdict"], "draft_met")
-        self.assertEqual(r["notes"][-1][:22], "draft members carried,")
+        self.assertTrue([n for n in r["notes"] if n.startswith("draft members carried,")])
 
 
 class Verify402(unittest.TestCase):
