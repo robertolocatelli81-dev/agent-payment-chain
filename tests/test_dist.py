@@ -1,0 +1,49 @@
+"""The PyPI package without installing it: tools/build_dist.py writes its tree, tools/check_dist.py runs it from there."""
+import contextlib
+import io
+import os
+import subprocess
+import sys
+import tempfile
+import unittest
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(ROOT, "tools"))
+import check_dist  # noqa: E402
+
+try:
+    import cryptography  # noqa: F401
+    CRYPTO = True
+except ImportError:
+    CRYPTO = False
+SIGLIB, AP2 = os.environ.get("APC_SIGLIB"), os.environ.get("APC_AP2EV")
+
+
+@unittest.skipUnless(SIGLIB and AP2 and CRYPTO, "needs APC_SIGLIB, APC_AP2EV and cryptography")
+class Package(unittest.TestCase):
+    def test_the_built_tree_runs_its_example_and_refuses_the_altered_copies(self):
+        with tempfile.TemporaryDirectory() as t:
+            out = os.path.join(t, "pkg")
+            r = subprocess.run([sys.executable, os.path.join(ROOT, "tools", "build_dist.py"), out, "--siglib", SIGLIB, "--ap2", AP2],
+                               capture_output=True, text=True, encoding="utf-8")
+            self.assertEqual(r.returncode, 0, r.stderr)
+            self.assertTrue(os.path.isfile(os.path.join(out, "agent_payment_chain", "sources", "xrpl_js_f8c5c72", "definitions.json")))
+            self.assertFalse(os.path.exists(os.path.join(out, "LICENSES")))
+            run = "import sys; sys.path.insert(0, %r); from agent_payment_chain.__main__ import main; sys.exit(main())" % out
+            log = io.StringIO()
+            with contextlib.redirect_stdout(log):
+                rc = check_dist.main([sys.executable, "-c", run])
+            self.assertEqual(rc, 0, log.getvalue())
+            self.assertEqual(log.getvalue().count("\nok "), 20, log.getvalue())      # 21 lines, none BAD
+
+    def test_a_library_that_is_not_the_pinned_one_stops_the_build(self):
+        with tempfile.TemporaryDirectory() as t:
+            fake = os.path.join(t, "ap2")
+            os.makedirs(fake)
+            r = subprocess.run([sys.executable, os.path.join(ROOT, "tools", "build_dist.py"), os.path.join(t, "pkg"), "--siglib", SIGLIB, "--ap2", fake],
+                               capture_output=True, text=True, encoding="utf-8")
+            self.assertNotEqual(r.returncode, 0)
+
+
+if __name__ == "__main__":
+    unittest.main()

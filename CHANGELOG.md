@@ -36,7 +36,9 @@ The rules and the measurements behind each entry are in `SPEC.md`; each entry na
   between the token's two. That one log, with the payment's payer, payee and value, is now read; any other still fails.
 - Added: the PyPI package `agent-payment-chain`, one command `agent-payment-chain COMMAND` for the programs of the
   repository, with the pinned files of the two libraries inside and an example (`examples/base_sepolia_usdc.json`, a payment
-  of our test wallet with its mandate). `tools/build_dist.py` makes it, `tools/check_dist.py` runs it installed.
+  of our test wallet with its mandate). It carries one folder of
+  `sources/`, the field table `apc_xrpl.py` reads. `tools/build_dist.py` makes it, `tools/check_dist.py` runs it installed
+  (21 checks), `tests/test_dist.py` runs both without installing. After the tag, `pypi.yml` is started by hand.
 - Added (SPEC 32.29 (i)): the hash, the chain and the sender of a legacy transaction are checked; such a payment was
   `chain_incomplete`. In auth-capture the chain and the sender of the transaction are now compared too. A transaction whose signature
   gives no address fails also when the reply carries no `from`.

@@ -7,7 +7,7 @@ name = "agent-payment-chain"
 version = "@VERSION@"
 description = "Offline verifier of AI-agent payments: AP2 mandate, x402 payment and on-chain settlement, checked end to end"
 license = "Apache-2.0"
-license-files = ["LICENSE", "NOTICE", "LICENSES/*"]
+license-files = ["LICENSE", "NOTICE"]
 requires-python = ">=3.9"
 authors = [{name = "Roberto Locatelli"}]
 readme = "README.md"

@@ -11,6 +11,9 @@ commit, used as test oracles and cited specifications. They are not part of this
 licences; the licence texts are in LICENSES/ (origin, commit and sha256 of each text in LICENSES/PROVENANCE.txt).
 Some file names have '/' replaced by '_'. Nothing of a third-party service's replies is redistributed: the real
 corpus (bundles/, oracle/) is not in this tree and is rebuilt from the chain by whoever runs tools/rebuild_corpus.py.
+The PyPI package carries one folder of sources/, xrpl_js_f8c5c72 (ISC, its LICENSE beside it), which apc_xrpl.py reads,
+and not LICENSES/: what this notice says of the other files is about the repository. The two libraries in its deps/
+(x402-signature-vectors, ap2-evidence-pack; Apache-2.0, same author) and nucleo/ carry their own LICENSE and NOTICE.
 
 x402 (x402-foundation/x402, commits 0aee759, c2a8924, 4241d56, 2ff672c, 7a54055, b56fe0f, 737fae0, ea71483, 361f9be,
   26119fd, 1c627b6, cf2ccc5, f8a3682, 08a3b46, 5e907d8, 2250cae, 1a79fea), Apache-2.0; NOTICE of the origin
@@ -24,7 +27,6 @@ x402 (x402-foundation/x402, commits 0aee759, c2a8924, 4241d56, 2ff672c, 7a54055,
   The candidates of SPEC 32.29 (g) were read from python/x402/mechanisms/evm/default_assets.py at b4e0309 (the same
   licence); that file is not copied here, and each row of apc_assets.py is what the token answered.
 Circle stablecoin-evm @fc85788, Apache-2.0: circle_stablecoin-evm_fc85788.
-(The PyPI package carries no file of `sources/`: what this notice says of those files is about the repository.)
 Circle buidl-wallet-contracts @3c8cd8fb, GPL-3.0-or-later, Copyright 2024 Circle Internet Group, Inc.:
   circle_msca_v1_3c8cd8fb_20261101 (src_*, docs_*). Verbatim copies, an aggregate with this project (GPL-3.0 section 5,
   last paragraph); the licence text is LICENSES/GPL-3.0.txt. Its oz_5.0.0_* files: OpenZeppelin Contracts, MIT.

@@ -24,7 +24,7 @@ agent-payment-chain verify BUNDLE.json                           # yours; the ot
 ```
 
 The package holds the programs of this repository as they are and the pinned files of the two libraries below, so nothing
-else has to be cloned or set. `[mandate]` adds `cryptography`, which the mandate checks need. `agent-payment-chain verify`
+else has to be cloned or set. `[mandate]` adds `cryptography`, which the mandate checks need: without it the example ends `chain_incomplete`, exit 2. `agent-payment-chain verify`
 is `python3 apc_verify.py`, with the same arguments and exit codes. The rest of this section is for a clone.
 
 Python 3.9 or later, standard library only (the mandate checks of SPEC 31 and the ML-DSA signatures of X7, SPEC 10.2,
