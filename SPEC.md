@@ -2767,7 +2767,7 @@ On the EIP-3009 authorization of the bundle (`payment_payload.payload.authorizat
   This binds the signed authorization to this exact chain string, its disclosures included.
 - MP4a (this specification's reading, declared; the sample's intent "cents * 10,000" for USDC): the asset is in the
   measured table of section 19 (`apc_assets.py`) and its symbol names a currency by this closed list — `USDC`, `USD₮`,
-  `USAT` → `USD`; `EURC` → `EUR`; `JPYC` → `JPY` (the issuers' naming; a peg is not checked) —, C's
+  `USAT`, from 0.22.1 `USDT0` and `USD₮0` (32.29 (g)) → `USD`; `EURC` → `EUR`; `JPYC` → `JPY` (the issuers' naming; a peg is not checked) —, C's
   `payment_amount.currency` is that currency, and `value` equals `amount` × 10^(d − e), d the token's decimals and e the
   ISO 4217 minor unit (USD 2, EUR 2, JPY 0). `failed:value_not_the_mandate_amount`,
   `failed:currency_not_the_token_currency`, `failed:payment_amount_malformed`; an asset outside the list, or d < e:
@@ -4340,6 +4340,14 @@ there: the two copies are no longer the same bytes, and need not be, since each 
 used: no format of apc carries an RSA signature.
 `admitted_certificates`, which reads a `--ca` file, took 4.3 s on 4000 `BEGIN CERTIFICATE` lines without an `END` line in 0.22.0, and
 0.0 s now (core 0.9.1).
+(g) Section 19, four tokens more, read on 2026-12-26 from each network's public RPC: EURC on Base Sepolia (0x80845665…359f),
+USDT0 on Plasma (0xb8ce59fc…5ebb) and on Stable (0x779ded0c…3736), USD₮0 on the Stable testnet (0x78cf2437…c9a9). For each,
+`DOMAIN_SEPARATOR()` is the one of the name and version listed, `decimals()` is 6, and the probe of 0.3.2 gives what it gives
+on USDC: low-s returns, high-s reverts "invalid signature 's' value". On Stable and its testnet that is all there is: no executed
+payment was read. Of Plasma five executed payments were, each called on the token directly: 5 chain_verified, `inclusion_proof`. The currency list
+of 31.4 (MP4a) gains `USDT0` and `USD₮0` → `USD`. Before, a high-s signature on these was
+`not_evaluated:high_s_token_rule_not_measured`, and a mandate's amount `not_evaluated:asset_currency_unknown`.
+`tools/probe_lows_usdc.py` asked for BASE_RPC even with the RPC argument given. Test: `test_amount_rules` of tests/test_mandate.py.
 
 Tests: tests/test_amend0221.py (14 tests; on 0.22.0 12 of them fail or end in an error, 2 are controls). The suite, `PYTHONPATH`
 unset, the two dependencies at the tags of 32.28: CPython 3.9.25 (`cryptography` 51.0.1) and 3.14.8 (50.0.1; 652 tests, 137 skipped, on

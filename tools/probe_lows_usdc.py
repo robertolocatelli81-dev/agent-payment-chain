@@ -11,7 +11,7 @@ apc_siglib.load()      # SPEC 32.12 (f): x402-signature-vectors v1.7.0 run from 
 from lib.secp256k1 import sign, N, _mul, GX, GY, public_key_to_address  # noqa: E402
 from lib.eip712 import signing_digest, keccak256, domain_separator  # noqa: E402
 # defaults: USDC on Base mainnet; for another token: RPC CHAIN_ID ASSET NAME VERSION
-ARGS = sys.argv[1:] + [os.environ.get("BASE_RPC") or sys.exit("BASE_RPC (or the RPC argument) not set: name the JSON-RPC endpoint you are entitled to use (its terms are yours); none is written in this tool"), "8453", "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913", "USD Coin", "2"][len(sys.argv[1:]):]
+ARGS = sys.argv[1:] + [len(sys.argv) > 1 or os.environ.get("BASE_RPC") or sys.exit("BASE_RPC (or the RPC argument) not set: name the JSON-RPC endpoint you are entitled to use (its terms are yours); none is written in this tool"), "8453", "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913", "USD Coin", "2"][len(sys.argv[1:]):]
 RPC, CHAIN, USDC, NAME, VER = ARGS[0], int(ARGS[1]), ARGS[2].lower(), ARGS[3], ARGS[4]
 priv = secrets.randbelow(N - 1) + 1
 frm = public_key_to_address(_mul(priv, (GX, GY)), keccak256)

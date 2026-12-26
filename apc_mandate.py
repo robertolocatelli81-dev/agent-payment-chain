@@ -53,7 +53,7 @@ MAX_CHAIN = 1 << 16          # SPEC 31: the chain is hashed with Keccak-256, ins
 RESTRICTS = "io.github.robertolocatelli81.restricts"
 PRESET = ("payee", "payment_amount", "payment_instrument", "pisp", "execution_date", "risk_data")
 # SPEC 31.4 MP4a: the issuers' naming of the measured tokens (apc_assets.py), a closed list; ISO 4217 minor units
-TOKEN_CURRENCY = {"USDC": "USD", "USD₮": "USD", "USAT": "USD", "EURC": "EUR", "JPYC": "JPY"}
+TOKEN_CURRENCY = {"USDC": "USD", "USD₮": "USD", "USDT0": "USD", "USD₮0": "USD", "USAT": "USD", "EURC": "EUR", "JPYC": "JPY"}
 MINOR_UNIT = {"USD": 2, "EUR": 2, "JPY": 0}
 # SPEC 31.3 amendment c: ISO 4217 exponents (CcyMnrUnts) of List One published 2026-09-17, downloaded 2026-11-01 from
 # six-group.com (list-one.xml, sha256 33139b438657d1cee116ba737807ea71d19d6de4b90f799a09c56f0cc6a1b0ff): 165 codes;

@@ -20,6 +20,8 @@ The rules and the measurements behind each entry are in `SPEC.md`; each entry na
   and prints the accuracy in the new `check_time_accuracy_seconds` (null when the token states none).
 - Changed (SPEC 32.29 (e)): a register created on Windows is readable by its user alone (an access list; not run on Windows
   before the CI of this version); times are written in the digits 0 to 9 only.
+- Added (SPEC 32.29 (g)): EURC on Base Sepolia, USDT0 on Plasma and on Stable, USD₮0 on the Stable testnet are in the
+  measured table: the amount of a mandate is compared with a payment in them, and their high-s signatures are refused.
 - `nucleo/` moves from omega-nucleo-comune 0.9.0 to 0.10.0 (SPEC 32.29 (f)). The two dependencies stay at
   x402-signature-vectors `v1.7.0` and ap2-evidence-pack `v1.14.0`.
 - CI: the macOS jobs run at most five at a time; ruff 0.17.8 (was 0.15.12), now in SOURCES.json. The tools open text files as

@@ -21,6 +21,11 @@ ASSETS = {
                                                                    "probe_celo_usat"),
     ("eip155:8453", "0x60a3e35cc302bfa44cb288bc5a4f316fdb1adb42"): ("EURC", 6, "EURC", "2", True, "probe_base_eurc"),
     ("eip155:137", "0xe7c3d8c9a439fede00d2600032d5db0be71c3c29"): ("JPYC", 18, "JPY Coin", "1", True, "probe_polygon_jpyc"),
+    # SPEC 32.29 (g), 2026-12-26: DOMAIN_SEPARATOR(), symbol(), decimals() and the probe
+    ("eip155:84532", "0x808456652fdb597867f38412077a9182bf77359f"): ("EURC", 6, "EURC", "2", True, "32.29 (g)"),
+    ("eip155:9745", "0xb8ce59fc3717ada4c02eadf9682a9e934f625ebb"): ("USDT0", 6, "USDT0", "1", True, "32.29 (g)"),
+    ("eip155:988", "0x779ded0c9e1022225f8e0630b35a9b54be713736"): ("USDT0", 6, "USDT0", "1", True, "32.29 (g)"),
+    ("eip155:2201", "0x78cf24370174180738c5b8e352b6d14c83a6c9a9"): ("USD\u20ae0", 6, "USD\u20ae0", "1", True, "32.29 (g)"),
 }
 
 

@@ -178,14 +178,14 @@ def addr(priv):
     return "0x" + av.keccak256(x.to_bytes(32, "big") + y.to_bytes(32, "big"))[-20:].hex()
 
 
-def payload(chain, value, to=PAYEE, nonce=None, asset=USDC, domain=("USD Coin", "2")):
+def payload(chain, value, to=PAYEE, nonce=None, asset=USDC, domain=("USD Coin", "2"), chain_id=8453):
     au = {"from": addr(PAYER), "to": to, "value": str(value), "validAfter": "0", "validBefore": str(NOW + 3600),
           "nonce": nonce or "0x" + av.keccak256(chain.encode("ascii")).hex()}
     msg = dict(au, value=int(au["value"]), validAfter=0, validBefore=int(au["validBefore"]))
-    dg = av.signing_digest({"name": domain[0], "version": domain[1], "chainId": 8453, "verifyingContract": asset},
+    dg = av.signing_digest({"name": domain[0], "version": domain[1], "chainId": chain_id, "verifyingContract": asset},
                            "TransferWithAuthorization", av.TYPES, msg, av.DOMAIN4)
     r, s, rec = sign(dg, PAYER, int.from_bytes(hashlib.sha256(dg + PAYER.to_bytes(32, "big")).digest(), "big") % av.SECP_N)
-    return {"x402Version": 2, "accepted": {"scheme": "exact", "network": "eip155:8453", "amount": str(value),
+    return {"x402Version": 2, "accepted": {"scheme": "exact", "network": "eip155:%d" % chain_id, "amount": str(value),
                                            "asset": asset, "payTo": to, "maxTimeoutSeconds": 60,
                                            "extra": {"name": domain[0], "version": domain[1]}},
             "payload": {"signature": "0x" + (r.to_bytes(32, "big") + s.to_bytes(32, "big") + bytes([27 + rec])).hex(),
@@ -194,7 +194,7 @@ def payload(chain, value, to=PAYEE, nonce=None, asset=USDC, domain=("USD Coin", 
 
 def scenario(cons=BASE, cents=1250, closed_kw=None, open_kw=None, extra=(), mode="sd_hash", value=None, to=PAYEE,
              nonce=None, closed_key=AGENT, tsa=None, asset=USDC, domain=("USD Coin", "2"), keys_override=None,
-             open_drop=()):
+             open_drop=(), chain_id=8453):
     """(bundle, parts) for one AP2 payment chain in a pack."""
     oc = open_content(cons, **(open_kw or {}))
     for k in open_drop:
@@ -209,7 +209,7 @@ def scenario(cons=BASE, cents=1250, closed_kw=None, open_kw=None, extra=(), mode
     keys.update(keys_override or {})
     p = pack(arts, keys, tsa)
     doc = {"bundle_version": "apc-0.1",
-           "payment_payload": payload(chain, cents * 10000 if value is None else value, to, nonce, asset, domain),
+           "payment_payload": payload(chain, cents * 10000 if value is None else value, to, nonce, asset, domain, chain_id),
            "mandate": {"profile": am.PROFILE, "pack": p, "chain": chain}}
     return doc, {"open": o, "hop": hop, "chain": chain}
 
@@ -294,6 +294,23 @@ class TestOutcomes(unittest.TestCase):
                           domain=("EURC", "2"), cons=[{"type": "payment.amount_range", "currency": "EUR", "max": 5000}])
         r = run(doc)
         self.assertEqual(r["mandate"]["x402"]["amount"], "verified")
+        # SPEC 32.29 (g): the signature under the domain listed, its high-s twin refused, the currency known
+        import apc_assets
+        for (net, asset), a in apc_assets.ASSETS.items():
+            if a[5] != "32.29 (g)":
+                continue
+            cur = "EUR" if a[0] == "EURC" else "USD"
+            doc, _ = scenario(closed_kw={"payment_amount": {"amount": 1250, "currency": cur}}, asset=asset, domain=a[2:4],
+                              cons=[{"type": "payment.amount_range", "currency": cur, "max": 5000}],
+                              chain_id=int(net.split(":")[1]))
+            r = run(doc)
+            self.assertEqual((r["checks"]["L2.sig"], r["mandate"]["x402"]["amount"], r["asset"]["amount"]),
+                             ("verified", "verified", "12.5"), net)
+            p = doc["payment_payload"]["payload"]
+            sig = bytes.fromhex(p["signature"][2:])
+            p["signature"] = "0x" + (sig[:32] + (av.SECP_N - int.from_bytes(sig[32:64], "big")).to_bytes(32, "big")
+                                     + bytes([sig[64] ^ 7])).hex()             # 27 <-> 28
+            self.assertEqual(run(doc)["checks"]["L2.sig"], "failed:high_s_refused_by_token", net)
         # an asset outside the table
         doc, _ = scenario(asset="0x" + "ab" * 20)
         self.assertEqual(run(doc)["mandate"]["x402"]["amount"], "not_evaluated:asset_currency_unknown")
