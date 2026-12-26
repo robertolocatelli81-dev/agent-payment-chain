@@ -39,7 +39,7 @@ def with_state(name, b, form, inc=None):
     b["inclusion"] = copy.deepcopy(inc) if inc is not None else inclusion.build(_raw("%d_block" % n),
                                                                                 _raw("%d_receipts" % n), tx["hash"])
     if form == "rpc":
-        with open(RPC) as fh:
+        with open(RPC, encoding="utf-8") as fh:
             b["payer_code"] = {"rpc": json.load(fh)["replies"][name]}
         return b
     ph = _raw("%d_header" % (n - 1))
@@ -51,7 +51,7 @@ def with_state(name, b, form, inc=None):
         if dpaths:
             e["delegate"] = {"accountProof": _raw(dpaths[0][:-8])["accountProof"]}
         ends[end] = e
-    with open(RPC) as fh:
+    with open(RPC, encoding="utf-8") as fh:
         code = json.load(fh)["replies"][name]["code"]["result"]
     b["payer_code"] = {"proof": {"code": code, "parent_header": {k: ph[k] for k in HEADER_KEYS if k in ph},
                                  "at_parent": ends["at_parent"], "at_block": ends["at_block"]}}
@@ -62,7 +62,7 @@ def main(argv):
     out = dict(build(load(os.path.join(ROOT, "oracle", "permit2_base_20261026", "proxy_txs.json.gz")))[0])
     for name in argv[2:]:
         for form in ("rpc", "proof"):
-            with open(os.path.join(argv[1], name.replace(".json", "_%s.json" % form)), "x") as fh:
+            with open(os.path.join(argv[1], name.replace(".json", "_%s.json" % form)), "x", encoding="utf-8", newline="\n") as fh:
                 json.dump(with_state(name, out[name], form), fh, indent=1)
 
 

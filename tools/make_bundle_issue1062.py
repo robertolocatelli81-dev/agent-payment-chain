@@ -22,8 +22,8 @@ H = "0x8e01aace01ced4155b30d636b547727becdbb8a700f9b7f54ed02c4d629ae696"
 
 
 def main(out):
-    tx = json.load(open(os.path.join(DATA, "eth_getTransactionByHash.json")))["result"]
-    rc = json.load(open(os.path.join(DATA, "eth_getTransactionReceipt.json")))["result"]
+    tx = json.load(open(os.path.join(DATA, "eth_getTransactionByHash.json"), encoding="utf-8"))["result"]
+    rc = json.load(open(os.path.join(DATA, "eth_getTransactionReceipt.json"), encoding="utf-8"))["result"]
     assert tx["hash"] == H and rc["status"] == "0x1" and tx["input"][:10] == "0xe3ee160e"
     msg, (v, r, s) = decode("vrs", tx["input"])
     used = [lg for lg in rc["logs"] if lg["topics"][0] == "0x98de503528ee59b575ef0c0a2576a82497bfc029a5685b209e9ec333479b10a5"]
@@ -44,7 +44,7 @@ def main(out):
                        "transaction": H},
         "chain_tx": {"network": "eip155:8453", "tx": tx, "log_authorization_used": lg},
     }
-    with open(out, "w") as fh:
+    with open(out, "w", encoding="utf-8", newline="\n") as fh:
         json.dump(bundle, fh, indent=1)
     print("written", out, "value", msg["value"], "from", msg["from"], "to", msg["to"])
 

@@ -38,7 +38,7 @@ def rpc(url, method, params):
 def main(out, per_addr=1000, per_failed=15, url=None):
     url = url or os.environ.get("SOLANA_RPC") or sys.exit("SOLANA_RPC (or a URL argument) not set: name the JSON-RPC endpoint you are entitled to use (its terms are yours); none is written in this tool")
     rows, txs = [], []
-    for name, addr, _flag in json.load(open(LIST)):
+    for name, addr, _flag in json.load(open(LIST, encoding="utf-8")):
         sigs = rpc(url, "getSignaturesForAddress", [addr, {"limit": per_addr}])
         failed = [s for s in sigs if s.get("err") is not None]
         rows.append({"facilitator": name, "fee_payer": addr, "signatures": len(sigs), "failed": len(failed),
@@ -52,7 +52,7 @@ def main(out, per_addr=1000, per_failed=15, url=None):
             time.sleep(0.3)
         print(name, addr, len(sigs), "failed", len(failed), flush=True)
         time.sleep(0.5)
-    with open(out, "w") as fh:
+    with open(out, "w", encoding="utf-8", newline="\n") as fh:
         json.dump({"summary": {"rpc": where(url), "list": os.path.relpath(LIST, ROOT), "per_address": per_addr,
                                "per_failed": per_failed, "fetched": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())},
                    "addresses": rows, "failed_transactions": txs}, fh, indent=1)

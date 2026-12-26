@@ -6,7 +6,7 @@ AP2 mandate as an ap2-evidence-pack), the payment
 (x402 schemes: EIP-3009, Permit2, ERC-7710, auth-capture, Solana, XRPL, Stellar), the acceptance record, and the links
 between them (amount, asset, payee, time windows, hashes), against the chain data carried in the bundle (headers,
 transactions, receipts, inclusion proofs, state proofs). The specification is `SPEC.md` (0.21); the verifier is
-`apc_verify.py` (0.22.0) with its modules `apc_*.py`; the tools that built and measured it are in `tools/`; the tests in
+`apc_verify.py` (0.22.1) with its modules `apc_*.py`; the tools that built and measured it are in `tools/`; the tests in
 `tests/`. Code identifiers and docstrings are in English.
 
 The first commit of this repository (37a506f, 2026-11-02) was built from the author's working tree by a publication
@@ -53,7 +53,7 @@ python3 -m unittest discover -s tests -t .   # the suite; the modules that need 
 python3 tools/rebuild_corpus.py --check-manifest
 ```
 
-## What exit 0 stands on (0.22.0, SPEC 32.24; dated 2026-12-24; released when the tag v0.22.0 has its GitHub release)
+## What exit 0 stands on (0.22.0, SPEC 32.24; released 2026-12-24)
 
 Exit 0 is the verdict `chain_verified`: no check failed, no check of an artifact the bundle carries is left open, the
 payer's signature covers the terms the payload states and, since 0.22.0, the bundle carries the record of the
@@ -98,7 +98,8 @@ is not judged, so the reader says what it requires:
   none: it reads bundles of many resources, and one PaymentRequired is the offer of one resource; check each bundle
   with `apc_verify.py --payment-required` against the PaymentRequired of its own resource.
 - `--require-http-signature` (with `--http-keys`): a verified RFC 9421 signature on the recorded exchange.
-- `apc_batch.py BUNDLE...`: one authorization shown for two deliveries, or with two settlements. One bundle carries one
+- `apc_batch.py BUNDLE...`: one authorization shown for two deliveries, or with two settlements (exit 1); exit 3 when a
+  bundle was left out (SPEC 32.29 (c)). One bundle carries one
   authorization, so a nonce used twice is not seen by `apc_verify.py` on one bundle.
 - `apc_registry.py verify REGISTER --head HASH`: a register whose last lines were removed is a valid shorter register
   (SPEC 11.3); `--head`, with a head you kept from an earlier run, shows it.
@@ -116,6 +117,14 @@ The two dependencies moved to x402-signature-vectors `v1.7.0` and ap2-evidence-p
 own code imports is now hashed and run from those bytes (on 0.21.13 and 0.21.14 its `ap2_nist_beacon.py` was imported
 by name from the folder, unhashed), and a pack whose Ed25519 producer signature is under a key of mixed order, or has
 an R of small order, is MP1 `failed:ap2_pack_not_valid` (SPEC 32.28).
+
+## 0.22.1, SPEC 32.29 (dated 2026-12-26; released when the tag v0.22.1 has its GitHub release)
+
+Security: an Ed25519 signature under a key of small order is refused in signed reports, register seals, HTTP signatures,
+offers and receipts. Under such a key anyone makes a signature with no private key; every tag from v0.21.7 to v0.22.0 took it.
+Who trusts no such key is not reached. Also: `apc_report.py` refuses an option it would not use (`verify --signed-at` was exit
+0 with no time compared), `apc_batch.py` is exit 3 when a bundle was left out (it was 0), and `apc_registry.py show`
+counts the accuracy of a time-stamp token in the latest time it proves. The full list is in CHANGELOG.md.
 
 ## 0.21.14, SPEC 32.23 (released 2026-12-18)
 

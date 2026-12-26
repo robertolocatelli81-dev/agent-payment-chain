@@ -21,6 +21,7 @@ import apc_siglib  # noqa: E402
 apc_siglib.guard("tools/make_bundles_v03", __name__ == "__main__")  # SPEC 32.12 (f): without the signature library one line, exit 64, no traceback
 import inclusion  # noqa: E402
 from apc_block import BlockRefusal  # noqa: E402
+from replacing import replacing  # noqa: E402
 
 
 def rpc(url, method, params):
@@ -50,13 +51,14 @@ def fetch_block(url, raw_dir, number):
                 out[name] = json.loads(fh.read())["result"]
             continue
         raw, res = rpc(url, method, params)
-        with open(path + ".tmp", "wb") as f0, gzip.GzipFile(filename="", fileobj=f0, mode="wb", mtime=0) as fh:
-            fh.write(raw)
-        with open(path + ".tmp", "rb") as fh:
-            digest = hashlib.sha256(fh.read()).hexdigest()
-        with open(os.path.join(raw_dir, "SHA256SUMS"), "a") as fh:
-            fh.write("%s  %s\n" % (digest, os.path.basename(path)))
-        os.replace(path + ".tmp", path)      # a file under its final name always has its SHA256SUMS line
+        with replacing(path) as f0:
+            with gzip.GzipFile(filename="", fileobj=f0, mode="wb", mtime=0) as fh:
+                fh.write(raw)
+            f0.flush()
+            with open(f0.name, "rb") as fh:
+                digest = hashlib.sha256(fh.read()).hexdigest()
+            with open(os.path.join(raw_dir, "SHA256SUMS"), "a", encoding="utf-8", newline="\n") as fh:
+                fh.write("%s  %s\n" % (digest, os.path.basename(path)))
         out[name] = res
     return out["block"], out["receipts"]
 
@@ -71,7 +73,7 @@ def main(argv):
     os.makedirs(raw_dir, exist_ok=True)
     manifest = {"made": [], "not_made": []}
     for i, src in enumerate(argv[3:], 1):
-        with open(src) as fh:
+        with open(src, encoding="utf-8") as fh:
             doc = json.load(fh)
         tx = doc["chain_tx"]["tx"]
         try:
@@ -84,13 +86,13 @@ def main(argv):
         doc["bundle_version"] = "apc-0.3"
         doc["inclusion"] = inc
         name = "v%03d_%s" % (i, os.path.basename(src))
-        with open(os.path.join(out_dir, name), "w") as fh:
+        with open(os.path.join(out_dir, name), "w", encoding="utf-8", newline="\n") as fh:
             json.dump(doc, fh, indent=1)
             fh.write("\n")
         manifest["made"].append({"file": name, "source": src.split("/")[-2] + "/" + os.path.basename(src),
                                  "tx": tx["hash"], "block": tx["blockNumber"]})
         print("made", name, flush=True)
-    with open(os.path.join(out_dir, "MANIFEST.json"), "w") as fh:
+    with open(os.path.join(out_dir, "MANIFEST.json"), "w", encoding="utf-8", newline="\n") as fh:
         json.dump(manifest, fh, indent=1)
         fh.write("\n")
     return 0

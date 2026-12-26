@@ -4,6 +4,8 @@ on-curve test of RFC 8032 5.1, program-derived addresses and the associated toke
 """
 import hashlib
 
+from nucleo.ed25519_order import key_problem, r_problem      # omega-nucleo-comune (NOTICE): SPEC 32.29 (a)
+
 B58 = "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz"
 SPL_TOKEN = "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
 TOKEN_2022 = "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb"
@@ -139,7 +141,8 @@ ED25519_RULES = ("rfc8032", "dalek_strict", "donna")
 
 def ed25519_verify(pub, msg, sig, rule="rfc8032"):
     """rule "rfc8032": RFC 8032 5.1.7 (cofactorless equation [S]B = R + [k]A, S < L, A and R decodable with canonical
-    encodings), for our own formats. The chains' rules (SPEC 28.1):
+    encodings), for our own formats; from 0.22.1 (SPEC 32.29 (a)) also A in the subgroup of order L and R not of small
+    order (nucleo/ed25519_order.py): under a key of small order anyone signs. The chains' rules (SPEC 28.1):
     "dalek_strict": Solana transaction signatures (solana-ed25519 0.2.4 verify_dalek, ed_sigs/verification_key.rs
     205-227 and 391-428) and Soroban (ed25519-dalek 2.1.1 verify_strict, verifying.rs 161-169 and 402-425): A and R
     decoded as _decompress_lax, A or R of small order refused, S < L, then [S]B - [k]A encoded must be the bytes of R;
@@ -164,7 +167,7 @@ def ed25519_verify(pub, msg, sig, rule="rfc8032"):
         return _encode(_add(_mul(s, G), _mul(k, neg_a))) == sig[:32]
     a, r = _decompress(pub), _decompress(sig[:32])
     s = int.from_bytes(sig[32:], "little")
-    if a is None or r is None or s >= L:
+    if a is None or r is None or s >= L or key_problem(pub) or r_problem(sig):
         return False
     k = int.from_bytes(hashlib.sha512(sig[:32] + pub + msg).digest(), "little") % L
     return _eq(_mul(s, G), _add(r, _mul(k, a)))

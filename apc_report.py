@@ -69,7 +69,7 @@ def read_seed(path):
 
 
 DOMAIN2 = b"apc-report-v2\n"         # SPEC 0.14: the signed object is {report, signed_at}
-UTC = re.compile(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z\Z")
+UTC = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z\Z")
 
 
 def _utc(v, what):
@@ -282,23 +282,44 @@ def _load(path):
     return av.strict_json(av.read_bundle_bytes(path).decode("utf-8"))
 
 
+# SPEC 32.29 (b): command -> (its one option, the fewest and the most arguments)
+COMMANDS = {"sign": ("--signed-at", 2, 2), "verify": ("--keys", 1, 2), "policy": ("--payment-required", 2, 2),
+            "sarif": (None, 1, None), "merkle": (None, 1, None)}
+
+
+def _usage(argv):
+    """argv -> (command, arguments, the option's value or None); None for anything else: an option of another command,
+    unknown, given twice or without its value was dropped in silence, or read as a file, until 0.22.0."""
+    if len(argv) < 2 or argv[1] not in COMMANDS:
+        return None
+    option, least, most = COMMANDS[argv[1]]
+    args, value, rest = [], None, iter(argv[2:])
+    for a in rest:
+        if a.startswith("--"):
+            if a != option or value is not None:
+                return None
+            value = a = next(rest, "")
+        else:
+            args.append(a)
+        if not a or a.startswith("--"):
+            return None
+    if len(args) < least or most is not None and len(args) > most:
+        return None
+    return argv[1], args, value
+
+
 def main(argv):
     import apc_verify as av
-    if len(argv) < 3 or argv[1] not in ("sign", "verify", "sarif", "policy", "merkle"):
+    given = _usage(argv)
+    if given is None or given[0] == "verify" and len(given[1]) == 2 and not HEX32.match(given[1][1]):
         print(__doc__)
         return 64
-    cmd, args = argv[1], argv[2:]
+    cmd, args, value = given
     try:
-        at = keys = None
-        if "--signed-at" in args:
-            i = args.index("--signed-at")
-            at, args = (args[i + 1] if i + 1 < len(args) else ""), args[:i] + args[i + 2:]
-        if "--keys" in args:
-            i = args.index("--keys")
-            keys, args = parse_keys(_load(args[i + 1])) if i + 1 < len(args) else parse_keys(None), args[:i] + args[i + 2:]
-        if cmd == "sign" and len(args) == 2:
-            out = sign(_load(args[1]), read_seed(args[0]), at)
-        elif cmd == "verify" and len(args) in (1, 2):
+        if cmd == "sign":
+            out = sign(_load(args[1]), read_seed(args[0]), value)
+        elif cmd == "verify":
+            keys = None if value is None else parse_keys(_load(value))
             r = verify(_load(args[0]), args[1] if len(args) == 2 else None, keys)
             print(json.dumps({"signature": r}))
             return 0 if r == "verified" else 1
@@ -310,20 +331,17 @@ def main(argv):
                 except av.Refusal as e:
                     items.append((p, {"verdict": "refused", "reason": str(e)}))
             out = sarif(items)
-        elif cmd == "policy" and len(args) in (2, 4) and args[2:3] in ([], ["--payment-required"]):
-            doc, rq = _load(args[1]), _load(args[3]) if len(args) == 4 else None
-            if len(args) == 4 and rq is None:   # as apc_verify: a JSON null is not "no option"
+        elif cmd == "policy":
+            doc, rq = _load(args[1]), None if value is None else _load(value)
+            if value is not None and rq is None:   # as apc_verify: a JSON null is not "no option"
                 raise Bad("--payment-required: not an object")
             out = apply_policy(parse_policy(_load(args[0])), doc, av.verify_bundle(doc, payment_required=rq))
             print(json.dumps(out, indent=1, sort_keys=True))
             return 1 if out["policy_verdict"] == "policy_failed" else 0
-        elif cmd == "merkle":
+        else:
             leaves = [canonical(_load(p)) for p in args]
             out = {"leaves": [hashlib.sha256(b"\0" + x).hexdigest() for x in leaves],
                    "root": merkle_root(leaves).hex(), "rule": "RFC 6962 2.1 over the canonical (RFC 8785) reports"}
-        else:
-            print(__doc__)
-            return 64
     except (Bad, av.Refusal, OSError, UnicodeDecodeError) as e:
         print(json.dumps({"error": str(e)}))
         return 3

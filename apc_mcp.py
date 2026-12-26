@@ -387,4 +387,7 @@ def main():
 
 
 if __name__ == "__main__":
+    if sys.argv[1:]:                                         # SPEC 32.29 (b): it has no options, and none is ignored
+        print("usage: python3 apc_mcp.py (no arguments: MCP on standard input and output)", file=sys.stderr)
+        sys.exit(64)
     sys.exit(main())

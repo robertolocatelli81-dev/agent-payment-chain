@@ -112,12 +112,12 @@ def run_one(rel):
 
 def load_frozen():
     p = os.path.join(REG, "VERDICTS.json")
-    doc = json.load(open(p))
+    doc = json.load(open(p, encoding="utf-8"))
     return {r["path"]: r for r in doc["bundles"]}
 
 
 def spec_version():
-    m = re.search(r"apc_verify (\d+\.\d+(?:\.\d+)?)", open(os.path.join(ROOT, "apc_verify.py")).read())
+    m = re.search(r"apc_verify (\d+\.\d+(?:\.\d+)?)", open(os.path.join(ROOT, "apc_verify.py"), encoding="utf-8").read())
     return "apc_verify " + m.group(1)
 
 
@@ -193,7 +193,7 @@ def canon(obj):
 def write(now, seconds):
     rows = [now[p] for p in sorted(now)]
     text = '{"bundles":[\n' + ",\n".join(canon(r) for r in rows) + '\n],"verifier":' + canon(spec_version()) + "}\n"
-    with open(os.path.join(REG, "VERDICTS.json"), "w") as fh:
+    with open(os.path.join(REG, "VERDICTS.json"), "w", encoding="utf-8", newline="\n") as fh:
         fh.write(text)
     per = {}
     for r in rows:
@@ -210,7 +210,7 @@ def write(now, seconds):
         v = per[k]
         lines.append("%s | %d | %s | %s | %s | %s | %s" % (k, v["bundles"], canon(v["verdicts"]), v["files_sha256"].hexdigest(),
                                                           DIRS[k][0], DIRS[k][1], " ".join(DIRS[k][2]) or "-"))
-    with open(os.path.join(REG, "MANIFEST"), "w") as fh:
+    with open(os.path.join(REG, "MANIFEST"), "w", encoding="utf-8", newline="\n") as fh:
         fh.write("\n".join(lines) + "\n")
 
 

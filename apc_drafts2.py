@@ -31,8 +31,8 @@ SOURCES = {
 }
 ADDR = re.compile(r"0x[0-9a-fA-F]{40}\Z")
 HEX32 = re.compile(r"0x[0-9a-fA-F]{64}\Z")
-ISO_MS = re.compile(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z\Z")
-ISO = re.compile(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,9})?Z\Z")
+ISO_MS = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\.[0-9]{3}Z\Z")
+ISO = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:\.[0-9]{1,9})?Z\Z")
 
 
 def _verdict(checks):
@@ -244,7 +244,7 @@ def p8004(doc, rep, taken):
 
 
 # ------------------------------------------------------------------ PR 3741 resource.method
-def p3741(doc, rep, taken):
+def p3741(doc, taken):
     res = taken.get("resource")
     if not res:
         return None
@@ -451,7 +451,7 @@ def _payload_memos(doc):
 def run(doc, rep, trust, taken):
     out = {}
     for pid, fn in ((P3604, lambda: p3604(doc, rep, taken)), (PV402, lambda: p_v402(doc, rep, taken)),
-                    (P8004, lambda: p8004(doc, rep, taken)), (P3741, lambda: p3741(doc, rep, taken)),
+                    (P8004, lambda: p8004(doc, rep, taken)), (P3741, lambda: p3741(doc, taken)),
                     (P3186, lambda: p3186(doc, rep, trust)), (P2666, lambda: p2666(doc, rep, taken)),
                     (P3830, lambda: p3830(doc, rep, trust))):
         try:

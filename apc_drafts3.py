@@ -209,7 +209,7 @@ def p3681(doc, rep, trust, taken):
                 r["RF6"] = "failed:refund_response_status"
             elif st == "executed":
                 r["RF6"] = "verified" if isinstance(rs.get("refundTxHash"), str) else "failed:executed_without_refund_tx"
-                if isinstance(rs.get("amount"), str) and rs["amount"].isdigit() and isinstance(rq, dict):
+                if isinstance(rs.get("amount"), str) and re.fullmatch(r"[0-9]{1,78}", rs["amount"]) and isinstance(rq, dict):
                     # PR 3681: "a repeated key MUST return the original response, never a second transfer"
                     by_key.setdefault(rq.get("idempotencyKey"), set()).add((rs.get("refundTxHash"), int(rs["amount"])))
             else:
@@ -297,7 +297,7 @@ SOURCES[P3220] = ("x402-foundation/x402 PR 3220 head 72c3704dfb89851fb7b1f0dca4d
 B64U43 = re.compile(r"[A-Za-z0-9_-]{43}\Z")
 B64U86 = re.compile(r"[A-Za-z0-9_-]{86}\Z")
 DEC = re.compile(r"(0|[1-9][0-9]*)\Z")
-RFC3339Z = re.compile(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,3})?Z\Z")
+RFC3339Z = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\.[0-9]{1,3})?Z\Z")
 MANDATE_REQ = ("v", "issuer", "subject", "asset", "cap", "recipients", "accountant", "purpose", "notAfter", "nonce")
 MANDATE_OPT = ("perPayment", "parent")
 

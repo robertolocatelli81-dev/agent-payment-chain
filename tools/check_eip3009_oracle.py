@@ -46,7 +46,9 @@ def decode(form, inp):
 
 
 def main(argv):
-    doc = json.load(open(argv[1]))
+    if len(argv) < 2 or argv[2:] not in ([], ["--domain3"]):
+        sys.exit("usage: check_eip3009_oracle.py CENSUS.json [--domain3]")
+    doc = json.load(open(argv[1], encoding="utf-8"))
     d3 = "--domain3" in argv
     s = doc["summary"]
     txs = {c["params"][0]: c["result"] for c in doc["calls"] if c["method"] == "eth_getTransactionByHash"}

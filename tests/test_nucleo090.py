@@ -1,4 +1,4 @@
-"""SPEC 32.25 (0.22.0): `nucleo/` is omega-nucleo-comune 0.9.0 (it was 0.5.0). Rules 5 and 6 of its "A check by
+"""SPEC 32.25 (0.22.0): `nucleo/` was omega-nucleo-comune 0.9.0 there (0.5.0 before). Rules 5 and 6 of its "A check by
 openssl" change what the register's time-stamping check (`openssl_verify`: `--tsa`, the recheck of `verify`, the
 mandate's `time_anchor`) takes, on the day of the check:
 - rule 5 (0.8.0): a token signed over SHA-224 is taken before 2029-01-01 only; over SHA-512/224 or SHA3-224 on no day.
@@ -119,7 +119,7 @@ class Rules5And6(unittest.TestCase):
     def test_rule_6_rsa_of_1024_bits(self):
         self.chain("RSA", ("-pkeyopt", "rsa_keygen_bits:1024"))
         self.assertEqual(self.verify(self.reply()), "a certificate given holds a key not admitted on %s (weak_key); "
-                                                    "rule 6 of omega-nucleo-comune 0.9.0" % rg._check_day())
+                                                    "rule 6 of omega-nucleo-comune 0.10.0" % rg._check_day())
         self.chain("RSA", ("-pkeyopt", "rsa_keygen_bits:3072"))   # the twin
         self.assertIsNone(self.verify(self.reply()))
 
@@ -129,7 +129,7 @@ class Rules5And6(unittest.TestCase):
         self.chain("RSA", ("-pkeyopt", "rsa_keygen_bits:3072"), tsa_bits=1024)   # the TSA's own key: in the token only
         why = self.verify(self.reply())
         self.assertEqual(why, "a certificate given holds a key not admitted on %s (weak_key); rule 6 of "
-                              "omega-nucleo-comune 0.9.0" % rg._check_day())
+                              "omega-nucleo-comune 0.10.0" % rg._check_day())
         self.chain("RSA", ("-pkeyopt", "rsa_keygen_bits:3072"), prefix="o")   # another root, admitted: kept
         shutil.copy(self.p("root.crt"), self.p("other.crt"))
         self.chain("RSA", ("-pkeyopt", "rsa_keygen_bits:1024"))
@@ -139,7 +139,7 @@ class Rules5And6(unittest.TestCase):
                     g.write(fh.read())
         self.assertEqual(self.verify(self.reply(), ca="both.crt"),
                          "a certificate given holds a key not admitted on %s (weak_key); rule 6 of "
-                         "omega-nucleo-comune 0.9.0" % rg._check_day())
+                         "omega-nucleo-comune 0.10.0" % rg._check_day())
         self.chain("RSA", ("-pkeyopt", "rsa_keygen_bits:3072"))   # the twin: the same file with an admitted root
         with open(self.p("both.crt"), "wb") as g:
             for n in ("root.crt", "other.crt"):
@@ -189,7 +189,7 @@ class Rules5And6(unittest.TestCase):
                             "-CAfile", self.p("froot.crt")], capture_output=True, timeout=60)
         self.openssl_alone = r.returncode
         self.assertEqual(self.verify(der, ca="froot.crt"), "a certificate given holds an Ed25519 or Ed448 key under which "
-                                                           "anyone signs (eddsa_point); rule 6 of omega-nucleo-comune 0.9.0")
+                                                           "anyone signs (eddsa_point); rule 6 of omega-nucleo-comune 0.10.0")
         self.assertIsNotNone(self.verify(der))   # under the real root the forged TSA certificate does not verify
 
     def der(self, pem):

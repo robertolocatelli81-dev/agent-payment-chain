@@ -33,12 +33,12 @@ print("control", run(), flush=True)
 for f, name, old, new in m.M:
     if not any(name.startswith(x) for x in names):
         continue
-    p = os.path.join(w, f); src = open(p).read()
+    p = os.path.join(w, f); src = open(p, encoding="utf-8").read()
     if src.count(old) != 1:
         print(name, "STALE"); continue
-    open(p, "w").write(src.replace(old, new))
+    open(p, "w", encoding="utf-8", newline="\n").write(src.replace(old, new))
     try:
         print("%-45s %s" % (name, run()), flush=True)
     finally:
-        open(p, "w").write(src)
+        open(p, "w", encoding="utf-8", newline="\n").write(src)
 shutil.rmtree(tmp)

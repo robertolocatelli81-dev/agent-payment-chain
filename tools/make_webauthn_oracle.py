@@ -86,7 +86,7 @@ def challenge_of(op, chain_id):
 
 def main(argv):
     import scan_webauthn
-    scan = json.load(open(argv[1]))
+    scan = json.load(open(argv[1], encoding="utf-8"))
     out = argv[2]
     if os.path.exists(out):
         raise SystemExit("%s exists" % out)
@@ -125,7 +125,7 @@ def main(argv):
     doc = {"summary": {"scan": scan["summary"], "chain_id": cid, "entries": len(entries), "skipped": skipped},
            "chain_id_reply": chain, "transactions": {hit["tx"]["result"]["hash"]: hit for hit in scan["hits"]},
            "entries": entries}
-    with open(out, "x") as fh:
+    with open(out, "x", encoding="utf-8", newline="\n") as fh:
         json.dump(doc, fh, indent=1)
     print(json.dumps(doc["summary"], indent=1))
 

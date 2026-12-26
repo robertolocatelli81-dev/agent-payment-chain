@@ -4,7 +4,7 @@ import sys, os, json, copy, types
 SRC = sys.argv[1]
 sys.path.insert(0, SRC)
 import apc_verify as av
-src = open(os.path.join(SRC, "apc_verify.py")).read()
+src = open(os.path.join(SRC, "apc_verify.py"), encoding="utf-8").read()
 R02 = ('    if not isinstance(lg["removed"], bool):\n        raise Refusal', '    if False:\n        raise Refusal')
 R10 = ('            raise Refusal("chain_tx.%s.removed: not a boolean" % name)\n    acc, au', '            pass\n    acc, au')
 def mk(repls, name):
@@ -20,7 +20,7 @@ from test_apc03 import real_bundles  # noqa: E402
 files = real_bundles("evm")
 base, chosen = [], []
 for p in files:
-    with open(p) as fh:
+    with open(p, encoding="utf-8") as fh:
         d = json.load(fh)
     if isinstance(d.get("chain_tx"), dict):
         base.append(d)

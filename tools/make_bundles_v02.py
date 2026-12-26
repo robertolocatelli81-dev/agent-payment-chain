@@ -40,7 +40,7 @@ SEL = {bytes.fromhex("e3ee160e"): "vrs", bytes.fromhex("cf092995"): "bytes"}
 def facilitator_map(d):
     m = {}
     for f in sorted(glob.glob(os.path.join(d, "src", "facilitators", "*.ts"))):
-        s = open(f).read()
+        s = open(f, encoding="utf-8").read()
         ids = re.findall(r"\bid:\s*'([^']+)'", s)
         if "addresses" not in s or not ids:
             continue
@@ -48,7 +48,7 @@ def facilitator_map(d):
             m.setdefault(a.lower(), set()).add(ids[0])
     ours = os.path.join(ROOT, "sources", "labels_ours.json")     # labels not in x402scan, each with its source
     if os.path.exists(ours):
-        for a, x in json.load(open(ours))["labels"].items():
+        for a, x in json.load(open(ours, encoding="utf-8"))["labels"].items():
             m.setdefault(a.lower(), set()).add(x["name"])
     return {a: sorted(v) for a, v in m.items()}
 
@@ -159,7 +159,7 @@ def recovers(dom, msg, sig):
 
 
 def main(argv):
-    c, t, out = json.load(open(argv[1])), json.load(open(argv[2])), argv[3]
+    c, t, out = json.load(open(argv[1], encoding="utf-8")), json.load(open(argv[2], encoding="utf-8")), argv[3]
     wallets = "--wallets" in argv
     argv = [a for a in argv if a != "--wallets"]
     fac = facilitator_map(argv[4] if len(argv) > 4 else os.path.join(ROOT, "sources", "x402scan_5732bb8"))
@@ -238,11 +238,11 @@ def main(argv):
         if lf is not None and lf["topics"][1].lower() == "0x" + "0" * 24 + msg["to"][2:]:
             bundle["chain_tx"]["log_forward"] = lf      # the payee passes the payment on (SPEC 0.2 F1)
         name = "b%03d_%s_envelope_reconstructed.json" % (len(manifest) + 1, "direct" if direct else "indirect")
-        with open(os.path.join(out, name), "x") as fh:
+        with open(os.path.join(out, name), "x", encoding="utf-8", newline="\n") as fh:
             json.dump(bundle, fh, indent=1)
         manifest.append({"file": name, "tx": h, "sender": tx["from"].lower(), "target": target, "direct": direct,
                          "form": form, "extraction": extraction, "forwarded": "log_forward" in bundle["chain_tx"], "facilitator": fac.get(tx["from"].lower()) or fac.get(target) or []})
-    with open(os.path.join(out, "MANIFEST.json"), "x") as fh:
+    with open(os.path.join(out, "MANIFEST.json"), "x", encoding="utf-8", newline="\n") as fh:
         json.dump({"census": os.path.basename(argv[1]), "bundles": manifest, "skipped": skipped}, fh, indent=1)
     print(len(manifest), "bundles;", "skipped:", json.dumps(skipped))
 

@@ -170,7 +170,7 @@ def refetch(c, path, url=None):
     """the full block (eth_getBlockByNumber with true, as tools/inclusion.py needs) for every candidate of PATH, and
     again the replies of a replay or state call that came back as an RPC failure, not as a result or a revert (from URL
     when given, an archive endpoint); PATH is rewritten with the new replies, the old ones kept under `rpc_failures`"""
-    doc = json.load(open(path))
+    doc = json.load(open(path, encoding="utf-8"))
     url = url or c["rpc"]
     for x in doc["direct"]:
         b, tx = x["block"], x["tx"]
@@ -186,7 +186,7 @@ def refetch(c, path, url=None):
                 x.setdefault("rpc_failures", []).append({"key": k, "reply": x[k], "rpc": where(c["rpc"])})
                 x[k] = rpc_raw(url, "eth_call", [q, hex(at)])
                 x.setdefault("replays_from", {})[k] = where(url)
-    with open(path, "w") as fh:
+    with open(path, "w", encoding="utf-8", newline="\n") as fh:
         json.dump(doc, fh, indent=1)
     print("refetched", len(doc["direct"]))
 
@@ -205,7 +205,7 @@ def main(argv):
             tx = rpc(c["rpc"], "eth_getTransactionByHash", [h])
             if rc["status"] == "0x0" and tx["input"][:10] in SEL:
                 direct.append(evidence(c, tx, rc, os.path.dirname(os.path.abspath(argv[3]))))
-        with open(argv[3], "w") as fh:
+        with open(argv[3], "w", encoding="utf-8", newline="\n") as fh:
             json.dump({"summary": {"mode": "hashes", "chain": chain, "chain_id": c["chain_id"], "rpc": where(c["rpc"]),
                                    "tokens": c["tokens"], "hashes": argv[4:], "direct_reverted": len(direct),
                                    "fetched": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())},
@@ -216,7 +216,7 @@ def main(argv):
     summary.update({"chain": chain, "chain_id": c["chain_id"], "rpc": where(c["rpc"]), "tokens": c["tokens"],
                     "direct_reverted": len(direct), "indirect_reverted": len(indirect),
                     "fetched": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())})
-    with open(out, "w") as fh:
+    with open(out, "w", encoding="utf-8", newline="\n") as fh:
         json.dump({"summary": summary, "direct": direct, "indirect": indirect}, fh, indent=1)
     print("done", json.dumps(summary))
 

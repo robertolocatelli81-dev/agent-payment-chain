@@ -62,7 +62,7 @@ def main(argv):
     summary = {"token": token, "chain_id": int(calls[0]["result"], 16), "from_block": lo, "n_blocks": n,
                "token_name": abi_string(name["result"]), "token_version": abi_string(ver["result"]),
                "logs": len(logs), "tx": len(rows), "direct": sum(r["direct"] for r in rows)}
-    with open(out, "x") as fh:
+    with open(out, "x", encoding="utf-8", newline="\n") as fh:
         json.dump({"summary": summary, "rows": rows, "calls": calls}, fh, indent=1)
     print(json.dumps(summary))
 

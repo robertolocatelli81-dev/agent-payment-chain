@@ -1084,6 +1084,8 @@ def main(argv):
     if apc_siglib.json_too_deep(text, MAX_JSON_DEPTH):
         raise ValueError("JSON nested deeper than %d" % MAX_JSON_DEPTH)
     bundle = json.loads(text, parse_constant=lambda c: (_ for _ in ()).throw(ValueError(c)), parse_int=apc_siglib.json_int)
+    if not bundle["cases"]:                                  # SPEC 32.29 (c): 0 of 0 was exit 0, with nothing compared
+        raise ValueError("no cases")
     ok = 0
     for case in bundle["cases"]:
         r = verify_case(case)

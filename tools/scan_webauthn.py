@@ -100,7 +100,7 @@ def main(argv):
     summary = {"rpc": where(RPC), "contract": contract, "event": event, "topic0": topic, "from_block": lo, "n_blocks": n,
                "logs": nlogs, "distinct_tx": len(seen), "hits": len(hits), "marker": '"type":"webauthn.get"',
                "read": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())}
-    with open(out, "x") as fh:
+    with open(out, "x", encoding="utf-8", newline="\n") as fh:
         json.dump({"summary": summary, "hits": hits}, fh, indent=1)
     print(json.dumps(summary, indent=1))
 

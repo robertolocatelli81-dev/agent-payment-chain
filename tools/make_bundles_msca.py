@@ -34,6 +34,7 @@ apc_siglib.guard("tools/make_bundles_msca", __name__ == "__main__")  # SPEC 32.1
 import apc_msca  # noqa: E402
 import apc_verify as av  # noqa: E402
 import inclusion  # noqa: E402
+from replacing import replacing  # noqa: E402
 from apc_verify import keccak256  # noqa: E402
 
 USDC = "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913"
@@ -57,7 +58,7 @@ def _walk(x):
 def saved_replies():
     out = {}
     for p in WALLET_FILES:
-        d = json.load(open(os.path.join(ROOT, p)))
+        d = json.load(open(os.path.join(ROOT, p), encoding="utf-8"))
         items = d.get("replies") if isinstance(d, dict) and "replies" in d else d
         if isinstance(items, dict):
             items = list(items.items())
@@ -72,9 +73,9 @@ def select():
     rep = saved_replies()
     rows = []
     for cf in sorted(glob.glob(os.path.join(ROOT, "oracle", "census_base_*.json"))):
-        c = json.load(open(cf))
+        c = json.load(open(cf, encoding="utf-8"))
         label = os.path.basename(cf)[len("census_base_"):-len(".json")]
-        t = json.load(open(os.path.join(ROOT, "oracle", "transfers_base_%s.json" % label)))
+        t = json.load(open(os.path.join(ROOT, "oracle", "transfers_base_%s.json" % label), encoding="utf-8"))
         txs = {x["params"][0]: x["result"] for x in c["calls"] if x["method"] == "eth_getTransactionByHash"}
         tr = {(lg["transactionHash"], int(lg["logIndex"], 16)): lg for x in t["calls"] for lg in x["result"]}
         for lg in [lg for x in c["calls"] if x["method"] == "eth_getLogs" for lg in x["result"]]:
@@ -121,10 +122,9 @@ def _read(raw_dir, name):
 
 def _save(raw_dir, name, raw):
     p = _path(raw_dir, name)
-    with open(p + ".tmp", "wb") as f0, gzip.GzipFile(filename="", fileobj=f0, mode="wb", mtime=0) as fh:
+    with replacing(p) as f0, gzip.GzipFile(filename="", fileobj=f0, mode="wb", mtime=0) as fh:
         fh.write(raw)
-    os.replace(p + ".tmp", p)
-    with open(os.path.join(raw_dir, "SHA256SUMS"), "a") as fh:
+    with open(os.path.join(raw_dir, "SHA256SUMS"), "a", encoding="utf-8", newline="\n") as fh:
         fh.write("%s  %s\n" % (hashlib.sha256(open(p, "rb").read()).hexdigest(), os.path.basename(p)))
 
 
@@ -235,14 +235,14 @@ def build(raw_dir, out):
                                                        r["tx"]["hash"]))}
         for form, doc in two.items():
             name = "m%03d_%s_%s_envelope_reconstructed.json" % (i, form, r["tx"]["hash"][2:10])
-            with open(os.path.join(out, name), "x") as fh:
+            with open(os.path.join(out, name), "x", encoding="utf-8", newline="\n") as fh:
                 json.dump(doc, fh, indent=1, sort_keys=True)
             rep = av.verify_bundle(json.loads(json.dumps(doc)))
             manifest.append({"file": name, "tx": r["tx"]["hash"], "block": n, "window": r["window"], "form": form,
                              "payer": r["payer"], "sender": r["tx"]["from"].lower(), "verdict": rep["verdict"],
                              "L2.sig": rep["checks"]["L2.sig"], "payer_state": rep.get("payer_state"),
                              "block_bound": rep.get("block_bound"), "evidence_level": rep["evidence_level"]})
-    with open(os.path.join(out, "MANIFEST.json"), "x") as fh:
+    with open(os.path.join(out, "MANIFEST.json"), "x", encoding="utf-8", newline="\n") as fh:
         json.dump({"made": manifest, "real": "Base USDC EIP-3009 (v,r,s) executions of a Circle_SingleOwnerMSCA 1.0.0 payer "
                    "(the 28 `code_not_known` payments of oracle/coverage_20261022); tx, logs, header, proofs and state "
                    "replies are RPC data (base.drpc.org, 2026-11-01, raw in oracle/msca_20261101); the x402 envelope "
@@ -257,7 +257,7 @@ def replies(raw_dir, out):
         f = rpc_form(raw_dir, r)
         reps.append(f["code"])
         reps.extend(f["wallet"].values())
-    with open(out, "w") as fh:
+    with open(out, "w", encoding="utf-8", newline="\n") as fh:
         json.dump({"source": "tools/make_bundles_msca.py replies (oracle/msca_20261101 raw replies, base.drpc.org, 2026-11-01)",
                    "replies": reps}, fh, indent=1, sort_keys=True)
     print(len(reps), "replies")

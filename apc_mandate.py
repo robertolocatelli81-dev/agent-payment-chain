@@ -19,12 +19,12 @@ import sys
 import time
 
 from apc_siglib import bare_name, crlf_note, read_regular   # SPEC 32.12 (e) and (f): the same reader for the pack and the library
-from nucleo.files import private_tmpdir   # omega-nucleo-comune 0.9.0 (NOTICE): SPEC 32.17
+from nucleo.files import private_tmpdir   # omega-nucleo-comune (NOTICE): SPEC 32.17
 
 PROFILE = "ap2-evidence-pack/1.7.1"
 # SPEC 32.28 (b): every file of tag v1.14.0 (6a86323, read 2026-12-24) that the pack's own code imports, run in this
-# order from the hashed bytes: (key in the report, path in the pack, module). ap2_nucleo/ is omega-nucleo-comune 0.9.0,
-# byte for byte apc's nucleo/; the package holds these six modules and nothing else.
+# order from the hashed bytes: (key in the report, path in the pack, module). ap2_nucleo/ is omega-nucleo-comune at the
+# version of that tag, not apc's own nucleo/ (SPEC 32.29 (f)); the package holds these six modules and nothing else.
 PACK_FILES = (
     ("ap2_nucleo/__init__.py", "ap2_nucleo/__init__.py", "ap2_nucleo"),
     ("ap2_nucleo/registry.py", "ap2_nucleo/registry.py", "ap2_nucleo.registry"),
@@ -504,7 +504,7 @@ def check(member, au, acc, btime, tsa_cert=None, svm=None):
     tmp = private_tmpdir("apc-mandate-")
     try:
         path = os.path.join(tmp, "pack.json")
-        with open(path, "w", encoding="utf-8") as fh:
+        with open(path, "w", encoding="utf-8", newline="\n") as fh:
             fh.write(json.dumps(member["pack"], ensure_ascii=False, separators=(",", ":")))
         try:
             rr = mod.verify_restrictions(path, tsa_cert=tsa_cert)

@@ -27,7 +27,7 @@ def payload_tx(tx):
 
 
 def main(argv):
-    doc = json.load(open(argv[1]))
+    doc = json.load(open(argv[1], encoding="utf-8"))
     s = doc["summary"]
     sup = next(c for c in doc["calls"] if c.get("url") == s["facilitator"])
     n = 0
@@ -49,7 +49,7 @@ def main(argv):
              "facilitator": {"signers": sup["result"]["signers"]["stellar:*"], "source": s["facilitator"],
                              "fetched": FETCHED}}
         n += 1
-        with open(os.path.join(argv[2], "x%03d_envelope_reconstructed.json" % n), "x") as fh:
+        with open(os.path.join(argv[2], "x%03d_envelope_reconstructed.json" % n), "x", encoding="utf-8", newline="\n") as fh:
             json.dump(b, fh, indent=1)
     print(n, "bundles")
 

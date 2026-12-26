@@ -15,7 +15,7 @@ from tools.check_eip3009_oracle import decode  # noqa: E402
 
 
 def main(argv):
-    doc = json.load(open(argv[1]))
+    doc = json.load(open(argv[1], encoding="utf-8"))
     s = doc["summary"]
     if "rows" in doc:                       # census_eip3009.py output: the direct calls are the ones apc 0.1 checks
         sel = {"0xe3ee160e": "vrs", "0xcf092995": "bytes"}
@@ -49,7 +49,7 @@ def main(argv):
              "settlement": {"success": True, "transaction": k["tx"], "network": net, "payer": msg["from"]},
              "chain_tx": {"network": net, "tx": tx, "log_authorization_used": mine[0]}}
         n += 1
-        with open(os.path.join(argv[2], "real_%03d_envelope_reconstructed.json" % n), "x") as fh:
+        with open(os.path.join(argv[2], "real_%03d_envelope_reconstructed.json" % n), "x", encoding="utf-8", newline="\n") as fh:
             json.dump(b, fh, indent=1)
     print(n, "bundles")
 

@@ -91,7 +91,7 @@ def sha(b):
 
 
 def load(p):
-    with (gzip.open(p, "rt") if p.endswith(".gz") else open(p)) as fh:
+    with (gzip.open(p, "rt", encoding="utf-8") if p.endswith(".gz") else open(p, encoding="utf-8")) as fh:
         d = json.load(fh)
     return d["result"] if isinstance(d, dict) and "jsonrpc" in d else d
 
@@ -246,7 +246,7 @@ def entry_evm(name, rel, doc, params, tokens):
             owner = "0x%040x" % (int(ps["rpc"]["wallet"]["owner"]["result"], 16) >> 16)
         else:
             # the proof form (and its anchored twin, 33.10) carries proofs, not values: read them from the rpc twin
-            twin = json.load(open(os.path.join(B, name, os.path.basename(rel).replace("_proof_", "_rpc_").replace("_anchored_", "_rpc_"))))["payer_state"]["rpc"]
+            twin = json.load(open(os.path.join(B, name, os.path.basename(rel).replace("_proof_", "_rpc_").replace("_anchored_", "_rpc_")), encoding="utf-8"))["payer_state"]["rpc"]
             impl = "0x" + twin["wallet"]["implementation"]["result"][-40:]
             owner = "0x%040x" % (int(twin["wallet"]["owner"]["result"], 16) >> 16)
         c["state"] = {"code_keccak": keccak256(bytes.fromhex(code[2:])).hex(), "implementation": impl,
@@ -269,7 +269,7 @@ def entry_permit2(rel, doc):
         pc = doc["payer_code"]
         form = "rpc" if "rpc" in pc else "proof"
         ours["payer_code"] = form
-        twin_rpc = pc["rpc"] if form == "rpc" else json.load(open(os.path.join(B, "real_permit2", os.path.basename(rel).replace("_proof", "_rpc"))))["payer_code"]["rpc"]
+        twin_rpc = pc["rpc"] if form == "rpc" else json.load(open(os.path.join(B, "real_permit2", os.path.basename(rel).replace("_proof", "_rpc")), encoding="utf-8"))["payer_code"]["rpc"]
         code = twin_rpc["code"]["result"]
         st = {"code_keccak": keccak256(bytes.fromhex(code[2:])).hex(), "slots": [twin_rpc["storage"]["params"][1]]}
         if code.startswith("0xef0100"):
@@ -334,7 +334,7 @@ ORACLE_LOCAL = {
 }
 
 
-def oracle_section(xrpl_hashes):
+def oracle_section():
     out = {}
     items, shas = [], {}
     for p in sorted(glob.glob(os.path.join(O, "blocks_v03", "*_block.json.gz"))):
@@ -347,7 +347,7 @@ def oracle_section(xrpl_hashes):
         shas["%d_receipts.json.gz" % n] = sha(rc.canon(rcs).encode())
     out["blocks_v03"] = {"kind": "evm_blocks", "network": "eip155:8453", "items": items, "files": ["<n>_block.json.gz", "<n>_receipts.json.gz"],
                          "result_sha256": shas, "read_by": ["test_apc03"]}
-    d = json.load(open(os.path.join(O, "xrpl_20261026", "mainnet_ledgers.json")))
+    d = json.load(open(os.path.join(O, "xrpl_20261026", "mainnet_ledgers.json"), encoding="utf-8"))
     items, shas = [], {}
     js = {c["params"]["ledger_index"]: c["result"] for c in d["calls"]
           if "binary" not in c["params"] and isinstance(c["params"]["ledger_index"], int)}
@@ -375,8 +375,12 @@ def main(argv):
     while "--rpc" in args:
         i = args.index("--rpc")
         k, v = args[i + 1].split("=", 1)
+        if k in urls:
+            raise SystemExit("--rpc: two URLs for %s" % k)
         urls[k] = v
         del args[i:i + 2]
+    if len(args) > 1 or any(a.startswith("-") for a in args):
+        raise SystemExit("not read: %s" % " ".join(args))
     if urls:
         RPC = rc.Rpc(urls, rate=1.0, cache=CACHES[0] if CACHES else None)
     out = args[0] if args else rc.MANIFEST
@@ -443,10 +447,10 @@ def main(argv):
             s["reason"] = reason
         sets[name] = s
     doc = {"format": rc.FORMAT, "written": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "verifier": regress.spec_version(),
-           "oracle": oracle_section(ledgers), "sets": sets, "bundles": bundles}
+           "oracle": oracle_section(), "sets": sets, "bundles": bundles}
     text = json.dumps(doc, indent=1, sort_keys=True) + "\n"
     os.makedirs(os.path.dirname(out), exist_ok=True)
-    with open(out, "w") as fh:
+    with open(out, "w", encoding="utf-8", newline="\n") as fh:
         fh.write(text)
     rc.load_manifest(out)        # the list must read back closed
     print("sets %d, bundles %d, sha256 %s" % (len(sets), len(bundles), sha(text.encode())))

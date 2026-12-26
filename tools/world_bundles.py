@@ -24,7 +24,7 @@ CANDIDATES = ("1", "2", "3")
 
 
 def _read(oracle):
-    with (gzip.open(oracle, "rt") if oracle.endswith(".gz") else open(oracle)) as fh:
+    with (gzip.open(oracle, "rt", encoding="utf-8") if oracle.endswith(".gz") else open(oracle, encoding="utf-8")) as fh:
         return json.load(fh)
 
 
@@ -58,9 +58,9 @@ def main(argv):
         for v in tried:
             with tempfile.TemporaryDirectory() as tmp:
                 paths = build(oracle, v, tmp)
-                reps = [av.verify_bundle(av.strict_json(open(p).read())) for p in paths]
+                reps = [av.verify_bundle(av.strict_json(open(p, encoding="utf-8").read())) for p in paths]
                 if reps and all(r["checks"]["L2.sig"] == "verified" for r in reps):
-                    good.append((v, paths, reps, [open(p).read() for p in paths]))
+                    good.append((v, paths, reps, [open(p, encoding="utf-8").read() for p in paths]))
         if len(good) != 1:
             manifest.append(dict(row, result="domain version not found by recovery: %d candidates hold" % len(good)))
             continue
@@ -68,7 +68,7 @@ def main(argv):
         out = os.path.join(dst, name)
         os.makedirs(out, exist_ok=True)
         for p, t in zip(paths, texts):
-            with open(os.path.join(out, os.path.basename(p)), "w") as fh:
+            with open(os.path.join(out, os.path.basename(p)), "w", encoding="utf-8", newline="\n") as fh:
                 fh.write(t)
         verdicts = {}
         for r in reps:
@@ -77,7 +77,7 @@ def main(argv):
                              "recovery over every executed signature", bundles=len(paths), verdicts=verdicts,
                              L2_sig_verified=sum(r["checks"]["L2.sig"] == "verified" for r in reps),
                              C1_C2_verified=sum(r["checks"]["C1"] == r["checks"]["C2"] == "verified" for r in reps)))
-    with open(os.path.join(dst, "MANIFEST.json"), "w") as fh:
+    with open(os.path.join(dst, "MANIFEST.json"), "w", encoding="utf-8", newline="\n") as fh:
         json.dump({"source": os.path.relpath(src, ROOT), "made_by": "tools/world_bundles.py", "rows": manifest}, fh,
                   indent=1)
     for m in manifest:

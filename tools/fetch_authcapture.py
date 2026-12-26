@@ -40,7 +40,7 @@ def main(argv):
             seen.append(lg["transactionHash"])
             calls.append(rpc("eth_getTransactionByHash", [lg["transactionHash"]]))
             calls.append(rpc("eth_getTransactionReceipt", [lg["transactionHash"]]))
-    with open(out, "w") as fh:
+    with open(out, "w", encoding="utf-8", newline="\n") as fh:
         json.dump({"escrow": escrow, "range": [lo, hi], "events": EVENTS, "fetched": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "calls": calls}, fh, indent=1)
     print(len(logs), "logs", len(seen), "transactions")
 

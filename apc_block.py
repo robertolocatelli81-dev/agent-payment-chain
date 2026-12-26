@@ -409,6 +409,10 @@ def check_block(block, receipts):
     return res
 
 
+def _not_json(name):
+    raise ValueError("%s is not JSON (RFC 8259 6)" % name)
+
+
 def main(argv):
     if len(argv) != 3:
         print(__doc__.strip().splitlines()[-1].strip(), file=sys.stderr)
@@ -418,7 +422,7 @@ def main(argv):
         text = apc_verify.read_bundle_bytes(p).decode("utf-8")
         if apc_siglib.json_too_deep(text, apc_verify.MAX_JSON_DEPTH):     # SPEC 29.1, before the parser: every Python
             raise ValueError("JSON nested deeper than %d" % apc_verify.MAX_JSON_DEPTH)
-        return json.loads(text, parse_int=apc_siglib.json_int)          # SPEC 32.17
+        return json.loads(text, parse_int=apc_siglib.json_int, parse_constant=_not_json)          # SPEC 32.17
     try:
         b, r = (load(p) for p in argv[1:3])
         b = b.get("result", b) if isinstance(b, dict) and "jsonrpc" in b else b

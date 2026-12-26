@@ -263,7 +263,7 @@ def _jload(p):
 
 
 @unittest.skipUnless(real_corpus.has_set("real_v03") and real_corpus.has_oracle("blocks_v03"), "needs bundles/real_v03 and oracle/blocks_v03")
-class EvmControls(unittest.TestCase):
+class EvmFixture(unittest.TestCase):
     """33.4 evm_eip3009 on bundles/real_v03/v001 with the saved block and receipts (oracle/blocks_v03)."""
     FILE = "real_v03/v001_b001_indirect_envelope_reconstructed.json"
 
@@ -301,6 +301,9 @@ class EvmControls(unittest.TestCase):
     def build(self, rpc, e=None):
         return rc.recipe_evm_eip3009(rpc, self.s, e or self.e, rc.Blocks())
 
+
+@unittest.skipUnless(real_corpus.has_set("real_v03") and real_corpus.has_oracle("blocks_v03"), "needs bundles/real_v03 and oracle/blocks_v03")
+class EvmControls(EvmFixture):
     def test_unaltered_rebuilds_to_the_byte(self):
         doc = self.build(self.rpc())
         data = rc.serialize(doc, self.s["serialization"])
@@ -381,7 +384,7 @@ class EvmControls(unittest.TestCase):
 
 
 @unittest.skipUnless(real_corpus.has_set("real_v03") and real_corpus.has_oracle("blocks_v03"), "needs bundles/real_v03 and oracle/blocks_v03")
-class OracleRebuild(EvmControls):
+class OracleFixture(EvmFixture):
     """33.8: oracle/blocks_v03 rebuilt from the saved block and receipts through the same anchors; tampering refused."""
 
     def _man(self):
@@ -390,6 +393,9 @@ class OracleRebuild(EvmControls):
         return {"format": MAN["format"], "written": MAN["written"], "verifier": MAN["verifier"], "sets": {}, "bundles": [],
                 "oracle": {"blocks_v03": dict(o, items=[it for it in o["items"] if it["number"] == n])}}
 
+
+@unittest.skipUnless(real_corpus.has_set("real_v03") and real_corpus.has_oracle("blocks_v03"), "needs bundles/real_v03 and oracle/blocks_v03")
+class OracleRebuild(OracleFixture):
     def test_unaltered_writes_our_results(self):
         import tempfile
         with tempfile.TemporaryDirectory() as out:
@@ -422,7 +428,7 @@ class OracleRebuild(EvmControls):
 
 
 @unittest.skipUnless(real_corpus.has_set("xrp_real_20261026") and real_corpus.has_oracle("xrpl_20261026"), "needs bundles/xrp_real_20261026 and oracle/xrpl_20261026")
-class XrplControls(unittest.TestCase):
+class XrplFixture(unittest.TestCase):
     FILE = "xrp_real_20261026/030bddfe56be.json"
 
     @classmethod
@@ -438,6 +444,9 @@ class XrplControls(unittest.TestCase):
     def rpc(self, alter=None):
         return FakeRpc({"ledger": self.reply}, alter)
 
+
+@unittest.skipUnless(real_corpus.has_set("xrp_real_20261026") and real_corpus.has_oracle("xrpl_20261026"), "needs bundles/xrp_real_20261026 and oracle/xrpl_20261026")
+class XrplControls(XrplFixture):
     def test_unaltered_rebuilds_the_content(self):
         doc = rc.recipe_xrpl_exact(self.rpc(), self.s, self.e, {})
         self.assertEqual(rc.content_digest(doc), self.e["content_sha256"])
@@ -470,7 +479,7 @@ class XrplControls(unittest.TestCase):
 
 
 @unittest.skipUnless(real_corpus.has_set("real_svm"), "needs bundles/real_svm")
-class SvmControls(unittest.TestCase):
+class SvmFixture(unittest.TestCase):
     FILE = "real_svm/m001_mainnet_payment_20261024.json"
 
     @classmethod
@@ -483,6 +492,9 @@ class SvmControls(unittest.TestCase):
     def rpc(self, alter=None):
         return FakeRpc({"getTransaction": self.reply}, alter)
 
+
+@unittest.skipUnless(real_corpus.has_set("real_svm"), "needs bundles/real_svm")
+class SvmControls(SvmFixture):
     def test_unaltered_rebuilds_to_the_byte(self):
         doc = rc.recipe_svm_exact(self.rpc(), self.s, self.e, None)
         self.assertEqual(hashlib.sha256(rc.serialize(doc, self.s["serialization"])).hexdigest(), self.e["sha256"])
@@ -654,7 +666,7 @@ class ReviewEd180e0(unittest.TestCase):
 
 
 @unittest.skipUnless(real_corpus.has_set("real_v03") and real_corpus.has_oracle("blocks_v03"), "needs bundles/real_v03 and oracle/blocks_v03")
-class ReviewHostileEndpoint(EvmControls):
+class ReviewHostileEndpoint(EvmFixture):
     """Members a hostile endpoint could invent that no fingerprint covers (ed180e0): refused now."""
 
     def test_from_not_the_signer(self):
@@ -715,7 +727,7 @@ class ReviewHostileEndpoint(EvmControls):
 
 
 @unittest.skipUnless(real_corpus.has_set("real_v03") and real_corpus.has_oracle("blocks_v03"), "needs bundles/real_v03 and oracle/blocks_v03")
-class ReviewEachFingerprint(EvmControls):
+class ReviewEachFingerprint(EvmFixture):
     """Each fingerprint of 33.4 refuses on its own, with its own reason (mutants that lived on ed180e0's tests)."""
 
     def _apc02(self):
@@ -788,7 +800,7 @@ class ReviewEachFingerprint(EvmControls):
 
 
 @unittest.skipUnless(real_corpus.has_set("real_svm"), "needs bundles/real_svm")
-class ReviewSvmReasons(SvmControls):
+class ReviewSvmReasons(SvmFixture):
     def test_first_signature_and_fee_payer(self):
         e = copy.deepcopy(self.e)
         e["chain"]["signature"] = "1" * 64
@@ -811,7 +823,7 @@ class ReviewSvmReasons(SvmControls):
 
 
 @unittest.skipUnless(real_corpus.has_set("xrp_real_20261026") and real_corpus.has_oracle("xrpl_20261026"), "needs bundles/xrp_real_20261026 and oracle/xrpl_20261026")
-class ReviewXrplReasons(XrplControls):
+class ReviewXrplReasons(XrplFixture):
     def test_tx_not_in_the_ledger(self):
         e = copy.deepcopy(self.e)
         e["chain"]["tx_hash"] = "AB" * 32
@@ -885,7 +897,7 @@ class Review6d069a3(unittest.TestCase):
 
 
 @unittest.skipUnless(real_corpus.has_set("real_v03") and real_corpus.has_oracle("blocks_v03"), "needs bundles/real_v03 and oracle/blocks_v03")
-class ReviewOracleBelowContent(OracleRebuild):
+class ReviewOracleBelowContent(OracleFixture):
     def test_member_outside_the_fingerprints_not_written(self):
         import tempfile
 
@@ -1668,7 +1680,7 @@ class FetchL1proofProgram(unittest.TestCase):
             "assert json.loads(raw)['rpc'] == 'https://rpc.example' and 'SECRETKEY' not in raw and 'pw' not in raw, raw\n")
 
 
-class NestedInput(OracleRebuild):
+class NestedInput(OracleFixture):
     """33.11 with the saved block and receipts of oracle/blocks_v03: the cached reply, the file under --out, an error
     while a recipe processes, the oracle recipes; the same fixtures unaltered rebuild."""
     NESTED = NestedInputPublic.NESTED

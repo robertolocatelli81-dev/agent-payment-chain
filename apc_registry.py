@@ -49,7 +49,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import apc_solana as sol  # noqa: E402  (Ed25519, RFC 8032, standard library)
 import apc_siglib  # noqa: E402  (json_too_deep, nameable, bare_name: nothing runs at import, the library is not loaded)
 from nucleo import openssl as nucleo_openssl  # noqa: E402
-from nucleo.files import private_tmpdir  # noqa: E402  (omega-nucleo-comune 0.9.0, NOTICE)
+from nucleo.files import create_private, private_tmpdir  # noqa: E402  (omega-nucleo-comune 0.10.0, NOTICE)
 from nucleo.programs import which_absolute  # noqa: E402
 
 VERSION = "apc_registry 0.2.0"
@@ -61,16 +61,16 @@ MAX_JSON_DEPTH = 64         # SPEC 29.1: every JSON text read, counted before th
 HEX64 = re.compile(r"[0-9a-f]{64}\Z")
 HEX16 = re.compile(r"[0-9a-f]{16}\Z")
 HEX128 = re.compile(r"[0-9a-f]{128}\Z")
-UTC_T = re.compile(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{6})?Z\Z")     # 3.9 fromisoformat: 0 or 6 digits
-LOCAL_T = re.compile(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}[+-]\d{2}:\d{2}\Z")
-DAY = re.compile(r"\d{4}-\d{2}-\d{2}\Z")
-OFFSET = re.compile(r"[+-]\d{2}:\d{2}\Z")
-DEG = re.compile(r"-?\d{1,3}\.\d{7}\Z")
+UTC_T = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\.[0-9]{6})?Z\Z")     # 3.9 fromisoformat: 0 or 6 digits
+LOCAL_T = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}[+-][0-9]{2}:[0-9]{2}\Z")
+DAY = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}\Z")
+OFFSET = re.compile(r"[+-][0-9]{2}:[0-9]{2}\Z")
+DEG = re.compile(r"-?[0-9]{1,3}\.[0-9]{7}\Z")
 ZONE = re.compile(r"[A-Za-z0-9_+\-]+(/[A-Za-z0-9_+\-]+){0,2}\Z")
 CC = re.compile(r"[A-Z]{2}\Z")
 ADM1 = re.compile(r"[A-Z0-9]{3}[-+][0-9]{1,5}\??\Z")
 ISO2 = re.compile(r"[A-Z]{2}-[A-Z0-9]{1,3}\Z")
-HDOP = re.compile(r"\d{1,3}(\.\d{1,3})?\Z")
+HDOP = re.compile(r"[0-9]{1,3}(\.[0-9]{1,3})?\Z")
 TEXT = re.compile(r"[^\x00-\x1f\x7f]{1,128}\Z")
 B64 = re.compile(r"[A-Za-z0-9+/]+={0,2}\Z")
 MAX_LINE = 1 << 22          # 4 MiB: a register line longer than this is refused, not read
@@ -227,7 +227,7 @@ def tsa_reply_fields(der):
     alg = _tlvs(mi[0][1])
     if not alg or alg[0] != (0x06, OID_SHA256) or alg[1:] not in ([], [(0x05, b"")]):
         raise ValueError("TSTInfo: the imprint is not SHA-256")
-    m = re.fullmatch(rb"(\d{14})(?:\.(\d{1,6}))?Z", tst[4][1])
+    m = re.fullmatch(rb"([0-9]{14})(?:\.([0-9]{1,6}))?Z", tst[4][1])
     if not m:
         raise ValueError("TSTInfo: genTime form")
     t = datetime.datetime.strptime(m.group(1).decode(), "%Y%m%d%H%M%S").replace(tzinfo=datetime.timezone.utc)
@@ -463,7 +463,7 @@ def _check_body(b, path):
         _t(d["local"]["zone"] == d["place"]["zone"], path + ".declared.local.zone", "not the place's zone")
     t = b["tz"]
     _members(t, path + ".tz", ("tzdata_version", "zone_file_sha256", "boundaries"))
-    _str(t["tzdata_version"], path + ".tz.tzdata_version", re.compile(r"(\d{4}[a-z]{1,2}|unknown)\Z"))
+    _str(t["tzdata_version"], path + ".tz.tzdata_version", re.compile(r"([0-9]{4}[a-z]{1,2}|unknown)\Z"))
     _opt(t["zone_file_sha256"], _str, path + ".tz.zone_file_sha256", HEX64)
     if t["boundaries"] is not None:
         _dataset(t["boundaries"], path + ".tz.boundaries")
@@ -597,7 +597,7 @@ GGA_FIX = (1, 2, 3, 4, 5)
 
 
 def _hhmmss(s):
-    m = re.fullmatch(r"(\d{2})(\d{2})(\d{2})(\.\d{1,3})?", s)
+    m = re.fullmatch(r"([0-9]{2})([0-9]{2})([0-9]{2})(\.[0-9]{1,3})?", s)
     if not m:
         raise ValueError("time field")
     h, mi, se = int(m.group(1)), int(m.group(2)), int(m.group(3))
@@ -618,7 +618,7 @@ def _deg(x):
 def _coord(v, hemi, lat):
     """ddmm.mmmm / dddmm.mmmm -> degrees, a decimal string with 7 decimals (exact arithmetic, half-even)."""
     from decimal import Decimal
-    m = re.fullmatch(r"(\d{2})(\d{2}\.\d{1,8})" if lat else r"(\d{3})(\d{2}\.\d{1,8})", v)
+    m = re.fullmatch(r"([0-9]{2})([0-9]{2}\.[0-9]{1,8})" if lat else r"([0-9]{3})([0-9]{2}\.[0-9]{1,8})", v)
     if not m or hemi not in (("N", "S") if lat else ("E", "W")):
         raise ValueError("coordinate field")
     deg, mins = int(m.group(1)), Decimal(m.group(2))
@@ -667,7 +667,7 @@ def parse_nmea(data):
                     reason = "RMC mode %s (not a measured fix)" % mode
                     continue
                 h, mi, se, us = _hhmmss(f[0])
-                dm = re.fullmatch(r"(\d{2})(\d{2})(\d{2})", f[8])
+                dm = re.fullmatch(r"([0-9]{2})([0-9]{2})([0-9]{2})", f[8])
                 if not dm:
                     raise ValueError("date field")
                 yy = int(dm.group(3))
@@ -757,7 +757,7 @@ def read_serial(dev, baud, seconds):
 
 
 # ------------------------------------------------------------------ gpsd JSON (SPEC 11.4)
-GPSD_TIME = re.compile(r"(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.(\d{1,9}))?Z\Z")
+GPSD_TIME = re.compile(r"([0-9]{4})-([0-9]{2})-([0-9]{2})T([0-9]{2}):([0-9]{2}):([0-9]{2})(?:\.([0-9]{1,9}))?Z\Z")
 
 
 def _num(v):
@@ -1013,13 +1013,13 @@ def tzdata_info(zone):
             zi = os.path.join(d, "tzdata.zi")
             if os.path.isfile(zi):
                 with open(zi, encoding="utf-8") as fh:
-                    m = re.fullmatch(r"# version (\d{4}[a-z]{1,2})\n", fh.readline())
+                    m = re.fullmatch(r"# version ([0-9]{4}[a-z]{1,2})\n", fh.readline())
                     ver = m.group(1) if m else "unknown"
             with open(p, "rb") as fh:
                 return ver, sha256(fh.read())
     try:
         import tzdata
-        return (tzdata.IANA_VERSION if re.fullmatch(r"\d{4}[a-z]{1,2}", tzdata.IANA_VERSION) else "unknown"), None
+        return (tzdata.IANA_VERSION if re.fullmatch(r"[0-9]{4}[a-z]{1,2}", tzdata.IANA_VERSION) else "unknown"), None
     except ImportError:
         return "unknown", None
 
@@ -1203,7 +1203,7 @@ def _signing_cas(tsr, ca_file, at, t):
 
 def _check_day():
     """SPEC 32.25: the UTC day of the check, "YYYY-MM-DD", on which the digest of a token's signature and the keys of
-    its path are judged (rules 5 and 6 of omega-nucleo-comune 0.9.0), as ap2-evidence-pack 1.14.0 does: the token proves
+    its path are judged (rules 5 and 6 of omega-nucleo-comune 0.10.0), as ap2-evidence-pack 1.14.0 does: the token proves
     when the evidence existed, not that its own keys were still reliable later"""
     return datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%d")
 
@@ -1216,7 +1216,7 @@ def _left_out(left, day):
         why = "an RSA key that fails NIST SP 800-89 5.3.3 (rsa_key)"
     else:
         why = "a key not admitted on %s (%s)" % (day, ", ".join(sorted(set(left)))[:60])
-    return "a certificate given holds " + why + "; rule 6 of omega-nucleo-comune 0.9.0"
+    return "a certificate given holds " + why + "; rule 6 of omega-nucleo-comune 0.10.0"
 
 
 def openssl_verify(der, digest_hex, ca_file, gen):
@@ -1392,12 +1392,24 @@ def _fsync_dir(path):
 
 
 def cmd_init(path):
-    fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_APPEND, 0o600)     # never over a file
+    # never over a file; for this user alone: on Windows a mode does not say it (SPEC 32.29 (e)), an access list does, set
+    # on a new file that is then renamed (os.rename there refuses a name already taken)
+    windows = os.name == "nt"
+    if windows:
+        fd, new = create_private(os.path.dirname(path) or ".", "apc-register-")
+    else:
+        fd, new = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_APPEND, 0o600), path
     entries = []
     with os.fdopen(fd, "ab") as fh:
         e = _entry(entries, "open", {"created_clock_utc": utc_text(datetime.datetime.now(datetime.timezone.utc)),
                                      "consent": CONSENT, "tool": VERSION})
         _write(fh, [e])
+    if windows:
+        try:
+            os.rename(new, path)
+        except OSError:
+            os.unlink(new)
+            raise
     _fsync_dir(path)
     return {"opened": path, "head": e["hash"]}
 
@@ -1448,8 +1460,8 @@ def build_check(report, bundle, gps_input, tzdb, admin, clock):
             if not isinstance(ts, str) or not re.fullmatch(r"0x(0|[1-9a-f][0-9a-f]{0,15})", ts):
                 raise Bad("--bundle: inclusion.block_header.timestamp not a quantity")
             try:
-                bt = datetime.datetime.fromtimestamp(int(ts, 16), datetime.timezone.utc)
-            except (OverflowError, OSError, ValueError):
+                bt = datetime.datetime(1970, 1, 1, tzinfo=datetime.timezone.utc) + datetime.timedelta(seconds=int(ts, 16))
+            except OverflowError:
                 raise Bad("--bundle: inclusion.block_header.timestamp out of range")
             block_time = {"utc": utc_text(bt), "block_bound": rep.get("block_bound") is True}
     if gps_input is None:
@@ -1546,6 +1558,20 @@ def recheck_timestamps(entries, ca_path):
     return done, skipped
 
 
+def _not_after(b):
+    """SPEC 32.29 (d): a timestamp entry -> (the latest time its token allows, its accuracy in seconds), both as text:
+    genTime + accuracy (RFC 3161 2.4.2; nucleo rule 7). A token that states no accuracy: genTime itself and None. One
+    whose accuracy is not read bounds nothing: None and "not_read"."""
+    try:
+        t = nucleo_openssl.token_time(base64.b64decode(b["token_b64"]))
+        if t.latest is None:
+            return b["gen_time_utc"], None
+        latest = datetime.datetime(1970, 1, 1, tzinfo=datetime.timezone.utc) + datetime.timedelta(microseconds=t.latest)
+        return utc_text(latest), "%d.%06d" % divmod(t.accuracy, 10 ** 6)
+    except (nucleo_openssl.TokenTimeRefused, OverflowError):
+        return None, "not_read"
+
+
 def summary(e, zones, stamped):
     d, pr = e["body"]["declared"], e["body"]["proven"]
     gps_t = d["gps"].get("time_utc")
@@ -1559,7 +1585,8 @@ def summary(e, zones, stamped):
             other[z] = "not_in_this_tzdata"
     return {"seq": e["seq"], "verdict": pr["verdict"], "report_sha256": pr["report_sha256"],
             "rerun": pr["rerun"] is not None, "clock_utc": d["clock_utc"],
-            "check_time_proven_not_after": stamped.get(e["seq"]), "gps_time_utc": gps_t,
+            "check_time_proven_not_after": stamped.get(e["seq"], (None, None))[0],
+            "check_time_accuracy_seconds": stamped.get(e["seq"], (None, None))[1], "gps_time_utc": gps_t,
             "place": d["place"]["status"], "zone": d["place"].get("zone"), "region": d["region"], "local": d["local"],
             "tzdata_version_at_record": e["body"]["tz"]["tzdata_version"],
             "other_zones_at": "gps" if gps_t else "clock", "other_zones": other}
@@ -1727,7 +1754,7 @@ def main(argv):
             else:
                 zones = list(DEFAULT_ZONES)
             entries, torn = read_register(reg)
-            stamped = {e["body"]["of_seq"]: e["body"]["gen_time_utc"] for e in entries if e["kind"] == "timestamp"}
+            stamped = {e["body"]["of_seq"]: _not_after(e["body"]) for e in entries if e["kind"] == "timestamp"}
             v, _ = tzdata_info("UTC")
             out = {"tzdata_version_now": v, "head": entries[-1]["hash"], "torn_tail": torn is not None,
                    "checks": [summary(e, zones, stamped) for e in entries if e["kind"] == "check"]}

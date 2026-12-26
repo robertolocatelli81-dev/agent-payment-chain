@@ -60,7 +60,7 @@ def build(items):
 
 
 def load(path):
-    with (gzip.open(path, "rt") if path.endswith(".gz") else open(path)) as fh:
+    with (gzip.open(path, "rt", encoding="utf-8") if path.endswith(".gz") else open(path, encoding="utf-8")) as fh:
         return json.load(fh)["items"]
 
 
@@ -70,7 +70,7 @@ def main(argv):
     for name, b in out:
         if keep and name not in keep:
             continue
-        with open(os.path.join(argv[2], name), "x") as fh:
+        with open(os.path.join(argv[2], name), "x", encoding="utf-8", newline="\n") as fh:
             json.dump(b, fh, indent=1)
     print(len(out), "bundles;", len(skipped), "skipped", skipped[:10])
 

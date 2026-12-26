@@ -87,7 +87,7 @@ def main(argv):
     summary = {"rpc": where(RPC), "asset": USDC, "network": "stellar:pubnet", "head_ledger": head["result"]["sequence"],
                "start_ledger": start, "transfer_events": len(ev["result"]["events"]), "distinct_tx": len(hashes),
                "transactions_read": seen, "kept": len(kept)}
-    with open(out, "x") as fh:
+    with open(out, "x", encoding="utf-8", newline="\n") as fh:
         json.dump({"summary": summary, "kept": kept, "calls": calls}, fh, indent=1)
     print(json.dumps(summary))
 

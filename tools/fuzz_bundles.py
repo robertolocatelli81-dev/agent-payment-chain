@@ -708,14 +708,14 @@ def build_seeds(outdir):
     import test_drafts2 as td2
     for v in td2.REF["receipts3186"][:2]:
         add("drafts2_%s" % v.get("id", len(out)), td2.Pr3186.bundle(None, v), ["--drafts"])
-    with open(os.path.join(outdir, "index.json"), "w") as fh:
+    with open(os.path.join(outdir, "index.json"), "w", encoding="utf-8", newline="\n") as fh:
         json.dump({"bundles": out}, fh, indent=0, sort_keys=True)
     return out
 
 
 # ------------------------------------------------------------------ driver
 def bases(path=None):
-    rows = json.load(open(path or os.path.join(ROOT, "regress", "VERDICTS.json")))["bundles"]
+    rows = json.load(open(path or os.path.join(ROOT, "regress", "VERDICTS.json"), encoding="utf-8"))["bundles"]
     return sorted(rows, key=lambda r: r["path"])
 
 
@@ -727,7 +727,7 @@ def draw(seed, i, rows, families):
 
 def main(argv):
     if len(argv) >= 3 and argv[1] == "replay":
-        case = json.load(open(argv[2]))
+        case = json.load(open(argv[2], encoding="utf-8"))
         data = base64.b64decode(case["bundle_b64"])
         with tempfile.TemporaryDirectory() as sc:
             p = os.path.join(sc, "case.json")
@@ -745,12 +745,13 @@ def main(argv):
         print(__doc__)
         return 64
     seed, n = argv[2], int(argv[3])
-    args = argv[4:]
-
-    def opt(name, default):
-        if name in args:
-            return args[args.index(name) + 1]
-        return default
+    names, values = argv[4::2], argv[5::2]
+    if len(names) != len(values) or len(set(names)) != len(names) or not all(values) or \
+            set(names) - {"--families", "--out", "--cpu-cap", "--mem-cap", "--start", "--bases"}:
+        print(__doc__)                          # an option misspelt or given twice was not read, in silence
+        return 64
+    args = dict(zip(names, values))
+    opt = args.get
     families = opt("--families", ",".join(FAMILIES)).split(",")
     outdir = opt("--out", os.path.join(ROOT, "fuzz_found"))
     cpu_cap, mem_cap = float(opt("--cpu-cap", "5")), int(opt("--mem-cap", "2048"))
@@ -809,7 +810,7 @@ def main(argv):
                         rec["bundle_b64"] = base64.b64encode(small).decode()
                     os.makedirs(outdir, exist_ok=True)
                     name = "%s_%s_%d.json" % (re.sub(r"[^A-Za-z0-9]+", "_", sig)[:60], seed, i)
-                    with open(os.path.join(outdir, name), "w") as fh:
+                    with open(os.path.join(outdir, name), "w", encoding="utf-8", newline="\n") as fh:
                         json.dump(rec, fh, indent=1, sort_keys=True)
                     defects.append(name)
                 print("DEFECT %s:%d %s %s %s %s" % (seed, i, fam, op, sig, base["path"]), flush=True)

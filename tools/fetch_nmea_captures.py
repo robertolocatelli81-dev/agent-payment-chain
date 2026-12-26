@@ -18,7 +18,7 @@ URL = "https://gitlab.com/gpsd/gpsd/-/raw/%s/test/daemon/%s"
 
 
 def main():
-    with open(os.path.join(DIR, "SHA256SUMS")) as fh:
+    with open(os.path.join(DIR, "SHA256SUMS"), encoding="utf-8") as fh:
         want = dict(reversed(x.split()) for x in fh if x.strip())
     bad = 0
     for name, digest in sorted(want.items()):

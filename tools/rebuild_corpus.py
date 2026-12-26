@@ -34,6 +34,7 @@ import base64
 import copy
 import gzip
 import hashlib
+import http.client
 import importlib
 import json
 import os
@@ -54,6 +55,7 @@ import apc_block as ab  # noqa: E402
 import apc_l1proof  # noqa: E402
 import apc_verify as av  # noqa: E402
 from apc_verify import keccak256  # noqa: E402
+from replacing import replacing  # noqa: E402
 
 FORMAT = "apc-corpus-0.3"           # 0.3: the `anchor` member of an evm_eip3009 entry (SPEC 33.10)
 MANIFEST = os.path.join(ROOT, "corpus", "MANIFEST.json")
@@ -381,7 +383,7 @@ class Rpc:
                     pass                                # 33.11): the HTTP status stands
                 if e.code not in (403, 429, 500, 502, 503, 504):     # public endpoints throttle with 403 too
                     break
-            except (urllib.error.URLError, TimeoutError, OSError) as e:
+            except (OSError, http.client.HTTPException) as e:     # URLError and TimeoutError are OSErrors; a cut reply is not
                 err = type(e).__name__
             time.sleep(2.0 * 2 ** attempt)
         raise Rejected("rpc_unreachable:%s:%s" % (host, err))
@@ -424,9 +426,8 @@ class Rpc:
             res = d["result"]
         if self.cache:
             os.makedirs(self.cache, exist_ok=True)
-            with open(p + ".tmp", "wb") as f0, gzip.GzipFile(filename="", fileobj=f0, mode="wb", mtime=0) as fh:
+            with replacing(p) as f0, gzip.GzipFile(filename="", fileobj=f0, mode="wb", mtime=0) as fh:
                 fh.write(json.dumps(res).encode())
-            os.replace(p + ".tmp", p)
         return res
 
 
@@ -619,7 +620,7 @@ class Block:
                 continue
             # the members of a log that are not in the receipt: position (pinned) and `removed` (a reorged log)
             if (lg.get("blockHash") or "").lower() != self.block_hash or int(lg.get("blockNumber", "0x"), 16) != self.number \
-                    or lg.get("removed") not in (False, None):
+                    or not (lg.get("removed") is None or lg["removed"] is False):
                 raise Rejected("log_not_at_pinned_block:%s" % lg.get("logIndex"))
             ref = by_index.get(int(lg.get("logIndex", "0x"), 16))
             if ref is None or [t.lower() for t in ref["topics"]] != [t.lower() for t in lg["topics"]] \
@@ -1242,9 +1243,8 @@ def _gz_write(path, data, force):
     if os.path.exists(path) and not force:
         return False
     os.makedirs(os.path.dirname(path), exist_ok=True)
-    with open(path + ".tmp", "wb") as f0, gzip.GzipFile(filename="", fileobj=f0, mode="wb", mtime=0) as fh:
+    with replacing(path) as f0, gzip.GzipFile(filename="", fileobj=f0, mode="wb", mtime=0) as fh:
         fh.write(data)
-    os.replace(path + ".tmp", path)
     return True
 
 
@@ -1325,9 +1325,8 @@ def rebuild_oracle(man, rpc, out, only=None, force=False, log=print):
                     row["written"] = False                   # below content: not written (33.8)
                 else:
                     os.makedirs(os.path.dirname(path), exist_ok=True)
-                    with open(path + ".tmp", "w") as fh:
+                    with replacing(path, text=True) as fh:
                         json.dump(doc, fh)
-                    os.replace(path + ".tmp", path)
                     row["written"] = True
                 row["ledgers"] = {"content": levels.count("content"), "anchored": levels.count("anchored")}
             except Rejected as e:
@@ -1351,12 +1350,48 @@ def parse_rpcs(items):
         if "=" not in it:
             raise SystemExit("--rpc wants CAIP2=URL, got a value without '='")
         k, v = it.split("=", 1)
+        if k in urls:
+            raise SystemExit("--rpc: two URLs for %s (the first was dropped in silence until 0.22.0)" % k)
         urls[k] = v
     return urls
 
 
+def _needs_a_value(action, value):
+    """`--cache ""` (an unset variable in a script) and `--cache=--` (argparse gives [] for it before Python 3.12)"""
+    if value in ([], "--") or isinstance(value, str) and not value.strip():
+        raise argparse.ArgumentError(action, "needs a value")
+
+
+class _Once(argparse._StoreAction):
+    """An option with a value is given once: of two, argparse keeps the last and says nothing of the first."""
+
+    def __call__(self, parser, namespace, values, option_string=None):
+        _needs_a_value(self, values)
+        if self.dest in parser.given:
+            raise argparse.ArgumentError(self, "given twice")
+        parser.given.add(self.dest)
+        super().__call__(parser, namespace, values, option_string)
+
+
+class _Append(argparse._AppendAction):
+    def __call__(self, parser, namespace, values, option_string=None):
+        _needs_a_value(self, values)
+        super().__call__(parser, namespace, values, option_string)
+
+
+class Parser(argparse.ArgumentParser):
+    """SPEC 32.29 (b): an option has no short form, a value that is not empty, and is given once unless it is made to
+    be repeated; anything else is argparse's usage error, exit 2."""
+
+    def __init__(self, **kwargs):
+        super().__init__(allow_abbrev=False, **kwargs)
+        self.given = set()
+        self.register("action", None, _Once)
+        self.register("action", "append", _Append)
+
+
 def main(argv):
-    ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0], add_help=True)
+    ap = Parser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--rpc", action="append", help="CAIP-2 network = JSON-RPC URL (repeatable; or APC_RPC_<CAIP2> in the "
                     "environment). You are responsible for the terms of service of the endpoint you choose; a node of "
                     "your own is recommended. URLs are never logged.")
@@ -1419,13 +1454,13 @@ def main(argv):
             return 64
         rep = rebuild_oracle(man, rpc, a.out_oracle, only=names, force=a.force)
         if a.report:
-            with open(a.report, "w") as fh:
+            with open(a.report, "w", encoding="utf-8", newline="\n") as fh:
                 json.dump(rep, fh, indent=1, sort_keys=True)
         print(json.dumps(rep["summary"], sort_keys=True), "rpc calls", rep["rpc_calls"])
         return 1 if any(r["status"].startswith(("refused", "anchored", "existing_file_differs")) for r in rep["results"]) else 0
     rep = rebuild(man, rpc, a.out, only=only, sample=a.sample, force=a.force)
     if a.report:
-        with open(a.report, "w") as fh:
+        with open(a.report, "w", encoding="utf-8", newline="\n") as fh:
             json.dump(rep, fh, indent=1, sort_keys=True)
     print(json.dumps(rep["summary"], sort_keys=True), "rpc calls", rep["rpc_calls"])
     return 1 if rep["summary"]["below_declared_level"] else 0

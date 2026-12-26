@@ -23,7 +23,7 @@ USDC = "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913"
 
 
 def main(out):
-    scan = json.load(open(os.path.join(DATA, "scan_53019382_1500.json")))
+    scan = json.load(open(os.path.join(DATA, "scan_53019382_1500.json"), encoding="utf-8"))
     tx, rc = scan["calls"][0]["result"], scan["calls"][1]["result"]
     assert rc["status"] == "0x0" and tx["input"][:10] == "0xe3ee160e" and rc["transactionHash"] == tx["hash"]
     msg, (v, r, s) = decode("vrs", tx["input"])
@@ -43,7 +43,7 @@ def main(out):
         "chain_tx": {"network": "eip155:8453", "tx": tx},
         "inclusion": json.loads(inc),
     }
-    with open(out, "w") as fh:
+    with open(out, "w", encoding="utf-8", newline="\n") as fh:
         json.dump(bundle, fh, indent=1)
     print("written", out)
 

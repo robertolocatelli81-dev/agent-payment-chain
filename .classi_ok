@@ -1,6 +1,42 @@
-C41 README.md:204 storia datata: la voce della 0.21.9 dice la versione del nucleo di allora
-C41 SPEC.md:3697 storia datata: titolo dell'emendamento 32.18 (0.21.9), versione del nucleo di allora
-C41 SPEC.md:3699 storia datata: emendamento 32.18 (0.21.9), versione del nucleo di allora
-C41 SPEC.md:3805 storia datata: emendamento della 0.21.11, versione del nucleo di allora
-C41 SPEC.md:3911 storia datata: emendamento 32.23 (0.21.14), versione del nucleo di allora
-C41 SPEC.md:4039 storia datata: emendamento 32.25 dice da quale versione si parte
+C9 apc_registry.py:715 None vuol dire riga senza checksum leggibile: parse_nmea la conta in «other», mai come valida
+C13 apc_registry.py:164 la grammatica chiusa UTC_T precede (0 o 6 decimali, cifre 0-9): 3.9 e 3.14 leggono le stesse stringhe
+C112 apc_registry.py:1401 ramo non Windows, dove 0600 vale; su Windows create_private del nucleo mette la lista di accesso (SPEC 32.29 (e))
+C111 apc_registry.py:1403 os.fdopen su un descrittore appena aperto con modo costante; se fallisce il programma finisce e il sistema lo chiude
+C3 sources/l1proof_20261024/fetch_l1proof.py:134 copia fissata di sources/ (SHA256SUMS): non si modifica; json.dump scrive ASCII
+C115 tests/test_coverage_census.py:52 il record del censimento non ha un verdetto: lo stato e' «built», nella stessa riga o nel filtro
+C115 tests/test_coverage_census.py:103 il record del censimento non ha un verdetto: lo stato e' «built», nella stessa riga o nel filtro
+C115 tests/test_l1proof.py:262 lo stato e' il codice d'uscita 3, asserito nella stessa tupla
+C115 tests/test_msca.py:544 il record del censimento non ha un verdetto: lo stato e' «built» False, asserito nella stessa tupla
+C115 tests/test_msca.py:573 il record del censimento non ha un verdetto: lo stato e' «built» False, asserito nella stessa tupla
+C115 tests/test_negatives.py:114 evm_reason restituisce solo motivo e «replay»: non esiste un verdetto da asserire
+C115 tests/test_negatives.py:116 evm_reason restituisce solo motivo e «replay»: non esiste un verdetto da asserire
+C115 tests/test_negatives.py:118 evm_reason restituisce solo motivo e «replay»: non esiste un verdetto da asserire
+C115 tests/test_negatives.py:120 evm_reason restituisce solo motivo e «replay»: non esiste un verdetto da asserire
+C115 tests/test_negatives.py:122 evm_reason restituisce solo motivo e «replay»: non esiste un verdetto da asserire
+C115 tests/test_negatives.py:129 evm_reason restituisce solo motivo e «replay»: non esiste un verdetto da asserire
+C115 tests/test_permit2.py:561 lo stato e' l'elenco «refused», asserito uguale a c nella riga prima
+C20 tests/test_platforms_20261124.py:237 testo di una docstring; il figlio nasce con os.fork, non con exec: vedi tools/fuzz_bundles.py
+C115 tests/test_window_20261121.py:797 verdetto ed elenco «refused» sono asseriti nella tupla subito prima
+C9 tools/fuzz_bundles.py:114 blob_kind classifica una stringa: «non e' base64» e' la risposta, non un dato perso
+C53 tools/fuzz_bundles.py:78 load legge i casi da alterare, non giudica: NaN deve arrivare a apc_verify, che lo rifiuta (strict_json)
+C20 tools/fuzz_bundles.py:3 figlio di os.fork senza exec: i moduli importati prima dal padre sono memoria del caso, voluta; il valore puo' solo eccedere
+C20 tools/fuzz_bundles.py:392 figlio di os.fork senza exec: i moduli importati prima dal padre sono memoria del caso, voluta; il valore puo' solo eccedere
+C28 tools/fuzz_bundles.py:376 non e' un segreto: stdout e stderr del figlio, nella cartella temporanea del caso, riusati a ogni caso
+C28 tools/fuzz_bundles.py:377 non e' un segreto: stdout e stderr del figlio, nella cartella temporanea del caso, riusati a ogni caso
+C25 tools/fuzz_bundles.py:376 file nella cartella temporanea 0700 creata dal programma: nessun altro utente vi mette un link; O_TRUNC perche' riusati
+C25 tools/fuzz_bundles.py:377 file nella cartella temporanea 0700 creata dal programma: nessun altro utente vi mette un link; O_TRUNC perche' riusati
+C112 tools/fuzz_bundles.py:376 ramo di os.fork, che su Windows non esiste; nessun dato privato
+C112 tools/fuzz_bundles.py:377 ramo di os.fork, che su Windows non esiste; nessun dato privato
+C155 tools/fuzz_bundles.py:777 RecursionError del generatore di casi, non di un lettore: il caso si salta e si conta
+C41 README.md:112 storia datata: la voce di una versione passata dice la versione del nucleo di allora
+C41 README.md:213 storia datata: la voce di una versione passata dice la versione del nucleo di allora
+C41 SPEC.md:3698 storia datata: l'emendamento dice la versione del nucleo di allora, o quella dentro il pacchetto AP2 v1.14.0
+C41 SPEC.md:3700 storia datata: l'emendamento dice la versione del nucleo di allora, o quella dentro il pacchetto AP2 v1.14.0
+C41 SPEC.md:3806 storia datata: l'emendamento dice la versione del nucleo di allora, o quella dentro il pacchetto AP2 v1.14.0
+C41 SPEC.md:3912 storia datata: l'emendamento dice la versione del nucleo di allora, o quella dentro il pacchetto AP2 v1.14.0
+C41 SPEC.md:4038 storia datata: l'emendamento dice la versione del nucleo di allora, o quella dentro il pacchetto AP2 v1.14.0
+C41 SPEC.md:4040 storia datata: l'emendamento dice la versione del nucleo di allora, o quella dentro il pacchetto AP2 v1.14.0
+C41 SPEC.md:4047 storia datata: l'emendamento dice la versione del nucleo di allora, o quella dentro il pacchetto AP2 v1.14.0
+C41 SPEC.md:4068 storia datata: l'emendamento dice la versione del nucleo di allora, o quella dentro il pacchetto AP2 v1.14.0
+C41 SPEC.md:4241 storia datata: l'emendamento dice la versione del nucleo di allora, o quella dentro il pacchetto AP2 v1.14.0
+C41 tests/test_nucleo090.py:1 storia datata: la docstring dice che cosa c'era nella 0.22.0

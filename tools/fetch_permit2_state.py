@@ -16,6 +16,7 @@ import apc_siglib  # noqa: E402
 apc_siglib.guard("tools/fetch_permit2_state", __name__ == "__main__")  # SPEC 32.12 (f): without the signature library one line, exit 64, no traceback
 from make_bundles_v03 import fetch_block, rpc  # noqa: E402
 from make_bundles_permit2 import build, load  # noqa: E402
+from replacing import replacing  # noqa: E402
 
 KERNEL_SLOT = "0x7bcaa2ced2a71450ed5a9a1b4848e8e5206dbc3f06011e595f7f55428cc6f84f"
 
@@ -25,13 +26,14 @@ def keep(raw_dir, name, url, method, params):
     if os.path.exists(path):
         return
     raw, _ = rpc(url, method, params)
-    with open(path + ".tmp", "wb") as f0, gzip.GzipFile(filename="", fileobj=f0, mode="wb", mtime=0) as fh:
-        fh.write(raw)
-    with open(path + ".tmp", "rb") as fh:
-        digest = hashlib.sha256(fh.read()).hexdigest()
-    with open(os.path.join(raw_dir, "SHA256SUMS"), "a") as fh:
-        fh.write("%s  %s\n" % (digest, os.path.basename(path)))
-    os.replace(path + ".tmp", path)
+    with replacing(path) as f0:
+        with gzip.GzipFile(filename="", fileobj=f0, mode="wb", mtime=0) as fh:
+            fh.write(raw)
+        f0.flush()
+        with open(f0.name, "rb") as fh:
+            digest = hashlib.sha256(fh.read()).hexdigest()
+        with open(os.path.join(raw_dir, "SHA256SUMS"), "a", encoding="utf-8", newline="\n") as fh:
+            fh.write("%s  %s\n" % (digest, os.path.basename(path)))
 
 
 def main(argv):

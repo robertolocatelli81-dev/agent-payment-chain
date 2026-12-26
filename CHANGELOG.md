@@ -2,6 +2,29 @@
 
 The rules and the measurements behind each entry are in `SPEC.md`; each entry names its section.
 
+## 0.22.1 (2026-12-26; SPEC 32.29)
+
+- Security (SPEC 32.29 (a)): an Ed25519 signature under a key of small order is refused in signed reports, register seals,
+  HTTP signatures, offers and receipts, and the drafts. Under such a key a signature made with no private key verifies:
+  `apc_report.py verify` said `verified` of a report nobody signed, with that key given as PUBLIC_KEY too (run on every
+  published tag, v0.21.7 to v0.22.0). It reaches who trusts such a key; under any other key nothing changes. Keys of mixed
+  order and an R of small order are refused too. The rules of Solana, Stellar and the XRP Ledger do not change.
+- Changed (SPEC 32.29 (b)): `apc_report.py verify SIGNED --signed-at TIME` was exit 0 and compared no time. An option of
+  another command, unknown, given twice or without a value is exit 64 in `apc_report.py`; `sarif` and `merkle` without a
+  file too. `apc_batch.py` and `apc_mcp.py` refuse options, having none. `tools/rebuild_corpus.py` takes no shortened
+  option, no empty value and no option twice.
+- Changed (SPEC 32.29 (c)): `apc_batch.py` with a bundle not read or refused is `set_incomplete`, exit 3, unless a check
+  failed (exit 1); it was `set_consistent`, exit 0, even with no file read. `apc_ap2.py` on a file with no case is an
+  error; it was exit 0. `apc_block.py` refuses NaN and Infinity.
+- Changed (SPEC 32.29 (d)): `apc_registry.py show` adds the token's accuracy to genTime in `check_time_proven_not_after`,
+  and prints the accuracy in the new `check_time_accuracy_seconds` (null when the token states none).
+- Changed (SPEC 32.29 (e)): a register created on Windows is readable by its user alone (an access list; not run on Windows
+  before the CI of this version); times are written in the digits 0 to 9 only.
+- `nucleo/` moves from omega-nucleo-comune 0.9.0 to 0.10.0 (SPEC 32.29 (f)). The two dependencies stay at
+  x402-signature-vectors `v1.7.0` and ap2-evidence-pack `v1.14.0`.
+- CI: the macOS jobs run at most five at a time; ruff 0.17.8 (was 0.15.12), now in SOURCES.json. The tools open text files as
+  UTF-8 with LF line ends, and write through a new file at a random name.
+
 ## 0.22.0 (2026-12-24; SPEC 32.24 to 32.28)
 
 - Exit 0 changes meaning. Up to 0.21.14 exit 0 (`chain_verified`) was also given to a bundle that carries only a signed

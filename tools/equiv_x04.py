@@ -7,7 +7,7 @@ sys.path.insert(0, SRC)
 import apc_verify as av
 sys.path.insert(0, os.path.join(SRC, "tests"))
 from test_apc03 import real_bundles  # noqa: E402
-src = open(os.path.join(SRC, "apc_verify.py")).read()
+src = open(os.path.join(SRC, "apc_verify.py"), encoding="utf-8").read()
 X04 = ('    return c1 == "verified" and c2 == "verified" and', '    return c2 == "verified" and')
 X03X04 = ('    return c1 == "verified" and c2 == "verified" and', '    return True and')
 def mk(repls, name):
@@ -27,7 +27,7 @@ def out(m, d):
         return ("REFUSAL", str(e))
     except Exception as e:
         return ("CRASH", type(e).__name__)
-def edits(d):
+def edits():
     yield "none", lambda e: None
     yield "value", lambda e: e["payment_payload"]["payload"]["authorization"].__setitem__("value", str(int(e["payment_payload"]["payload"]["authorization"]["value"]) + 1))
     yield "network", lambda e: e["chain_tx"].__setitem__("network", "eip155:1")
@@ -42,7 +42,7 @@ if "--list" in sys.argv[2:]:
     sys.exit(0)
 n = deq = dpc = crashes = 0
 for p, d in BASE:
-    for name, ed in edits(d):
+    for name, ed in edits():
         e = copy.deepcopy(d)
         e["settlement"] = {"success": False, "errorReason": "x", "network": d["settlement"]["network"],
                            "transaction": d["settlement"]["transaction"]}

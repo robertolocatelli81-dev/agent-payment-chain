@@ -64,7 +64,7 @@ def main():
     if not os.path.isfile(os.path.join(SRC, "solana_x402_20261024.json")):
         sys.exit("sources/solana_20261024: the saved RPC replies are not in the public tree (kept with the corpus); fetch them with tools/fetch_solana_feepayers.py, or rebuild the set: tools/rebuild_corpus.py --only real_svm")
     os.makedirs(OUT, exist_ok=True)
-    d = json.load(open(os.path.join(SRC, "solana_x402_20261024.json")))
+    d = json.load(open(os.path.join(SRC, "solana_x402_20261024.json"), encoding="utf-8"))
     man = {"source": "sources/solana_20261024 (SHA256SUMS.txt)", "rpc": d["rpc"], "fetched_utc": d["fetched_utc"],
            "bundles": [], "skipped": []}
     for k, t in enumerate(d["txs"]):
@@ -73,22 +73,22 @@ def main():
         if b is None:
             man["skipped"].append({"signature": t["signature"], "facilitator": t["facilitator"], "reason": why})
             continue
-        with open(os.path.join(OUT, name), "w") as fh:
+        with open(os.path.join(OUT, name), "w", encoding="utf-8", newline="\n") as fh:
             json.dump(b, fh, indent=1, sort_keys=True)
         man["bundles"].append({"file": name, "facilitator": t["facilitator"], "signature": t["signature"],
                                "kind": "reconstructed payload (fee payer signature zeroed)"})
-    mp = json.load(open(os.path.join(SRC, "mainnet_payment_20261024.json")))
+    mp = json.load(open(os.path.join(SRC, "mainnet_payment_20261024.json"), encoding="utf-8"))
     sig = mp["transactions"]["payment"]
     ro = mp["roles"]
     acc = {"scheme": "exact", "network": MAINNET, "amount": str(mp["amount"]), "asset": ro["mint"], "payTo": ro["merchant"],
            "maxTimeoutSeconds": 60, "extra": {"feePayer": ro["payer"]}}
     b, why = bundle(mp["getTransaction"][sig], ro["payer"], mp["memo"], acc)
     assert b is not None, why
-    with open(os.path.join(OUT, "m001_mainnet_payment_20261024.json"), "w") as fh:
+    with open(os.path.join(OUT, "m001_mainnet_payment_20261024.json"), "w", encoding="utf-8", newline="\n") as fh:
         json.dump(b, fh, indent=1, sort_keys=True)
     man["bundles"].append({"file": "m001_mainnet_payment_20261024.json", "signature": sig,
                            "kind": "payment made for this work, 2026-10-24 (throwaway client, merchant and mint)"})
-    with open(os.path.join(OUT, "MANIFEST.json"), "w") as fh:
+    with open(os.path.join(OUT, "MANIFEST.json"), "w", encoding="utf-8", newline="\n") as fh:
         json.dump(man, fh, indent=1, sort_keys=True)
     print("bundles %d, skipped %d" % (len(man["bundles"]), len(man["skipped"])))
 

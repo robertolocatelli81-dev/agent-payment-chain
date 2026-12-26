@@ -59,7 +59,7 @@ def build_one(t, L, ledger_index, provenance, first):
 
 
 def main(argv):
-    d = json.load(open(argv[1]))
+    d = json.load(open(argv[1], encoding="utf-8"))
     out = argv[2]
     os.makedirs(out, exist_ok=True)
     n = 0
@@ -77,7 +77,7 @@ def main(argv):
             if b is None:
                 continue
             first = False
-            with open(os.path.join(out, b["settlement"]["transaction"][:12].lower() + ".json"), "w") as fh:
+            with open(os.path.join(out, b["settlement"]["transaction"][:12].lower() + ".json"), "w", encoding="utf-8", newline="\n") as fh:
                 json.dump(b, fh, indent=1, sort_keys=True)
             n += 1
     print(n, "bundles")

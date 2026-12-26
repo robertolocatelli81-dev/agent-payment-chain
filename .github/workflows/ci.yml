@@ -22,7 +22,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: ruff - unused imports and names, undefined names, syntax errors
         run: |
-          python3 -m venv "$RUNNER_TEMP/ruff" && "$RUNNER_TEMP/ruff/bin/pip" install -q ruff==0.15.12
+          python3 -m venv "$RUNNER_TEMP/ruff" && "$RUNNER_TEMP/ruff/bin/pip" install -q ruff==0.17.8
           "$RUNNER_TEMP/ruff/bin/ruff" check --no-cache --select F,E9 .
 
   tests:
@@ -36,18 +36,14 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-24.04, macos-latest, windows-latest]
+        os: [ubuntu-24.04, windows-latest]
         python: ["3.9", "3.10", "3.11", "3.12", "3.13", "3.14"]
-        include:   # the other processors, and the macOS before the latest: the oldest Python published for each and the newest
+        include:   # the other processors: the oldest Python published for each and the newest
           - {os: ubuntu-24.04-arm, python: "3.9"}
           - {os: ubuntu-24.04-arm, python: "3.14"}
-          - {os: macos-15, python: "3.9"}
-          - {os: macos-15, python: "3.14"}
-          - {os: macos-15-intel, python: "3.9"}
-          - {os: macos-26-intel, python: "3.14"}
           - {os: windows-11-arm, python: "3.11"}
           - {os: windows-11-arm, python: "3.14"}
-    env:
+    env: &tests-env
       APC_SIGLIB: ${{ github.workspace }}/deps/x402-signature-vectors
       APC_AP2EV: ${{ github.workspace }}/deps/ap2-evidence-pack
       # the suite as `python -m unittest discover -s tests -t . -p 'test_*.py' -v` runs it, with a watchdog: a step still
@@ -56,7 +52,7 @@ jobs:
       TESTS: >-
         import faulthandler, unittest; faulthandler.dump_traceback_later(2400, exit=True);
         unittest.main(module=None, argv=["unittest", "discover", "-s", "tests", "-t", ".", "-p", "test_*.py", "-v"])
-    steps:
+    steps: &tests-steps
       # the bytes as committed: Git for Windows turns LF into CRLF by default (core.autocrlf=true), and the library and
       # pack files are pinned by their sha256 (SPEC 32.12); this repository says it in .gitattributes, the two tags cannot
       - name: check out without line-end conversion
@@ -112,6 +108,27 @@ jobs:
           py="$RUNNER_TEMP/nocrypto/bin/python"; [ -x "$py" ] || py="$RUNNER_TEMP/nocrypto/Scripts/python.exe"
           if "$py" -c "import cryptography" 2>/dev/null; then echo "::error::the venv has cryptography"; exit 1; fi
           "$py" -c "$TESTS"
+
+  tests-macos:   # apart, so that at most five macOS jobs run at once (the account's limit); the same steps
+    name: tests without the real corpus (python ${{ matrix.python }}, ${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 120
+    defaults:
+      run:
+        shell: bash
+    strategy:
+      fail-fast: false
+      max-parallel: 5
+      matrix:
+        os: [macos-latest]
+        python: ["3.9", "3.10", "3.11", "3.12", "3.13", "3.14"]
+        include:   # the macOS before the latest, and Intel
+          - {os: macos-15, python: "3.9"}
+          - {os: macos-15, python: "3.14"}
+          - {os: macos-15-intel, python: "3.9"}
+          - {os: macos-26-intel, python: "3.14"}
+    env: *tests-env
+    steps: *tests-steps
 
   gitleaks:
     name: gitleaks (pinned release, the tree's .gitleaks.toml)

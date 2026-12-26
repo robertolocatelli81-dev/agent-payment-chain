@@ -40,7 +40,7 @@ def replay_safe_hash(chain_id, payer, h):
     return keccak256(b"\x19\x01" + ds + keccak256(MSCA_TYPEHASH + h))
 
 
-def _word_addr(word, what):
+def _word_addr(word):
     """A 32-byte storage word that holds an address: 12 zero bytes then the address; None otherwise."""
     return None if word >> 160 else "0x%040x" % word
 
@@ -111,7 +111,7 @@ def payer_state(ps, pp, tx_block, inc, b1):
             iw = apc_l1proof.storage(sroot, ERC1967_SLOT, ends[end]["slots"][0])
             ow = apc_l1proof.storage(sroot, pin[2], ends[end]["slots"][1])
             words.append((iw, ow))
-            if _word_addr(iw, "implementation") != pin[0]:
+            if _word_addr(iw) != pin[0]:
                 return "not_evaluated:wallet_implementation_not_known"
             owner = _owner_addr(ow)
             if owner.startswith("failed:"):
@@ -163,7 +163,7 @@ def _rpc_state(av, rp, payer, tx_block):
             return r
         got.append(int.from_bytes(av._d(r, "payer_state.rpc.wallet.%s.result" % k, 32), "big"))
     iw, ow = got
-    if _word_addr(iw, "implementation") != pin[0]:
+    if _word_addr(iw) != pin[0]:
         return "not_evaluated:wallet_implementation_not_known"
     owner = _owner_addr(ow)
     if owner.startswith("failed:"):

@@ -55,7 +55,7 @@ def main(argv):
     for w in windows:
         for k, v in w["by_collector"].items():
             total[k] = total.get(k, 0) + v
-    with open(out, "w") as fh:
+    with open(out, "w", encoding="utf-8", newline="\n") as fh:
         json.dump({"rpc": where(RPC), "escrow": escrow, "permit2_collector": p2c, "range": [lo, hi], "step": step,
                    "events": EVENTS, "fetched": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
                    "logs": sum(w["logs"] for w in windows), "by_collector": total, "permit2_logs": hits,

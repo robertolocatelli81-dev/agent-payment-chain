@@ -72,7 +72,7 @@ def check_evidence(p, body, keys):
 
 def check_mutant(p, root, body, m):
     f, name, old, new = m
-    with open(os.path.join(root, f)) as fh:
+    with open(os.path.join(root, f), encoding="utf-8") as fh:
         src = fh.read()
     if body.get("verdict", "").startswith("STALE"):
         if set(body) != STALE or type(body["count"]) is not int or body["count"] != src.count(old) \
@@ -203,7 +203,7 @@ def main(argv):
         return 2
     text = bj.canonical(cert).decode() + "\n"
     if out:
-        with open(out, "w") as fh:
+        with open(out, "w", encoding="utf-8", newline="\n") as fh:
             fh.write(text)
     print(text, end="")
     return 1 if cert["not_killed"] or (jobs and cert["jobs"]["rc_not_zero"]) else 0

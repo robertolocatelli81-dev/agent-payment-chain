@@ -10,7 +10,7 @@ import sys, os, glob, json, copy, random, types
 SRC, which, N = sys.argv[1], sys.argv[2], int(sys.argv[3])
 sys.path.insert(0, SRC)
 import apc_verify as av
-src = open(os.path.join(SRC, "apc_verify.py")).read()
+src = open(os.path.join(SRC, "apc_verify.py"), encoding="utf-8").read()
 def mk(repls, name):
     s = src
     for a, b in repls:
@@ -27,7 +27,7 @@ if which == "c3":
     files = [p for p in real_bundles("evm") if os.path.basename(os.path.dirname(p)).startswith(("real_v02", "real_v03"))]
     docs, chosen = [], []
     for p in files:
-        d = json.load(open(p))
+        d = json.load(open(p, encoding="utf-8"))
         if isinstance(d, dict) and "chain_tx" in d and d["chain_tx"]["tx"]["to"].lower() != d["payment_payload"]["accepted"]["asset"].lower():
             docs.append(d)
             chosen.append(p)
@@ -38,7 +38,7 @@ else:
               'root = keccak256(bytes(32) + bytes.fromhex(top["stateRoot"][2:]) + bytes.fromhex(top["withdrawalsRoot"][2:])\n                         + bytes.fromhex(str(top["hash"])[2:]))'),
              ('o2 += ["failed:header_hash_mismatch" for h, hh, _ in chain if hh != str(h.get("hash", "")).lower()]',
               'o2 += ["failed:header_hash_mismatch" for h, hh, _ in chain[1:] if hh != str(h.get("hash", "")).lower()]')], "pc")
-    docs = [json.load(open(p)) for p in sorted(glob.glob(os.path.join(SRC, "bundles/real_v03_canonical/v*.json")))]
+    docs = [json.load(open(p, encoding="utf-8")) for p in sorted(glob.glob(os.path.join(SRC, "bundles/real_v03_canonical/v*.json")))]
 if which == "c3" and "--list" in sys.argv[4:]:
     print("\n".join(os.path.relpath(p, SRC) for p in chosen))
     sys.exit(0)

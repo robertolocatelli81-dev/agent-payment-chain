@@ -65,14 +65,14 @@ M = [
     ("1271 padding unchecked", 'if end > len(b) or any(b[off + 32 + n:end]):', 'if end > len(b):'),
     ("1271 wallet domain name", 'keccak256(b"Coinbase Smart Wallet")', 'keccak256(b"Coinbase Smart Wallet ")'),
     ("1271 passkey treated as address", '    if len(owner) == 64:        # SPEC 28.3', '    if False:        # SPEC 28.3'),
-    ("1271 wallet beside 65 bytes", 'res["L2.sig"] = "failed:payer_wallet_with_a_65_byte_signature"', 'pass'),
+    ("1271 wallet beside 65 bytes", 'return "failed:payer_wallet_with_a_65_byte_signature", []', 'pass'),
     ("1271 any 7702 delegate", '"0x" + cb[3:].hex() in WALLET_7702)', 'True)'),
     ("0.2 indirect missing log is absent", '"not_evaluated:indirect_call_needs_log_transfer" if indirect', '"not_evaluated:absent:no_log_transfer" if indirect'),
 ]
 
 
 def main():
-    src = open(os.path.join(ROOT, "apc_verify.py")).read()
+    src = open(os.path.join(ROOT, "apc_verify.py"), encoding="utf-8").read()
     survivors, stale = [], []
     # control: the unmutated copy, run exactly as the mutants are, must PASS (else "killed" means nothing)
     tmp = tempfile.mkdtemp(prefix="apcmut_")
@@ -95,7 +95,7 @@ def main():
         tmp = tempfile.mkdtemp(prefix="apcmut_")
         try:
             shutil.copytree(ROOT, os.path.join(tmp, "w"), ignore=shutil.ignore_patterns(".git", "__pycache__"))
-            with open(os.path.join(tmp, "w", "apc_verify.py"), "w") as fh:
+            with open(os.path.join(tmp, "w", "apc_verify.py"), "w", encoding="utf-8", newline="\n") as fh:
                 fh.write(src.replace(old, new))
             env = dict(os.environ, HOME=tmp, PYTHONDONTWRITEBYTECODE="1", APC_SIGLIB=SIGLIB)
             env.pop("PYTHONPATH", None)

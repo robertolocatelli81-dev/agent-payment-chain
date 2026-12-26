@@ -29,7 +29,7 @@ def main(argv):
         idx = top - 1 - 7 * i
         calls.append(rpc(url, "ledger", {"ledger_index": idx, "transactions": True, "expand": True, "binary": True}))
         calls.append(rpc(url, "ledger", {"ledger_index": idx}))
-    with open(out, "w") as fh:
+    with open(out, "w", encoding="utf-8", newline="\n") as fh:
         json.dump({"server": where(url), "fetched": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "calls": calls}, fh)
     print(len(calls), "replies")
 

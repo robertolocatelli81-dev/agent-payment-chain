@@ -22,6 +22,9 @@ import sys
 import urllib.request
 import zipfile
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from replacing import create_exclusive, replacing  # noqa: E402
+
 PIN_RELEASE = "2026e"
 PIN_ASSET = "timezones-with-oceans.geojson.zip"
 PIN_URL = ("https://github.com/evansiroky/timezone-boundary-builder/releases/download/%s/%s"
@@ -63,13 +66,11 @@ def convert(zpath, out_path):
         lines.append("%r %r %r %r\t%s\t%s\n" % (min(xs), min(ys), max(xs), max(ys), tzid,
                                                  json.dumps(polys, separators=(",", ":"))))
     lines.sort(key=lambda s: s.split("\t")[1])
-    tmp = out_path + ".tmp"
-    with open(tmp, "w", encoding="utf-8", newline="\n") as fh:
+    with replacing(out_path, text=True) as fh:
         fh.write(header(PIN_RELEASE, PIN_SHA256, len(lines)) + "\n")
         fh.writelines(lines)
         fh.flush()
         os.fsync(fh.fileno())
-    os.replace(tmp, out_path)
 
 
 def main(argv):
@@ -77,7 +78,7 @@ def main(argv):
     local = None
     if "--zip" in args:
         i = args.index("--zip")
-        if i + 1 >= len(args):
+        if i + 1 >= len(args) or not args[i + 1]:      # an empty value was read as no option: a download
             print(__doc__)
             return 64
         local = args[i + 1]
@@ -90,8 +91,10 @@ def main(argv):
         os.makedirs(out_dir, exist_ok=True)
         zpath = local or os.path.join(out_dir, PIN_ASSET)
         if local is None and not os.path.exists(zpath):
-            urllib.request.urlretrieve(PIN_URL, zpath + ".part")
-            os.replace(zpath + ".part", zpath)
+            fd, part = create_exclusive(out_dir, PIN_ASSET + ".", ".part", 0o666)
+            os.close(fd)
+            urllib.request.urlretrieve(PIN_URL, part)
+            os.replace(part, zpath)
         got = sha256_file(zpath)
         if got != PIN_SHA256:
             print(json.dumps({"error": "sha256 %s is not the pinned %s" % (got, PIN_SHA256)}))

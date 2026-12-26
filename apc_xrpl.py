@@ -26,7 +26,7 @@ class XrplError(ValueError):
 
 
 def _load_defs():
-    with open(DEFS_PATH) as fh:
+    with open(DEFS_PATH, encoding="utf-8") as fh:
         d = json.load(fh)
     types = d["TYPES"]
     by_code, by_name = {}, {}

@@ -24,7 +24,7 @@ def main(argv):
         logs += g["result"]
     summary = {"rpc": where(RPC), "address": addr, "from_block": lo, "n_blocks": n, "step": step, "logs": len(logs),
                "tx": len({lg["transactionHash"] for lg in logs})}
-    with open(out, "x") as fh:
+    with open(out, "x", encoding="utf-8", newline="\n") as fh:
         json.dump({"summary": summary, "calls": calls}, fh, indent=1)
     print(json.dumps(summary))
 

@@ -116,7 +116,7 @@ def _sig_g(entry, network, frm):
     return "verified"
 
 
-def _g2(env, acc, frm, network):
+def _g2(env, frm, network):
     """XLM §3 authorization entries."""
     op = env["tx"]["ops"][0]
     if not op["auth"]:
@@ -207,7 +207,7 @@ def verify(doc, http_keys=None, signer_trust=None):
                     p + ".payload.transaction")
     res, notes = {}, []
     res["G1"], frm = _g1(env, acc)
-    res["G2"] = _g2(env, acc, frm, net) if res["G1"] == "verified" else "not_evaluated:after_G1"
+    res["G2"] = _g2(env, frm, net) if res["G1"] == "verified" else "not_evaluated:after_G1"
     res["K6"] = "verified" if acc["amount"] > 0 else "failed:zero_amount"         # SPEC section 6, our rule
     if not acc["sponsored"]:
         notes.append("extra.areFeesSponsored is false: XLM § says the non-sponsored flow 'will be added later'; "
@@ -340,7 +340,7 @@ def verify(doc, http_keys=None, signer_trust=None):
             raise Refusal("facilitator.signers: not a list of 1..256 accounts")
         signers = {_addr(a, "facilitator.signers[]", ("G",)) for a in fc["signers"]}
         _str(fc["source"], "facilitator.source")
-        if not re.fullmatch(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z", _str(fc["fetched"], "facilitator.fetched")):
+        if not re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z", _str(fc["fetched"], "facilitator.fetched")):
             raise Refusal("facilitator.fetched: not YYYY-MM-DDTHH:MM:SSZ")
         res["F2"] = ("not_evaluated:absent:no_chain_tx" if not settled_by else
                      "verified" if set(settled_by) <= signers else "failed:settled_by_not_a_facilitator_signer")

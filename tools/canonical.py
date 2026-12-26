@@ -107,7 +107,7 @@ def main(argv):
     if len(argv) != 2 or not l1 or not l2:
         print(__doc__.strip().splitlines()[2].strip(), file=sys.stderr)
         return 64
-    with open(argv[1]) as fh:
+    with open(argv[1], encoding="utf-8") as fh:
         doc = json.load(fh)
     print(json.dumps(build(doc, l1, l2), indent=1))
     return 0

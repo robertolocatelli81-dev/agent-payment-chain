@@ -91,16 +91,18 @@ class Ed25519(unittest.TestCase):
 
     def test_acceptable_cases_follow_the_chain_rule(self):
         # 8 small-order public keys: refused by Solana and Soroban (verify_dalek / verify_strict), accepted by rippled
-        # (donna has no order test) and by RFC 8032's cofactorless equation; 21 mixed-order keys: accepted by all
-        want = {"rfc8032": {("SmallOrderPublicKey", True): 8, ("MixedOrderPublicKey", True): 21},
+        # (donna has no order test), refused by our own rule from 0.22.1; 21 mixed-order keys: accepted by the chains,
+        # refused by our own rule (SPEC 32.29 (a), nucleo/ed25519_order.py)
+        want = {"rfc8032": {("SmallOrderPublicKey", False): 8, ("MixedOrderPublicKey", False): 21},
                 "donna": {("SmallOrderPublicKey", True): 8, ("MixedOrderPublicKey", True): 21},
                 "dalek_strict": {("SmallOrderPublicKey", False): 8, ("MixedOrderPublicKey", True): 21}}
         for rule in sol.ED25519_RULES:
             got = {(k[1], k[2]): v for k, v in self.run_rule(rule).items() if k[0] == "acceptable"}
             self.assertEqual(got, want[rule], rule)
 
-    def test_rfc8032_rule_is_the_function_of_0_16(self):
-        """The default rule is byte for byte the 0.16 function (git 6b2049d), on every vector and on random inputs."""
+    def test_rfc8032_rule_is_the_function_of_0_16_on_usable_keys(self):
+        """The default rule answers as the 0.16 function (git 6b2049d) on every vector and on random inputs, except the 29
+        vectors under a key of small or mixed order, which it refuses from 0.22.1 (SPEC 32.29 (a))."""
         got = subprocess.run(["git", "-C", ROOT, "show", "6b2049d:apc_solana.py"], capture_output=True)
         if got.returncode != 0 or not got.stdout:
             raise unittest.SkipTest("needs the git history of ROOT")
@@ -121,9 +123,15 @@ class Ed25519(unittest.TestCase):
             m = rnd.randbytes(i)
             s = sol.ed25519_sign(seed, m)
             inputs += [(pk, m, s), (pk, m, s[:32] + bytes([s[32] ^ 1]) + s[33:]), (rnd.randbytes(32), m, s)]
+        changed = 0
         for a, m, s in inputs:
-            self.assertEqual(sol.ed25519_verify(a, m, s), old.ed25519_verify(a, m, s))
-            self.assertEqual(sol.ed25519_verify(a, m, s, "rfc8032"), old.ed25519_verify(a, m, s))
+            new, was = sol.ed25519_verify(a, m, s), old.ed25519_verify(a, m, s)
+            self.assertEqual(sol.ed25519_verify(a, m, s, "rfc8032"), new)
+            if new != was:
+                self.assertEqual((was, new, sol._small_order(sol._decompress(a)) or
+                                  not sol._eq(sol._mul(sol.L, sol._decompress(a)), (0, 1, 1, 0))), (True, False, True))
+                changed += 1
+        self.assertEqual(changed, 29)
 
 
 class Ed25519ChainRules(unittest.TestCase):
@@ -140,21 +148,21 @@ class Ed25519ChainRules(unittest.TestCase):
                 sol.ed25519_verify(sol.ed25519_public(seed), b"", sig, rule)
 
     def test_identity_key_forms(self):
-        """A = identity: [S]B is a signature on any message. rippled (donna) accepts every encoding of it; Solana and
-        Soroban refuse it (small order); RFC 8032 decoding accepts only the canonical one."""
+        """A = identity: [S]B is a signature on any message. rippled (donna) accepts every encoding of it; Solana,
+        Soroban and our own rule refuse it (small order)."""
         for i, a in enumerate(self.IDENT):
             for s in (1, 2, 12345, sol.L - 1):
                 sig = sol._encode(sol._mul(s, sol.G)) + s.to_bytes(32, "little")
                 self.assertTrue(sol.ed25519_verify(a, b"any", sig, "donna"), (i, s))
                 self.assertFalse(sol.ed25519_verify(a, b"any", sig, "dalek_strict"), (i, s))
-                self.assertEqual(sol.ed25519_verify(a, b"any", sig, "rfc8032"), i == 0, (i, s))
+                self.assertFalse(sol.ed25519_verify(a, b"any", sig, "rfc8032"), (i, s))
                 big = sig[:32] + (s + sol.L).to_bytes(32, "little")     # S >= L: refused by all three
                 for rule in sol.ED25519_RULES:
                     self.assertFalse(sol.ed25519_verify(a, b"any", big, rule), (i, rule))
 
     def test_small_order_r_with_a_mixed_order_key(self):
         """A = [a]B + T (T of order 8), R of small order, S = k a: the cofactorless equation holds when
-        R + [k]T is the identity. donna and RFC 8032 accept, dalek_strict refuses R of small order."""
+        R + [k]T is the identity. donna accepts, dalek_strict refuses R of small order, our own rule both A and R."""
         rnd = random.Random(8)
         t8 = None
         while t8 is None:
@@ -177,7 +185,7 @@ class Ed25519ChainRules(unittest.TestCase):
                     continue
                 sig = rb + (k * a % sol.L).to_bytes(32, "little")
                 self.assertTrue(sol.ed25519_verify(ab, m, sig, "donna"))
-                self.assertTrue(sol.ed25519_verify(ab, m, sig, "rfc8032"))
+                self.assertFalse(sol.ed25519_verify(ab, m, sig, "rfc8032"))
                 self.assertFalse(sol.ed25519_verify(ab, m, sig, "dalek_strict"))
                 found += 1
             if found >= 6:
@@ -324,7 +332,7 @@ class ChainCallSites(unittest.TestCase):
             d = ts.built()
         finally:
             sb.Key = orig
-        self.assertTrue(sol.ed25519_verify(self.IDENT, b"", self.any_sig(), "rfc8032"))
+        self.assertTrue(sol.ed25519_verify(self.IDENT, b"", self.any_sig(), "donna"))
         self.assertEqual(ts.run(d)["checks"]["S1"], "failed:signer_1_signature_invalid")
 
         class IdentFeePayer(ts.Key):                          # the fee payer (account 0) signs the confirmed copy

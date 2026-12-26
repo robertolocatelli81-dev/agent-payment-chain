@@ -16,7 +16,7 @@ def run(d):
 files = sys.argv[1:]
 crash, unk, swaps = [], [], []
 for f in files:
-    doc = json.load(open(f)); base = run(doc)
+    doc = json.load(open(f, encoding="utf-8")); base = run(doc)
     for p, v in list(paths(doc)):
         if isinstance(v, dict):
             d = copy.deepcopy(doc); t = d

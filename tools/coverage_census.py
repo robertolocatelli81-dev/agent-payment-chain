@@ -144,7 +144,7 @@ def load_routes():
     """ROUTES plus the explorer-read entries of oracle/coverage_20261026/routes/ROUTES.json (if present)."""
     r = dict(ROUTES)
     if os.path.exists(EXTRA_ROUTES):
-        with open(EXTRA_ROUTES) as fh:
+        with open(EXTRA_ROUTES, encoding="utf-8") as fh:
             extra = json.load(fh)["routes"]
         for k, x in extra.items():
             net, a = k.rsplit(":", 1)
@@ -158,7 +158,7 @@ def route_of(routes, net, target):
 
 def _read(path):
     p = os.path.join(ROOT, path)
-    with (gzip.open(p, "rt") if p.endswith(".gz") else open(p)) as fh:
+    with (gzip.open(p, "rt", encoding="utf-8") if p.endswith(".gz") else open(p, encoding="utf-8")) as fh:
         return json.load(fh)
 
 
@@ -170,7 +170,7 @@ def facilitators(d=os.path.join(ROOT, "sources", "x402scan_5732bb8")):
     labels of sources/labels_ours.json under eip155:8453, and under "*" every address of any network."""
     m = {}
     for f in sorted(glob.glob(os.path.join(d, "src", "facilitators", "*.ts"))):
-        with open(f) as fh:
+        with open(f, encoding="utf-8") as fh:
             s = fh.read()
         ids = re.findall(r"\bid:\s*'([^']+)'", s)
         if "addresses" not in s or not ids:
@@ -183,7 +183,7 @@ def facilitators(d=os.path.join(ROOT, "sources", "x402scan_5732bb8")):
                 for n in (NETWORK_IDS.get(net, "x402scan:" + net), "*"):
                     m.setdefault(n, {}).setdefault(key, set()).add(ids[0])
     ours = os.path.join(ROOT, "sources", "labels_ours.json")
-    with open(ours) as fh:
+    with open(ours, encoding="utf-8") as fh:
         lab = json.load(fh)["labels"]
     for a, x in lab.items():
         for n in ("eip155:8453", "*"):
@@ -507,7 +507,7 @@ def classify_permit2(entry, fac):
     return recs, {"window": None, "token_name": None, "missing_replies": 0}, None
 
 
-def classify_svm(entry, fac):
+def classify_svm(entry):
     saved = sys.argv
     sys.argv = [saved[0]]
     try:
@@ -633,7 +633,7 @@ def run(campaign, disable=(), only=None):
         elif e["kind"] == "evm_permit2":
             recs, meta, _ = classify_permit2(e, fac)
         else:
-            recs, meta, _ = classify_svm(e, fac)
+            recs, meta, _ = classify_svm(e)
         key = "%s %s %s" % (e["network"], e["asset"], e["kind"])
         groups.setdefault(key, []).extend(recs)
         entries.append(dict(summarize(recs), label=e["label"], kind=e["kind"], network=e["network"], asset=e["asset"],
@@ -668,17 +668,20 @@ def main(argv):
     out = None
     if "--json" in args:
         i = args.index("--json")
-        out = args[i + 1]
+        out = args[i + 1] if i + 1 < len(args) else ""
         del args[i:i + 2]
+        if not out or out.startswith("--"):
+            print(__doc__)
+            return 64
     quiet = "--no-table" in args
     args = [a for a in args if a != "--no-table"]
     if len(args) != 1:
         print(__doc__)
         return 64
-    res = run(json.load(open(args[0])))
+    res = run(json.load(open(args[0], encoding="utf-8")))
     text = canonical(res)
     if out:
-        with open(out, "w", encoding="utf-8") as fh:
+        with open(out, "w", encoding="utf-8", newline="\n") as fh:
             fh.write(text)
     if not quiet:
         print(table(res))

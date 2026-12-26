@@ -24,6 +24,9 @@ import re
 import sys
 import urllib.request
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from replacing import create_exclusive, replacing  # noqa: E402
+
 PIN_RELEASE = "v5.1.2"
 PIN_COMMIT = "f1890d9f152c896d250a77557a5751a93d494776"
 PIN_ASSET = "ne_10m_admin_1_states_provinces.geojson"
@@ -76,13 +79,11 @@ def convert(src, out_path):
                                                  json.dumps(payload, sort_keys=True, separators=(",", ":"),
                                                             ensure_ascii=False)))
     lines.sort(key=lambda s: s.split("\t")[1])
-    tmp = out_path + ".tmp"
-    with open(tmp, "w", encoding="utf-8", newline="\n") as fh:
+    with replacing(out_path, text=True) as fh:
         fh.write(header(len(lines)) + "\n")
         fh.writelines(lines)
         fh.flush()
         os.fsync(fh.fileno())
-    os.replace(tmp, out_path)
 
 
 def main(argv):
@@ -90,7 +91,7 @@ def main(argv):
     local = None
     if "--geojson" in args:
         i = args.index("--geojson")
-        if i + 1 >= len(args):
+        if i + 1 >= len(args) or not args[i + 1]:      # an empty value was read as no option: a download
             print(__doc__)
             return 64
         local = args[i + 1]
@@ -103,8 +104,10 @@ def main(argv):
         os.makedirs(out_dir, exist_ok=True)
         src = local or os.path.join(out_dir, PIN_ASSET)
         if local is None and not os.path.exists(src):
-            urllib.request.urlretrieve(PIN_URL, src + ".part")
-            os.replace(src + ".part", src)
+            fd, part = create_exclusive(out_dir, PIN_ASSET + ".", ".part", 0o666)
+            os.close(fd)
+            urllib.request.urlretrieve(PIN_URL, part)
+            os.replace(part, src)
         got = sha256_file(src)
         if got != PIN_SHA256:
             print(json.dumps({"error": "sha256 %s is not the pinned %s" % (got, PIN_SHA256)}))

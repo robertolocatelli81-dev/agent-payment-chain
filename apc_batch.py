@@ -14,9 +14,11 @@ same settled payment from being shown to unlock two different things. Across the
       fingerprint with two different authorizations whose settlements (T1 verified) name transactions ->
       failed:payment_identifier_two_settled_payments (an idempotent operation paid twice)
 Each bundle is first checked alone by apc_verify; a bundle refused there, or one whose authorization key cannot be
-read, is listed under `refused` with the reason and kept out of D1-D4.
+read, is listed under `refused` with the reason and kept out of D1-D4: without a failure among the others the verdict is
+then `set_incomplete`, since nothing was checked for that bundle (SPEC 32.29 (c)).
 
-  python3 apc_batch.py BUNDLE.json [BUNDLE.json ...]      exit 0 no failure, 1 a D1, D3 or D4 failure, 64 usage (or the
+  python3 apc_batch.py BUNDLE.json [BUNDLE.json ...]      exit 0 no failure, 1 a D1, D3 or D4 failure, 3 no failure
+                                                          but a bundle left out (SPEC 32.29 (c)), 64 usage (or the
                                                           signature library absent: one line on standard error, SPEC 32.12 (f))
 """
 import hashlib
@@ -167,12 +169,12 @@ def check_set(docs):
                            transactions=sorted(t for _, t in settled)))
     return {"bundles": len(docs), "refused": refused, "authorizations": len(groups),
             "D1": d1 or "verified", "D2": d2 or "none", "D3": d3 or "verified", "D4": d4 or "verified",
-            "verdict": "set_failed" if d1 or d3 or d4 else "set_consistent"}
+            "verdict": "set_failed" if d1 or d3 or d4 else "set_incomplete" if refused else "set_consistent"}
 
 
 def main(argv):
-    if len(argv) < 2:
-        print(__doc__.strip().splitlines()[-1].strip(), file=sys.stderr)
+    if len(argv) < 2 or any(not p or p.startswith("--") for p in argv[1:]):    # it has no options (SPEC 32.29 (b))
+        print("usage: python3 apc_batch.py BUNDLE.json [BUNDLE.json ...]", file=sys.stderr)
         return 64
     docs = []
     for p in argv[1:]:
@@ -182,7 +184,7 @@ def main(argv):
             docs.append((p, {"unreadable": type(e).__name__}))
     out = check_set(docs)
     print(json.dumps(out, indent=1))
-    return 1 if out["verdict"] == "set_failed" else 0
+    return {"set_consistent": 0, "set_failed": 1}.get(out["verdict"], 3)
 
 
 if __name__ == "__main__":

@@ -142,11 +142,11 @@ class BundleLevel(unittest.TestCase):
 
     def test_the_objects_inside_stay_closed(self):
         d = base_doc(); d["payment_required"]["resource"]["logo"] = "x"
-        self.assertIn("payment_required.resource: unknown member(s) ['logo']", run(d)["reason"])
+        self.assertEqual((run(d)["verdict"], "payment_required.resource: unknown member(s) ['logo']" in run(d)["reason"]), ("refused", True))
         d = base_doc(); d["payment_required"]["error"] = 5
-        self.assertEqual(run(d)["reason"], "payment_required.error: not a string")
+        self.assertEqual((run(d)["verdict"], run(d)["reason"]), ("refused", "payment_required.error: not a string"))
         d = base_doc(); d["payment_required"]["extensions"] = []
-        self.assertEqual(run(d)["reason"], "payment_required.extensions: not an object")
+        self.assertEqual((run(d)["verdict"], run(d)["reason"]), ("refused", "payment_required.extensions: not an object"))
 
     def test_generated_members_never_change_the_report(self):
         rnd = random.Random(20261103)

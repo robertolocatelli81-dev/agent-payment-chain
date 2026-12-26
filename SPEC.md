@@ -284,7 +284,8 @@ when C1 stopped before reading them; otherwise refused.
   sources/x402_spec_c2a8924 (x402-specification-v2.md, scheme_exact_evm.md) say nothing about a zero amount (a search
   for "zero" finds no rule); other files of that repository were not read for this. This is our rule.
 
-Set checks (apc_batch.py), over the bundles given together; a bundle refused alone is listed and left out:
+Set checks (apc_batch.py), over the bundles given together; a bundle refused alone is listed and left out (from 0.22.1 the
+set is then `set_incomplete`, exit 3, unless a check fails: 32.29 (c)):
 - D1 one authorization (network, asset, payer, nonce) in two bundles that name different deliveries (resource URL, or
   acceptance receipt) → `failed:same_payment_for_two_deliveries`; verdict `set_failed`.
 - D2 the same authorization in several bundles with the same delivery → listed as `duplicate_bundle`, not a failure.
@@ -1249,7 +1250,7 @@ PROVEN (anyone can check it again):
   is, for freetsa.org, the FreeTSA root given by --tsa-ca and pinned by the SHA-256 of its PEM file
   2151b61137ffa86bf664691ba67e7da0b19f98c758e3d228d5d8ebf27e044438 (https://freetsa.org/files/cacert.pem,
   2026-10-26), else --tsa-ca (user_ca) or the system trust store (system_store). It proves the check entry existed at
-  genTime: the check was made NOT AFTER gen_time_utc (show prints it as check_time_proven_not_after). `verify` checks
+  genTime: the check was made NOT AFTER gen_time_utc plus the token's accuracy (show prints it as check_time_proven_not_after; 32.29 (d)). `verify` checks
   every token by the grammar (stdlib) and runs openssl again on those it can (the CA file of --tsa-ca when its SHA-256
   is the recorded one; the system store for system_store tokens); a token that fails is damage.
 DECLARED (the device says so; nothing in the register proves it): the clock, the device zone, the GPS input (a GPS
@@ -2150,7 +2151,7 @@ the Cargo.lock checksums), sources/coinbase_smart_wallet_000100ab_libs and sourc
   ed25519.c 94-116 and ed25519-donna-impl-base.h 192-239. Rule `donna`: A decoded as above (non-canonical y accepted),
   no order test on A or R, the encoded [S]B - [k]A must equal the bytes of R.
 - Every other Ed25519 check of apc (HTTP signatures, signed reports, offers and receipts, drafts, the register) keeps
-  rule `rfc8032` (RFC 8032 5.1.7 with canonical encodings, cofactorless equation): those formats are ours or are
+  rule `rfc8032` (RFC 8032 5.1.7 with canonical encodings, cofactorless equation; from 0.22.1 also the order of the key, 32.29 (a)): those formats are ours or are
   checked against their own specifications, not a chain.
 
 ### 28.2 ECDSA rules, unchanged and measured
@@ -2896,7 +2897,7 @@ transaction as executed; MP4a not evaluated (a throwaway mint, not USDC); MP6 no
   `risk_data`, 9 on a pre-set payee and 0 disagree; 744 apc not_evaluated and 0 SDK errors outside the comparison (33.14:
   until 2026-11-03 "0 disagreements on 13 549 pairs"). apc-0.10 keeps M1 of section 9; apc-0.12, apc-0.15 and apc-0.16 refuse the member.
 
-## 32. SPEC 0.21 (draft, 2026-11-01, local; apc_verify 0.21.0, 0.21.1 by Amendment 32.10, 0.21.2 by Amendment 32.11, 0.21.3 by Amendment 32.12, 0.21.4 by Amendment 32.13, 0.21.5 by Amendment 32.14, 0.21.6 by Amendment 32.15, 0.21.7 by Amendment 32.16, 0.21.8 by Amendment 32.17, 0.21.9 by Amendment 32.18, 0.21.10 by Amendment 32.19, 0.21.11 by Amendment 32.20, and 0.21.12 by Amendment 32.21, 0.21.13 by Amendment 32.22, 0.21.14 by Amendment 32.23, 0.22.0 by Amendment 32.24, 0.22.0 by Amendment 32.25, 0.22.0 by Amendment 32.26, 0.22.0 by Amendment 32.27, 0.22.0 by Amendment 32.28, apc_msca.py, apc_siglib.py; bundle versions apc-0.2 and apc-0.3, apc-0.13 read as v2; 32.2 in every bundle version this file reads) — a 65-byte signature of a payer with code: USDC's (v,r,s) path, and the ERC-1271 of Circle_SingleOwnerMSCA 1.0.0 proven from state
+## 32. SPEC 0.21 (draft, 2026-11-01, local; apc_verify 0.21.0, 0.21.1 by Amendment 32.10, 0.21.2 by Amendment 32.11, 0.21.3 by Amendment 32.12, 0.21.4 by Amendment 32.13, 0.21.5 by Amendment 32.14, 0.21.6 by Amendment 32.15, 0.21.7 by Amendment 32.16, 0.21.8 by Amendment 32.17, 0.21.9 by Amendment 32.18, 0.21.10 by Amendment 32.19, 0.21.11 by Amendment 32.20, and 0.21.12 by Amendment 32.21, 0.21.13 by Amendment 32.22, 0.21.14 by Amendment 32.23, 0.22.0 by Amendment 32.24, 0.22.0 by Amendment 32.25, 0.22.0 by Amendment 32.26, 0.22.0 by Amendment 32.27, 0.22.0 by Amendment 32.28, 0.22.1 by Amendment 32.29, apc_msca.py, apc_siglib.py; bundle versions apc-0.2 and apc-0.3, apc-0.13 read as v2; 32.2 in every bundle version this file reads) — a 65-byte signature of a payer with code: USDC's (v,r,s) path, and the ERC-1271 of Circle_SingleOwnerMSCA 1.0.0 proven from state
 
 **Sources, read 2026-11-01.** Circle stablecoin-evm fc85788 (sources/circle_stablecoin-evm_fc85788): `EIP3009.sol` 84-104
 (`transferWithAuthorization(…, uint8 v, bytes32 r, bytes32 s)` forwards `abi.encodePacked(r, s, v)` to the `bytes` form),
@@ -4295,6 +4296,57 @@ compared, 10 subtests of test_every_file_run_is_pinned fail. Two survive: the ch
 (equivalent while the variables are set: it is the guard for a library that would not read them), and a search path
 given to the package `ap2_nucleo` (no module the pack runs imports one it does not: every relative import of the ten
 files, read on the tag, names a module of the list).
+
+### 32.29 Amendment 0.22.1 (2026-12-26; sections 0.3, 8, 11, 28.1, 31 and 33) — signatures under a key of small order, options dropped in silence, a set with a bundle left out, the latest time a token allows, `nucleo/` at omega-nucleo-comune 0.10.0
+
+Every published tag, v0.21.7 to v0.22.0, was run on 2026-12-26 with the library its hashes name (CPython 3.9): the cases
+of (a), of (b) for `apc_report.py` and of (c) gave exit 0 on all nine. Controls on each: a signed report verifies (0), the
+same with one value changed does not (1).
+
+(a) Security. Rule `rfc8032` of 28.1, the Ed25519 rule of apc's own formats and of the formats checked against their own
+specification (signed reports, register seals, HTTP signatures, offers and receipts, drafts), now also refuses a key that
+is not a point of the subgroup of order L, and an R of small order (`nucleo/ed25519_order.py`, `key_problem` and
+`r_problem`). RFC 8032 5.1.7 does not ask for it. Without it, under a key of small order the equation holds for a signature
+made with no private key: with A the neutral point, R = [S]B holds for every message, so a report nobody signed was
+`verified`, with that key given as PUBLIC_KEY too. Whoever does not choose such a key is not reached: under any other key
+the forgery fails as before. Of the Wycheproof vectors of 28.4 the 29 `acceptable` (8 small-order keys, 21 mixed-order
+keys) now fail under `rfc8032`; the 117 `valid` verify and the 64 `invalid` fail, as before. The chains' rules
+(`dalek_strict`, `donna`) do not change: they say what each chain accepts.
+(b) Options. `apc_report.py` took `--signed-at` and `--keys` in every command and dropped them where they mean nothing:
+`verify SIGNED --signed-at TIME` was exit 0 with no time compared. Now a command takes its own option only (`sign`
+`--signed-at`, `verify` `--keys`, `policy` `--payment-required`), once, with a value; `sarif` and `merkle` take at least
+one file (the root of no report was printed, exit 0); a PUBLIC_KEY that is not 64 lowercase hex digits is usage. All are
+exit 64. `apc_batch.py` and `apc_mcp.py`, which have no options, refuse an argument that is one (64); `apc_mcp.py` takes
+no argument. `apc_verify.py` and `apc_registry.py` were closed already: an option without its value, with an empty one,
+twice, written `--opt=value` or shortened is not accepted (tests/test_amend0221.py drives each one). `tools/rebuild_corpus.py`:
+no shortened option, no empty value, an option once, one `--rpc` for each network (exit 2 or a message, exit 1).
+(c) Nothing checked is not success. `apc_batch.py`: a bundle not read or refused was listed and the set was
+`set_consistent`, exit 0, even when no file was read. Now, when D1, D3 and D4 find no failure and a bundle is under
+`refused`, the verdict is `set_incomplete`, exit 3; an ERC-7710 bundle (12.7), which D1-D4 cannot key, counts among them.
+`apc_ap2.py` on a file with no case ends with an error (it said "0/0", exit 0). `apc_block.py` refuses NaN and Infinity,
+which are not JSON (RFC 8259 6), as the other readers do.
+(d) `apc_registry.py show`: `check_time_proven_not_after` was the token's genTime. RFC 3161 2.4.2 gives a token an
+accuracy, and the time it states is genTime more or less that accuracy: the member is now genTime + accuracy (rule 7 of
+the core, `token_time`), and the new `check_time_accuracy_seconds` carries the accuracy. A token that states none keeps
+genTime, with null in the new member: how far that clock may be off is then not known from the token. An accuracy that
+is not read gives null and `not_read`. The register's lines do not change.
+(e) A register created on Windows gets an access list for this user alone (`create_private` of the core); the mode 0600 it
+was opened with sets there only the read-only attribute. A time (`fetched`, `signed_at`, a register's times, NMEA and
+gpsd fields) is written in the digits 0 to 9: Python's `\d` also took the digits of other scripts. The block time of a
+bundle past the year 3000 is read the same on Windows.
+(f) `nucleo/` is omega-nucleo-comune 0.10.0 (commit 4794457, its CHANGELOG 0.9.1 and 0.10.0 read on 2026-12-26), byte for
+byte its tag. Refusals that name rule 6 say 0.10.0. The pack of 32.28 (b) keeps its own copy, 0.9.0, at the hashes pinned
+there: the two copies are no longer the same bytes, and need not be, since each runs by itself. `rsa_key_problem` of the core is not
+used: no format of apc carries an RSA signature.
+`admitted_certificates`, which reads a `--ca` file, took 4.3 s on 4000 `BEGIN CERTIFICATE` lines without an `END` line in 0.22.0, and
+0.0 s now (core 0.9.1).
+
+Tests: tests/test_amend0221.py (14 tests; on 0.22.0 12 of them fail or end in an error, 2 are controls). The suite, `PYTHONPATH`
+unset, the two dependencies at the tags of 32.28: CPython 3.9.25 (`cryptography` 51.0.1) and 3.14.8 (50.0.1; 652 tests, 137 skipped, on
+each), 3.12.15 without it (591, 155), 3.13.15 with `cryptography` 51.0.1 and the corpus (1328, 42); none fails.
+`tools/regress.py check` on the author's 1123 bundles: 0 differences; refrozen, only the verifier string moves. Mutants of
+the new lines of apc_solana, apc_batch, apc_ap2, apc_block and apc_report, each against tests/test_amend0221.py: 13 of 13 fail
+it. Not run here: Windows (the access list of (e)) and macOS.
 
 ## 33. The real corpus as a LIST (2026-11-01, local; corpus/MANIFEST.json, format `apc-corpus-0.2`, `apc-corpus-0.3` by 33.10; tools/rebuild_corpus.py, tools/make_corpus_manifest.py) — what is distributed, what is rebuilt, what is accepted
 

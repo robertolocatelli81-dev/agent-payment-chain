@@ -34,7 +34,7 @@ def main(argv):
     files = sorted(glob.glob(os.path.join(root, "**", "*.json"), recursive=True))
     for f in files:
         try:
-            with open(f) as fh:
+            with open(f, encoding="utf-8") as fh:
                 logs_in(json.load(fh), logs)
         except (ValueError, UnicodeDecodeError):
             continue

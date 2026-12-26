@@ -167,7 +167,7 @@ M = [
     ('apc_verify.py', 'S05 F2 always verified', '            elif settled_by in signers:', '            elif True:'),
     ('apc_verify.py', 'S06 F2 unrecovered sender judged', '            if settled_by is None:\n                res["F2"]', '            if False:\n                res["F2"]'),
     ('apc_verify.py', 'S07 empty signer list', 'not 1 <= len(fc["signers"]) <= 256', 'not 0 <= len(fc["signers"]) <= 256'),
-    ('apc_verify.py', 'S08 fetched format unchecked', '            if not re.fullmatch(r"\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z", _str(fc["fetched"], "facilitator.fetched")):',
+    ('apc_verify.py', 'S08 fetched format unchecked', '            if not re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z", _str(fc["fetched"], "facilitator.fetched")):',
      '            if not _str(fc["fetched"], "facilitator.fetched"):'),
     ('apc_verify.py', 'V14 reverted T1 for a reply naming another tx', 'if res.get("T1") == "verified" and tx_hash == str(tx.get("hash", "")).lower():', 'if res.get("T1") == "verified":'),
     ('apc_verify.py', 'S09 non-1559 type recovered', 'does not recover.\"\"\"\n    if tx.get("type") != "0x2":\n        return None\n', 'does not recover.\"\"\"\n'),
@@ -306,7 +306,7 @@ M = [
     ('apc_mcp.py', 'W08 mcp: jsonrpc version unchecked', 'if not isinstance(msg, dict) or msg.get("jsonrpc") != "2.0":', 'if not isinstance(msg, dict):'),
     ('apc_verify.py', 'G01 provenance: empty object accepted', '    if not pv:\n        raise Refusal("provenance: names neither chain_tx nor settlement")', '    if False:\n        raise Refusal("provenance: names neither chain_tx nor settlement")'),
     ('apc_verify.py', 'G02 provenance: source length open', 'if len(_str(v["source"], "provenance.%s.source" % k)) > 256:', 'if len(_str(v["source"], "provenance.%s.source" % k)) > 257:'),
-    ('apc_verify.py', 'G03 provenance: time format open', '        if not re.fullmatch(r"\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z", _str(v["fetched"], "provenance.%s.fetched" % k)):', '        if not _str(v["fetched"], "provenance.%s.fetched" % k):'),
+    ('apc_verify.py', 'G03 provenance: time format open', '        if not re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z", _str(v["fetched"], "provenance.%s.fetched" % k)):', '        if not _str(v["fetched"], "provenance.%s.fetched" % k):'),
     ('apc_verify.py', 'G04 provenance: names an absent member', '        if k not in doc:\n            raise Refusal', '        if False:\n            raise Refusal'),
     ('apc_verify.py', 'G05 provenance: not in the report', '        out["provenance"], pn = provenance(doc)          # SPEC 0.6 G6', '        out["provenance"], pn = None, provenance(doc)[1]          # SPEC 0.6 G6'),
     ('apc_svm.py', 'G06 provenance: Solana without the note', '    if pn:\n        notes.append(pn)\n    return {"verdict"', '    if False:\n        notes.append(pn)\n    return {"verdict"'),
@@ -361,7 +361,7 @@ M = [
     ('apc_svm.py', 'N25 old s6 C3 absent pre = huge', 'pre.get(dest, (acc["asset"], 0))', 'pre.get(dest, (acc["asset"], 10 ** 30))'),
     ('apc_svm.py', 'N26 old s7 extensions type', '    if "extensions" in pp and not isinstance(pp["extensions"], dict):', '    if False:'),
     ('apc_solana.py', 'N27 old o1 shortvec minimal', '            if k and c == 0:', '            if False:'),
-    ('apc_solana.py', 'N28 old o6 ed25519 S<L', 'if a is None or r is None or s >= L:', 'if a is None or r is None:'),
+    ('apc_solana.py', 'N28 old o6 ed25519 S<L', 'or s >= L or key_problem(pub)', 'or key_problem(pub)'),
     ('apc_report.py', 'N29 old r3 sarif unsupported', '        if rep.get("verdict") in ("refused", "unsupported"):', '        if rep.get("verdict") in ("refused",):'),
     ('apc_verify.py', 'N30 old v1 l1 headers bound', 'not 1 <= len(hs) <= 8192:', 'not 1 <= len(hs) <= 8193:'),
     ('apc_verify.py', 'N31 old v2 l1 accounts bound', 'not 1 <= len(st["accounts"]) <= 32:', 'not 1 <= len(st["accounts"]) <= 33:'),
@@ -480,7 +480,7 @@ M = [
     ("apc_registry.py", 'RG57 nautical sign', '    return "Etc/GMT" if n == 0 else ("Etc/GMT-%d" % n if n > 0 else "Etc/GMT+%d" % -n)', '    return "Etc/GMT" if n == 0 else ("Etc/GMT+%d" % n if n > 0 else "Etc/GMT-%d" % -n)'),
     ("apc_registry.py", 'RG58 record without init', '    if not os.path.isfile(path):\n        raise Bad("%s: no register there', '    if False:\n        raise Bad("%s: no register there'),
     ("apc_registry.py", 'RG59 torn tail not recorded', '        if torn is not None:\n            fh.truncate(torn[0])', '        if False:\n            fh.truncate(torn[0])'),
-    ("apc_registry.py", 'RG60 init over a file', '    fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_APPEND, 0o600)', '    fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_APPEND, 0o600)'),
+    ("apc_registry.py", 'RG60 init over a file', 'os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_APPEND, 0o600), path', 'os.open(path, os.O_WRONLY | os.O_CREAT | os.O_APPEND, 0o600), path'),
     ("apc_registry.py", 'RG61 report not checked', '                               or not report["verifier"].startswith("apc_verify ")):', '                               or False):'),
     ("apc_registry.py", 'RG62 block_bound assumed', '            block_time = {"utc": utc_text(bt), "block_bound": rep.get("block_bound") is True}', '            block_time = {"utc": utc_text(bt), "block_bound": True}'),
     ("apc_registry.py", 'RG63 verify torn exit 0', '            return 2 if torn is not None else 0', '            return 0'),
@@ -1289,7 +1289,7 @@ M = [
     ("apc_msca.py", "MS02 implementation word high bytes ignored", '    return None if word >> 160 else "0x%040x" % word', '    return "0x%040x" % (word & (2 ** 160 - 1))'),
     ("apc_msca.py", "MS03 rpc wallet member not required/refused", '    if (pin is not None) != ("wallet" in rp):', '    if False:'),
     ("apc_msca.py", "MS04 rpc block not the tx block", '        if blk.lower() != str(tx_block).lower():\n            return "failed:payer_state_block_not_tx_block"', '        if False:\n            return "failed:payer_state_block_not_tx_block"'),
-    ("apc_msca.py", "MS05 rpc implementation not compared with the list", '\n    if _word_addr(iw, "implementation") != pin[0]:\n        return "not_evaluated:wallet_implementation_not_known"\n', '\n    if False:\n        return "not_evaluated:wallet_implementation_not_known"\n'),
+    ("apc_msca.py", "MS05 rpc implementation not compared with the list", '\n    if _word_addr(iw) != pin[0]:\n        return "not_evaluated:wallet_implementation_not_known"\n', '\n    if False:\n        return "not_evaluated:wallet_implementation_not_known"\n'),
     ("apc_msca.py", "MS06 implementation code hash not pinned", '    if wallet["impl_hash"] != pin[1]:', '    if False:'),
     ("apc_msca.py", "MS07 initialized flags unchecked", '    if word & 0xff != 1 or (word >> 8) & 0xff != 0:', '    if False:'),
     ("apc_msca.py", "MS08 initializing flag ignored", '    if word & 0xff != 1 or (word >> 8) & 0xff != 0:', '    if word & 0xff != 1:'),
@@ -1447,7 +1447,7 @@ def main():
         return 64
     # optional env APC_MUT_FIRST: a file of mutant names to run first (the new ones, so that a survivor shows early);
     # the order changes only which shard runs a mutant and when, not the set
-    first = set(open(os.environ["APC_MUT_FIRST"]).read().splitlines()) if os.environ.get("APC_MUT_FIRST") else set()
+    first = set(open(os.environ["APC_MUT_FIRST"], encoding="utf-8").read().splitlines()) if os.environ.get("APC_MUT_FIRST") else set()
     # optional env APC_MUT_SET: "first" runs only those names, "rest" only the others (two phases of one bench)
     part = os.environ.get("APC_MUT_SET", "")
     if part not in ("", "first", "rest"):
@@ -1497,7 +1497,7 @@ def main():
             res.append((name, done[name]["verdict"]))
             print("%-40s %s (recorded in the journal)" % (name, done[name]["verdict"]), flush=True)
             continue
-        src = open(os.path.join(root, f)).read()
+        src = open(os.path.join(root, f), encoding="utf-8").read()
         if src.count(old) != 1:
             res.append((name, "STALE(%d)" % src.count(old)))
             if journal is not None:
@@ -1508,7 +1508,7 @@ def main():
         try:
             shutil.copytree(root, os.path.join(tmp, "w"), ignore=shutil.ignore_patterns(".git", "__pycache__"))
             mutated = src.replace(old, new)
-            with open(os.path.join(tmp, "w", f), "w") as fh:
+            with open(os.path.join(tmp, "w", f), "w", encoding="utf-8", newline="\n") as fh:
                 fh.write(mutated)
             t0, utc = time.monotonic(), utcnow()
             rc, err = run_tests(os.path.join(tmp, "w"), f)

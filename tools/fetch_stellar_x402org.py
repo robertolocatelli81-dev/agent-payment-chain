@@ -84,7 +84,7 @@ def main(argv):
             break
     summary = {"network": "stellar:testnet", "facilitator": where(SUPPORTED), "signers": signers, "horizon": where(HORIZON),
                "rpc": where(RPC), "candidate_tx": len(hashes), "kept": len(kept)}
-    with open(out, "x") as fh:
+    with open(out, "x", encoding="utf-8", newline="\n") as fh:
         json.dump({"summary": summary, "kept": kept, "calls": calls}, fh, indent=1)
     print(json.dumps(summary))
 

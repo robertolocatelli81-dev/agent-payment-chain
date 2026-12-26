@@ -30,6 +30,7 @@ import canonical as C  # noqa: E402
 import fetch_l1proof as FL  # noqa: E402
 import make_bundles_l1state as ML  # noqa: E402
 import make_bundles_msca as mb  # noqa: E402
+from replacing import replacing  # noqa: E402
 
 BUNDLES = os.path.join(ROOT, "bundles", "real_msca_20261101")
 MAX_HEADERS = 64
@@ -74,13 +75,12 @@ def proof_bundles():
 
 
 def _jload(p, default):
-    return json.load(open(p)) if os.path.exists(p) else default
+    return json.load(open(p, encoding="utf-8")) if os.path.exists(p) else default
 
 
 def _jsave(p, d):
-    with open(p + ".tmp", "w") as fh:
+    with replacing(p, text=True) as fh:
         json.dump(d, fh, indent=1, sort_keys=True)
-    os.replace(p + ".tmp", p)
 
 
 class Games:
@@ -166,7 +166,7 @@ def fetch(raw, l1, l2):
         name = os.path.basename(p)
         if name in plan:
             continue
-        doc = json.load(open(p))
+        doc = json.load(open(p, encoding="utf-8"))
         n = int(doc["inclusion"]["block_header"]["number"], 16)
         j, g, seq = games.covering(n)
         f = game_facts(games, g)
@@ -209,8 +209,8 @@ def build(raw, out_dir):
             rec.update(anchored=False, why_not=e["why_not"])
             made.append(rec)
             continue
-        doc = json.load(open(p))
-        d = json.load(open(os.path.join(raw, "l1proof_%s.json" % e["game"][2:10])))
+        doc = json.load(open(p, encoding="utf-8"))
+        d = json.load(open(os.path.join(raw, "l1proof_%s.json" % e["game"][2:10]), encoding="utf-8"))
         headers = [{k: h[k] for k in C.HEADER_KEYS if k in h}
                    for h in (mb._read(raw, "hdr_%d" % b) for b in range(e["root_block"], e["block"], -1))]
         doc["canonical"] = {
@@ -221,7 +221,7 @@ def build(raw, out_dir):
         cp = d["header"]["hash"]
         checkpoints.add(cp)
         new = name.replace("_proof_", "_anchored_")
-        with open(os.path.join(out_dir, new), "w") as fh:
+        with open(os.path.join(out_dir, new), "w", encoding="utf-8", newline="\n") as fh:
             json.dump(doc, fh, indent=1, sort_keys=True)
         rep = av.verify_bundle(json.loads(json.dumps(doc)), l1_checkpoint=cp)
         rec.update(anchored=True, file=new, checkpoint=cp, verdict=rep["verdict"], **{"L2.sig": rep["checks"]["L2.sig"]},

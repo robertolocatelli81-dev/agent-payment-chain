@@ -105,7 +105,7 @@ def main(argv):
                "blocks_scanned": nblocks, "token_name": abi_string(name["result"]), "token_version": token_version,
                "authorization_used_logs": len(logs), "distinct_tx": len(seen), "direct_calls_kept": len(kept),
                "by_form": {f: sum(k["form"] == f for k in kept) for f in ("vrs", "bytes")}}
-    with open(out, "x") as fh:
+    with open(out, "x", encoding="utf-8", newline="\n") as fh:
         json.dump({"summary": summary, "kept": kept, "calls": calls}, fh, indent=1)
     print(json.dumps(summary, indent=1))
 

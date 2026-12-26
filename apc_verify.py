@@ -65,7 +65,7 @@ import apc_mandate  # noqa: E402
 from lib.eip712 import signing_digest  # noqa: E402
 from lib.secp256k1 import public_key_to_address, recover_public_key  # noqa: E402
 
-VERSION = "apc_verify 0.22.0"
+VERSION = "apc_verify 0.22.1"
 import apc_l1proof  # noqa: E402
 import apc_webauthn  # noqa: E402
 SECP_N = 0xFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFEBAAEDCE6AF48A03BBFD25E8CD0364141
@@ -949,7 +949,7 @@ def _verify_bundle(doc, l1_checkpoint=None, http_keys=None, signer_trust=None):
                 raise Refusal("facilitator.signers: not a list of 1..256 addresses")
             signers = {_addr(a, "facilitator.signers[]") for a in fc["signers"]}
             _str(fc["source"], "facilitator.source")
-            if not re.fullmatch(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z", _str(fc["fetched"], "facilitator.fetched")):
+            if not re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z", _str(fc["fetched"], "facilitator.fetched")):
                 raise Refusal("facilitator.fetched: not YYYY-MM-DDTHH:MM:SSZ")
             if settled_by is None:
                 res["F2"] = "not_evaluated:settled_by_not_recovered"
@@ -1632,7 +1632,7 @@ def provenance(doc):
         _obj(v, "provenance." + k, ("source", "fetched"))
         if len(_str(v["source"], "provenance.%s.source" % k)) > 256:
             raise Refusal("provenance.%s.source: longer than 256 characters" % k)
-        if not re.fullmatch(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z", _str(v["fetched"], "provenance.%s.fetched" % k)):
+        if not re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z", _str(v["fetched"], "provenance.%s.fetched" % k)):
             raise Refusal("provenance.%s.fetched: not YYYY-MM-DDTHH:MM:SSZ" % k)
         if k not in doc:
             raise Refusal("provenance.%s: the bundle carries no %s" % (k, k))

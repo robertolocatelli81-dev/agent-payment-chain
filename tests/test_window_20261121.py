@@ -791,7 +791,7 @@ class BatchKeyUnreadable(unittest.TestCase):
             with mock.patch.object(apc_batch, "_key", key):
                 rep = apc_batch.check_set(docs)
             self.assertEqual((rep["verdict"], rep["authorizations"], [r["bundle"] for r in rep["refused"]], rep["D2"]),
-                             ("set_consistent", 1, ["b"], "none"), exc)
+                             ("set_incomplete", 1, ["b"], "none"), exc)
             self.assertIn("kept out of D1-D4: no authorization key can be read (%s" % exc.__name__,
                           rep["refused"][0]["reason"])
             self.assertLess(len(rep["refused"][0]["reason"]), 200)
@@ -802,7 +802,7 @@ class BatchKeyUnreadable(unittest.TestCase):
         from unittest import mock
         rep = apc_batch.check_set([("u", {"unreadable": "OSError"})])            # what main() gives for a file not read
         self.assertEqual((rep["verdict"], rep["authorizations"], [r["bundle"] for r in rep["refused"]]),
-                         ("set_consistent", 0, ["u"]))
+                         ("set_incomplete", 0, ["u"]))
         with mock.patch.object(apc_batch, "_key", side_effect=apc_batch.av.Refusal("no key")):
             rep = apc_batch.check_set([("a", md_bundle())])
         self.assertEqual((rep["authorizations"], rep["refused"]), (0, [{"bundle": "a", "reason": "no key"}]))

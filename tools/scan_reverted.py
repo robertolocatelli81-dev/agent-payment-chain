@@ -45,7 +45,7 @@ def main(first, count, out, url):
             print(b, "found", len(found), "usdc failed", usdc_failed, flush=True)
     json.dump({"summary": {"rpc": where(url), "first_block": first, "count": count, "usdc_failed": usdc_failed,
                            "eip3009_reverted": len(found), "fetched": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())},
-               "reverted": found, "calls": calls}, open(out, "w"), indent=1)
+               "reverted": found, "calls": calls}, open(out, "w", encoding="utf-8", newline="\n"), indent=1)
     print("done", len(found), "of", usdc_failed, "failed USDC calls")
 
 

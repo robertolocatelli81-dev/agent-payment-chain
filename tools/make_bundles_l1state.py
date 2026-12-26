@@ -42,11 +42,11 @@ def main():
     os.makedirs(OUT, exist_ok=True)
     proofs = {}
     for p in sorted(glob.glob(os.path.join(SRC, "l1proof_*.json"))):
-        d = json.load(open(p))
+        d = json.load(open(p, encoding="utf-8"))
         proofs[d["game"].lower()] = (os.path.basename(p), d)
     man = {"source": "sources/l1proof_20261024 (SHA256SUMS.txt)", "bundles": []}
     for p in sorted(glob.glob(os.path.join(ROOT, "bundles", "real_v03_canonical", "v*.json"))):
-        doc = json.load(open(p))
+        doc = json.load(open(p, encoding="utf-8"))
         game = doc["canonical"]["game"].lower()
         if game not in proofs:
             continue
@@ -55,11 +55,11 @@ def main():
                                            "result": c["result"]} for c in d["calls"]]
         doc["canonical"]["l1_state"] = l1_state(d)
         out = os.path.basename(p).replace("_envelope_reconstructed", "_l1state")
-        with open(os.path.join(OUT, out), "w") as fh:
+        with open(os.path.join(OUT, out), "w", encoding="utf-8", newline="\n") as fh:
             json.dump(doc, fh, indent=1, sort_keys=True)
         man["bundles"].append({"file": out, "from": "bundles/real_v03_canonical/" + os.path.basename(p), "proofs": name,
                                "l1_block": int(d["block"], 16), "checkpoint": d["header"]["hash"]})
-    with open(os.path.join(OUT, "MANIFEST.json"), "w") as fh:
+    with open(os.path.join(OUT, "MANIFEST.json"), "w", encoding="utf-8", newline="\n") as fh:
         json.dump(man, fh, indent=1, sort_keys=True)
     print("bundles %d" % len(man["bundles"]))
 

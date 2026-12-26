@@ -68,7 +68,7 @@ def evm_bundle(c, x, tmp):
     paths = []
     for f in x["block_files"]:
         p = os.path.join(tmp, f[:-3])
-        with gzip.open(os.path.join(DATA, f), "rt") as fh, open(p, "w") as o:
+        with gzip.open(os.path.join(DATA, f), "rt", encoding="utf-8") as fh, open(p, "w", encoding="utf-8", newline="\n") as o:
             o.write(fh.read())
         paths.append(p)
     inc = subprocess.run([sys.executable, "-B", os.path.join(ROOT, "tools", "inclusion.py"), paths[0], paths[1], tx["hash"]],
@@ -118,14 +118,14 @@ def xrpl_negatives(tmp):
     od = json.load(gzip.open(src, "rt"))  # the public server answered tooBusy / slowDown to part of the calls: those
     od["calls"] = [c for c in od["calls"] if "ledger" in c["result"]]     # replies carry no ledger and are left out
     src = os.path.join(tmp, "xrpl_answered.json")
-    with open(src, "w") as fh:
+    with open(src, "w", encoding="utf-8", newline="\n") as fh:
         json.dump(od, fh)
     subprocess.run([sys.executable, "-B", os.path.join(ROOT, "tools", "make_bundles_xrp.py"), src, out], check=True,
                    capture_output=True)
     rows, payments = [], 0
     for p in sorted(glob.glob(os.path.join(out, "*.json"))):
         payments += 1
-        d = json.load(open(p))
+        d = json.load(open(p, encoding="utf-8"))
         _f, mv = xr.decode(bytes.fromhex(d["chain_tx"]["meta"]))
         code = int.from_bytes(mv["TransactionResult"], "big") if isinstance(mv["TransactionResult"], bytes) else mv["TransactionResult"]
         name = xr.RESULTS.get(code, code)
@@ -142,7 +142,7 @@ def main():
     with tempfile.TemporaryDirectory() as tmp:
         seen = set()
         for f in sorted(glob.glob(os.path.join(DATA, "*_receipts_*.json")) + glob.glob(os.path.join(DATA, "*_index_*.json")) + glob.glob(os.path.join(DATA, "*_hashes_*.json"))):
-            doc = json.load(open(f))
+            doc = json.load(open(f, encoding="utf-8"))
             c = CHAINS[doc["summary"]["chain"]]
             for x in doc["direct"]:
                 h = x["tx"]["hash"]
@@ -159,14 +159,14 @@ def main():
                     row["not_bundled"] = why
                 else:
                     name = "evm_%s_%d_%s.json" % (doc["summary"]["chain"], x["block"], h[2:14])
-                    with open(os.path.join(OUT, name), "w") as fh:
+                    with open(os.path.join(OUT, name), "w", encoding="utf-8", newline="\n") as fh:
                         json.dump(b, fh, indent=1, sort_keys=True)
                     row["bundle"] = name
                 census["evm"].append(row)
         p = os.path.join(DATA, "svm_facilitators_failed.json")
         if os.path.exists(p):
             m = svm_module()
-            doc = json.load(open(p))
+            doc = json.load(open(p, encoding="utf-8"))
             census["svm_addresses"] = doc["addresses"]
             for t in doc["failed_transactions"]:
                 r = t["result"]
@@ -180,18 +180,18 @@ def main():
                     row["bundle"], row["not_bundled"] = None, why
                 else:
                     name = "svm_%s_%s.json" % (t["facilitator"], t["signature"][:12])
-                    with open(os.path.join(OUT, name), "w") as fh:
+                    with open(os.path.join(OUT, name), "w", encoding="utf-8", newline="\n") as fh:
                         json.dump(b, fh, indent=1, sort_keys=True)
                     row["bundle"] = name
                 census["svm"].append(row)
         rows, payments, ledgers = xrpl_negatives(tmp)
         census["xrpl_payments"], census["xrpl_ledgers"] = payments, ledgers
         for name, d, code in rows:
-            with open(os.path.join(OUT, "xrpl_" + name), "w") as fh:
+            with open(os.path.join(OUT, "xrpl_" + name), "w", encoding="utf-8", newline="\n") as fh:
                 json.dump(d, fh, indent=1, sort_keys=True)
             census["xrpl"].append({"network": "xrpl:0", "tx": d["settlement"]["transaction"], "reason": code,
                                    "bundle": "xrpl_" + name})
-    with open(os.path.join(DATA, "NEGATIVES.json"), "w") as fh:
+    with open(os.path.join(DATA, "NEGATIVES.json"), "w", encoding="utf-8", newline="\n") as fh:
         json.dump(census, fh, indent=1, sort_keys=True)
     n = sum(1 for k in ("evm", "svm", "xrpl") for r in census[k] if r.get("bundle"))
     print("negatives evm %d svm %d xrpl %d, bundles %d" % (len(census["evm"]), len(census["svm"]), len(census["xrpl"]), n))

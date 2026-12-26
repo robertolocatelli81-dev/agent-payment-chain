@@ -96,7 +96,7 @@ def build(block, receipts, tx_hash):
 
 
 def _result(path):
-    with open(path) as fh:
+    with open(path, encoding="utf-8") as fh:
         d = json.load(fh)
     return d["result"] if isinstance(d, dict) and "jsonrpc" in d else d
 

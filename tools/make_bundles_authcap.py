@@ -54,7 +54,7 @@ def build_one(esc, chain, tx, rc):
 
 
 def main(argv):
-    d = json.load(open(argv[1]))
+    d = json.load(open(argv[1], encoding="utf-8"))
     out = argv[2]
     os.makedirs(out, exist_ok=True)
     esc = d["escrow"].lower()
@@ -70,7 +70,7 @@ def main(argv):
                                                   "(tools/fetch_authcapture.py)", "fetched": d["fetched"]},
                            "settlement": {"source": "reconstructed from chain_tx, as the payment payload "
                                                     "(tools/make_bundles_authcap.py)", "fetched": d["fetched"]}}
-        with open(os.path.join(out, h[2:14] + ".json"), "w") as fh:
+        with open(os.path.join(out, h[2:14] + ".json"), "w", encoding="utf-8", newline="\n") as fh:
             json.dump(b, fh, indent=1, sort_keys=True)
         n += 1
     print(n, "bundles")

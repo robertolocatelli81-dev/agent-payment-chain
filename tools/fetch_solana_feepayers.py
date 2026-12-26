@@ -43,7 +43,7 @@ def rpc(method, params):
 def main(argv):
     out = argv[1]
     limit = int(argv[2]) if len(argv) > 2 else 20
-    payers = json.load(open(LIST))
+    payers = json.load(open(LIST, encoding="utf-8"))
     sigs_replies, txs, seen = [], [], set()
     for fac, addr, _flag in payers:
         r = rpc("getSignaturesForAddress", [addr, {"limit": limit}])
@@ -56,7 +56,7 @@ def main(argv):
             txs.append({"facilitator": fac, "fee_payer_listed": addr, "signature": s["signature"], "slot": s["slot"],
                         "raw": raw})
         print(fac, addr, len(r), flush=True)
-    with open(out, "x") as fh:
+    with open(out, "x", encoding="utf-8", newline="\n") as fh:
         json.dump({"rpc": where(RPC), "fetched_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "limit": limit,
                    "signatures": sigs_replies, "txs": txs}, fh)
     print(len(txs), "transactions")
