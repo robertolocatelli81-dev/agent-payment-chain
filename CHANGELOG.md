@@ -34,6 +34,7 @@ The rules and the measurements behind each entry are in `SPEC.md`; each entry na
   from (x402's and Circle's three) are watched weekly, the pages of StraitsX and of Mento are not.
 - Fixed (SPEC 32.29 (h)): a valid USDC payment on Arc was `chain_failed`, because the chain writes a log of its own (EIP-7708)
   between the token's two. That one log, with the payment's payer, payee and value, is now read; any other still fails.
+- Fixed: the usage text of `apc_verify.py` is ASCII. On Windows a program that read it from a pipe as UTF-8 failed on its `…`.
 - Added: the PyPI package `agent-payment-chain`, one command `agent-payment-chain COMMAND` for the programs of the
   repository, with the pinned files of the two libraries inside and an example (`examples/base_sepolia_usdc.json`, a payment
   of our test wallet with its mandate). It carries one folder of

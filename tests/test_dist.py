@@ -1,5 +1,7 @@
 """The PyPI package without installing it: tools/build_dist.py writes its tree, tools/check_dist.py runs it from there."""
+import ast
 import contextlib
+import glob
 import io
 import os
 import subprocess
@@ -17,6 +19,16 @@ try:
 except ImportError:
     CRYPTO = False
 SIGLIB, AP2 = os.environ.get("APC_SIGLIB"), os.environ.get("APC_AP2EV")
+
+
+class Usage(unittest.TestCase):
+    def test_a_printed_docstring_is_ascii(self):
+        """Windows writes a piped text in the code page of the system, where another character changes byte or cannot be written."""
+        for p in sorted(glob.glob(os.path.join(ROOT, "apc_*.py"))):
+            with open(p, encoding="utf-8") as fh:
+                text = fh.read()
+            if "print(__doc__" in text:
+                self.assertTrue(ast.get_docstring(ast.parse(text)).isascii(), p)
 
 
 @unittest.skipUnless(SIGLIB and AP2 and CRYPTO, "needs APC_SIGLIB, APC_AP2EV and cryptography")

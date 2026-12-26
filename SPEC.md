@@ -4397,8 +4397,8 @@ Tests: tests/test_amend0221.py (14 tests; on 0.22.0 12 of them fail or end in an
 (13 tests, from the review of 2026-12-26; on 0.22.0 10 of them fail or end in an error): the arguments counted, the exit status of
 each verdict of a set, the two members of `show`, no `\d` left in a pattern, the register of one user (on Windows its access list is read
 with icacls), the rows of (g), the log of (h). The suite, `PYTHONPATH`
-unset, the two dependencies at the tags of 32.28: CPython 3.9.25 and 3.14.8 (`cryptography` 51.0.1; 679 tests, 137 skipped, on
-each), 3.12.15 without it (618, 157), 3.13.15 with `cryptography` 51.0.1 and the corpus (1360, 42); none fails.
+unset, the two dependencies at the tags of 32.28: CPython 3.9.25 and 3.14.8 (`cryptography` 51.0.1; 680 tests, 137 skipped, on
+each), 3.12.15 without it (619, 157), 3.13.15 with `cryptography` 51.0.1 and the corpus (1410, 30); none fails.
 `tools/regress.py check` on the author's 1123 bundles: 0 differences; refrozen, only the verifier string moves. Mutants of
 the new lines of apc_solana, apc_batch, apc_ap2, apc_block and apc_report, each against tests/test_amend0221.py: 13 of 13 fail
 it. Not run here: Windows (the access list of (e)) and macOS.
