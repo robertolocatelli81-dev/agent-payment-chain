@@ -1093,7 +1093,9 @@ def main(argv):
         match = isinstance(exp, dict) and r["consistent"] == exp.get("consistent") \
             and r["failureCodes"] == exp.get("failureCodes")
         ok += match
-        print("%-4s %-45s %-5s %s" % ("ok" if match else "DIFF", case.get("id"), r["consistent"],
+        # the id is the file's own text: escaped, so that a console of another code page (Windows) can write it
+        ident = str(case.get("id")).encode("ascii", "backslashreplace").decode("ascii")
+        print("%-4s %-45s %-5s %s" % ("ok" if match else "DIFF", ident, r["consistent"],
                                        ",".join(r["failureCodes"]) or "-"))
     print("%d/%d cases equal their recorded expectation" % (ok, len(bundle["cases"])))
     return 0 if ok == len(bundle["cases"]) else 1

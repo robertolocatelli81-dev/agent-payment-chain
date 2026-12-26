@@ -31,6 +31,20 @@ class Usage(unittest.TestCase):
                 self.assertTrue(ast.get_docstring(ast.parse(text)).isascii(), p)
 
 
+    @unittest.skipUnless(SIGLIB, "needs APC_SIGLIB")
+    def test_a_case_id_that_is_not_ascii_is_printed_in_any_code_page(self):
+        with tempfile.TemporaryDirectory() as t:
+            cases = os.path.join(t, "cases.json")
+            with open(cases, "w", encoding="utf-8") as fh:
+                fh.write('{"cases": [{"id": "caf\u00e9 \u2026 USD\u20ae"}]}')
+            for enc in ("cp1252", "cp437", "ascii", "utf-8"):
+                r = subprocess.run([sys.executable, "-B", os.path.join(ROOT, "apc_ap2.py"), cases], capture_output=True,
+                                   env=dict(os.environ, PYTHONIOENCODING=enc))
+                self.assertNotIn(b"Traceback", r.stderr, enc)
+                self.assertEqual((r.returncode, r.stdout.isascii()), (1, True), enc)
+                self.assertIn(b"caf\\xe9 \\u2026 USD\\u20ae", r.stdout, enc)
+
+
 @unittest.skipUnless(SIGLIB and AP2 and CRYPTO, "needs APC_SIGLIB, APC_AP2EV and cryptography")
 class Package(unittest.TestCase):
     def test_the_built_tree_runs_its_example_and_refuses_the_altered_copies(self):
