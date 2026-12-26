@@ -4347,10 +4347,14 @@ and value 0: the domain is the one its `DOMAIN_SEPARATOR()` or the signature its
 one with s + 1 reverts (the control), and n - s reverts on all 83 measured. Eleven of those were in the table and gave the row
 they had; JPYC on Polygon was not among the candidates, and USDT0 on Plasma was measured alone, by the probe of 0.3.2. Not in the table: 45 have no EIP-3009 functions, seven networks had no endpoint here, XDC mainnet did not
 answer, and USDC on Linea Sepolia answers `authorizationState` under a domain not found.
-Executed payments read on 2026-12-26 (the bundles name third parties and are not in the repository): 148, at most five per token,
-in 32 of the 85 tokens on 26 networks; for the others the public endpoints gave no EIP-3009 payment this tool could read. On the code before (i): 131
-chain_verified (58 `inclusion_proof`, 73 `settlement_record`); 8 chain_failed, each a payment of zero (K6); 9 chain_incomplete, 6 whose payer
-has code (32.2) and 3 legacy transactions. One changed member at a time, 654 altered copies: all chain_failed.
+A row is a contract on a network: of the 85, 54 are on 31 production networks and 31 on 23 test networks, in 7 currencies.
+Executed payments read on 2026-12-26 (the bundles name third parties and are not in the repository): 148, at most five per row,
+in 32 rows on 26 networks, 96 on production networks (20 rows, 15 networks) and 52 on test networks (12 rows, 11 networks); for
+the other 53 rows the public endpoints gave no EIP-3009 payment this tool could read. On the code before (i): 131 chain_verified
+(58 `inclusion_proof`, 73 `settlement_record`), in 30 rows on 24 networks, 79 of them on production networks and 52 on test
+networks; 8 chain_failed, each a payment of zero (K6), and 9 chain_incomplete, 6 whose payer has code (32.2) and 3 legacy
+transactions, these 17 all on production networks. One changed member at a time: the 582 altered copies of the 131 verified
+payments are all chain_failed. (So are the 72 copies of the other 17, which shows nothing: those did not pass untouched.)
 x402's list names USDT0 the domain of the Stable testnet token (0x78cf2437…c9a9); the contract's is USD₮0, and a signature under
 the listed name reverts "TetherToken: invalid signature".
 The currency list of 31.4 (MP4a) gains `USDT0`, `USD₮0`, `USDC.e`, `USDG`, `XUSD` → `USD`, `XSGD` → `SGD`, `MXNB` → `MXN`,
@@ -4366,29 +4370,35 @@ tests/test_amend0221_review.py, which holds the 73 rows and the separator of eac
 (h) C3 and B3: the chain's own transfer log. EIP-7708 (Last Call on 2026-12-26) has the protocol emit a `Transfer` from
 0xffff…fffe when the native coin moves. On Arc USDC is the native coin, so that log (18 decimals) sits between the
 token's AuthorizationUsed and its Transfer (6 decimals; docs.arc.network, "USDC system events"). Until here such a payment was
-`failed:transfer_log_not_next_in_receipt`, chain_failed: a false alarm, seen on one executed payment on Arc and one on its testnet.
+`failed:transfer_log_not_next_in_receipt`, chain_failed: a false alarm, seen on every executed payment read on Arc and on its
+testnet (five and five on 2026-12-26, on the code of (g)).
 Now B3 lets exactly one log stand between the two, when it is from that emitter, is that event, names the authorization's
 payer and payee, and carries its value times a power of ten; any other log there, or two of them, fails as before. C3
 accepts the later index only when B1 and B3 are verified with that log in the receipt; without `inclusion` it stays
-`not_evaluated:log_transfer_not_next`. The same two payments are now chain_verified, `inclusion_proof`. F1 is unchanged:
+`not_evaluated:log_transfer_not_next`. Read again with this code, they are chain_verified, `inclusion_proof`. F1 is unchanged:
 an onward Transfer on such a chain still reads `failed:log_forward_not_next` (reported, never decisive).
-Tests: four in tests/test_apc03.py (`ConsistentForgeries`), which need the corpus.
+Tests: four in tests/test_apc03.py (`ConsistentForgeries`), which need the corpus; `SystemLogInB3` of
+tests/test_amend0221_review.py, on a receipt built there (Permit2 and ERC-7710 get no such log between; a payment of zero has none).
 
 (i) C2: legacy transactions (type 0x0), until here `not_evaluated:tx_type_0x0_hash_not_recomputed`. The hash is
 keccak256(rlp([nonce, gasPrice, gas, to, value, data, v, r, s])). The chain is the one signed, (v - 35) // 2 (EIP-155),
 never the reply's `chainId`; another chain is `failed:tx_chainId_not_network`. With v 27 or 28 the transaction names no chain:
-`not_evaluated:tx_signed_for_no_chain`. The sender is recovered over what was signed and compared with `from`. The same
+`not_evaluated:tx_signed_for_no_chain`. The sender is recovered over what was signed and compared with `from`. A signature
+that gives no address (r or s out of range, a high s, no point) is `failed:tx_signature_does_not_recover` also when the
+reply carries no `from`, in a legacy and in an EIP-1559 transaction; until here (0.3.3) it was read only next to a `from`. A
+transaction with no `to` (a contract creation) is refused, as an EIP-1559 one is. The same
 function serves sections 0.2, 12 and 25; in 25 (auth-capture) C1 gains the chain and the sender, which it did not compare,
-and its reason for another type is `not_evaluated:tx_type_not_read`. Types 0x1, 0x3 and 0x4 stay not evaluated. Tests: tests/test_legacy_tx.py (6, on the
-example EIP-155 prints and on transactions signed there); 11 mutants of these lines, all killed. Read on executed payments: two on
-Arc, chain_verified with `inclusion_proof`, and one on Flare, `settlement_record`.
+and its reason for another type is `not_evaluated:tx_type_not_read`. Types 0x1, 0x3 and 0x4 stay not evaluated. Tests: tests/test_legacy_tx.py (8, on the
+example EIP-155 prints and on transactions signed there), one case of tests/test_authcap.py; 11 mutants of these lines, all
+killed. Read on executed payments on 2026-12-26 with this code: one legacy transaction on Arc and two on Linea, chain_verified
+with `inclusion_proof`; five on Flare have C2 verified and stay chain_failed for their amount of zero (K6).
 
 Tests: tests/test_amend0221.py (14 tests; on 0.22.0 12 of them fail or end in an error, 2 are controls). tests/test_amend0221_review.py
-(11 tests, from the review of 2026-12-26; on 0.22.0 8 of them fail or end in an error): the arguments counted, the exit status of
+(13 tests, from the review of 2026-12-26; on 0.22.0 10 of them fail or end in an error): the arguments counted, the exit status of
 each verdict of a set, the two members of `show`, no `\d` left in a pattern, the register of one user (on Windows its access list is read
-with icacls), the rows of (g). The suite, `PYTHONPATH`
-unset, the two dependencies at the tags of 32.28: CPython 3.9.25 and 3.14.8 (`cryptography` 51.0.1; 666 tests, 137 skipped, on
-each), 3.12.15 without it (605, 155), 3.13.15 with `cryptography` 51.0.1 and the corpus (1342, 42); none fails.
+with icacls), the rows of (g), the log of (h). The suite, `PYTHONPATH`
+unset, the two dependencies at the tags of 32.28: CPython 3.9.25 and 3.14.8 (`cryptography` 51.0.1; 677 tests, 137 skipped, on
+each), 3.12.15 without it (616, 155), 3.13.15 with `cryptography` 51.0.1 and the corpus (1358, 42); none fails.
 `tools/regress.py check` on the author's 1123 bundles: 0 differences; refrozen, only the verifier string moves. Mutants of
 the new lines of apc_solana, apc_batch, apc_ap2, apc_block and apc_report, each against tests/test_amend0221.py: 13 of 13 fail
 it. Not run here: Windows (the access list of (e)) and macOS.

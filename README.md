@@ -17,6 +17,16 @@ marked "local" were written before publication.
 
 ## Running it
 
+```
+pip install "agent-payment-chain[mandate]"       # from 0.22.1; without [mandate] nothing but the standard library is needed
+agent-payment-chain verify "$(agent-payment-chain example)"      # a payment of ours on Base Sepolia, with its mandate: exit 0
+agent-payment-chain verify BUNDLE.json                           # yours; the other commands: agent-payment-chain --help
+```
+
+The package holds the programs of this repository as they are and the pinned files of the two libraries below, so nothing
+else has to be cloned or set. `[mandate]` adds `cryptography`, which the mandate checks need. `agent-payment-chain verify`
+is `python3 apc_verify.py`, with the same arguments and exit codes. The rest of this section is for a clone.
+
 Python 3.9 or later, standard library only (the mandate checks of SPEC 31 and the ML-DSA signatures of X7, SPEC 10.2,
 apart: below). Two sibling checkouts by the
 same author are read, both public:

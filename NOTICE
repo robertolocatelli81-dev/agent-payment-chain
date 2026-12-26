@@ -24,6 +24,7 @@ x402 (x402-foundation/x402, commits 0aee759, c2a8924, 4241d56, 2ff672c, 7a54055,
   The candidates of SPEC 32.29 (g) were read from python/x402/mechanisms/evm/default_assets.py at b4e0309 (the same
   licence); that file is not copied here, and each row of apc_assets.py is what the token answered.
 Circle stablecoin-evm @fc85788, Apache-2.0: circle_stablecoin-evm_fc85788.
+(The PyPI package carries no file of `sources/`: what this notice says of those files is about the repository.)
 Circle buidl-wallet-contracts @3c8cd8fb, GPL-3.0-or-later, Copyright 2024 Circle Internet Group, Inc.:
   circle_msca_v1_3c8cd8fb_20261101 (src_*, docs_*). Verbatim copies, an aggregate with this project (GPL-3.0 section 5,
   last paragraph); the licence text is LICENSES/GPL-3.0.txt. Its oz_5.0.0_* files: OpenZeppelin Contracts, MIT.

@@ -1373,13 +1373,12 @@ def _c2_tx_only(acc, tx, tx_hash):
 
 
 def _from_is_signer(tx):
-    """SPEC Amendment 0.3.3: chain_tx.tx.from, when present, must be the address that signed the transaction."""
-    if "from" not in tx:
-        return "verified"
+    """SPEC Amendment 0.3.3, 32.29 (i): the signature of the transaction must give an address; chain_tx.tx.from, when
+    present, must be that address."""
     who = tx_sender(tx)
     if who is None:
         return "failed:tx_signature_does_not_recover"
-    return "verified" if str(tx["from"]).lower() == who else "failed:tx_from_not_its_signer"
+    return "verified" if "from" not in tx or str(tx["from"]).lower() == who else "failed:tx_from_not_its_signer"
 
 
 TRANSFER_TOPIC = "0x" + keccak256(b"Transfer(address,address,uint256)").hex()

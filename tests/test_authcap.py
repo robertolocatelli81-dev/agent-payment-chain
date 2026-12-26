@@ -60,6 +60,7 @@ class Real(unittest.TestCase):
             (lambda d: [lg.__setitem__("removed", True) for lg in d["chain_tx"]["receipt"]["logs"]], ("C3", "C4")),
             (lambda d: d["settlement"].__setitem__("payer", "0x" + "44" * 20), ("T1",)),
             (lambda d: d["settlement"].__setitem__("transaction", "0x" + "55" * 32), ("C1",)),
+            (lambda d: d["chain_tx"]["tx"].__setitem__("from", "0x" + "88" * 20), ("C1",)),    # SPEC 32.29 (i): the sender
             (lambda d: d["payment_payload"]["accepted"]["extra"].__setitem__("policy", "0x" + "66" * 20), ("AC2", "AC3")),
             (lambda d: d["payment_payload"]["accepted"]["extra"].__setitem__(
                 "captureDeadline", int(d["payment_payload"]["payload"]["authorization"]["validBefore"]) - 1), ("AC4",)),

@@ -159,7 +159,7 @@ M = [
     ('apc_verify.py', 'P01 payer_is_payee never true', 'out["payer_is_payee"] = au["from"] == acc["pay_to"]', 'out["payer_is_payee"] = False'),
     ('apc_verify.py', 'P02 payer_is_payee without its note', '    if out["payer_is_payee"]:\n', '    if False:\n'),
     # part 3: the sender of the settlement transaction, F2
-    ('apc_verify.py', 'S01 from never compared', 'return "verified" if str(tx["from"]).lower() == who else "failed:tx_from_not_its_signer"', 'return "verified"'),
+    ('apc_verify.py', 'S01 from never compared', 'return "verified" if "from" not in tx or str(tx["from"]).lower() == who else "failed:tx_from_not_its_signer"', 'return "verified"'),
     ('apc_verify.py', 'S02 unrecoverable signature accepted', '        return "failed:tx_signature_does_not_recover"', '        return "verified"'),
     ('apc_verify.py', 'S03 high-s transaction signature recovered', 'not 0 < s_ <= SECP_N // 2:', 'not 0 < s_ < SECP_N:'),
     ('apc_verify.py', 'S04 settled_by without C2', 'and res.get("C2") in ("verified", "not_evaluated:no_log_authorization_used"):', 'and True:'),

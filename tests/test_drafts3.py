@@ -120,6 +120,11 @@ class Pr3681(unittest.TestCase):
                                 {"profile": d3.P3681, "artifact": {"request": req, "response": rs2}}]
         ck = av.verify_bundle(copy.deepcopy(d), drafts=True)["drafts"][d3.P3681]["checks"]
         self.assertEqual((ck["RF8"], ck["RF7"]), ("failed:idempotency_key_with_two_refunds", "verified"))
+        # review of 2026-12-26: an amount is the digits 0 to 9; Arabic-Indic 3000 or a superscript 2 is not counted
+        for amount in ("\u0663\u0660\u0660\u0660", "\u00b2", "9" * 79):
+            d["draft_artifacts"] = [{"profile": d3.P3681, "artifact": {"request": req, "response": dict(rs, amount=amount)}}]
+            ck = av.verify_bundle(copy.deepcopy(d), drafts=True)["drafts"][d3.P3681]["checks"]
+            self.assertEqual(ck["RF7"], "verified", ascii(amount))
 
 
 class Pr3783(unittest.TestCase):

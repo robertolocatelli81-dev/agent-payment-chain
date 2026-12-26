@@ -252,5 +252,47 @@ class MeasuredTokens(unittest.TestCase):
                           "MXNB": "MXN", "GBPA": "GBP", "TRYB": "TRY"})
 
 
+class SystemLogInB3(unittest.TestCase):
+    """SPEC 32.29 (h) on B3 itself, on a receipt built here: no corpus needed."""
+    AU = {"from": "0x" + "aa" * 20, "to": "0x" + "bb" * 20, "value": 5}
+
+    @staticmethod
+    def pad(a):
+        return "0x" + "0" * 24 + a[2:]
+
+    def system(self, factor=10 ** 12):
+        return {"address": "0x" + "ff" * 19 + "fe", "data": "0x%064x" % (self.AU["value"] * factor),
+                "topics": [av.TRANSFER_TOPIC, self.pad(self.AU["from"]), self.pad(self.AU["to"])]}
+
+    def b3(self, between, payment_anchor=False, au=None):
+        au = au or self.AU
+        token = "0x" + "36" * 20
+        first = {"address": token, "topics": ["0x" + "98" * 32], "data": "0x"}
+        second = {"address": token, "topics": [av.TRANSFER_TOPIC, self.pad(au["from"]), self.pad(au["to"])],
+                  "data": "0x%064x" % au["value"]}
+
+        def enc(lg):
+            return [bytes.fromhex(lg["address"][2:]), [bytes.fromhex(t[2:]) for t in lg["topics"]], bytes.fromhex(lg["data"][2:])]
+        raw = av._rlp([b"\x01", b"", b"", [enc(first)] + [enc(x) for x in between] + [enc(second)]])
+        r = av._b3(raw, first, second, au, payment_anchor)
+        return r[0], r[2]
+
+    def test_one_such_log_and_only_for_the_tokens_own_pair(self):
+        self.assertEqual(self.b3([]), ("verified", 0))
+        self.assertEqual(self.b3([self.system()]), ("verified", 1))
+        self.assertEqual(self.b3([self.system(1)]), ("verified", 1))
+        no = ("failed:transfer_log_not_next_in_receipt", 0)
+        self.assertEqual(self.b3([self.system()] * 2), no)
+        self.assertEqual(self.b3([self.system(20)]), no)
+        self.assertEqual(self.b3([self.system(0)]), no)
+        # Permit2 and ERC-7710: the anchor is the payment's Transfer, nothing may stand between it and the next log
+        self.assertEqual(self.b3([self.system()], payment_anchor=True), no)
+
+    def test_a_payment_of_zero_has_no_such_log(self):
+        zero = dict(self.AU, value=0)
+        log = dict(self.system(), data="0x" + "0" * 64)
+        self.assertEqual(self.b3([log], au=zero), ("failed:transfer_log_not_next_in_receipt", 0))
+
+
 if __name__ == "__main__":
     unittest.main()

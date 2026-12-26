@@ -72,6 +72,18 @@ class Measure(unittest.TestCase):
                              ("measured", "Coin", kw.get("version", "1"), 6, True), kw)
         self.assertIs(self.run_on(high=True)["high_s_refused"], False)
 
+    def test_a_high_s_signature_of_the_tool_is_sent_low(self):
+        """Review of 2026-12-26: the tool signs with a random k, so half of its signatures have a high s; sent as it is,
+        such a one is refused by a good token and the token would read `domain_not_found`."""
+        real = ma.sign
+
+        def high(digest, key, k):
+            r, s, rec = real(digest, key, k)
+            return (r, s, rec) if s > av.SECP_N // 2 else (r, av.SECP_N - s, rec ^ 1)
+        with mock.patch.object(ma, "sign", high):
+            r = self.run_on()
+        self.assertEqual((r["outcome"], r["high_s_refused"]), ("measured", True))
+
     def test_every_other_outcome_has_its_name(self):
         for kw, want in (({"any_sig": True}, "control_failed"), ({"transfer": False, "state": False}, "not_eip3009"),
                          ({"domain": "Other"}, "domain_not_found"), ({"limit": True}, "no_reply")):

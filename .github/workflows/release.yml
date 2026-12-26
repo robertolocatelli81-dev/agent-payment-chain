@@ -1,7 +1,8 @@
 name: release
 # On a tag v*: the source of the tag as git archive writes it (tar.gz and zip; the same bytes from a git of the
 # same version and configuration, the zip at the same time zone too: it stores local times, here UTC),
-# their SHA256SUMS, build provenance attested, and a GitHub release that carries them. apc is not a pip package.
+# the wheel and sdist of the PyPI package (tools/build_dist.py; pypi.yml uploads them), their SHA256SUMS, build provenance
+# attested, and a GitHub release that carries them.
 on:
   push:
     tags: ["v*"]
@@ -14,7 +15,19 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Source archives of the tag and SHA256SUMS
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: robertolocatelli81-dev/x402-signature-vectors
+          ref: v1.7.0
+          path: deps/x402-signature-vectors
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: robertolocatelli81-dev/ap2-evidence-pack
+          ref: v1.14.0
+          path: deps/ap2-evidence-pack
+          persist-credentials: false
+      - name: Source archives of the tag, wheel, sdist and SHA256SUMS
         env:
           TAG: ${{ github.ref_name }}
           TZ: UTC
@@ -25,6 +38,12 @@ jobs:
           mkdir dist
           git archive --format=tar.gz --prefix="$name/" -o "dist/$name.tar.gz" "$TAG"
           git archive --format=zip --prefix="$name/" -o "dist/$name.zip" "$TAG"
+          python3 tools/build_dist.py pkg --siglib deps/x402-signature-vectors --ap2 deps/ap2-evidence-pack
+          [ "$(sed -n 's/^version = "\(.*\)"$/\1/p' pkg/pyproject.toml)" = "${TAG#v}" ]
+          python3 -m venv "$RUNNER_TEMP/b" && "$RUNNER_TEMP/b/bin/pip" install -q build==1.6.1
+          "$RUNNER_TEMP/b/bin/python" -m build -o dist pkg
+          "$RUNNER_TEMP/b/bin/pip" install -q "$(ls dist/*.whl)[mandate]"
+          (cd "$RUNNER_TEMP" && python3 "$GITHUB_WORKSPACE/tools/check_dist.py" "$RUNNER_TEMP/b/bin/agent-payment-chain")
           cd dist && sha256sum -- * > SHA256SUMS && cat SHA256SUMS
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -44,7 +63,7 @@ jobs:
           path: dist/
       - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
-          subject-path: "dist/*.tar.gz, dist/*.zip, dist/SHA256SUMS"
+          subject-path: "dist/*.tar.gz, dist/*.zip, dist/*.whl, dist/SHA256SUMS"
   release:
     needs: attest
     runs-on: ubuntu-24.04
@@ -63,4 +82,4 @@ jobs:
           set -euo pipefail
           (cd dist; sha256sum -c SHA256SUMS)   # alone on its line: in an && list a failed check would not end the step
           gh release create "$TAG" dist/* --repo "$GITHUB_REPOSITORY" --title "$TAG" --verify-tag \
-            --notes "Source archives of the tag (git archive) and SHA256SUMS; changes in CHANGELOG.md. Provenance: gh attestation verify <file> --repo $GITHUB_REPOSITORY"
+            --notes "Source archives of the tag (git archive), the wheel and sdist of the PyPI package, and SHA256SUMS; changes in CHANGELOG.md. Provenance: gh attestation verify <file> --repo $GITHUB_REPOSITORY"

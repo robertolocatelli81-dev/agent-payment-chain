@@ -130,6 +130,51 @@ jobs:
     env: *tests-env
     steps: *tests-steps
 
+  package:
+    name: the PyPI package installed and run (python ${{ matrix.python }}, ${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+    strategy:
+      fail-fast: false
+      max-parallel: 5
+      matrix:
+        os: [ubuntu-24.04, windows-latest, macos-latest]
+        python: ["3.9", "3.14"]
+    steps:
+      - name: check out without line-end conversion
+        run: git config --global core.autocrlf false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: robertolocatelli81-dev/x402-signature-vectors
+          ref: v1.7.0
+          path: deps/x402-signature-vectors
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: robertolocatelli81-dev/ap2-evidence-pack
+          ref: v1.14.0
+          path: deps/ap2-evidence-pack
+          persist-credentials: false
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
+        with:
+          python-version: ${{ matrix.python }}
+      - name: build, install the wheel, run its example and the altered copies
+        run: |
+          python tools/build_dist.py "$RUNNER_TEMP/dist" --siglib deps/x402-signature-vectors --ap2 deps/ap2-evidence-pack
+          python -m pip install --disable-pip-version-check -q build
+          python -m build "$RUNNER_TEMP/dist"
+          whl=$(ls "$RUNNER_TEMP"/dist/dist/*.whl)
+          python -m pip install --disable-pip-version-check -q "${whl}[mandate]"
+          cp tools/check_dist.py "$RUNNER_TEMP/" && cd "$RUNNER_TEMP"
+          python check_dist.py agent-payment-chain
+          python check_dist.py "$(python -c 'import sys; print(sys.executable)')" -m agent_payment_chain
+
   gitleaks:
     name: gitleaks (pinned release, the tree's .gitleaks.toml)
     runs-on: ubuntu-24.04

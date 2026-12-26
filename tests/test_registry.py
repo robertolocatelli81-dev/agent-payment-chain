@@ -1090,6 +1090,16 @@ class Rerun(unittest.TestCase):
         self.assertEqual(e["body"]["proven"]["verdict"], "refused")
         self.assertIsNone(e["body"]["proven"]["block_time"])
 
+    def test_block_time_past_the_calendar_is_refused(self):
+        """Review of 2026-12-26: a timestamp of 16 hex digits is a quantity, and past year 9999: Bad, not a traceback."""
+        p = os.path.join(self.tmp, "t.json")
+        with open(p, "w") as fh:
+            fh.write('{"bundle_version":"apc-0.3","inclusion":{"block_header":{"timestamp":"0xffffffffffffffff"}}}')
+        with mock.patch.object(rg, "rerun_verify", return_value={"verifier": "x", "verdict": "chain_failed"}):
+            with self.assertRaises(rg.Bad) as cm:
+                rg.cmd_record(self.reg, None, bundle_in(p), None, None, None, None)
+        self.assertIn("out of range", str(cm.exception))
+
     def test_rerun_is_apc_verify_cli(self):
         r = subprocess.run([sys.executable, os.path.join(ROOT, "apc_verify.py"), BUNDLE], capture_output=True,
                            text=True, env=env(), timeout=120)

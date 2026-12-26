@@ -28,8 +28,8 @@ C25 tools/fuzz_bundles.py:377 file nella cartella temporanea 0700 creata dal pro
 C112 tools/fuzz_bundles.py:376 ramo di os.fork, che su Windows non esiste; nessun dato privato
 C112 tools/fuzz_bundles.py:377 ramo di os.fork, che su Windows non esiste; nessun dato privato
 C155 tools/fuzz_bundles.py:777 RecursionError del generatore di casi, non di un lettore: il caso si salta e si conta
-C41 README.md:112 storia datata: la voce di una versione passata dice la versione del nucleo di allora
-C41 README.md:213 storia datata: la voce di una versione passata dice la versione del nucleo di allora
+C41 README.md:122 storia datata: la voce di una versione passata dice la versione del nucleo di allora
+C41 README.md:223 storia datata: la voce di una versione passata dice la versione del nucleo di allora
 C41 SPEC.md:3698 storia datata: l'emendamento dice la versione del nucleo di allora, o quella dentro il pacchetto AP2 v1.14.0
 C41 SPEC.md:3700 storia datata: l'emendamento dice la versione del nucleo di allora, o quella dentro il pacchetto AP2 v1.14.0
 C41 SPEC.md:3806 storia datata: l'emendamento dice la versione del nucleo di allora, o quella dentro il pacchetto AP2 v1.14.0
