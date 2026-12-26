@@ -23,6 +23,8 @@ The rules and the measurements behind each entry are in `SPEC.md`; each entry na
 - Added (SPEC 32.29 (g)): the measured table goes from 12 tokens to 85, on 54 networks: dollar, euro, yen, Singapore dollar,
   Mexican peso, pound and Turkish lira. The amount of a mandate is compared with a payment in them, and their high-s
   signatures are refused. `tools/measure_assets.py` measures a token for free; the lists it starts from are watched weekly.
+- Fixed (SPEC 32.29 (h)): a valid USDC payment on Arc was `chain_failed`, because the chain writes a log of its own (EIP-7708)
+  between the token's two. That one log, with the payment's payer, payee and value, is now read; any other still fails.
 - `nucleo/` moves from omega-nucleo-comune 0.9.0 to 0.10.0 (SPEC 32.29 (f)). The two dependencies stay at
   x402-signature-vectors `v1.7.0` and ap2-evidence-pack `v1.14.0`.
 - CI: the macOS jobs run at most five at a time; ruff 0.17.8 (was 0.15.12), now in SOURCES.json. The tools open text files as

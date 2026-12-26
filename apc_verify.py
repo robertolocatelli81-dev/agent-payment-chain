@@ -885,10 +885,13 @@ def _verify_bundle(doc, l1_checkpoint=None, http_keys=None, signer_trust=None):
                             "; the reply names %s, another transaction executed it (the preemption pattern of arXiv "
                             "2605.11781 I-B)" % failed_named))
         if v03 and "inclusion" in doc:
-            b, e1 = check_inclusion(doc["inclusion"], doc["chain_tx"], au)
+            b, e1, gap = check_inclusion(doc["inclusion"], doc["chain_tx"], au)
             res.update(b)
             notes += e1
             tx = doc["chain_tx"]["tx"]
+            if res["C3"] == "not_evaluated:log_transfer_not_next" and res["B1"] == res["B3"] == "verified":
+                ct = doc["chain_tx"]
+                res["C3"] = _c3(ct["log_transfer"], ct["log_authorization_used"], acc, au, tx, gap)
             if res["B3"] == "failed:receipt_status_not_success" and res["B1"] == "verified" and res["B2"] == "verified" \
                     and res["C1"] == "verified" and tx_hash_eip1559(tx) == str(tx.get("hash", "")).lower():
                 # SPEC Amendment 0.3.3: the proven receipt says the transaction reverted; B2 binds its hash to the
@@ -1369,8 +1372,9 @@ def _from_is_signer(tx):
 TRANSFER_TOPIC = "0x" + keccak256(b"Transfer(address,address,uint256)").hex()
 
 
-def _c3(lt, lg, acc, au, tx):
-    """SPEC 0.2 C3: the Transfer the token emits right after AuthorizationUsed (Circle EIP3009.sol 143-144)."""
+def _c3(lt, lg, acc, au, tx, gap=0):
+    """SPEC 0.2 C3: the Transfer the token emits right after AuthorizationUsed (Circle EIP3009.sol 143-144); gap = 1 only
+    when the proven receipt shows the chain's own transfer log between the two (SPEC 32.29 (h))."""
     if not isinstance(lt, dict) or not isinstance(lt.get("topics"), list) or len(lt["topics"]) != 3 \
             or not all(isinstance(t, str) for t in lt["topics"]) or not isinstance(lt.get("data"), str):
         raise Refusal("chain_tx.log_transfer: needs topics[3] of strings and data")
@@ -1388,7 +1392,7 @@ def _c3(lt, lg, acc, au, tx):
         lt["transactionHash"].lower() == tx["hash"].lower() or "failed:log_transfer_other_tx",
         lt["blockHash"].lower() == lg["blockHash"].lower() or "failed:log_transfer_other_block",
         lt["blockNumber"].lower() == lg["blockNumber"].lower() or "failed:log_transfer_other_block",
-        i_tr == i_au + 1 or "not_evaluated:log_transfer_not_next",
+        i_tr == i_au + 1 + gap or "not_evaluated:log_transfer_not_next",
         lt["topics"][1].lower() == pad + au["from"][2:] or "failed:log_transfer_from_mismatch",
         lt["topics"][2].lower() == pad + au["to"][2:] or "failed:log_transfer_to_mismatch",
         (len(data) == 32 and int.from_bytes(data, "big") == au["value"]) or "failed:log_transfer_value_mismatch",
@@ -1449,12 +1453,12 @@ def check_inclusion(inc, ct, au, anchor="log_authorization_used", nxt="log_trans
         out["B2"] = "failed:tx_proof:%s" % e
     try:
         raw_rc = apc_block.verify_proof(roots["receiptsRoot"], key, proofs["receipt_proof"])
-        out["B3"], e1 = _b3(raw_rc, lg, lt, au, anchor_is_payment, (anchor, nxt))
+        out["B3"], e1, gap = _b3(raw_rc, lg, lt, au, anchor_is_payment, (anchor, nxt))
     except apc_block.BlockRefusal as e:
-        out["B3"], e1 = "failed:receipt_proof:%s" % e, None
+        out["B3"], e1, gap = "failed:receipt_proof:%s" % e, None, 0
     out["B4"] = ("verified" if au["validAfter"] < ts < au["validBefore"]
                  else "failed:block_time_outside_authorization_window")
-    return out, [e1] if e1 else []
+    return out, [e1] if e1 else [], gap
 
 
 def _header_obj(h, path):
@@ -1802,33 +1806,48 @@ def _log_eq(enc, js, path):
             and enc[2] == _d(js.get("data"), path + ".data"))
 
 
+SYSTEM_LOG = b"\xff" * 19 + b"\xfe"   # EIP-7708 emitter: only the protocol emits from it, no contract can
+
+
+def _system_transfer(x, au):
+    """SPEC 32.29 (h): the log the chain itself emits (EIP-7708) when the token moves its native coin: this payment's
+    payer and payee, and its value times a power of ten (Arc: native USDC has 18 decimals, the token 6)."""
+    if not (isinstance(x, list) and len(x) == 3 and x[0] == SYSTEM_LOG and isinstance(x[2], bytes) and len(x[2]) == 32
+            and x[1] == [bytes.fromhex(TRANSFER_TOPIC[2:])] + [bytes(12) + bytes.fromhex(au[k][2:]) for k in ("from", "to")]
+            and au["value"] > 0):
+        return False
+    q, rest = divmod(int.from_bytes(x[2], "big"), au["value"])
+    return rest == 0 and str(q).rstrip("0") == "1"
+
+
 def _b3(raw, lg, lt, au, anchor_is_payment=False, names=("log_authorization_used", "log_transfer")):
     if not raw:
-        return "failed:empty_receipt", None
+        return "failed:empty_receipt", None, 0
     body = raw[1:] if raw[0] < 0x80 else raw
     try:
         rc = apc_block.rlp_decode(body)
     except apc_block.BlockRefusal as e:
-        return "failed:receipt_not_rlp:%s" % e, None
+        return "failed:receipt_not_rlp:%s" % e, None, 0
     if not isinstance(rc, list) or len(rc) < 4 or not isinstance(rc[3], list):
-        return "failed:receipt_shape", None
+        return "failed:receipt_shape", None, 0
     if rc[0] != b"\x01":
-        return "failed:receipt_status_not_success", None
+        return "failed:receipt_status_not_success", None, 0
     if lg is None:      # SPEC Amendment 0.3.3: a successful EIP-3009 execution emits AuthorizationUsed
         raise Refusal("chain_tx.log_authorization_used absent next to a receipt with status 1")
     logs = rc[3]
     pos = [i for i, x in enumerate(logs) if isinstance(x, list) and len(x) == 3
            and _log_eq(x, lg, "chain_tx." + names[0])]
     if len(pos) != 1:
-        return "failed:authorization_log_not_in_receipt", None
+        return "failed:authorization_log_not_in_receipt", None, 0
     p = pos[0]
-    if lt is not None and not (p + 1 < len(logs) and _log_eq(logs[p + 1], lt, "chain_tx." + str(names[1]))):
-        return "failed:transfer_log_not_next_in_receipt", None
+    gap = int(lt is not None and not anchor_is_payment and p + 1 < len(logs) and _system_transfer(logs[p + 1], au))
+    if lt is not None and not (p + 1 + gap < len(logs) and _log_eq(logs[p + 1 + gap], lt, "chain_tx." + str(names[1]))):
+        return "failed:transfer_log_not_next_in_receipt", None, 0
     asset = bytes.fromhex(str(lg["address"])[2:])
     tr = bytes.fromhex(TRANSFER_TOPIC[2:])
     payer = bytes(12) + bytes.fromhex(au["from"][2:])
     # the log after AuthorizationUsed is left out only when the bundle's log_transfer matched it above
-    own = p + 1 if lt is not None else None
+    own = p + 1 + gap if lt is not None else None
     if anchor_is_payment:       # SPEC 0.10: the anchor is the payment's own Transfer (Permit2, ERC-7710)
         own = p
     out = [x for i, x in enumerate(logs) if i != own and isinstance(x, list) and len(x) == 3 and x[0] == asset
@@ -1840,7 +1859,7 @@ def _b3(raw, lg, lt, au, anchor_is_payment=False, names=("log_authorization_used
               "not decisive)" % (len(out), "other Transfer(s)" if own is not None else
                                  "Transfer(s), the payment's own among them (no log_transfer carried)", ", ".join("to 0x%s value %d" % (x[1][2][12:].hex(), int.from_bytes(x[2], "big"))
                                                       for x in out)))
-    return "verified", e1
+    return "verified", e1, gap
 
 
 def check_forward(ct, pp):

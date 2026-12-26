@@ -709,8 +709,8 @@ def _inclusion(doc, pp, res, notes, l1_checkpoint):
     # B4 reads a strict window (validAfter < t < validBefore); Permit2's is inclusive at both ends
     view = ({"from": pp["payer"], "validAfter": au["validAfter"] - 1, "validBefore": au["deadline"] + 1} if permit2
             else {"from": pp["payer"], "validAfter": 0, "validBefore": 0})
-    b, e1 = check_inclusion(doc["inclusion"], doc["chain_tx"], view, anchor="log_transfer",
-                            nxt="log_settled" if permit2 else None, anchor_is_payment=True)
+    b, e1, _ = check_inclusion(doc["inclusion"], doc["chain_tx"], view, anchor="log_transfer",
+                               nxt="log_settled" if permit2 else None, anchor_is_payment=True)
     b["B3"] = B3_NAMES.get(b["B3"], b["B3"])
     if not permit2:
         b["B4"] = "not_applicable:erc7710_no_signed_window"

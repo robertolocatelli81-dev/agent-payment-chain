@@ -4357,6 +4357,17 @@ The four lists are in SOURCES.json: the weekly job turns red when one changes, a
 `tools/probe_lows_usdc.py` asked for BASE_RPC even with the RPC argument given. Tests: `test_amount_rules` of
 tests/test_mandate.py, tests/test_measure_assets.py.
 
+(h) C3 and B3: the chain's own transfer log. EIP-7708 (Last Call on 2026-12-26) has the protocol emit a `Transfer` from
+0xffff…fffe when the native coin moves. On Arc USDC is the native coin, so that log (18 decimals) sits between the
+token's AuthorizationUsed and its Transfer (6 decimals; docs.arc.network, "USDC system events"). Until here such a payment was
+`failed:transfer_log_not_next_in_receipt`, chain_failed: a false alarm, seen on one executed payment on Arc and one on its testnet.
+Now B3 lets exactly one log stand between the two, when it is from that emitter, is that event, names the authorization's
+payer and payee, and carries its value times a power of ten; any other log there, or two of them, fails as before. C3
+accepts the later index only when B1 and B3 are verified with that log in the receipt; without `inclusion` it stays
+`not_evaluated:log_transfer_not_next`. The same two payments are now chain_verified, `inclusion_proof`. F1 is unchanged:
+an onward Transfer on such a chain still reads `failed:log_forward_not_next` (reported, never decisive).
+Tests: four in tests/test_apc03.py (`ConsistentForgeries`), which need the corpus.
+
 Tests: tests/test_amend0221.py (14 tests; on 0.22.0 12 of them fail or end in an error, 2 are controls). The suite, `PYTHONPATH`
 unset, the two dependencies at the tags of 32.28: CPython 3.9.25 (`cryptography` 51.0.1) and 3.14.8 (50.0.1; 652 tests, 137 skipped, on
 each), 3.12.15 without it (591, 155), 3.13.15 with `cryptography` 51.0.1 and the corpus (1328, 42); none fails.

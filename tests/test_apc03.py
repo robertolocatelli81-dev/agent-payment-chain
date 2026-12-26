@@ -549,6 +549,76 @@ class ConsistentForgeries(unittest.TestCase):
             rc["logs"].insert(p + 1, {"address": "0x" + "00" * 20, "topics": [], "data": "0x"})
         self.assertEqual(self.forged(edit), "failed:transfer_log_not_next_in_receipt")
 
+    def system_log(self, times=1, bump=True, factor=10 ** 12, **over):
+        """The payment with the chain's own transfer log (EIP-7708, as on Arc) between the token's two logs."""
+        d = load(REAL03[1])
+        au = d["payment_payload"]["payload"]["authorization"]
+        log = {"address": "0x" + "ff" * 19 + "fe", "data": "0x%064x" % (int(au["value"]) * factor),
+               "topics": [av.TRANSFER_TOPIC] + ["0x" + "0" * 24 + au[k][2:].lower() for k in ("from", "to")]}
+        log.update(over)
+        self.sys_log = log
+
+        def edit(rc):
+            p = rc["logs"].index(self.au_log(rc, d))
+            rc["logs"][p + 1:p + 1] = [log] * times
+        d = forge_receipt(d, edit)
+        if bump:
+            lt = d["chain_tx"]["log_transfer"]
+            lt["logIndex"] = hex(int(lt["logIndex"], 16) + times)
+        return d
+
+    def test_the_chains_own_transfer_log_between_the_two(self):
+        for factor in (1, 10 ** 12):
+            r = run(self.system_log(factor=factor))
+            self.assertEqual((r["checks"]["B3"], r["checks"]["C3"], r["verdict"]), ("verified", "verified", "chain_verified"))
+            plain = run(load(REAL03[1]))["notes"]       # E1 does not list the payment's own Transfer as another one
+            self.assertEqual([n for n in r["notes"] if n.startswith("E1")], [n for n in plain if n.startswith("E1")])
+
+    def test_the_other_rules_still_hold_with_it(self):
+        d = self.system_log()
+        d["inclusion"]["block_header"]["timestamp"] = hex(int(d["inclusion"]["block_header"]["timestamp"], 16) + 1)
+        r = run(d)                                  # a header that does not hash: its receipt excuses nothing
+        self.assertTrue(r["checks"]["B1"].startswith("failed:"))
+        self.assertEqual((r["checks"]["B3"], r["checks"]["C3"]), ("verified", "not_evaluated:log_transfer_not_next"))
+        d = self.system_log()                       # the chain moved the amount, the token's own log says one more
+        lt = d["chain_tx"]["log_transfer"]
+        more = "0x%064x" % (int(lt["data"], 16) + 1)
+
+        def edit(rc):
+            p = rc["logs"].index(self.au_log(rc, d))
+            rc["logs"][p + 1]["data"] = more
+            rc["logs"].insert(p + 1, self.sys_log)
+        d = forge_receipt(d, edit)
+        lt["data"] = more
+        r = run(d)
+        self.assertEqual((r["checks"]["B3"], r["checks"]["C3"]), ("verified", "failed:log_transfer_value_mismatch"))
+
+    def test_only_that_log_is_allowed_between(self):
+        w = "0x" + "0" * 24 + "11" * 20
+        good = self.system_log()
+        au = good["payment_payload"]["payload"]["authorization"]
+        f, t = ("0x" + "0" * 24 + au[k][2:].lower() for k in ("from", "to"))
+        for what, kw in (("emitter", {"address": "0x" + "ff" * 20}), ("event", {"topics": [w, f, t]}),
+                         ("payer", {"topics": [av.TRANSFER_TOPIC, w, t]}), ("payee", {"topics": [av.TRANSFER_TOPIC, f, w]}),
+                         ("topics", {"topics": [av.TRANSFER_TOPIC, f]}), ("empty", {"data": "0x"}), ("zero", {"factor": 0}),
+                         ("value", {"factor": 2}), ("value, last digit", {"data": "0x%064x" % (int(au["value"]) * 10 ** 12 + 1)}),
+                         ("size", {"data": "0x%066x" % (int(au["value"]) * 10 ** 12)}), ("two of them", {"times": 2})):
+            with self.subTest(what):
+                r = run(self.system_log(**kw))
+                self.assertEqual((r["checks"]["B3"], r["verdict"]), ("failed:transfer_log_not_next_in_receipt", "chain_failed"))
+                self.assertEqual(r["checks"]["C3"], "not_evaluated:log_transfer_not_next")
+
+    def test_the_index_alone_does_not_say_what_is_between(self):
+        r = run(self.system_log(bump=False))        # the index of the transfer not moved: C3 stays on the plain rule
+        self.assertEqual((r["checks"]["B3"], r["checks"]["C3"]), ("verified", "verified"))
+        d = self.system_log()
+        del d["inclusion"]
+        self.assertEqual(run(d)["checks"]["C3"], "not_evaluated:log_transfer_not_next")
+        d = load(REAL03[1])                         # no log between: the later index is not excused
+        lt = d["chain_tx"]["log_transfer"]
+        lt["logIndex"] = hex(int(lt["logIndex"], 16) + 1)
+        self.assertEqual(run(d)["checks"]["C3"], "not_evaluated:log_transfer_not_next")
+
 
 class SmallerRules(unittest.TestCase):
     def test_tx_in_another_block(self):
