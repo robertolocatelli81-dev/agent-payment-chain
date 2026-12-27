@@ -96,7 +96,8 @@ class Spend(unittest.TestCase):
             base = ["apc_spend.py", "--user-key", p["solana_user"], "--statement", p["solana_node1"], "--statement", p["solana_node2"], "--budget-unit", "minor"]
             for a, rc in ((["--status-key", p["k"]], 2), (["--status-key", p["k"], "--status-max-age", "301"], 0), (["--status-key", p["bad"]], 64),
                           (["--status-key", p["k"], "--status-max-age", "-1"], 64), (["--status-key", p["k"], "--status-key", p["k"]], 64),
-                          (["--status-max-age", "9", "--status-max-age", "9"], 64)):
+                          (["--status-max-age", "9", "--status-max-age", "9"], 64), (["--status-key", p["k"], "--status-max-age", "+301"], 64),
+                          (["--status-key", p["k"], "--status-max-age", "3_01"], 64)):
                 with self.subTest(a), contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
                     self.assertEqual(sp.main(base + a + [p["solana_0"], p["solana_2"], p["solana_4"]]), rc)
 
@@ -335,6 +336,10 @@ class Terms(unittest.TestCase):
         r = sp.spend(copy.deepcopy(docs), T.USER.jwk, sts + ([] if any(s["asset"] == SECOND for s in sts) else self.said(asset=SECOND, start=0)), unit)
         return r if whole else r.get("reason", r["verdict"])
 
+    def test_the_table_of_solana_tokens(self):
+        """Spend pays its Solana round in a mint of its own, so the real row is held here (SPEC 31.9)"""
+        self.assertEqual(am.SVM_ASSETS, {("solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp", "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v"): ("USDC", 6)})
+
     def test_total_and_unit(self):
         o = self.opened()
         d = [self.pay(o, c) for c in (1000, 2000, 3000, 4000, 1000)]
@@ -377,6 +382,9 @@ class Terms(unittest.TestCase):
         self.assertEqual([self.ask(d, self.said(ends, end=e) + self.said(asset=SECOND, start=0, end=e), whole=True).get("final") for e in (exp, exp + 1)], [False, True])
         self.assertEqual(self.ask(d, self.said([(d[0], T.NOW + 1), (d[1], exp)], start=T.NOW + 1)), "a_statement_starts_after_the_mandate")
         self.assertEqual(self.ask(d, self.said(ends, end=exp) + self.said(asset=SECOND, start=0, end=T.NOW + 7), whole=True)["as_of"], T.NOW + 7)
+        d = [self.pay(self.opened(exp=None))]               # a mandate with no end: nothing is late, and what was paid before it began stays outside
+        r = self.ask(d, self.said([(d[0], T.NOW), ("0xbefore", T.NOW - 1, -5)], start=T.NOW - 5, end=T.NOW + 10 ** 7), whole=True)
+        self.assertEqual((r["verdict"], r["final"]), ("mandate_respected", False))
         o = self.opened(nbf=T.NOW + 100)                    # from the later nbf: before it no payment is the mandate's
         d = [self.pay(o)]
         self.assertEqual(self.ask(d, self.said([("0xearly", T.NOW + 99, -5), (d[0], T.NOW + 100)])), "mandate_respected")

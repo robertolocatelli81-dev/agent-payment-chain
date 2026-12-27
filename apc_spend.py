@@ -203,7 +203,7 @@ def main(argv):
     p.add_argument("--statement", required=True, action="append")
     p.add_argument("--budget-unit", choices=("major", "minor"), action="append")
     p.add_argument("--status-key", action="append")
-    p.add_argument("--status-max-age", type=int, action="append")
+    p.add_argument("--status-max-age", type=apc_guard.seconds, action="append")
     try:
         a = p.parse_args(argv[1:])
     except SystemExit as e:
@@ -216,10 +216,7 @@ def main(argv):
             raise ValueError("--user-key: not a P-256 public key in JWK form")
         if status and not apc_mandate._p256(status[0]):
             raise ValueError("--status-key: not a P-256 public key in JWK form")
-        age = (a.status_max_age or [apc_guard.STATUS_MAX_AGE])[0]
-        if age < 0:
-            raise ValueError("--status-max-age: less than 0")
-        out = spend(docs, key, sts, (a.budget_unit or [None])[0], (status or [None])[0], age)
+        out = spend(docs, key, sts, (a.budget_unit or [None])[0], (status or [None])[0], (a.status_max_age or [apc_guard.STATUS_MAX_AGE])[0])
     except (OSError, ValueError, apc_verify.Refusal) as e:
         print("apc_spend: nothing decided: %s" % e, file=sys.stderr)
         return 64

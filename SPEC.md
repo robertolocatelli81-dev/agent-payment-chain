@@ -4441,10 +4441,10 @@ EIP-3009 authorization, apc-0.5), then judges what the payer's side alone can kn
 - a limit on the amount: `payment.amount_range`, `payment.budget` or a pre-set `payment_amount`; a mandate with none is not
   permission to spend anything;
 - the same closed mandate never twice (on Solana a second transaction for it would pay again);
-- where a hop names a Token Status List (the claim `status`, draft-ietf-oauth-status-list-22), the list's token in the pack, signed by the key
+- where a hop names a Token Status List (the claim `status`, draft-ietf-oauth-status-list-22; the pack reads it by draft-21, and between the two only a CBOR structure changed), the list's token in the pack, signed by the key
   given in `--status-key` (the pack's own key is whoever built it), not expired now, `valid` for that entry, and issued (`iat`) at
   most `--status-max-age` seconds ago: 300 unless given, 300 passes and 301 does not, a later `iat` does not either. The age runs from
-  the issuer's `iat`, not from when the token was fetched. No token, no key, no `iat`: stop. `ttl` is not read. AP2 has no revocation of
+  the issuer's `iat`, not from when the token was fetched. No token, no key, no `iat`: stop. `ttl` is not read. AP2 at e1ea56d has no revocation of
   its own; a mandate that names no list is judged as before, and nothing here says it was not revoked.
 The uses are counted by the SHA-256 of the open mandate's signed bytes (JOSE header and payload), so neither another choice of
 disclosures nor the twin (r, n - s) of its signature starts a new count. An approval is written, in one SQLite transaction,
@@ -4486,7 +4486,9 @@ apc_guard.py says stop in both cases. On EVM an EIP-3009 authorization moves `va
   show: another account of the owner that only a delegate moves is not seen (such a payment is not the account's: its payer is
   the delegate).
 Where the mandate names a Token Status List, each payment needs its status as in (c), at the time of its block and not at the time now
-(`--status-key`, `--status-max-age`): a revocation after the list's `iat` and before the block is not seen.
+(`--status-key`, `--status-max-age`): a revocation after the list's `iat` and before the block is not seen. A payment the guard approved is
+settled later than the guard's clock: when its block is more than `--status-max-age` seconds after the list's `iat` it is `not_established` here
+(`mandate_status_too_old`), unless a longer age is given. `--status-max-age` is ASCII digits, nine at most.
 `mandate_respected` (exit 0) needs all of these: every bundle (apc-0.1, 0.2, 0.3 or 0.5) executed (T1, C1-C3) under the same open mandate, signed by the
 key given; every payment out of the account, from the mandate's `iat` (or its later `nbf`; from 0 when it has neither) to its `exp`, is one of the bundles,
 with its amount, and every bundle is in the statement; the total within `payment.budget`, the uses and their spacing within

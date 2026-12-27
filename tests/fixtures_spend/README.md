@@ -1,5 +1,10 @@
 # A round of payments under a mandate, 2026-12-27
 
+This is an attempt to put the whole chain together: a mandate signed by the user, a check before the payment is sent, the
+payment, its place on the chain, and then the whole spend of the account against two nodes. Most of the single pieces exist
+elsewhere; here they run one after the other on the same payments. With these files you can check again the mandate, each payment
+and its place on the chain (`apc_verify.py`), and the whole spend (`apc_spend.py`); that the guard was asked before each payment is the author's word.
+
 Payments made by the author between two accounts of his own, to try `apc_guard.py` and `apc_spend.py` (SPEC 32.30): one AP2
 mandate, signed by a test key of the user, which names one account to pay from, at most 0.20 in total. The network is Base
 Sepolia, a test network, and the token is test EURC, of no value. The payments are 0.09, 0.08 and 0.03.
@@ -17,11 +22,15 @@ python3 ../../apc_spend.py --user-key base_sepolia_user.json --statement base_se
 - Without `base_sepolia_4.json`: `not_established`, `payments_not_shown` with the transaction left out, exit 2.
 - With one node given twice: `not_established`, exit 2.
 
-## With real money, not published
+## What is real, what is a test, what is made up
 
-On the same day the author paid the same round, with the same results, in real USDC on Solana mainnet; and a payment sent on
-purpose after its mandate had ended was refused by Solana on its own clock (the Lighthouse program), no token moved. Those files
-lead to a private account of the author, so they are not here: this paragraph is his word, not something you can check.
+| | where | money | what was tried | can you check it? |
+|---|---|---|---|---|
+| Real | Solana mainnet, 2026-12-27 | real USDC, 0.20 in all | three payments of 0.09, 0.08 and 0.03 paid; four stopped by the guard before sending: one over the single limit, one over the total, one past the number of uses, the same payment asked twice; one under another mandate, sent on purpose after that mandate had ended and without asking the guard: refused by Solana on its own clock (the Lighthouse program), no token moved; then the whole spend against two nodes, also with a payment left out and with one node only: the same three results as below | no: the files lead to a private account of the author, so they are not here. This row is his word |
+| Test network | Base Sepolia, 2026-12-27 | test EURC, of no value | the same three payments and the whole spend; the guard's three limits | the payments and the spend, with the files here; the guard's stops are the author's word: a payment that was stopped was never sent |
+| Made up | `solana_round` in `tests/test_spend.py` | none | the same three amounts, built and signed by test keys, and one of them with the chain's refusal written in by hand: no chain ever saw them. They keep the Solana code under test | yes, they run with the tests: they prove the code, not a payment |
+
+Payer and payee are both the author's, on both networks.
 
 ## What this does not show
 

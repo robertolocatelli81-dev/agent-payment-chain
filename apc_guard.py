@@ -17,6 +17,7 @@ import datetime
 import hashlib
 import json
 import os
+import re
 import sqlite3
 import sys
 import time
@@ -33,6 +34,13 @@ NEEDS_STATE = ("not_evaluated:budget_needs_past_spend", "not_evaluated:budget_un
 
 
 STATUS_MAX_AGE = 300        # seconds
+
+
+def seconds(text):
+    """--status-max-age: ASCII digits only; int() alone also takes " 300", "+300", "1_0" and digits of other scripts."""
+    if not re.fullmatch("[0-9]{1,9}", text):
+        raise ValueError(text)
+    return int(text)
 
 
 class Stop(Exception):
@@ -209,7 +217,7 @@ def main(argv):
     p.add_argument("--new-state", action="store_true")
     p.add_argument("--budget-unit", choices=("major", "minor"))
     p.add_argument("--status-key")
-    p.add_argument("--status-max-age", type=int, default=STATUS_MAX_AGE)
+    p.add_argument("--status-max-age", type=seconds, default=STATUS_MAX_AGE)
     opts = [a.split("=", 1)[0] for a in argv[1:] if a.startswith("--")]
     try:
         a = p.parse_args(argv[1:])
@@ -224,8 +232,6 @@ def main(argv):
             raise ValueError("--user-key: not a P-256 public key in JWK form")
         if a.status_key is not None and not apc_mandate._p256(status):
             raise ValueError("--status-key: not a P-256 public key in JWK form")
-        if a.status_max_age < 0:
-            raise ValueError("--status-max-age: less than 0")
         with contextlib.closing(open_state(a.state, a.new_state)) as db:
             out = decide(doc, key, db, int(time.time()), a.budget_unit, status, a.status_max_age)
     except (OSError, ValueError, sqlite3.Error, apc_verify.Refusal) as e:

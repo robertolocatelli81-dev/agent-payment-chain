@@ -168,12 +168,16 @@ class Guard(unittest.TestCase):
                     rc = g.main(["apc_guard.py", doc, "--user-key", user, "--state", os.path.join(t, "s%d.db" % len(os.listdir(t))), "--new-state", *a])
                 return rc, out.getvalue()
             self.assertEqual(run("--status-key", key)[0], 0)
-            for a, why in ((("--status-key", key, "--status-max-age", "9"), "mandate_status_too_old"), ((), "mandate_status_key_not_given")):
+            self.assertEqual(run("--status-key", key, "--status-max-age", "010")[0], 0)        # the token is 10 s old
+            for a, why in ((("--status-key", key, "--status-max-age", "9"), "mandate_status_too_old"), ((), "mandate_status_key_not_given"),
+                           (("--status-key", key, "--status-max-age", "0"), "mandate_status_too_old")):
                 rc, out = run(*a)
                 self.assertEqual((rc, json.loads(out)["reason"]), (1, why))
             bad = f("bad.json", {"kty": "x"})
             for a in (("--status-key", bad), ("--status-key", ""), ("--status-key", key, "--status-max-age", "-1"), ("--status-key", key, "--status-key", key),
-                      ("--status-key", key, "--status-max-age", "x")):
+                      ("--status-key", key, "--status-max-age", "x"), ("--status-key", key, "--status-max-age", " 300"),
+                      ("--status-key", key, "--status-max-age", "+300"), ("--status-key", key, "--status-max-age", "3_0_0"),
+                      ("--status-key", key, "--status-max-age", "\u0663\u0660\u0660"), ("--status-key", key, "--status-max-age", "1" * 10)):
                 self.assertEqual(run(*a), (64, ""), a)
 
     def test_a_restriction_whose_terms_are_not_judged(self):
