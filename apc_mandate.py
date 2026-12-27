@@ -674,7 +674,6 @@ def check(member, au, acc, btime, tsa_cert=None, svm=None):
             rc = by[e["in"]]["content"]     # payment.reference hashes with the _sd_alg of the token it is in: R's
             r5, ent["constraints"] = eval_terms(rc, cc, mod, arts, by[e["in"]]["resolved"].get("_sd_alg"), btime,
                                                 record=True)
-            r5, ent["constraints"] = _shown(rc, by[e["in"]]["hidden"], ent["constraints"])
             ent["constraints"] = [list(x) for x in ent["constraints"]]
             if r5.startswith("failed"):
                 r5 = "failed:payment_outside_restriction"

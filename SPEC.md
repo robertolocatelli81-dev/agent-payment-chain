@@ -4446,8 +4446,8 @@ can write the state file can erase it; the time is this machine's.
 out in this way was not seen, and MP3 was `verified` for a payment beyond it; the same for an `exp` and MP6. Now a digest with no
 disclosure anywhere in the open mandate, but in an `allowed` list, makes MP3 `not_evaluated:undisclosed_terms`, and MP6 too when it is beside
 `exp`. It cannot be told from a decoy digest (RFC 9901, 4.2.5), which gives the same outcome. An element left out of an `allowed` list only
-narrows it: MP3 stays verified when an element shown admits the payment, else `not_evaluated:allowed_undisclosed`. The terms of
-a restriction record (MP5) are read the same way.
+narrows it: MP3 stays verified when an element shown admits the payment, else `not_evaluated:allowed_undisclosed`. A restriction
+record with an undisclosed digest was already `not_evaluated` in MP5: the pack's own verification says `undisclosed_digests`.
 
 Tests: tests/test_guard.py; `Balances0230` of tests/test_x402_drift_20261223.py.
 

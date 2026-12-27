@@ -86,9 +86,11 @@ class Guard(unittest.TestCase):
         d = pay(o)
         hop = d["mandate"]["chain"].split("~~")[1]
         names = ("open_payment", "closed_payment", "restriction")
-        d["mandate"]["pack"] = T.pack(list(zip(names, (o, hop, T.restriction(o, [dict(RANGE), {"type": "x.unknown"}])))),
-                                      dict(zip(names, (T.USER.jwk, T.AGENT.jwk, T.USER.jwk))), None)
-        self.assertTrue(ask(d).startswith("check_open:MP5="), ask(d))
+        for term in ({"type": "x.unknown"}, {"...": T.digest("z")},
+                     {"type": "payment.allowed_payees", "allowed": [T.MERCHANT, {"...": T.digest("z")}]}):
+            d["mandate"]["pack"] = T.pack(list(zip(names, (o, hop, T.restriction(o, [dict(RANGE), term])))),
+                                          dict(zip(names, (T.USER.jwk, T.AGENT.jwk, T.USER.jwk))), None)
+            self.assertTrue(ask(d).startswith("check_open:MP5="), ask(d))
 
     def test_a_mandate_without_a_limit_and_the_record_of_stops(self):
         db = state()
@@ -118,6 +120,12 @@ class Guard(unittest.TestCase):
                          ["pay", "pay", "budget_exceeded", "pay"])
         self.assertEqual(ask(pay(o, 31)), "budget_unit_ambiguous")               # 30: 30 cents or 30 dollars?
         self.assertEqual(ask(pay(o, 30)), "pay")
+
+    def test_a_total_in_another_currency_is_not_added(self):
+        o, db = opened([RANGE, budget(5000), again()]), state()
+        self.assertEqual(ask(pay(o, 10), db), "pay")
+        db.execute("UPDATE uses SET currency = 'EUR'")
+        self.assertEqual(ask(pay(o, 11), db), "mandate_used_in_another_currency")
 
     def test_recurrence(self):
         o, db = opened([RANGE, budget(5000), again(n=2)]), state()
@@ -230,6 +238,7 @@ class SolanaClock(unittest.TestCase):
             self.assertEqual(self.mp6(guards), want, guards)
         self.assertEqual(self.mp6((clock(exp, 5),), nbf=NOW), no)
         self.assertEqual(self.mp6((clock(exp, 5), clock(NOW, 4)), nbf=NOW), yes)
+        self.assertEqual(self.mp6((clock(exp, 5), clock(NOW - 1, 4)), nbf=NOW), no)
         self.assertEqual(self.mp6((clock(NOW - 1, 5),), nbf=NOW)[0], "failed:paid_before_mandate_validity")
 
     def test_only_when_the_transaction_executed(self):
@@ -244,6 +253,14 @@ class SolanaClock(unittest.TestCase):
         self.assertEqual(ask(self.bundle((clock(NOW + 3600, 5),), chain=False)), "pay")
         for guards in ((), (clock(NOW + 3601, 5),)):
             self.assertEqual(ask(self.bundle(guards, chain=False)), "payment_can_execute_after_the_mandate_expires")
+
+    def test_clock_bounds(self):
+        def bounds(*data, program=apc_svm.LIGHTHOUSE):
+            return apc_svm.clock_bounds({"keys": [program], "instructions": [{"program": 0, "accounts": [], "data": d} for d in data]})
+        for op, want in enumerate(([7, 7], [None, None], [8, None], [None, 6], [7, None], [None, 7], [None, None])):
+            self.assertEqual(bounds(clock(7, op)), want, op)
+        self.assertEqual(bounds(clock(7, 4), clock(5, 4), clock(9, 5), clock(20, 5)), [7, 9])
+        self.assertEqual(bounds(clock(7, 0), program=apc_svm.sol.MEMO_PROGRAM), [None, None])
 
     def test_clock_bounds_never_raises(self):
         import random

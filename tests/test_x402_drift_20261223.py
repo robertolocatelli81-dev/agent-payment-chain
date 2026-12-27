@@ -222,10 +222,29 @@ class Balances0230(unittest.TestCase):
             e = copy.deepcopy(d)
             e["chain_tx"]["meta"][k].pop()
             self.assertEqual(run(e)["checks"]["C3"], "failed:balances_not_the_transfers")
+        for i, f in ((1, {"mint": Key(9).addr}), (0, {"owner": Key(9).addr}), (0, {"programId": sol.TOKEN_2022})):
+            e = copy.deepcopy(d)                        # the same false fact in both lists
+            for k in both:
+                e["chain_tx"]["meta"][k][i].update(f)
+            self.assertEqual(run(e)["checks"]["C3"], "failed:balances_not_the_transfers", f)
         e = copy.deepcopy(d)                            # the source in neither list: not judged
         for k in both:
             e["chain_tx"]["meta"][k].pop()
         self.assertEqual(run(e)["checks"]["C3"], "verified")
+
+
+    def test_where_the_balances_are_not_judged(self):
+        """another program, or token-2022, can move the balances in ways the transfers do not show"""
+        import apc_svm
+        tx = {"keys": [sol.SPL_TOKEN, "src", "dst"], "instructions": [{"program": 0}]}
+        t = {"program": sol.SPL_TOKEN, "accounts": [1, 0, 2, 1], "mint": "m", "decimals": 6, "amount": 5}
+
+        def ask(inner=(), **kw):
+            pre, post = ({2: ("m", a, 6, "other", None)} for a in (0, 9))
+            return apc_svm._balances_disagree(pre, post, tx, list(inner), [dict(t, **kw)], "payee", 2)
+        self.assertTrue(ask())
+        self.assertFalse(ask(inner=[(0, {})]))
+        self.assertFalse(ask(program=sol.TOKEN_2022))
 
 
 class Svm737fae0(unittest.TestCase):
