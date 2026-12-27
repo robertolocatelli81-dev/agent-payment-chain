@@ -24,7 +24,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: robertolocatelli81-dev/ap2-evidence-pack
-          ref: v1.14.0
+          ref: v1.15.1
           path: deps/ap2-evidence-pack
           persist-credentials: false
       - name: Source archives of the tag, wheel, sdist and SHA256SUMS

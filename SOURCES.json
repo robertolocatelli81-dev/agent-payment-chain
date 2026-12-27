@@ -19,7 +19,7 @@
       "id": "ap2-evidence-pack",
       "kind": "github-release",
       "ref": "robertolocatelli81-dev/ap2-evidence-pack",
-      "pinned": "v1.14.0",
+      "pinned": "v1.15.1",
       "why": "the mandate checks of SPEC 31 (apc_mandate.py)"
     },
     {

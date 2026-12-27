@@ -1,7 +1,7 @@
-"""SPEC 0.20 (section 31): the AP2 Payment Mandate carried as an ap2-evidence-pack pack (profile ap2-evidence-pack/1.7.1, verified by v1.14.0 since 32.28), its restriction records
+"""SPEC 0.20 (section 31): the AP2 Payment Mandate carried as an ap2-evidence-pack pack (profile ap2-evidence-pack/1.7.1, verified by v1.15.1 since 32.30), its restriction records
 (SPEC section 11 of ap2-evidence-pack), and the x402 payment (MP1-MP7). The pack is verified by ap2-evidence-pack
 itself, loaded from the directory APC_AP2EV names (with the variable unset: ../ap2-evidence-pack beside this folder, SPEC
-32.11) and accepted only when the ten loaded files have the SHA-256 of tag v1.14.0 (SPEC 32.28 (b)); the AP2 constraints are evaluated
+32.11) and accepted only when the eleven loaded files have the SHA-256 of tag v1.15.1 (SPEC 32.28 (b), 32.30 (g)); the AP2 constraints are evaluated
 here from the AP2 text (AP2 e1ea56d), the SDK being a test oracle only."""
 import base64
 import calendar
@@ -22,9 +22,9 @@ from apc_siglib import bare_name, crlf_note, read_regular   # SPEC 32.12 (e) and
 from nucleo.files import private_tmpdir   # omega-nucleo-comune (NOTICE): SPEC 32.17
 
 PROFILE = "ap2-evidence-pack/1.7.1"
-# SPEC 32.28 (b): every file of tag v1.14.0 (6a86323, read 2026-12-24) that the pack's own code imports, run in this
+# SPEC 32.28 (b): every file of tag v1.15.1 (77e04c1, read 2026-12-27; SPEC 32.30 (g)) that the pack's own code imports, run in this
 # order from the hashed bytes: (key in the report, path in the pack, module). ap2_nucleo/ is omega-nucleo-comune at the
-# version of that tag, not apc's own nucleo/ (SPEC 32.29 (f)); the package holds these six modules and nothing else.
+# version of that tag, not apc's own nucleo/ (SPEC 32.29 (f)); the package holds these seven modules and nothing else.
 PACK_FILES = (
     ("ap2_nucleo/__init__.py", "ap2_nucleo/__init__.py", "ap2_nucleo"),
     ("ap2_nucleo/registry.py", "ap2_nucleo/registry.py", "ap2_nucleo.registry"),
@@ -32,21 +32,23 @@ PACK_FILES = (
     ("ap2_nucleo/ed25519_order.py", "ap2_nucleo/ed25519_order.py", "ap2_nucleo.ed25519_order"),
     ("ap2_nucleo/ed448_order.py", "ap2_nucleo/ed448_order.py", "ap2_nucleo.ed448_order"),
     ("ap2_nucleo/files.py", "ap2_nucleo/files.py", "ap2_nucleo.files"),
+    ("ap2_nucleo/canonical.py", "ap2_nucleo/canonical.py", "ap2_nucleo.canonical"),
     ("ap2_nucleo/openssl.py", "ap2_nucleo/openssl.py", "ap2_nucleo.openssl"),
     ("ap2_nist_beacon.py", "ap2_nist_beacon.py", "ap2_nist_beacon"),
     ("sigsuite.py", "pqcrypto/sigsuite.py", "sigsuite"),
     ("ap2_evidence.py", "ap2_evidence.py", "ap2_evidence"),
 )
-AP2EV_SHA256 = {"ap2_evidence.py": "afa565b8af1b7d2035d66a4795bab7acfa193b0e6ea142db193c3d25409c3f11",
-                "sigsuite.py": "2bf8af916ebe9cf0e00ca44419119ec20ac8dc0348a14ed8f09fc8dc9b072312",
+AP2EV_SHA256 = {"ap2_evidence.py": "93b2b32ef276653f00192471233bbdcd9d37ee603e8cceec495020dfcc456970",
+                "sigsuite.py": "4aa43d6384042c55f61fd83b5fc246863b409f0ed232275c6e71bf5000a047c7",
                 "ap2_nist_beacon.py": "20868f91883935ff21f12a937ae0e77b0cb3381a1e0742bf21b449de166d4621",
-                "ap2_nucleo/__init__.py": "89e756bb651a0758f21f9a6b99ef4917a92a6c21a110c555b73db839e0a8607c",
+                "ap2_nucleo/__init__.py": "c0612de68516e9723f5563771c77a866e44a07b7dc24652d30faf359af213814",
                 "ap2_nucleo/registry.py": "fc40e977e5e819fc520bf6a40c5b9334524bf6f3ae58aea644b950d1ee9017a0",
                 "ap2_nucleo/programs.py": "485153a7d908345f55693e87e90ad5baab35d467f02370d86e16422a51806fa3",
                 "ap2_nucleo/ed25519_order.py": "300307edff1d069096a5645183819b7a4821bea32b0b3b04adb2cecb21205235",
                 "ap2_nucleo/ed448_order.py": "c4c47d5a75fd06a54f6f0358a771acf6d13b6fc60dc3812fb2b5f9bd60c2479a",
                 "ap2_nucleo/files.py": "36069fcddc6f372eb94dd6de4ae401b892f533c158fd02e7f37c73489bcdd5b8",
-                "ap2_nucleo/openssl.py": "ace7f3edba330d6976414f6320e2611c459014a1a481e0802cac8c54a845559f"}
+                "ap2_nucleo/canonical.py": "54e4e48081575a4f15b394bc4347ef96702c088ae14b861aaefa3109be6aff91",
+                "ap2_nucleo/openssl.py": "a7c38bf6d21951a4e7dcf7bdbb3847c7fe8e8f0ad7aed16de05d8b93f61e1ae5"}
 CHECKS = ("MP1", "MP2", "MP3", "MP4", "MP5", "MP6", "MP7")
 MAX_BLOCK_TIME = 253402300799   # 9999-12-31T23:59:59Z, as apc_verify.MAX_BLOCK_TIME (SPEC 32.20 (a))
 MAX_CHAIN = 1 << 16          # SPEC 31: the chain is hashed with Keccak-256, inside the budget of SPEC 29.2
@@ -83,15 +85,15 @@ _AP2EV = []          # [(module, hashes, None, None)] once loaded; [(None, hashe
 # SPEC 32.11 (0.21.2): with APC_AP2EV unset the pack is looked for beside this folder, resolved from this file's own
 # path (never from the working directory), and read at the hashes of the pinned tag exactly as a directory the variable names.
 AP2EV_SIBLING = os.path.join(os.path.dirname(os.path.abspath(__file__)), os.pardir, "ap2-evidence-pack")
-GET_PACK = ("clone github.com/robertolocatelli81-dev/ap2-evidence-pack at tag v1.14.0 beside this folder as "
+GET_PACK = ("clone github.com/robertolocatelli81-dev/ap2-evidence-pack at tag v1.15.1 beside this folder as "
             "../ap2-evidence-pack, or set APC_AP2EV to such a checkout")
 UNAVAILABLE = "not_evaluated:ap2_evidence_pack_unavailable"
-NOT_PINNED = "not_evaluated:ap2_evidence_pack_not_1.14.0"
+NOT_PINNED = "not_evaluated:ap2_evidence_pack_not_1.15.1"
 
 
 def _load():
     """SPEC 31 and 32.11: ap2_evidence from APC_AP2EV, or from ../ap2-evidence-pack beside this folder when the variable
-    is unset, only at the hashes of v1.14.0. (module, hashes, None) or (None, hashes, reason); the cause in words: cause()."""
+    is unset, only at the hashes of v1.15.1. (module, hashes, None) or (None, hashes, reason); the cause in words: cause()."""
     if _AP2EV:
         return _AP2EV[0][:3]
     hashes = {}
@@ -114,7 +116,7 @@ def _load():
         hashes[name] = None if src[name] is None else hashlib.sha256(src[name]).hexdigest()
     if hashes != AP2EV_SHA256:
         crlf = next((crlf_note(src[n], w) for n, w in AP2EV_SHA256.items() if crlf_note(src[n], w)), "")
-        return fail(NOT_PINNED, "the files at %s (%s) are not those of ap2-evidence-pack tag v1.14.0 (hashes reported)%s: %s"
+        return fail(NOT_PINNED, "the files at %s (%s) are not those of ap2-evidence-pack tag v1.15.1 (hashes reported)%s: %s"
                     % (where, d, crlf, GET_PACK))
     # SPEC 32.11 (e), 32.28 (b): the code run is the bytes hashed above and nothing else. The files are compiled from
     # those bytes (no import by name: no package, extension, cached bytecode or other file of the folder can stand in for
@@ -456,6 +458,16 @@ def eval_terms(terms, closed, ev, arts, sd_alg, btime, record=False):
     return _first(r for _, r in out), out
 
 
+def names_account(instrument, network, payer):
+    """SPEC 32.30 (f): an instrument whose `id` is an account in CAIP-10 form (eip155 or solana). True when it is the
+    payer's on this network, False when it is another one, None when the id is not of that form."""
+    pid = instrument.get("id") if isinstance(instrument, dict) else None
+    if not isinstance(pid, str) or not re.fullmatch(r"(?i:eip155):[0-9]{1,32}:0[xX][0-9a-fA-F]{40}|(?i:solana):[1-9A-HJ-NP-Za-km-z]{32}:[1-9A-HJ-NP-Za-km-z]{32,44}", pid):
+        return None
+    low = str.lower if network.startswith("eip155:") else str
+    return low(pid) == low("%s:%s" % (network, payer))
+
+
 def evaluate_mp3(oc, cc, ev, arts, sd_alg, btime):
     """SPEC 31.3 and 31.3a: the open and closed Mandate Contents against the AP2 schemas, then O's terms on C."""
     _, out = eval_terms(oc, cc, ev, arts, sd_alg, btime)
@@ -657,7 +669,10 @@ def check(member, au, acc, btime, tsa_cert=None, svm=None):
     else:
         p = "not_evaluated:mandate_names_no_address"
     rep["x402"] = {"nonce": n, "amount": a, "payee": p}
-    res["MP4"] = _first((n, a, p))
+    w = names_account(pi, acc["network"], au["from"] if svm is None else svm["payer"])
+    if w is False:                                      # SPEC 32.30 (f)
+        rep["x402"]["payer"] = "failed:instrument_names_another_account"
+    res["MP4"] = _first((n, a, p, rep["x402"].get("payer", "verified")))
     # MP5 and MP7 (SPEC 31.5, 31.7)
     mine = [e for e in rr.get("restrictions", []) if e.get("original") == o["name"]]
     rep["restrictions"] = []

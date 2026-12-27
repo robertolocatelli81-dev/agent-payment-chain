@@ -1,0 +1,585 @@
+"""SPEC 32.30 (f): all the payments of a mandate against every movement of the account (apc_spend.py). The Base Sepolia
+round was paid by the author on 2026-12-27 (test EURC), with what two nodes said of the account. The Solana one is built and signed
+here by test keys: no chain saw it."""
+import contextlib
+import copy
+import hashlib
+import io
+import json
+import os
+import shutil
+import tempfile
+import unittest
+from unittest import mock
+
+from tests import test_mandate as T        # skips with its reason when the pack or openssl is absent
+from tests.svm_built import Key as SolKey, built
+import apc_mandate as am
+import apc_spend as sp
+import apc_statement as ss
+
+D = os.path.join(os.path.dirname(os.path.abspath(__file__)), "fixtures_spend")
+sol = ss.sol
+
+
+def load(name, d=D):
+    with open(os.path.join(d, name + ".json"), encoding="utf-8") as f:
+        return json.load(f)
+
+
+def solana_round(d):
+    """The same round on Solana, written in `d` with the names of the real one: 9, 8 and 3 cents under a mandate of 20 in all."""
+    net, exp = "solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp", T.NOW + 3600
+    payer, mint = SolKey(2).addr, SolKey(4).addr
+    inst = dict(T.INSTRUMENT, id=net + ":" + payer, payee_address=SolKey(3).addr)
+    o = T.issue(T.open_content([{"type": "payment.amount_range", "currency": "USD", "max": 10}, {"type": "payment.budget", "currency": "USD", "max": 20},
+                                {"type": "payment.agent_recurrence", "frequency": "ON_DEMAND", "max_occurrences": 3},
+                                {"type": "payment.allowed_payment_instruments", "allowed": [inst]}], exp=exp))
+    out, moves = {"user": T.USER.jwk}, []
+    for i, cents in ((0, 9), (2, 8), (4, 3)):
+        hop, chain = T.present(o, T.closed_content(cents, payment_instrument=inst), nonce="s%d" % i)
+        clock = bytes([15, 0, 4]) + exp.to_bytes(8, "little", signed=True) + bytes([5])         # Lighthouse: the chain's clock <= exp
+        doc = built(chain=True, amount=cents * 10000, guards=(clock,), memo=hashlib.sha256(chain.encode()).hexdigest().encode())
+        pack = T.pack([("open_payment", o), ("closed_payment", hop)], {"open_payment": T.USER.jwk, "closed_payment": T.AGENT.jwk}, None)
+        out[str(i)] = dict(doc, mandate={"profile": am.PROFILE, "pack": pack, "chain": chain})
+        moves.append({"transaction": doc["settlement"]["transaction"], "time": T.NOW + 60 * (i + 1), "change": -cents * 10000})
+    for n in (1, 2):
+        out["node%d" % n] = {"format": sp.FORMAT, "source": "n%d" % n, "network": net, "asset": mint, "account": payer, "from_time": T.NOW, "to_time": exp + 60,
+                             "accounts": [{"address": sol.ata(payer, mint, sol.SPL_TOKEN), "opening": 250000, "closing": 50000, "movements": moves}]}
+    for k, v in out.items():
+        with open(os.path.join(d, "solana_%s.json" % k), "w", encoding="utf-8") as f:
+            json.dump(v, f)
+
+
+class Spend(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.dir = tempfile.mkdtemp()
+        cls.addClassCleanup(shutil.rmtree, cls.dir)
+        solana_round(cls.dir)
+        for n in os.listdir(D):
+            shutil.copy(os.path.join(D, n), cls.dir)
+
+    def setUp(self):
+        p = mock.patch.dict(am.SVM_ASSETS, {("solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp", SolKey(4).addr): ("USDC", 6)}, clear=True)
+        p.start()
+        self.addCleanup(p.stop)
+        self.all = {n: ([load("%s_%d" % (n, i), self.dir) for i in (0, 2, 4)], load(n + "_user", self.dir), [load("%s_node%d" % (n, i), self.dir) for i in (1, 2)])
+                    for n in ("solana", "base_sepolia")}
+
+    def ask(self, docs, key, sts, unit="minor"):
+        r = sp.spend(copy.deepcopy(docs), key, sts, unit)
+        return r.get("reason", r["verdict"])
+
+    def test_a_payment_the_chain_s_clock_refused(self):
+        """6001 is Lighthouse's AssertionFailed, what Solana answers when the mandate has ended"""
+        import apc_verify
+        d = copy.deepcopy(self.all["solana"][0][0])
+        self.assertEqual(apc_verify.verify_bundle(d)["checks"]["MP6"], "verified")
+        d["chain_tx"]["meta"]["err"] = {"InstructionError": [4, {"Custom": 6001}]}
+        r = apc_verify.verify_bundle(d)
+        self.assertEqual((r["verdict"], r["checks"]["C1"], r["checks"]["C2"]), ("chain_failed", "verified", "failed:transaction_error"))
+
+    def test_the_rounds(self):
+        for n, (docs, key, sts) in self.all.items():
+            with self.subTest(n):
+                r = sp.spend(docs, key, sts, "minor")
+                self.assertEqual((r["verdict"], r["payments"], r["total"], r["final"]), ("mandate_respected", 3, 20, True), r)
+                early = [dict(s, to_time=max(m["time"] for a in s["accounts"] for m in a["movements"])) for s in copy.deepcopy(sts)]
+                self.assertFalse(sp.spend(docs, key, early, "minor")["final"])     # the mandate still open
+                self.assertTrue(self.ask(docs[:2], key, sts).startswith("payments_not_shown:"))
+                self.assertEqual(self.ask(docs + docs[:1], key, sts), "a_payment_is_given_twice")
+                self.assertEqual(self.ask(docs, T.OTHER.jwk, sts), "open_mandate_not_signed_by_the_user_key")
+                self.assertTrue(self.ask(docs, key, sts[:1] * 2).startswith("needs_the_statements_of_two_nodes:"))
+                unsent = {k: v for k, v in docs[0].items() if k not in ("settlement", "chain_tx", "inclusion")}
+                self.assertEqual(self.ask([unsent] + docs[1:], key, sts), "payment_not_shown_executed_under_the_mandate")
+                if n == "base_sepolia":                         # C3 alone: the transaction without the token's Transfer log
+                    bare = dict(docs[0], chain_tx={k: v for k, v in docs[0]["chain_tx"].items() if k != "log_transfer"})
+                    self.assertEqual(self.ask([bare] + docs[1:], key, sts), "payment_not_shown_executed_under_the_mandate")
+                for part in ("settlement", "chain_tx"):         # an absent part is not among the checks `not_evaluated`: it is asked for here
+                    self.assertEqual(self.ask([{k: v for k, v in docs[0].items() if k not in (part, "inclusion")}] + docs[1:], key, sts),
+                                     "payment_not_shown_executed_under_the_mandate")
+
+    def test_statements(self):
+        for n, (docs, key, sts) in self.all.items():
+            def both(f):
+                out = copy.deepcopy(sts)
+                for s in out:
+                    f(s)
+                return out
+            moves = [m for a in sts[0]["accounts"] for m in a["movements"]]
+            outs = [m["transaction"] for m in moves if m["change"] < 0]
+            self.assertEqual(len(outs), 3)
+
+            def drop(s):                                # both nodes hide a payment: the balance gives it away
+                for a in s["accounts"]:
+                    a["movements"] = [m for m in a["movements"] if m["transaction"] != outs[1]]
+
+            def drop_and_mend(s):
+                drop(s)
+                for a in s["accounts"]:
+                    a["closing"] = a["opening"] + sum(m["change"] for m in a["movements"])
+
+            def other(k, v):
+                return lambda s: s.__setitem__(k, v)
+
+            def amount(s):
+                for a in s["accounts"]:
+                    for m in a["movements"]:
+                        if m["transaction"] == outs[0]:
+                            m["change"] -= 1
+                            a["opening"] += 1
+            with self.subTest(n):
+                self.assertTrue(self.ask(docs, key, both(drop)).startswith("the_movements_do_not_give_the_balance:"))
+                self.assertTrue(self.ask(docs, key, both(drop_and_mend)).startswith("a_payment_is_not_in_the_statement"))
+                self.assertTrue(self.ask(docs, key, both(amount)).startswith("the_statement_moves_another_amount:"))
+                self.assertEqual(self.ask(docs, key, both(other("account", "0x" + "11" * 20))), "a_statement_is_of_another_account_or_token")
+                self.assertEqual(self.ask(docs, key, both(other("network", "eip155:1"))), "a_statement_is_of_another_account_or_token")
+                self.assertEqual(self.ask(docs, key, both(lambda s: s.__setitem__("from_time", s["from_time"] + 1))), "a_statement_starts_after_the_mandate")
+                one = copy.deepcopy(sts)
+                one[1]["to_time"] += 1
+                self.assertTrue(self.ask(docs, key, one).startswith("the_nodes_disagree:"))
+                two = both(lambda s: s["accounts"][0]["movements"][0].__setitem__("transaction", outs[0].swapcase()))
+                self.assertEqual(self.ask(docs, key, two) == "mandate_respected", n == "base_sepolia")     # 0x.. is one in any case
+                if n == "base_sepolia":                 # the same transaction in two spellings would hide one of the two
+                    def twice(s):
+                        a = s["accounts"][0]
+                        a["movements"].append(dict(a["movements"][0], transaction=outs[0].upper(), change=1))
+                        a["closing"] += 1
+                    with self.assertRaises(ValueError):
+                        self.ask(docs, key, both(twice))
+                def st(**kw):
+                    return dict({"format": sp.FORMAT, "source": "a", "network": "eip155:1", "asset": "x", "account": "y", "from_time": 5, "to_time": 9, "accounts": []}, **kw)
+
+                def acc(mv, **kw):
+                    return dict({"address": "y", "opening": 10, "closing": 10 + sum(m["change"] for m in mv), "movements": mv}, **kw)
+
+                def mv(tx="t", time=5, change=-1, **kw):
+                    return dict({"transaction": tx, "time": time, "change": change}, **kw)
+                top = (1 << 256) - 1
+                self.assertEqual(sp.read_statement(st(from_time=9, accounts=[acc([mv(time=9)], opening=top, closing=top - 1), acc([mv(time=9, change=1), mv("u", 9, 3)], address="z")])),
+                                 {"t": (9, 0), "u": (9, 3)})
+                self.assertEqual(len(sp.read_statement(st(network="solana:x", accounts=[acc([mv("T"), mv("t", change=2)])]))), 2)     # base58: two transactions
+                for bad in (st(from_time=10), st(accounts=[acc([mv(), mv()])]), st(accounts=[acc([mv(change=True)])]), st(accounts=[acc([mv(time=4)])]),
+                            st(accounts=[acc([mv(time=10)])]), st(accounts=[acc([mv()]), acc([mv(time=6)], address="z")]), st(accounts=[acc([], more=1)]),
+                            st(accounts=[acc([mv(more=1)])]), st(accounts=[acc([], opening=top + 1, closing=top + 1)]), st(accounts=[acc([mv("T"), mv("t", change=2)])])):
+                    with self.assertRaises(ValueError):
+                        sp.read_statement(bad)
+                for bad in (dict(sts[0], more=1), dict(sts[0], format="x"), dict(sts[0], accounts=None), dict(sts[0], from_time=True),
+                            dict(sts[0], accounts=sts[0]["accounts"] * 2), dict(sts[0], to_time=0), [], None):
+                    with self.assertRaises(ValueError):
+                        self.ask(docs, key, [bad, sts[1]])
+
+    def test_past_the_mandate(self):
+        """The terms read with lower limits: the same payments are then too many, too much or too close."""
+        docs, key, sts = self.all["solana"]
+        hop, change = sp.apc_guard._hop, {}
+
+        def lower(mod, member, name):
+            content, jwk, ident = hop(mod, member, name)
+            content = copy.deepcopy(content)
+            for x in content.get("constraints", []):
+                x.update(change.get(x["type"], {}))
+            content["constraints"] = [x for x in content.get("constraints", []) if x["type"] not in change.get("without", ())]
+            return content, jwk, ident
+        sp.apc_guard._hop = lower
+        try:
+            for how, want in (({"payment.budget": {"max": 19}}, "budget"), ({"payment.agent_recurrence": {"max_occurrences": 2}}, "max_occurrences"),
+                              ({"payment.agent_recurrence": {"frequency": "DAILY"}}, "too_soon_for_the_frequency"),
+                              ({"without": ("payment.agent_recurrence",)}, "used_more_than_once"),
+                              ({"without": ("payment.budget",)}, "mandate_without_a_total"),
+                              ({"without": ("payment.budget", "payment.amount_range", "payment.agent_recurrence")}, "mandate_without_an_amount_limit"),
+                              ({"without": ("payment.allowed_payment_instruments",)}, "the_mandate_does_not_name_one_account"),
+                              ({"payment.agent_recurrence": {"frequency": "SOMETIMES"}}, "recurrence_frequency_unknown")):
+                change.clear()
+                change.update(how)
+                with self.subTest(want):
+                    self.assertEqual(self.ask(docs, key, sts), want)
+            change.clear()
+            change.update({"payment.budget": {"max": 19}})
+            self.assertEqual(self.cli("solana", more=["--budget-unit", "minor"]), (1, "mandate_exceeded"))
+            self.assertEqual(self.cli("solana"), (2, "not_established"))
+        finally:
+            sp.apc_guard._hop = hop
+
+    def cli(self, n, bundles=(0, 2, 4), nodes=("node1", "node2"), more=(), user="user"):
+        def f(x):
+            return os.path.join(self.dir, "%s_%s.json" % (n, x))
+        argv = ["apc_spend.py", "--user-key", f(user)] + [x for i in nodes for x in ("--statement", f(i))] + list(more) + [f(i) for i in bundles]
+        out, err = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            rc = sp.main(argv)
+        return rc, json.loads(out.getvalue())["verdict"] if out.getvalue().startswith("{") else err.getvalue().strip().split(": ")[-1]
+
+    def test_the_exit_says_the_verdict(self):
+        for n in self.all:
+            with self.subTest(n):
+                self.assertEqual(self.cli(n, more=["--budget-unit", "minor"]), (0, "mandate_respected"))
+                self.assertEqual(self.cli(n, more=["--budget-unit", "major"]), (0, "mandate_respected"))
+                self.assertEqual(self.cli(n), (0, "mandate_respected"))
+                self.assertEqual(self.cli(n, bundles=(0, 2)), (2, "not_established"))
+                self.assertEqual(self.cli(n, nodes=("node1", "node1")), (2, "not_established"))
+                self.assertEqual(self.cli(n, more=["--budget-unit", "minor", "--budget-unit", "minor"]), (64, "an option is given twice"))
+                self.assertEqual(self.cli(n, more=["--user-key", os.path.join(self.dir, n + "_user.json")]), (64, "an option is given twice"))
+                self.assertEqual(self.cli(n, more=["--budget-unit", "maj"])[0], 64)
+                self.assertEqual(self.cli(n, more=["--state", "x"])[0], 64)
+                self.assertEqual(self.cli(n, nodes=("node1", "user")), (64, "not apc-spend-statement/1"))
+                self.assertEqual(self.cli(n, more=["--budget", "minor"])[0], 64)
+                self.assertEqual(self.cli(n, bundles=("nowhere",))[0], 64)
+        real = sp.spend
+        sp.spend = lambda *a: {}["an error of this program"]
+        try:
+            self.assertEqual(self.cli("solana")[0], 70)       # never Python's own 1, which here reads `mandate_exceeded`
+        finally:
+            sp.spend = real
+        self.assertEqual(self.cli("solana", user="0"), (64, "not a P-256 public key in JWK form"))
+        self.assertEqual(self.ask([{k: v for k, v in self.all["solana"][0][0].items() if k != "mandate"}], *self.all["solana"][1:]), "not_a_payment_with_a_mandate")
+
+    def test_names_account(self):
+        sol, a = "solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp", "A" * 40
+        for i, net, payer, want in (("eip155:1:0x" + a, "eip155:1", "0x" + a.lower(), True), ("eip155:2:0x" + a, "eip155:1", "0x" + a.lower(), False),
+                                    ("eip155:1:0x" + "b" * 40, "eip155:1", "0x" + a.lower(), False), ("x402-base-usdc", "eip155:1", "0x" + a, None),
+                                    (sol + ":" + "B" * 43, sol, "B" * 43, True), (sol + ":" + "b" * 43, sol, "B" * 43, False),
+                                    ("eip155:1:0x" + a, sol, "B" * 43, False), (None, sol, "B" * 43, None),
+                                    ("eip155:1:0x" + a + "0", "eip155:1", "0x" + a.lower(), None), ("eip155:1:0x" + a + "zz", "eip155:1", "0x" + a.lower(), None),
+                                    ("eip155:1:0x" + a + "\n", "eip155:1", "0x" + a.lower(), None)):
+            self.assertIs(am.names_account({"id": i}, net, payer), want, i)
+        inst = dict(T.INSTRUMENT, id="eip155:8453:0x" + "1" * 40)
+        self.assertIs(am.names_account(inst, "eip155:8453", "0x" + "2" * 40), False)
+
+
+NET, SECOND = "eip155:8453", "0x" + "ee" * 20
+RANGE = {"type": "payment.amount_range", "currency": "USD", "max": 5000}
+
+
+def budget(v):
+    return {"type": "payment.budget", "currency": "USD", "max": v}
+
+
+def again(f="ON_DEMAND", n=None):
+    return dict({"type": "payment.agent_recurrence", "frequency": f}, **({} if n is None else {"max_occurrences": n}))
+
+
+class Terms(unittest.TestCase):
+    """spend() on mandates signed by the test keys of tests/test_mandate.py. That each payment executed is put over the report
+    (T1, C1-C3 `verified`, no chain is asked): what is tried here is the reading of the mandate and of the statements."""
+
+    def setUp(self):
+        self.real, self.n, self.payer, self.key = sp.apc_verify.verify_bundle, 0, T.addr(T.PAYER).lower(), T.PAYER
+
+        def executed(doc):
+            rep = self.real({k: v for k, v in doc.items() if k != "settlement"})
+            rep["checks"].update({k: "verified" for k in ("T1", "C1", "C2", "C3")})
+            rep["not_evaluated"] = [k for k in rep["not_evaluated"] if k not in ("T1", "C1", "C2", "C3")]
+            return rep
+        sp.apc_verify.verify_bundle = executed
+        self.inst = dict(T.INSTRUMENT, id="%s:%s" % (NET, self.payer), payee_address=T.PAYEE)
+        self.only = {"type": "payment.allowed_payment_instruments", "allowed": [self.inst]}
+        self.usual = [RANGE, budget(100), again(), self.only]
+        sp.apc_assets.ASSETS[NET, SECOND] = sp.apc_assets.ASSETS[NET, T.USDC]       # a second dollar token on this network
+
+    def tearDown(self):
+        sp.apc_verify.verify_bundle, T.PAYER = self.real, self.key
+        del sp.apc_assets.ASSETS[NET, SECOND]
+
+    def opened(self, cons=None, **kw):
+        c = T.open_content(self.usual if cons is None else cons, **kw)
+        return T.issue({k: v for k, v in c.items() if v is not None})
+
+    def pay(self, o, cents=1000, inst=None, extra=()):
+        self.n += 1
+        hop, chain = T.present(o, T.closed_content(cents, payment_instrument=inst or self.inst), nonce="n%d" % self.n)
+        arts = [("open_payment", o), ("closed_payment", hop)] + list(extra)
+        keys = dict({n: T.USER.jwk for n, _ in arts}, closed_payment=T.AGENT.jwk)
+        return {"bundle_version": "apc-0.1", "payment_payload": T.payload(chain, cents * 10000),
+                "mandate": {"profile": am.PROFILE, "pack": T.pack(arts, keys, None), "chain": chain}, "settlement": {"transaction": "0x%064x" % self.n}}
+
+    def said(self, moves=(), start=T.NOW, end=T.NOW + 3600, asset=T.USDC, account=None):
+        """Two nodes' statements of one token. moves: (bundle or transaction, time[, change]); a bundle moves its own amount."""
+        mv = [{"transaction": m[0]["settlement"]["transaction"] if isinstance(m[0], dict) else m[0], "time": m[1],
+               "change": m[2] if len(m) > 2 else -int(m[0]["payment_payload"]["payload"]["authorization"]["value"])} for m in moves]
+        st = {"format": sp.FORMAT, "network": NET, "asset": asset, "account": account or self.payer, "from_time": start, "to_time": end, "accounts": [
+            {"address": self.payer, "opening": 10 ** 12, "closing": 10 ** 12 + sum(m["change"] for m in mv), "movements": mv}]}
+        return [dict(st, source=s) for s in "ab"]
+
+    def ask(self, docs, sts, unit="major", whole=False):
+        r = sp.spend(copy.deepcopy(docs), T.USER.jwk, sts + ([] if any(s["asset"] == SECOND for s in sts) else self.said(asset=SECOND, start=0)), unit)
+        return r if whole else r.get("reason", r["verdict"])
+
+    def test_total_and_unit(self):
+        o = self.opened()
+        d = [self.pay(o, c) for c in (1000, 2000, 3000, 4000, 1000)]
+
+        def at(docs):
+            return self.said([(x, T.NOW + i) for i, x in enumerate(docs)])
+        self.assertEqual([self.ask(d[:2], at(d[:2]), u) for u in ("major", None, "minor")], ["mandate_respected", "budget_unit_ambiguous", "budget"])
+        self.assertEqual(self.ask(d[:4], at(d[:4])), "mandate_respected")                   # 100.00 of 100
+        self.assertEqual([self.ask(d, at(d), u) for u in ("major", None)], ["budget", "budget"])
+        r = self.ask(d[:2], at(d[:2]), whole=True)
+        self.assertEqual((r["payments"], r["total"], r["currency"], r["network"], r["nodes"]), (2, 3000, "USD", NET, ["a", "b"]))
+        self.assertTrue(self.ask(d[:1], at(d[:2])).startswith("payments_not_shown:"))
+        self.assertTrue(self.ask(d[:2], at(d[:1])).startswith("a_payment_is_not_in_the_statement_within_the_mandate:"))
+        for change in (-10 ** 7 - 1, -10 ** 7 + 1):
+            self.assertTrue(self.ask(d[:1], self.said([(d[0], T.NOW, change)])).startswith("the_statement_moves_another_amount:"))
+
+    def test_uses_and_their_spacing(self):
+        o = self.opened([RANGE, budget(100), self.only])
+        d = [self.pay(o), self.pay(o)]
+        self.assertEqual(self.ask(d, self.said([(d[0], T.NOW), (d[1], T.NOW + 1)])), "used_more_than_once")
+        self.assertEqual(self.ask(d[:1], self.said([(d[0], T.NOW)])), "mandate_respected")
+        o = self.opened([RANGE, budget(100), again(n=2), self.only])
+        d = [self.pay(o), self.pay(o), self.pay(o)]
+        self.assertEqual(self.ask(d, self.said([(x, T.NOW + i) for i, x in enumerate(d)])), "max_occurrences")
+        self.assertEqual(self.ask(d[:2], self.said([(x, T.NOW + i) for i, x in enumerate(d[:2])])), "mandate_respected")
+        o = self.opened([RANGE, budget(100), again("DAILY"), self.only], exp=T.NOW + 10 ** 6)
+        d = [self.pay(o), self.pay(o)]
+        for docs in (d, d[::-1]):                           # in the order of the chain's times, however the bundles are given
+            self.assertEqual(self.ask(docs, self.said([(d[0], T.NOW), (d[1], T.NOW + 86400)], end=T.NOW + 10 ** 6)), "mandate_respected")
+        self.assertEqual(self.ask(d, self.said([(d[0], T.NOW), (d[1], T.NOW + 86399)], end=T.NOW + 10 ** 6)), "too_soon_for_the_frequency")
+
+    def test_the_time_of_the_mandate(self):
+        exp = T.NOW + 3600
+        o = self.opened()
+        d = [self.pay(o), self.pay(o)]
+        ends = [(d[0], T.NOW), (d[1], exp)]                 # at iat and at exp: both inside
+        for extra, want in (([], "mandate_respected"), ([("0xbefore", T.NOW - 1, -5)], "mandate_respected"), ([("0xafter", exp + 1, -5)], "the_account_paid_after_the_mandate:0xafter"), ([("0xback", exp + 1, 5)], "mandate_respected"),
+                            ([("0xin", exp, -5)], "payments_not_shown:0xin"), ([("0xin", T.NOW, -5)], "payments_not_shown:0xin"), ([("0xcame", T.NOW + 9, 5)], "mandate_respected")):
+            self.assertEqual(self.ask(d, self.said(ends + extra, start=T.NOW - 5, end=exp + 5)), want, extra)
+        self.assertEqual([self.ask(d, self.said(ends, end=e) + self.said(asset=SECOND, start=0, end=e), whole=True).get("final") for e in (exp, exp + 1)], [False, True])
+        self.assertEqual(self.ask(d, self.said([(d[0], T.NOW + 1), (d[1], exp)], start=T.NOW + 1)), "a_statement_starts_after_the_mandate")
+        self.assertEqual(self.ask(d, self.said(ends, end=exp) + self.said(asset=SECOND, start=0, end=T.NOW + 7), whole=True)["as_of"], T.NOW + 7)
+        o = self.opened(nbf=T.NOW + 100)                    # from the later nbf: before it no payment is the mandate's
+        d = [self.pay(o)]
+        self.assertEqual(self.ask(d, self.said([("0xearly", T.NOW + 99, -5), (d[0], T.NOW + 100)])), "mandate_respected")
+        self.assertEqual(self.ask(d, self.said([("0xthen", T.NOW + 100, -5), (d[0], T.NOW + 100)])), "payments_not_shown:0xthen")
+        o = self.opened(iat=None, exp=None)                 # no iat: from the beginning; no exp: never final
+        d = [self.pay(o)]
+        self.assertEqual(self.ask(d, self.said([(d[0], T.NOW)], start=1)), "a_statement_starts_after_the_mandate")
+        r = self.ask(d, self.said([(d[0], T.NOW)], start=0), whole=True)
+        self.assertEqual((r["verdict"], r["final"]), ("mandate_respected", False))
+
+    def test_which_mandate_and_which_account(self):
+        o = self.opened()
+        d = [self.pay(o), self.pay(o), self.pay(self.opened([RANGE, budget(50), again(), self.only]))]
+        two = self.said([(x, T.NOW + i) for i, x in enumerate(d)])
+        self.assertEqual(self.ask(d[:2], self.said([(d[0], T.NOW), (d[1], T.NOW + 1)])), "mandate_respected")
+        self.assertEqual(self.ask(d, two), "two_mandates")
+        self.assertEqual(self.ask([d[0], dict(d[0], settlement={"transaction": "0x" + "cd" * 32})], two), "a_payment_is_given_twice")      # one use, two transactions
+        self.assertEqual(self.ask([d[0], dict(d[1], settlement=d[0]["settlement"])], two), "a_payment_is_given_twice")                    # two uses, one transaction
+        plain = dict(T.INSTRUMENT, payee_address=T.PAYEE)
+        other = dict(self.inst, id="%s:0x%s" % (NET, "77" * 20))
+        for allowed, reason in (([self.inst, plain], "the_mandate_does_not_name_one_account"), ([plain], "the_mandate_does_not_name_one_account"),
+                                ([self.inst, other], "the_mandate_does_not_name_one_account"),
+                                ([self.inst, {"...": T.digest(T.disc(other))}], "the_mandate_can_name_an_account_not_shown")):
+            o = self.opened([RANGE, budget(100), again(), {"type": "payment.allowed_payment_instruments", "allowed": allowed}])
+            x = self.pay(o, inst=allowed[0])
+            self.assertEqual(self.ask([x], self.said([(x, T.NOW)])), reason)
+        o = self.opened([RANGE, budget(100), again(), {"type": "payment.allowed_payment_instruments", "allowed": [other]}])
+        x = self.pay(o, inst=other)                         # the instrument is another account than the one that paid
+        self.assertEqual(self.ask([x], self.said([(x, T.NOW)])), "check_failed:MP4=failed:instrument_names_another_account")
+        o = self.opened([RANGE, budget(100), again(), {"type": "payment.allowed_payment_instruments", "allowed": [plain]}])
+        x = self.pay(o, inst=plain)
+        T.PAYER = self.key + 1
+        y = self.pay(o, inst=plain)
+        self.assertEqual(self.ask([x, y], self.said([(x, T.NOW), (y, T.NOW + 1)])), "two_accounts")
+        T.PAYER = self.key
+        for cons, reason, kw in (([self.only], "mandate_without_an_amount_limit", {}), ([RANGE, self.only], "mandate_respected", {}),
+                                 ([again(), self.only], "check_failed:MP3=failed:recurrence_without_amount_range_or_budget", {}),
+                                 ([self.only], "mandate_respected", {"payment_amount": {"amount": 1000, "currency": "USD"}})):
+            x = self.pay(self.opened(cons, **kw))
+            self.assertEqual(self.ask([x], self.said([(x, T.NOW)])), reason)
+
+    def test_a_check_that_is_not_verified(self):
+        o = self.opened()
+        bare = dict(T.INSTRUMENT, id=self.inst["id"])       # no payee_address: MP4 is not evaluated
+        for x, reason in ((self.pay(o, 6000), "check_failed:MP3=failed:amount_out_of_range"),
+                          (self.pay(self.opened([RANGE, budget(100), again(), {"type": "payment.allowed_payment_instruments", "allowed": [bare]}]), inst=bare),
+                           "payment_not_shown_executed_under_the_mandate"),
+                          (self.pay(o, extra=[("restriction", T.restriction(o, [dict(RANGE), {"type": "x.unknown"}]))]), "check_open:MP5,MP7"),
+                          (self.pay(self.opened(self.usual + [{"type": "payment.reference", "conditional_transaction_id": "x"}])), "check_open:MP3")):
+            self.assertEqual(self.ask([x], self.said([(x, T.NOW)])), reason)
+
+    def test_every_token_of_the_currency(self):
+        x = self.pay(self.opened())
+        one, none = self.said([(x, T.NOW)]), self.said(asset=SECOND)
+        self.assertEqual(sp.spend([x], T.USER.jwk, one, "major").get("reason"), "needs_the_statements_of_two_nodes:" + SECOND)
+        self.assertEqual(self.ask([x], one + none), "mandate_respected")
+        self.assertEqual(self.ask([x], one + none[:1]), "needs_the_statements_of_two_nodes:" + SECOND)
+        self.assertEqual(self.ask([x], one + none + self.said(asset=T.EURC)), "a_statement_is_of_another_account_or_token")
+        self.assertEqual(self.ask([x], one + self.said(asset=SECOND, account="0x" + "77" * 20)), "a_statement_is_of_another_account_or_token")
+        self.assertEqual(self.ask([x], self.said() + self.said([(x, T.NOW)], asset=SECOND)), "the_statement_moves_another_amount:" + x["settlement"]["transaction"])
+        self.assertEqual(self.ask([x], one + self.said([(x, T.NOW)], asset=SECOND)), "one_transaction_pays_in_two_tokens")
+        self.assertEqual(self.ask([x], one + self.said([("0xhidden", T.NOW, -5)], asset=SECOND)), "payments_not_shown:0xhidden")
+
+
+MINT, TOKEN = "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v", ss.TOKENS[0]
+OWNER, ELSE = (sol.b58encode(hashlib.sha256(x).digest()) for x in (b"owner", b"else"))
+ATA, FAR, AUX = sol.ata(OWNER, MINT, TOKEN), sol.ata(ELSE, MINT, TOKEN), sol.ata(OWNER, sol.SPL_TOKEN, TOKEN)
+T0 = 1790000000
+
+
+def tx(sig, t, moves, transfers, keys=(), err=None):
+    """A transaction as a node gives it (jsonParsed). moves: {token account: (before, after)}, None where it does not exist."""
+    ks = list(dict.fromkeys(list(keys) + list(moves)))
+
+    def bal(w):
+        return [{"accountIndex": ks.index(k), "mint": MINT, "owner": OWNER, "uiTokenAmount": {"amount": str(v[w])}} for k, v in moves.items() if v[w] is not None]
+    return {"sig": sig, "blockTime": t, "keys": ks, "err": err, "meta": {"preTokenBalances": bal(0), "postTokenBalances": bal(1), "innerInstructions": [{"instructions": [
+        {"programId": TOKEN, "parsed": {"type": "transferChecked", "info": {"source": a, "destination": b, "tokenAmount": {"amount": str(n)}}}} for a, b, n in transfers[1:]]}]},
+        "transaction": {"message": {"accountKeys": [{"pubkey": k} for k in ks], "instructions": [
+            {"programId": TOKEN, "parsed": {"type": "transfer", "info": {"source": a, "destination": b, "amount": str(n)}}} for a, b, n in transfers[:1]]}}}
+
+
+class SolanaNode:
+    def __init__(self, txs, hide=lambda addr, x: False, page=1000, oldest=0, no_time=(), lost=()):
+        self.txs, self.hide, self.page, self.oldest, self.no_time, self.lost = sorted(txs, key=lambda x: -x["blockTime"]), hide, page, oldest, no_time, lost
+
+    def __call__(self, url, method, params):
+        if method == "getSignaturesForAddress":
+            seen = [x for x in self.txs if params[0] in x["keys"] and not self.hide(params[0], x)]
+            if "before" in params[1]:
+                seen = seen[[x["sig"] for x in seen].index(params[1]["before"]) + 1:]
+            return [{"signature": x["sig"], "blockTime": None if x["sig"] in self.no_time else x["blockTime"], "err": x.get("err")} for x in seen[:self.page]]
+        if method == "getTransaction":
+            return next(dict(x, blockTime=None if x["sig"] in self.no_time + self.lost else x["blockTime"]) for x in self.txs if x["sig"] == params[0])
+        if method == "getAccountInfo":
+            now = {}
+            for x in reversed(self.txs):
+                for w in ("preTokenBalances", "postTokenBalances"):
+                    now.update({x["keys"][b["accountIndex"]]: None for b in x["meta"]["preTokenBalances"]} if w[1] == "r" else
+                               {x["keys"][b["accountIndex"]]: b["uiTokenAmount"]["amount"] for b in x["meta"][w]})
+            v = now.get(params[0])
+            return {"value": None if v is None else {"owner": TOKEN, "data": {"parsed": {"info": {"tokenAmount": {"amount": v}}}}}}
+        return {"getFirstAvailableBlock": lambda: self.oldest, "getBlocks": lambda: [params[0]], "getBlockTime": lambda: params[0]}[method]()
+
+
+class EvmNode:
+    """A block every 2 s from T0; logs: (block, transaction, from, to, value); the account starts with 1000."""
+    def __init__(self, logs, head=5000, final=4000, drop=lambda x: False):
+        self.logs, self.head, self.final, self.drop = logs, head, final, drop
+
+    def __call__(self, url, method, params):
+        if method == "eth_chainId":
+            return hex(84532)
+        if method == "eth_blockNumber":
+            return hex(self.head)
+        if method == "eth_getBlockByNumber":
+            n = self.final if params[0] == "finalized" else int(params[0], 16)
+            return {"number": hex(n), "timestamp": hex(T0 + 2 * n)}
+        if method == "eth_getLogs":
+            lo, hi, tp = int(params[0]["fromBlock"], 16), int(params[0]["toBlock"], 16), params[0]["topics"]
+            out = []
+            for i, x in enumerate(self.logs):
+                top = [ss.TRANSFER] + ["0x" + a[2:].rjust(64, "0") for a in x[2:4]]
+                if lo <= x[0] <= hi and all(t in (None, top[j]) for j, t in enumerate(tp)) and not self.drop(x):
+                    out.append({"blockNumber": hex(x[0]), "logIndex": hex(i), "transactionHash": x[1], "topics": top, "data": hex(x[4])})
+            return out
+        who = "0x" + params[0]["data"][-40:]
+        return hex(1000 + sum(v * ((c == who) - (a == who)) for b, _, a, c, v in self.logs if b <= int(params[1], 16)))
+
+
+class Statement(unittest.TestCase):
+    """apc_statement.py against nodes that omit, cut, cap, lag, or show a transaction that hides a payment."""
+    OUT = [(ATA, FAR, 10)]
+    TXS = [tx("fund0", T0 - 900, {ATA: (None, 40)}, [(FAR, ATA, 40)], [ELSE]), tx("fund", T0 - 500, {ATA: (40, 100)}, [(FAR, ATA, 70), (ATA, FAR, 10)], [ELSE]),
+           tx("failed", T0, {ATA: (100, 100)}, OUT, [OWNER], err={"InstructionError": [0, "Custom"]}), tx("p1", T0, {ATA: (100, 90)}, OUT, [OWNER]),
+           tx("p2", T0 + 200, {ATA: (90, 80)}, OUT, [OWNER]), tx("p3", T0 + 9000, {ATA: (80, 70)}, OUT, [OWNER])]
+
+    def tearDown(self):
+        ss.rpc = self.rpc
+
+    def setUp(self):
+        self.rpc = ss.rpc
+
+    def solana(self, node, end=T0 + 9500):
+        ss.rpc = node
+        try:
+            return [(a["opening"], a["closing"], [(m["transaction"], m["change"]) for m in a["movements"]]) for a in ss.solana("", MINT, OWNER, T0, end)]
+        except SystemExit as e:
+            return str(e).replace(ATA, "ATA")
+
+    def evm(self, node, end=T0 + 7000):
+        ss.rpc = node
+        try:
+            a, = ss.evm("", "eip155:84532", "0x" + "aa" * 20, "0x" + "11" * 20, T0 + 100, end)
+            return a["opening"], a["closing"], [(m["transaction"], m["change"]) for m in a["movements"]]
+        except SystemExit as e:
+            return str(e)
+
+    def test_solana(self):
+        whole = [(100, 70, [("p1", -10), ("p2", -10), ("p3", -10)])]
+        self.assertEqual(self.solana(SolanaNode(self.TXS)), whole)
+        self.assertEqual(self.solana(SolanaNode(self.TXS, page=1)), whole)                  # a node that caps its pages
+        self.assertEqual(self.solana(SolanaNode(self.TXS), end=T0 + 300), [(100, 80, [("p1", -10), ("p2", -10)])])
+        for name in ("p1", "p2", "p3"):                                                     # one left out, the last included
+            self.assertIn(self.solana(SolanaNode(self.TXS, hide=lambda a, x: x["sig"] == name), end=T0 + 300 if name == "p3" else T0 + 9500), (
+                "a movement is missing before p%d" % (int(name[1]) + 1), "the balance is not the one of the last movement: ATA"))
+        self.assertEqual(self.solana(SolanaNode(self.TXS, hide=lambda a, x: x["blockTime"] < T0 + 5000)),      # a node that keeps the last hours only
+                         "the node's history of ATA does not go back to FROM")
+        self.assertEqual(self.solana(SolanaNode(self.TXS, oldest=T0 - 1999)), "this node's history does not go back to FROM")
+        self.assertEqual(self.solana(SolanaNode(self.TXS, oldest=T0 - 2000)), whole)
+        self.assertEqual(self.solana(SolanaNode(self.TXS, no_time=("p2",))), "the node gives no time for a transaction of ATA")
+        self.assertEqual(self.solana(SolanaNode(self.TXS, lost=("p2",))), "the node lists p2 and does not have it, or gives no time for it")
+        for pre, post, moves in ((90, 95, [(ATA, FAR, 10), (FAR, ATA, 15)]), (90, 90, [(FAR, ATA, 10), (ATA, FAR, 10)])):   # a payment out, covered by one in
+            self.assertEqual(self.solana(SolanaNode(self.TXS[:4] + [tx("mix", T0 + 200, {ATA: (pre, post)}, moves, [OWNER])])),
+                             "mix moves the token into the account and out of it: not a statement")
+        self.assertEqual(self.solana(SolanaNode(self.TXS[:4] + [tx("odd", T0 + 200, {ATA: (90, 80)}, [], [OWNER])])),
+                         "odd moves the token in a way this tool does not read")
+        own = [tx("fund2", T0 - 400, {AUX: (None, 50)}, [(FAR, AUX, 50)], [ELSE]), tx("spent", T0 + 300, {AUX: (50, 0)}, [(AUX, FAR, 50)], [ELSE]),
+               tx("moved", T0 + 400, {ATA: (80, 75), AUX: (0, 5)}, [(ATA, AUX, 5)], [OWNER])]
+        got = self.solana(SolanaNode(self.TXS[:5] + own))               # another account of the owner, spent by a delegate; then one to the other
+        self.assertEqual(sorted(got), [(50, 5, [("spent", -50), ("moved", 5)]), (100, 75, [("p1", -10), ("p2", -10), ("moved", -5)])])
+        self.assertEqual(self.solana(SolanaNode(self.TXS + own[:2])), whole)                # the limit: no transaction of the owner shows that account
+        gone = [tx("moved", T0 + 300, {ATA: (80, 75), AUX: (None, 5)}, [(ATA, AUX, 5)], [OWNER]), tx("closed", T0 + 400, {AUX: (5, None)}, [(AUX, FAR, 5)], [OWNER])]
+        got = self.solana(SolanaNode(self.TXS[:5] + gone))              # an account the node no longer lists: the owner's transactions show it
+        self.assertEqual(sorted(got), [(0, 0, [("moved", 5), ("closed", -5)]), (100, 75, [("p1", -10), ("p2", -10), ("moved", -5)])])
+
+    def test_evm(self):
+        o, m, x = ("0x" + c * 40 for c in "123")
+        logs = [(100, "0xp1", o, m, 10), (200, "0xp2", o, m, 10), (300, "0xin", x, o, 7)]
+        whole = (1000, 987, [("0xp1", -10), ("0xp2", -10), ("0xin", 7)])
+        self.assertEqual(self.evm(EvmNode(logs)), whole)
+        self.assertEqual(self.evm(EvmNode(logs, drop=lambda x: x[1] == "0xp2")), "the movements do not give the balance")
+        self.assertEqual(self.evm(EvmNode(logs, final=3500)), "TO is not yet in a block this node holds final")
+        self.assertEqual(self.evm(EvmNode(logs, final=3501)), whole)
+        for back in (15, 10):                                           # a payment out, covered by one in, in one transaction
+            self.assertEqual(self.evm(EvmNode(logs + [(400, "0xmix", o, m, 10), (400, "0xmix", x, o, back)])),
+                             "0xmix moves the token into the account and out of it: not a statement")
+        self.assertEqual(self.evm(EvmNode(logs + [(400, "0xself", o, o, 10)])), whole)
+
+    def test_without_to_an_evm_statement_ends_before_the_node_s_final_block(self):
+        """the command of the README carries no TO: two minutes ago is past what an EVM node holds final (minutes behind)"""
+        me, far = "0x" + "11" * 20, "0x" + "22" * 20
+        ss.rpc = EvmNode([(100, "0xa", me, far, 10), (3999, "0xb", me, far, 5), (4000, "0xc", me, far, 7)], head=5000, final=4000)
+        argv = ["apc_statement.py", "u", "n", "eip155:84532", "0x" + "33" * 20, me, str(T0)]
+        clock, ss.time.time = ss.time.time, lambda: T0 + 2 * 5000
+        try:
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                self.assertEqual(ss.main(argv), 0)
+            d = json.loads(out.getvalue())
+            self.assertEqual(d["to_time"], T0 + 2 * 4000 - 1)
+            self.assertEqual([m["transaction"] for m in d["accounts"][0]["movements"]], ["0xa", "0xb"])   # the final block itself is not in
+            with self.assertRaises(SystemExit) as e:        # a TO the caller gives is held as before
+                ss.main(argv + [str(T0 + 2 * 4000)])
+            self.assertEqual(str(e.exception), "TO is not yet in a block this node holds final")
+            ss.rpc = EvmNode([], head=5000, final=4990)     # a node final within two minutes: two minutes ago stays the end
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                self.assertEqual(ss.main(argv), 0)
+            self.assertEqual(json.loads(out.getvalue())["to_time"], T0 + 2 * 5000 - 120)
+            asked = []                                      # on Solana nothing is asked of an EVM method
+
+            def node(url, method, params):
+                asked.append(method)
+                raise SystemExit("stop")
+            ss.rpc = node
+            with self.assertRaises(SystemExit):
+                ss.main(argv[:3] + ["solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp", "mint", "owner", str(T0)])
+            self.assertEqual(asked, ["getGenesisHash"])
+        finally:
+            ss.time.time = clock
+
+
+if __name__ == "__main__":
+    unittest.main()

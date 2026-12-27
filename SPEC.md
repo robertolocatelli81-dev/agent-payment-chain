@@ -2897,7 +2897,7 @@ transaction as executed; MP4a not evaluated (a throwaway mint, not USDC); MP6 no
   `risk_data`, 9 on a pre-set payee and 0 disagree; 744 apc not_evaluated and 0 SDK errors outside the comparison (33.14:
   until 2026-11-03 "0 disagreements on 13 549 pairs"). apc-0.10 keeps M1 of section 9; apc-0.12, apc-0.15 and apc-0.16 refuse the member.
 
-## 32. SPEC 0.21 (draft, 2026-11-01, local; apc_verify 0.21.0, 0.21.1 by Amendment 32.10, 0.21.2 by Amendment 32.11, 0.21.3 by Amendment 32.12, 0.21.4 by Amendment 32.13, 0.21.5 by Amendment 32.14, 0.21.6 by Amendment 32.15, 0.21.7 by Amendment 32.16, 0.21.8 by Amendment 32.17, 0.21.9 by Amendment 32.18, 0.21.10 by Amendment 32.19, 0.21.11 by Amendment 32.20, and 0.21.12 by Amendment 32.21, 0.21.13 by Amendment 32.22, 0.21.14 by Amendment 32.23, 0.22.0 by Amendment 32.24, 0.22.0 by Amendment 32.25, 0.22.0 by Amendment 32.26, 0.22.0 by Amendment 32.27, 0.22.0 by Amendment 32.28, 0.22.1 by Amendment 32.29, apc_msca.py, apc_siglib.py; bundle versions apc-0.2 and apc-0.3, apc-0.13 read as v2; 32.2 in every bundle version this file reads) — a 65-byte signature of a payer with code: USDC's (v,r,s) path, and the ERC-1271 of Circle_SingleOwnerMSCA 1.0.0 proven from state
+## 32. SPEC 0.21 (draft, 2026-11-01, local; apc_verify 0.21.0, 0.21.1 by Amendment 32.10, 0.21.2 by Amendment 32.11, 0.21.3 by Amendment 32.12, 0.21.4 by Amendment 32.13, 0.21.5 by Amendment 32.14, 0.21.6 by Amendment 32.15, 0.21.7 by Amendment 32.16, 0.21.8 by Amendment 32.17, 0.21.9 by Amendment 32.18, 0.21.10 by Amendment 32.19, 0.21.11 by Amendment 32.20, and 0.21.12 by Amendment 32.21, 0.21.13 by Amendment 32.22, 0.21.14 by Amendment 32.23, 0.22.0 by Amendment 32.24, 0.22.0 by Amendment 32.25, 0.22.0 by Amendment 32.26, 0.22.0 by Amendment 32.27, 0.22.0 by Amendment 32.28, 0.22.1 by Amendment 32.29, 0.23.0 by Amendment 32.30, apc_msca.py, apc_siglib.py; bundle versions apc-0.2 and apc-0.3, apc-0.13 read as v2; 32.2 in every bundle version this file reads) — a 65-byte signature of a payer with code: USDC's (v,r,s) path, and the ERC-1271 of Circle_SingleOwnerMSCA 1.0.0 proven from state
 
 **Sources, read 2026-11-01.** Circle stablecoin-evm fc85788 (sources/circle_stablecoin-evm_fc85788): `EIP3009.sol` 84-104
 (`transferWithAuthorization(…, uint8 v, bytes32 r, bytes32 s)` forwards `abi.encodePacked(r, s, v)` to the `bytes` form),
@@ -4404,12 +4404,13 @@ section 33 that are fetched or not redistributed; 1362, 42 with `bundles/` and `
 the new lines of apc_solana, apc_batch, apc_ap2, apc_block and apc_report, each against tests/test_amend0221.py: 13 of 13 fail
 it. Not run here: Windows (the access list of (e)) and macOS.
 
-### 32.30 Before the payment, and the time on Solana (0.23.0, in preparation)
+### 32.30 Amendment 0.23.0 (2026-12-28; sections 5, 31 and 32.28) — before the payment, the time on Solana, all the payments of a mandate, ap2-evidence-pack v1.15.1
 (a) C3 on Solana. Up to 0.22.1 C3 asked only that the destination's balance grow by at least the amount: a declared balance of
 another account, an `owner`, a `programId` or a `decimals` could be anything. Now, where every change of a balance is a
 TransferChecked of the SPL Token program that the payload carries (top level: ComputeBudget, Memo, Lighthouse and those alone; no
 inner instruction), the two balance lists must be those the transfers make, else `failed:balances_not_the_transfers`. Elsewhere
 (a token-2022 mint can withhold a fee; another program can move, open or close an account) the rule stays the earlier one. An account in
+one list only is a disagreement: nothing in such a transaction creates or closes one, and a node lists an account that holds 0. An account in
 neither list is not judged. `slot`, `blockTime` and `fee` of `chain_tx` are compared with nothing, and the note says so. An `owner` or a `programId`
 that a balance does not carry is not judged either; the `programId` is asked only of the accounts the transfers touch (a token-2022
 account that the transaction names and leaves alone is no disagreement).
@@ -4461,7 +4462,44 @@ instruction outside ComputeBudget, Memo, Lighthouse and the CreateIdempotent of 
 else `not_evaluated:transaction_has_other_instructions` (a wallet's program call included: what else it moves is not read).
 apc_guard.py says stop in both cases. On EVM an EIP-3009 authorization moves `value` and nothing else.
 
-Tests: tests/test_guard.py; `Balances0230` of tests/test_x402_drift_20261223.py.
+(f) apc_spend.py, all the payments of one mandate. A payment cannot show what was spent before it, so under a `payment.budget` or a
+`payment.agent_recurrence` its own verdict stays `chain_incomplete`. The account can show it, in two steps.
+- The mandate names the only account that may pay: `payment.allowed_payment_instruments`, each `id` the account in CAIP-10 form
+  (`eip155:8453:0x...`, `solana:<genesis>:<owner>`). This is our reading: AP2 leaves the form of `id` open. Where C's
+  `payment_instrument.id` has that form, MP4 is `failed:instrument_names_another_account` unless it is the payer's on this network.
+  An element of that list that nobody disclosed can name another account: `the_mandate_can_name_an_account_not_shown`. A mandate
+  with no `payment_amount`, `payment.amount_range` or `payment.budget` binds no currency, and a use in another currency would not be
+  looked at: `mandate_without_an_amount_limit`, as in (c).
+- A statement (`apc-spend-statement/1`, closed at every level) lists the movements of one token in that account, each the net of
+  one transaction, with the balance before and after; apc_statement.py asks a node for it. Two nodes at least must say
+  the same, for each token of this verifier's tables whose currency is the mandate's; the movements must give the closing balance.
+  A statement carries no signature and its `source` is a name the reader gives: the reader asks the nodes, and a file received from
+  the party that pays is that party's word. The tool makes no statement where it cannot answer for it: a transaction in which
+  the token both enters and leaves the account (one would cover the other); on Solana a node whose history does not go back to
+  FROM (its first block, the balance before the first movement) or does not reach the balance the account has now; on EVM a TO
+  later than the block the node holds final. On Solana it reads the owner's associated token accounts and those its transactions
+  show: another account of the owner that only a delegate moves is not seen (such a payment is not the account's: its payer is
+  the delegate).
+`mandate_respected` (exit 0) needs all of these: every bundle (apc-0.1, 0.2, 0.3 or 0.5) executed (T1, C1-C3) under the same open mandate, signed by the
+key given; every payment out of the account, from the mandate's `iat` (or its later `nbf`; from 0 when it has neither) to its `exp`, is one of the bundles,
+with its amount, and every bundle is in the statement; the total within `payment.budget`, the uses and their spacing within
+`payment.agent_recurrence`, by the times the nodes give: the chain's clock, not the user's, so a payment whose block is earlier
+than `iat` is outside. It holds up to `as_of`, the earliest end of the statements; `final` says
+the mandate had expired by then. More than allowed is `mandate_exceeded` (exit 1). Anything not shown is `not_established` (exit 2)
+with its reason, never a pass: a payment out that no bundle explains is `payments_not_shown`, so the account must serve this
+mandate alone while it lasts. A payment out after `exp`, up to the end of a statement, is `the_account_paid_after_the_mandate`: it can
+have been signed under the mandate and settled late, and a statement cannot tell. One that settles after the end of the statements
+is not seen. Exit 64 is usage, 70 an error of the program: neither is a verdict. Limits: the statements are what
+the nodes say, and two that lie together, or leave out the same, are believed; a token outside the tables is not looked at, and
+no payment in it is verified by MP4 either.
+
+(g) The pack is ap2-evidence-pack tag v1.15.1. Where 32.28 (b) names tag v1.14.0, its ten hashes or the outcome
+`not_evaluated:ap2_evidence_pack_not_1.14.0`, read v1.15.1, eleven and `not_evaluated:ap2_evidence_pack_not_1.15.1` from here on.
+Its code imports one file more, `ap2_nucleo/canonical.py`, run between `files.py` and `openssl.py`. What changes for a mandate:
+the keys of every certificate of a chain that openssl checks are judged, under one bound of work and 120 s for all the chains
+of a pack; past them the pack's check is not run, and MP1 is not evaluated, never verified (its SPEC 3.2 and 6.10).
+
+Tests: tests/test_guard.py, tests/test_spend.py; `Balances0230` of tests/test_x402_drift_20261223.py.
 
 ## 33. The real corpus as a LIST (2026-11-01, local; corpus/MANIFEST.json, format `apc-corpus-0.2`, `apc-corpus-0.3` by 33.10; tools/rebuild_corpus.py, tools/make_corpus_manifest.py) — what is distributed, what is rebuilt, what is accepted
 

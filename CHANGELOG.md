@@ -2,16 +2,24 @@
 
 The rules and the measurements behind each entry are in `SPEC.md`; each entry names its section.
 
-## 0.23.0 (in preparation; SPEC 32.30)
+## 0.23.0 (2026-12-28; SPEC 32.30)
 
 - Security (SPEC 32.30 (d)): a limit of an AP2 mandate that the presenter leaves undisclosed was not seen, and MP3 said `verified`
   of a payment beyond it. It is `not_evaluated:undisclosed_terms` now, never `chain_verified`.
 - Security (SPEC 32.30 (e)): on Solana MP4 compared the mandate's amount with the amount the seller asked, not with what the
   transaction moves: a transfer of more, or another token instruction beside it, was `chain_verified`. The amount is the transfer's
   now, and it is verified only when the transfer is alone in the transaction.
+- New (SPEC 32.30 (f)): `apc_spend.py`, all the payments of a mandate against the movements of the account that pays, as two
+  nodes tell it: exit 0 when the total, the number of uses and their spacing are within the mandate and the statements show no
+  other payment out. The mandate names the account, as a CAIP-10 `id` of its payment instrument; a payment from another one is
+  now a failed MP4. Its limits are in the SPEC: the nodes are believed, and the reader asks them.
 - New (SPEC 32.30 (c)): `apc_guard.py`, the same checks BEFORE a payment is sent, with the total already spent under the
   mandate, the number and frequency of its uses, the time now, and the user's key. When in doubt it says stop.
 - New (SPEC 32.30 (b)): on Solana MP6 is verified when the payment itself asserts the chain's clock inside the mandate's limits.
+- Changed (SPEC 32.30 (g)): the mandate is verified by ap2-evidence-pack `v1.15.1` (was `v1.14.0`), eleven files pinned by SHA-256.
+- The PyPI package has three commands more: `guard`, `spend` and `statement`. `apc_statement.py` calls a service every time it
+  runs: it asks a node, named by the caller, for the movements of an account. Of the other programs of the package only
+  `apc_registry.py` calls one, and only with `--tsa`; `apc_verify.py`, `apc_guard.py` and `apc_spend.py` call none.
 - Changed (SPEC 32.30 (a)): on Solana C3 compares every declared token balance with the transfers, where it can.
 
 ## 0.22.1 (2026-12-26; SPEC 32.29)

@@ -20,7 +20,7 @@ hashes, apc_siglib, SPEC 32.12).
       --http-clock-skew (with --http-keys only): the margin, 0 to 300 seconds (default 0), around the block time an
       X7 signature window is read at, SPEC 10.1 (b); --ap2-tsa-cert: the TSA certificate the reader trusts for the
       RFC 3161 anchors of a mandate pack, SPEC 31.7;
-      a mandate pack is verified by ap2-evidence-pack v1.14.0 from the directory APC_AP2EV names, or from
+      a mandate pack is verified by ap2-evidence-pack v1.15.1 from the directory APC_AP2EV names, or from
       ../ap2-evidence-pack beside this folder when the variable is unset, SPEC 31 and 32.11; it needs `cryptography`)
 
 Exit 0 chain_verified, 1 chain_failed, 2 chain_incomplete, 3 bundle outside the grammar (or unsupported, or a file that
@@ -65,7 +65,7 @@ import apc_mandate  # noqa: E402
 from lib.eip712 import signing_digest  # noqa: E402
 from lib.secp256k1 import public_key_to_address, recover_public_key  # noqa: E402
 
-VERSION = "apc_verify 0.22.1"
+VERSION = "apc_verify 0.23.0"
 import apc_l1proof  # noqa: E402
 import apc_webauthn  # noqa: E402
 SECP_N = 0xFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFEBAAEDCE6AF48A03BBFD25E8CD0364141

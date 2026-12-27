@@ -183,7 +183,8 @@ class SvmGrammar(unittest.TestCase):
         self.refused(f)
 
     def test_c3_without_pre_balance(self):
-        """an account absent from preTokenBalances held 0 (created by the transaction)"""
+        """an account absent from preTokenBalances alone: nothing in this transaction creates one (SPEC 32.30 (a); up to
+        0.22.1 it was read as an account that held 0)"""
         d = svm()
         rep = run(d)
         meta = d["chain_tx"]["meta"]
@@ -194,7 +195,7 @@ class SvmGrammar(unittest.TestCase):
         self.assertTrue(dest and rep["checks"]["C3"] == "verified")
         i = dest[0]
         meta["preTokenBalances"] = [b for b in meta["preTokenBalances"] if b["accountIndex"] != i]
-        self.assertEqual(run(d)["checks"]["C3"], "verified")
+        self.assertEqual(run(d)["checks"]["C3"], "failed:balances_not_the_transfers")
 
 
 class L1Grammar(unittest.TestCase):

@@ -1,6 +1,6 @@
-"""SPEC 0.20 (section 31): MP1-MP7, the AP2 mandate as a pack of profile ap2-evidence-pack/1.7.1 (verified by v1.14.0, 32.28).
+"""SPEC 0.20 (section 31): MP1-MP7, the AP2 mandate as a pack of profile ap2-evidence-pack/1.7.1 (verified by v1.15.1, 32.28).
 
-Needs ap2-evidence-pack v1.14.0 (APC_AP2EV; default: a sibling checkout ../ap2-evidence-pack at tag v1.14.0 for this suite only), the
+Needs ap2-evidence-pack v1.15.1 (APC_AP2EV; default: a sibling checkout ../ap2-evidence-pack at tag v1.15.1 for this suite only), the
 `cryptography` it needs, and openssl (a local RFC 3161 TSA for MP7). A missing one SKIPS the whole module with the
 dependency named and how to get it (SPEC 32.11 (d); until 0.21.1 a RuntimeError, exit 1): a skip is counted and shown,
 it never reads as a passed check. Tokens are issued here (ES256, keys made per run) in the forms of the AP2
@@ -33,7 +33,7 @@ AP2, HASHES, WHY = am._load()
 # SPEC 32.12 (i): with APC_REQUIRE_DEPS=1 (the CI's dependency step) a missing dependency is an error, never a skip
 _NOT_RUN = RuntimeError if os.environ.get("APC_REQUIRE_DEPS") == "1" else unittest.SkipTest
 if AP2 is None:
-    raise _NOT_RUN("the tests of SPEC 31 do not run: ap2-evidence-pack v1.14.0 is not usable from APC_AP2EV=%s "
+    raise _NOT_RUN("the tests of SPEC 31 do not run: ap2-evidence-pack v1.15.1 is not usable from APC_AP2EV=%s "
                    "(%s; hashes %s): %s" % (os.environ.get("APC_AP2EV"), WHY, HASHES, am.cause()))
 if shutil.which("openssl") is None:
     raise _NOT_RUN("the tests of SPEC 31 do not run: openssl is absent (the local RFC 3161 TSA of the MP7 tests "
@@ -649,6 +649,29 @@ class TestOutcomes(unittest.TestCase):
         doc, _ = scenario(open_kw={"exp": NOW + 100})
         self.assertEqual(direct(doc, btime=NOW + 101)[0]["MP6"], "failed:paid_after_mandate_expiry")
 
+    def test_past_the_time_the_pack_gives_its_chains_nothing_is_evaluated(self):
+        """SPEC 32.30 (g): once the chains of a pack took the pack's CHAIN_SECONDS its check is not run: MP1 to MP7 are
+        not evaluated, never verified and never failed (here the bound is lowered, the token and the payment are as in
+        the test below, where MP1 is verified and MP5 failed)"""
+        d = tempfile.mkdtemp(prefix="apc-tsa-")
+        self.addCleanup(shutil.rmtree, d, ignore_errors=True)
+        tsa = LocalTSA(d)
+        now = int(time.time())
+        tight = [{"type": "payment.amount_range", "currency": "USD", "min": 0, "max": 1000}] + BASE[1:]
+        doc, _ = scenario(extra=[("r", lambda o: restriction(o, tight))], tsa=tsa)
+        mod = am._load()[0]
+        self.assertEqual(mod.CHAIN_SECONDS, 120)
+        res = direct(doc, btime=now + 7200, tsa_cert=tsa.crt)[0]
+        self.assertEqual((res["MP1"], res["MP5"]), ("verified", "failed:payment_outside_restriction"))
+        mod.CHAIN_SECONDS = -1
+        try:
+            res, notes, _ = direct(doc, btime=now + 7200, tsa_cert=tsa.crt)
+        finally:
+            mod.CHAIN_SECONDS = 120
+        self.assertEqual(set(res.values()), {"not_evaluated:ap2_evidence_pack_check_not_run"}, res)
+        self.assertEqual(sorted(res), sorted(am.CHECKS))
+        self.assertIn("could not run a check", notes[0])
+
     def test_mp7_existence_is_not_knowledge(self):
         d = tempfile.mkdtemp(prefix="apc-tsa-")
         self.addCleanup(shutil.rmtree, d, ignore_errors=True)
@@ -773,7 +796,7 @@ class TestSolana(unittest.TestCase):
 
         def mp4(memos, seller=None, amount=12500000, inst=None, doc=doc):
             res, _, rep = am.check(am.parse_member(copy.deepcopy(doc["mandate"])), None, acc, None, None,
-                                   svm={"memos": memos, "seller_memo": seller, "amount": amount, "pay_to": pay, "sole": True})
+                                   svm={"memos": memos, "seller_memo": seller, "amount": amount, "pay_to": pay, "sole": True, "payer": pay})
             return rep["x402"]
         self.assertEqual(mp4([want.encode()])["nonce"], "verified")
         self.assertEqual(mp4([want.encode()])["amount"], "verified")          # USDC, 6 decimals, 1250 cents
@@ -845,12 +868,12 @@ class TestPackAndLoader(unittest.TestCase):
         os.mkdir(os.path.join(other, "pqcrypto"))
         for rel in ("ap2_evidence.py", os.path.join("pqcrypto", "sigsuite.py")):
             with open(os.path.join(other, rel), "w") as fh:
-                fh.write("# not tag v1.14.0\n")
+                fh.write("# not tag v1.15.1\n")
         try:
-            for env, sib, want in ((None, other, "not_evaluated:ap2_evidence_pack_not_1.14.0"),
+            for env, sib, want in ((None, other, "not_evaluated:ap2_evidence_pack_not_1.15.1"),
                                    (None, "/nonexistent-sibling", "not_evaluated:ap2_evidence_pack_unavailable"),
-                                   (os.environ.get("APC_AP2EV_170", "/nonexistent"), pack, "not_evaluated:ap2_evidence_pack_not_1.14.0"),
-                                   ("/nonexistent", pack, "not_evaluated:ap2_evidence_pack_not_1.14.0")):
+                                   (os.environ.get("APC_AP2EV_170", "/nonexistent"), pack, "not_evaluated:ap2_evidence_pack_not_1.15.1"),
+                                   ("/nonexistent", pack, "not_evaluated:ap2_evidence_pack_not_1.15.1")):
                 am._AP2EV.clear()
                 am.AP2EV_SIBLING = sib
                 old = os.environ.pop("APC_AP2EV", None)
@@ -861,7 +884,7 @@ class TestPackAndLoader(unittest.TestCase):
                     r = run(doc)
                     self.assertEqual({r["checks"][k] for k in am.CHECKS}, {want}, (env, sib))
                     self.assertEqual(r["verdict"], "chain_incomplete")
-                    self.assertIn("tag v1.14.0", am.cause())          # 32.11 (b): the note says how to get the pack
+                    self.assertIn("tag v1.15.1", am.cause())          # 32.11 (b): the note says how to get the pack
                 finally:
                     os.environ["APC_AP2EV"] = old
         finally:
@@ -1147,7 +1170,7 @@ class TestIndependentReview(unittest.TestCase):
         p = subprocess.run([sys.executable, os.path.join(ROOT, "apc_verify.py"), f, "--json", "--ap2-tsa-cert", f], capture_output=True,
                            env=dict(env, APC_AP2EV=os.path.join(d, "no-pack-here")), timeout=120)
         self.assertEqual(p.returncode, 2, p.stderr[-300:])
-        self.assertEqual(json.loads(p.stdout)["checks"]["MP1"], "not_evaluated:ap2_evidence_pack_not_1.14.0")
+        self.assertEqual(json.loads(p.stdout)["checks"]["MP1"], "not_evaluated:ap2_evidence_pack_not_1.15.1")
 
 
 class TestPackOf1120(unittest.TestCase):

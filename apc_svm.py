@@ -522,7 +522,7 @@ def verify(doc, http_keys=None, signer_trust=None):
             "sole": len(match) == 1 and not [x for i, x in inner if i not in ata] and 1 == sum(
                 keys[ix["program"]] not in (sol.COMPUTE_BUDGET, sol.MEMO_PROGRAM, LIGHTHOUSE) for i, ix in enumerate(ixs)
                 if i not in ata),
-            "pay_to": acc["pay_to"],
+            "pay_to": acc["pay_to"], "payer": payer,
             "clock": clock_bounds(tx) if res["C1"] == res["C2"] == "verified" else [None, None]})
         res.update(mr)
         notes += mn

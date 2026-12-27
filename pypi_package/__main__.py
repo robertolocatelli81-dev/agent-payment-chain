@@ -5,7 +5,8 @@ import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 COMMANDS = {"verify": "apc_verify.py", "batch": "apc_batch.py", "registry": "apc_registry.py", "report": "apc_report.py",
-            "ap2": "apc_ap2.py", "block": "apc_block.py", "mcp": "apc_mcp.py"}
+            "ap2": "apc_ap2.py", "block": "apc_block.py", "mcp": "apc_mcp.py",
+            "guard": "apc_guard.py", "spend": "apc_spend.py", "statement": "apc_statement.py"}
 USAGE = ("usage: agent-payment-chain {%s} [ARGUMENTS]\n"
          "       agent-payment-chain example      prints the path of a bundle to try: agent-payment-chain verify PATH\n"
          "Each command is the program of the same name in the README (verify = apc_verify.py), with its exit codes."

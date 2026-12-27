@@ -5,8 +5,8 @@ and what the verdict rests on is said level by level below ("What exit 0 stands 
 AP2 mandate as an ap2-evidence-pack), the payment
 (x402 schemes: EIP-3009, Permit2, ERC-7710, auth-capture, Solana, XRPL, Stellar), the acceptance record, and the links
 between them (amount, asset, payee, time windows, hashes), against the chain data carried in the bundle (headers,
-transactions, receipts, inclusion proofs, state proofs). The specification is `SPEC.md` (0.21); the verifier is
-`apc_verify.py` (0.22.1) with its modules `apc_*.py`; the tools that built and measured it are in `tools/`; the tests in
+transactions, receipts, inclusion proofs, state proofs). The specification is `SPEC.md` (0.21, amended up to 32.30); the verifier is
+`apc_verify.py` (0.23.0) with its modules `apc_*.py`; the tools that built and measured it are in `tools/`; the tests in
 `tests/`. Code identifiers and docstrings are in English.
 
 The first commit of this repository (37a506f, 2026-11-02) was built from the author's working tree by a publication
@@ -38,15 +38,15 @@ same author are read, both public:
   32.28 (a)); nothing else of the folder runs, and the folder is never on `sys.path` (SPEC 32.12).
   Without them, or with files of another version, the verifier does not start: one line on standard error naming the
   path tried (and the hash found), no report, exit 64 (SPEC 32.11; not a verdict);
-- [ap2-evidence-pack](https://github.com/robertolocatelli81-dev/ap2-evidence-pack) at tag `v1.14.0`, for the mandate
-  checks of SPEC 31: path in `APC_AP2EV`, default `../ap2-evidence-pack` (used only when the ten files its own code
-  imports have the hashes of that tag, and only those ten files are run, SPEC 32.28 (b); the variable, when set and
+- [ap2-evidence-pack](https://github.com/robertolocatelli81-dev/ap2-evidence-pack) at tag `v1.15.1`, for the mandate
+  checks of SPEC 31: path in `APC_AP2EV`, default `../ap2-evidence-pack` (used only when the eleven files its own code
+  imports have the hashes of that tag, and only those eleven files are run, SPEC 32.28 (b); the variable, when set and
   not empty, wins). It imports the
   `cryptography` package (`pip install cryptography`), the one dependency outside the standard library it needs
   (PyNaCl, when installed, is used by the core's `ed25519_order` for a key in the subgroup, SPEC 32.28 (b)). Without the
   pack (no `APC_AP2EV` and no sibling), or without that package, those seven checks say
   `not_evaluated:ap2_evidence_pack_unavailable`; files of another version, or an `APC_AP2EV` naming a folder without
-  them, `not_evaluated:ap2_evidence_pack_not_1.14.0`; the note names the cause (SPEC 32.11). `tests/test_mandate.py`
+  them, `not_evaluated:ap2_evidence_pack_not_1.15.1`; the note names the cause (SPEC 32.11). `tests/test_mandate.py`
   runs in this tree (since 0.21.10; its Solana class skips until `real_svm_mandate` is rebuilt) and skips with the
   reason if the pack, `cryptography` or `openssl` is missing.
 
@@ -128,7 +128,32 @@ own code imports is now hashed and run from those bytes (on 0.21.13 and 0.21.14 
 by name from the folder, unhashed), and a pack whose Ed25519 producer signature is under a key of mixed order, or has
 an R of small order, is MP1 `failed:ap2_pack_not_valid` (SPEC 32.28).
 
-## 0.22.1, SPEC 32.29 (dated 2026-12-26; released when the tag v0.22.1 has its GitHub release)
+## 0.23.0, SPEC 32.30 (dated 2026-12-28; released when the tag v0.23.0 has its GitHub release)
+
+Security: up to 0.22.1 a limit of an AP2 mandate that the presenter left undisclosed was not seen, and on Solana the mandate was
+held to the amount the seller asked, not to the one the transaction moved. In both cases a payment beyond the mandate could be `chain_verified`.
+
+New, around a payment:
+
+- before: `apc_guard.py` says `pay` or `stop` on a signed payment not yet sent, with what the mandate has already spent;
+- after: `apc_spend.py` checks ALL the payments of a mandate against the movements of the only account the mandate names, as two
+  nodes tell them (`apc_statement.py` asks one). `mandate_respected` is exit 0; a payment nobody shows is `not_established`, exit 2.
+
+```
+python3 apc_guard.py PAYMENT.json --user-key USER.json --state SPENT.db
+python3 apc_statement.py RPC_URL NODE_NAME NETWORK TOKEN ACCOUNT FROM TO > NODE1.json     # and NODE2.json from another node
+python3 apc_spend.py --user-key USER.json --statement NODE1.json --statement NODE2.json PAYMENT1.json PAYMENT2.json
+```
+
+FROM and TO are Unix times, the same for every node: two statements that end at different times are `the_nodes_disagree`,
+exit 2. TO is at least two minutes ago; on an EVM chain it is in a block the node holds final (on Base Sepolia some twenty
+minutes back, measured 2026-12-27).
+
+[`tests/fixtures_spend/`](tests/fixtures_spend/README.md) holds a round of three payments of 2026-12-27 to check again,
+in test EURC on Base Sepolia. The author also paid one in real USDC on Solana mainnet; its files are kept private, so of that there is his word only. What is not covered: two nodes that lie together are believed, the account must serve one mandate while it lasts, and the guard binds only a payer
+that asks it (SPEC 32.30 (c) and (f)).
+
+## 0.22.1, SPEC 32.29 (released 2026-12-26)
 
 Security: an Ed25519 signature under a key of small order is refused in signed reports, register seals, HTTP signatures,
 offers and receipts. Under such a key anyone makes a signature with no private key; every tag from v0.21.7 to v0.22.0 took it.
