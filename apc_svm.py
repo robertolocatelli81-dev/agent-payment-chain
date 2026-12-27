@@ -157,8 +157,51 @@ def _balances(v, path, nkeys):
             raise Refusal("%s.uiTokenAmount.uiAmount: not a number or null" % p)
         if "uiAmountString" in u and not isinstance(u["uiAmountString"], str):
             raise Refusal("%s.uiTokenAmount.uiAmountString: not a string" % p)
-        out[b["accountIndex"]] = (_key(b["mint"], p + ".mint"), _u64(u["amount"], p + ".uiTokenAmount.amount"))
+        out[b["accountIndex"]] = (_key(b["mint"], p + ".mint"), _u64(u["amount"], p + ".uiTokenAmount.amount"),
+                                  u["decimals"], b.get("owner"), b.get("programId"))
     return out
+
+
+def clock_bounds(tx):
+    """SPEC 32.30 (b): [low, high] of the Unix times at which the chain can execute `tx`, from its top-level Lighthouse
+    AssertSysvarClock instructions on UnixTimestamp (data 15, log level 0..6, 4, i64 little endian, operator 0 = or
+    2 > 3 < 4 >= 5 <=); None on a side without one. Any other assertion binds no time and is not read."""
+    low = high = None
+    for ix in tx["instructions"]:
+        d = ix["data"]
+        if tx["keys"][ix["program"]] != LIGHTHOUSE or len(d) != 12 or d[0] != 15 or d[1] > 6 or d[2] != 4:
+            continue
+        v, op = int.from_bytes(d[3:11], "little", signed=True), d[11]
+        if op in (0, 2, 4):
+            v_low = v + (op == 2)
+            low = v_low if low is None else max(low, v_low)
+        if op in (0, 3, 5):
+            v_high = v - (op == 3)
+            high = v_high if high is None else min(high, v_high)
+    return [low, high]
+
+
+def _balances_disagree(pre, post, tx, inner, transfers, pay_to, dest):
+    """0.23.0: whether the declared balances are not those the transfers make. Read only where every change of a balance is
+    a TransferChecked of the SPL Token program in the payload: top-level ComputeBudget, Memo, Lighthouse and those alone, no
+    inner instruction (a token-2022 mint can withhold a fee; another program can move, open or close an account)."""
+    plain = {sol.COMPUTE_BUDGET, sol.MEMO_PROGRAM, LIGHTHOUSE}
+    if inner or sum(tx["keys"][ix["program"]] not in plain for ix in tx["instructions"]) != len(transfers) \
+            or any(t["program"] != sol.SPL_TOKEN for t in transfers):
+        return False
+    delta, facts = {}, {}
+    for t in transfers:
+        for i, sign in ((t["accounts"][0], -1), (t["accounts"][2], 1)):
+            delta[i] = delta.get(i, 0) + sign * t["amount"]
+            facts[i] = (t["mint"], t["decimals"])
+    if set(pre) != set(post):       # an account in neither list is not judged: a bundle may carry the destination's alone
+        return True
+    for i, b in pre.items():
+        a = post[i]
+        if (a[0], a[2:]) != (b[0], b[2:]) or a[1] - b[1] != delta.get(i, 0) or b[4] not in (None, sol.SPL_TOKEN) \
+                or (i in facts and (b[0], b[2]) != facts[i]):
+            return True
+    return dest in pre and pre[dest][3] not in (None, pay_to)
 
 
 def verify(doc, http_keys=None, signer_trust=None):
@@ -242,7 +285,7 @@ def verify(doc, http_keys=None, signer_trust=None):
         if len(ix["accounts"]) < 4:
             raise Refusal("a TransferChecked with fewer than 4 accounts")
         a = [name(k) for k in ix["accounts"][:4]]
-        return {"program": prog, "mint": a[1], "destination": a[2], "authority": a[3],
+        return {"accounts": ix["accounts"], "program": prog, "mint": a[1], "destination": a[2], "authority": a[3],
                 "amount": int.from_bytes(ix["data"][1:9], "little"), "decimals": ix["data"][9]}
 
     transfers = [t for t in (tc(ix) for ix in ixs + [x for _, x in inner]) if t]
@@ -435,8 +478,11 @@ def verify(doc, http_keys=None, signer_trust=None):
             b0, b1 = pre.get(dest, (acc["asset"], 0)), post.get(dest)
             ok = b1 is not None and b0[0] == b1[0] == acc["asset"] and b1[1] - b0[1] >= acc["amount"]
             res["C3"] = "verified" if ok else "failed:balance_delta_short"
+            if ok and _balances_disagree(pre, post, tx, inner, transfers, acc["pay_to"], dest):
+                res["C3"] = "failed:balances_not_the_transfers"
         notes.append("chain_tx is the RPC's getTransaction reply (declared): no Solana block header binds a transaction, "
-                     "so the execution it shows is not bound to a block (block_bound false)")
+                     "so the execution it shows is not bound to a block (block_bound false); chain_tx.slot, .blockTime and "
+                     ".meta.fee are compared with nothing")
     xr, xn, xm = exchange_checks(doc, http_keys)        # SPEC 0.8: the HTTP exchange (X1-X7)
     if xr:
         res.update(xr)
@@ -471,7 +517,8 @@ def verify(doc, http_keys=None, signer_trust=None):
         from apc_verify import AP2_TSA_CERT
         mr, mn, mandate_rep = apc_mandate.check(mandate, None, acc, None, AP2_TSA_CERT[0], svm={
             "memos": [ix["data"] for ix in memos], "seller_memo": acc["memo"], "amount": acc["amount"],
-            "pay_to": acc["pay_to"]})
+            "pay_to": acc["pay_to"],
+            "clock": clock_bounds(tx) if res["C1"] == res["C2"] == "verified" else [None, None]})
         res.update(mr)
         notes += mn
     failed = sorted(k for k, x in res.items() if x.startswith("failed"))

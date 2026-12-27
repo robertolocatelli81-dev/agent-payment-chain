@@ -4404,6 +4404,53 @@ section 33 that are fetched or not redistributed; 1362, 42 with `bundles/` and `
 the new lines of apc_solana, apc_batch, apc_ap2, apc_block and apc_report, each against tests/test_amend0221.py: 13 of 13 fail
 it. Not run here: Windows (the access list of (e)) and macOS.
 
+### 32.30 Before the payment, and the time on Solana (0.23.0, in preparation)
+(a) C3 on Solana. Up to 0.22.1 C3 asked only that the destination's balance grow by at least the amount: a declared balance of
+another account, an `owner`, a `programId` or a `decimals` could be anything. Now, where every change of a balance is a
+TransferChecked of the SPL Token program that the payload carries (top level: ComputeBudget, Memo, Lighthouse and those alone; no
+inner instruction), the two balance lists must be those the transfers make, else `failed:balances_not_the_transfers`. Elsewhere
+(a token-2022 mint can withhold a fee; another program can move, open or close an account) the rule stays the earlier one. An account in
+neither list is not judged. `slot`, `blockTime` and `fee` of `chain_tx` are compared with nothing, and the note says so.
+
+(b) MP6 on Solana. No block time is proven there (31.9), so a mandate with a time limit was always `not_evaluated:no_block_time`.
+A payment can carry the limit itself: a top-level instruction AssertSysvarClock of Lighthouse, a program the x402 SVM scheme
+admits as an assertion (S7), makes the transaction fail when the chain's clock is outside the limit. Read: exactly 12 bytes, 15,
+a log level 0..6, 4 (UnixTimestamp), an i64 little endian, an operator 0 `=`, 2 `>`, 3 `<`, 4 `>=`, 5 `<=`; anything else binds no
+time. With C1 and C2 verified (the transaction ran without error), the bounds of these instructions together give the interval
+in which it ran: MP6 is `verified` when the interval is inside the mandate's `exp` and `nbf`, failed (the reasons of 31.6)
+when it is wholly outside, else as before. It is as declared as C2 is: that the transaction ran is the RPC's word, and
+`block_bound` stays false. `mandate.time.clock_asserted` gives the interval. MP7 and `payment.execution_date` still have no time.
+
+(c) apc_guard.py, the check before a payment is sent. It runs `verify_bundle` on the payment not yet sent (apc-0.1 or apc-0.2 with an
+EIP-3009 authorization, apc-0.5), then judges what the payer's side alone can know. "pay" needs all of these; anything else is
+"stop" with its reason:
+- no check failed; MP1, MP2 and MP4 verified; nothing open but MP6 and, in MP3, the budget and the recurrence; no term undisclosed;
+- the open mandate signed by the key given in `--user-key` (the pack's keys are self-asserted: an agent can sign itself a mandate);
+- the time now inside `exp` and `nbf`, and the payment unable to run after `exp`: `validBefore` - 1 <= `exp` (EIP-3009), or
+  the assertion of (b);
+- the total: `payment.budget` on this amount plus all those approved under the mandate. With two readings of `max` (31.3
+  amendment c) the smaller one, unless `--budget-unit` names it;
+- the uses: one, unless `payment.agent_recurrence` is there; then fewer than `max_occurrences`, and at least a period after
+  the last (AP2: "sufficiently separated in time"): 1, 7 or 14 days, 1, 3 or 12 calendar months (the day clipped to the month's end),
+  UTC. Our reading: the AP2 SDK at e1ea56d checks `max_occurrences` and not the frequency;
+- a limit on the amount: `payment.amount_range`, `payment.budget` or a pre-set `payment_amount`; a mandate with none is not
+  permission to spend anything;
+- the same closed mandate never twice (on Solana a second transaction for it would pay again).
+The uses are counted by the SHA-256 of the open mandate's signed bytes (JOSE header and payload), so neither another choice of
+disclosures nor the twin (r, n - s) of its signature starts a new count. An approval is written, in one SQLite transaction,
+before "pay" is returned, and counts even if the payment is never sent. A state file that is not there is an error (exit 64),
+not an empty record: moving it away stops every payment. An approval keeps `executable_until`, the last time its payment can still run. Each stop is written too: time, reason, SHA-256 of the bundle. Limits: it binds only a payer that asks it, so an agent that holds the paying key can go around it; whoever
+can write the state file can erase it; the time is this machine's.
+
+(d) Terms not disclosed (security). SD-JWT lets a presenter leave out a disclosure. Up to 0.22.1 a constraint of the open mandate left
+out in this way was not seen, and MP3 was `verified` for a payment beyond it; the same for an `exp` and MP6. Now a digest with no
+disclosure anywhere in the open mandate, but in an `allowed` list, makes MP3 `not_evaluated:undisclosed_terms`, and MP6 too when it is beside
+`exp`. It cannot be told from a decoy digest (RFC 9901, 4.2.5), which gives the same outcome. An element left out of an `allowed` list only
+narrows it: MP3 stays verified when an element shown admits the payment, else `not_evaluated:allowed_undisclosed`. The terms of
+a restriction record (MP5) are read the same way.
+
+Tests: tests/test_guard.py; `Balances0230` of tests/test_x402_drift_20261223.py.
+
 ## 33. The real corpus as a LIST (2026-11-01, local; corpus/MANIFEST.json, format `apc-corpus-0.2`, `apc-corpus-0.3` by 33.10; tools/rebuild_corpus.py, tools/make_corpus_manifest.py) — what is distributed, what is rebuilt, what is accepted
 
 The public tree does not carry bundles/ (the fascicles of real payments) nor oracle/ (the raw RPC replies they were

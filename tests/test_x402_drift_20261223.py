@@ -22,7 +22,7 @@ sys.path.insert(0, ROOT)
 import apc_verify as av  # noqa: E402
 from tests import test_amend0220 as E  # noqa: E402
 from tests import authcap_built, xrp_built  # noqa: E402
-from tests.svm_built import Key, built  # noqa: E402
+from tests.svm_built import Key, built, sol  # noqa: E402
 
 OTHER = "0x" + "77" * 20
 
@@ -195,6 +195,37 @@ class ErrorMessageOtherReaders(unittest.TestCase):
                     got = run(d)
                     self.assertEqual((got["verdict"], got.get("reason")), ("refused", "settlement.errorMessage: not a string"),  # classe-ok: C115 verdict too
                                      (name, st["success"], bad))
+
+
+class Balances0230(unittest.TestCase):
+    def test_the_declared_balances_are_those_of_the_transfer(self):
+        """0.23.0: up to 0.22.1 only a delta of at least the amount was asked"""
+        both = ("preTokenBalances", "postTokenBalances")
+        d = built(chain=True)
+        m = d["chain_tx"]["meta"]
+        for k, a in zip(both, ("5000", "4000")):        # the source, beside the destination of the fixture
+            m[k][0].update(owner=Key(3).addr, programId=sol.SPL_TOKEN)
+            m[k].append(dict(m[k][0], accountIndex=2, owner=Key(2).addr, uiTokenAmount={"amount": a, "decimals": 6}))
+        self.assertEqual(run(d)["checks"]["C3"], "verified")
+        n = 0
+        for k in both:
+            for i in (0, 1):
+                for f in (lambda b: b.update(mint=Key(9).addr), lambda b: b.update(owner=Key(9).addr),
+                          lambda b: b.update(programId=sol.TOKEN_2022), lambda b: b["uiTokenAmount"].update(decimals=7),
+                          lambda b: b["uiTokenAmount"].update(amount=str(int(b["uiTokenAmount"]["amount"]) + 1))):
+                    e = copy.deepcopy(d)
+                    f(e["chain_tx"]["meta"][k][i])
+                    self.assertTrue(run(e)["checks"]["C3"].startswith("failed:"), (k, i, e["chain_tx"]["meta"][k][i]))
+                    n += 1
+        self.assertEqual(n, 20)
+        for k in both:
+            e = copy.deepcopy(d)
+            e["chain_tx"]["meta"][k].pop()
+            self.assertEqual(run(e)["checks"]["C3"], "failed:balances_not_the_transfers")
+        e = copy.deepcopy(d)                            # the source in neither list: not judged
+        for k in both:
+            e["chain_tx"]["meta"][k].pop()
+        self.assertEqual(run(e)["checks"]["C3"], "verified")
 
 
 class Svm737fae0(unittest.TestCase):

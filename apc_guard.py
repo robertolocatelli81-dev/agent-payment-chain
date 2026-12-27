@@ -1,0 +1,181 @@
+"""apc_guard.py: the check BEFORE a payment is sent (SPEC 32.30 (c)). The same engine as apc_verify.py reads the signed
+payment and its AP2 mandate; then what only the payer's side can know: the time now, and what the mandate has already spent.
+
+  python3 apc_guard.py BUNDLE.json --user-key JWK.json --state FILE [--new-state] [--budget-unit major|minor]
+
+BUNDLE: a bundle with `mandate` and no settlement (apc-0.1 or apc-0.2 with an EIP-3009 authorization, or apc-0.5 on Solana).
+--user-key: the P-256 public key (JWK) that must have signed the open mandate: without it an agent could sign its own.
+--state: the record of the payments approved so far; it must exist, unless --new-state creates it (a wrong path would
+forget what was spent). Exit 0: approved AND recorded, send it. Exit 1: do not send. Exit 64: usage, nothing decided.
+Every "stop" is recorded there too. Moving the file away stops every payment. An approved payment counts even if it is never sent. It binds only a payer that asks before sending."""
+import calendar
+import contextlib
+import datetime
+import hashlib
+import json
+import os
+import sqlite3
+import sys
+import time
+
+import apc_mandate
+import apc_svm
+import apc_verify
+
+PERIOD = {"ON_DEMAND": None, "DAILY": ("days", 1), "WEEKLY": ("days", 7), "BIWEEKLY": ("days", 14), "MONTHLY": ("months", 1),
+          "QUARTERLY": ("months", 3), "ANNUALLY": ("months", 12)}
+NEEDS_STATE = ("not_evaluated:budget_needs_past_spend", "not_evaluated:budget_unit_ambiguous",
+               "not_evaluated:recurrence_needs_past_uses")
+
+
+class Stop(Exception):
+    pass
+
+
+def next_use(last, frequency):
+    """The first Unix time at which `frequency` admits a use after `last`: AP2's "sufficiently separated in time"."""
+    if PERIOD[frequency] is None:
+        return last
+    unit, n = PERIOD[frequency]
+    t = datetime.datetime.fromtimestamp(last, datetime.timezone.utc)
+    if unit == "days":
+        return int((t + datetime.timedelta(days=n)).timestamp())
+    y, m = divmod(t.year * 12 + t.month - 1 + n, 12)
+    return int(t.replace(year=y, month=m + 1, day=min(t.day, calendar.monthrange(y, m + 1)[1])).timestamp())
+
+
+def _hop(mod, member, name):
+    a = next(x for x in member["pack"]["artifacts"] if x["name"] == name)
+    p = mod.parse_sd_jwt(a["sd_jwt_compact"])
+    content = apc_mandate._content(mod.resolve_disclosures(p["payload"], p["disclosures"]))
+    # the signed bytes name the mandate: neither its disclosures nor its (malleable) ECDSA signature do
+    return content, a["key"]["jwk"], hashlib.sha256(p["signing_input"]).hexdigest()
+
+
+def _window(doc):
+    """The last Unix time at which the signed payment can still execute, None when nothing on chain bounds it."""
+    pay = doc["payment_payload"]["payload"]
+    if doc["bundle_version"] == "apc-0.5":
+        import base64
+        return apc_svm.clock_bounds(apc_svm.sol.parse_tx(base64.b64decode(pay["transaction"])))[1]
+    return int(pay["authorization"]["validBefore"]) - 1          # EIP-3009: block.timestamp < validBefore
+
+
+def decide(doc, user_key, db, now, budget_unit=None):
+    """{"decision": "pay" | "stop", ...}; "pay" is returned only after the payment is in `db` (an open sqlite3 connection)."""
+    try:
+        if not isinstance(doc, dict) or doc.get("bundle_version") not in ("apc-0.1", "apc-0.2", "apc-0.5") or "mandate" not in doc \
+                or {"settlement", "chain_tx"} & set(doc):
+            raise Stop("not_an_unsent_payment_with_a_mandate")
+        rep = apc_verify.verify_bundle(doc)
+        c, m = rep["checks"], rep.get("mandate") or {}
+        if rep["failed"]:
+            raise Stop("check_failed:" + ",".join("%s=%s" % (k, c[k]) for k in rep["failed"]))
+        if "MP4" not in c:                              # a mandate of a profile apc does not judge
+            raise Stop("mandate_not_judged")
+        others = [k for k in rep["not_evaluated"] if k not in ("MP3", "MP6")]
+        if others:
+            raise Stop("check_open:" + ",".join("%s=%s" % (k, c[k]) for k in others))
+        for at, r in m["constraints"]:
+            if r != "verified" and r not in NEEDS_STATE:
+                raise Stop("constraint_open:%s=%s" % (at, r))
+        mod = apc_mandate._load()[0]
+        oc, okey, ident = _hop(mod, doc["mandate"], m["open"])
+        cc, _, use = _hop(mod, doc["mandate"], m["closed"])
+        if not apc_mandate._jwk_eq(okey, user_key):
+            raise Stop("open_mandate_not_signed_by_the_user_key")
+        exp, nbf = m["time"]["exp"], m["time"]["nbf"]
+        if exp is not None and now > exp:
+            raise Stop("mandate_expired")
+        if nbf is not None and now < nbf:
+            raise Stop("mandate_not_yet_valid")
+        last = _window(doc)
+        if exp is not None and (last is None or last > exp):
+            raise Stop("payment_can_execute_after_the_mandate_expires")
+        if "payment_amount" not in oc and not any(x["type"] in ("payment.amount_range", "payment.budget") for x in oc["constraints"]):
+            raise Stop("mandate_without_an_amount_limit")
+        amount, currency = apc_mandate._amount(cc["payment_amount"])
+        cons = {t: [x for x in oc["constraints"] if x["type"] == t] for t in ("payment.budget", "payment.agent_recurrence")}
+        db.execute("BEGIN IMMEDIATE")                   # two agents asking together: one at a time
+        try:
+            past = db.execute("SELECT use, amount, currency, at FROM uses WHERE mandate = ?", (ident,)).fetchall()
+            if db.execute("SELECT 1 FROM uses WHERE use = ?", (use,)).fetchone():
+                raise Stop("already_approved")
+            if past and not cons["payment.agent_recurrence"]:
+                raise Stop("mandate_already_used")      # reuse is what agent_recurrence grants
+            for r in cons["payment.agent_recurrence"]:
+                if r["frequency"] not in PERIOD:
+                    raise Stop("recurrence_frequency_unknown")
+                if r.get("max_occurrences") is not None and len(past) >= r["max_occurrences"]:
+                    raise Stop("max_occurrences_reached")
+                if past and now < next_use(max(x[3] for x in past), r["frequency"]):
+                    raise Stop("too_soon_for_the_frequency")
+            total = amount + sum(int(x[1]) for x in past if x[2] == currency)
+            if any(x[2] != currency for x in past):
+                raise Stop("mandate_used_in_another_currency")
+            for b in cons["payment.budget"]:
+                units, why = apc_mandate._budget_readings(b["max"], b["currency"])
+                if units is None:
+                    raise Stop(why)
+                limit = {"major": units[-1], "minor": units[0], None: units[0]}[budget_unit]
+                if total > limit:
+                    raise Stop("budget_exceeded" if budget_unit or total > units[-1] else "budget_unit_ambiguous")
+            db.execute("INSERT INTO uses VALUES (?, ?, ?, ?, ?, ?)", (use, ident, str(amount), currency, now, last))
+            db.execute("COMMIT")
+        except BaseException:
+            db.execute("ROLLBACK")
+            raise
+        return {"decision": "pay", "mandate_sha256": ident, "amount": amount, "currency": currency, "total": total,
+                "uses": len(past) + 1, "executable_until": last}
+    except Stop as e:
+        db.execute("INSERT INTO stops VALUES (?, ?, ?)", (now, str(e), hashlib.sha256(json.dumps(
+            doc, sort_keys=True, separators=(",", ":")).encode("utf-8")).hexdigest()))
+        return {"decision": "stop", "reason": str(e)}
+
+
+def open_state(path, new):
+    if new == os.path.exists(path):
+        raise OSError("%s %s" % (path, "already exists" if new else "does not exist (--new-state creates it)"))
+    if new:
+        os.close(os.open(path, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600))
+    db = sqlite3.connect(path, timeout=30, isolation_level=None)
+    if new:
+        db.execute("CREATE TABLE uses (use TEXT PRIMARY KEY, mandate TEXT NOT NULL, amount TEXT NOT NULL, "
+                   "currency TEXT NOT NULL, at INTEGER NOT NULL, executable_until INTEGER)")
+        db.execute("CREATE TABLE stops (at INTEGER NOT NULL, reason TEXT NOT NULL, bundle_sha256 TEXT NOT NULL)")
+    db.execute("SELECT use, mandate, amount, currency, at, executable_until FROM uses LIMIT 1")
+    db.execute("SELECT at, reason, bundle_sha256 FROM stops LIMIT 1")
+    return db
+
+
+def main(argv):
+    import argparse
+    p = argparse.ArgumentParser(prog="apc_guard.py", allow_abbrev=False, description=__doc__,
+                                formatter_class=argparse.RawDescriptionHelpFormatter)
+    p.add_argument("bundle")
+    p.add_argument("--user-key", required=True)
+    p.add_argument("--state", required=True)
+    p.add_argument("--new-state", action="store_true")
+    p.add_argument("--budget-unit", choices=("major", "minor"))
+    opts = [a.split("=", 1)[0] for a in argv[1:] if a.startswith("--")]
+    try:
+        a = p.parse_args(argv[1:])
+    except SystemExit as e:
+        return 64 if e.code else 0
+    try:
+        if len(opts) != len(set(opts)):
+            raise ValueError("an option is given twice")
+        doc, key = (apc_verify.strict_json(apc_verify.read_bundle_bytes(f).decode("utf-8")) for f in (a.bundle, a.user_key))
+        if not apc_mandate._p256(key):
+            raise ValueError("--user-key: not a P-256 public key in JWK form")
+        with contextlib.closing(open_state(a.state, a.new_state)) as db:
+            out = decide(doc, key, db, int(time.time()), a.budget_unit)
+    except (OSError, ValueError, sqlite3.Error, apc_verify.Refusal) as e:
+        print("apc_guard: nothing decided, do not send: %s" % e, file=sys.stderr)
+        return 64
+    print(json.dumps(out, sort_keys=True))
+    return 0 if out["decision"] == "pay" else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv))

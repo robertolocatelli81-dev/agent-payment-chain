@@ -20,7 +20,7 @@ MODS = ["test_apc03", "test_removed", "test_l1proof", "test_high_s", "test_faile
         # kills them was only in test_apc); a mutant lives only if the whole suite lets it live. Not test_standin:
         # it tests only tools/siglib_standin, loaded by file path, which no mutant changes (it runs under `discover`).
         "test_apc", "test_canonical_tool", "test_review071", "test_http", "test_registry", "test_permit2",
-        "test_permit2_state", "test_offer_receipt", "test_builder_code", "test_payid",
+        "test_permit2_state", "test_offer_receipt", "test_builder_code", "test_payid", "test_guard",
         "test_transport", "test_drafts", "test_intl", "test_world",
         "test_kanon", "test_xlm", "test_v1",
         "test_report_keys", "test_drafts2", "test_drafts3", "test_authcap", "test_xrp", "test_integration",
@@ -77,7 +77,7 @@ NEAR = {"apc_svm.py": ["test_amend0213", "test_mandate", "test_hostile", "test_s
         "apc_http.py": ["test_http9421_20261123", "test_window_20261121", "test_hostile", "test_http"], "apc_registry.py": ["test_registry"],
         "apc_permit2.py": ["test_amend0213", "test_permit2", "test_permit2_state", "test_integration"],
         "apc_offer.py": ["test_offer_receipt", "test_integration"], "apc_builder.py": ["test_builder_code"],
-        "apc_payid.py": ["test_payid"], "apc_transport.py": ["test_transport"],
+        "apc_guard.py": ["test_guard"], "apc_payid.py": ["test_payid"], "apc_transport.py": ["test_transport"],
         "apc_drafts.py": ["test_drafts"], "apc_intl.py": ["test_intl"],
         "apc_assets.py": ["test_world", "test_high_s"],
         "apc_stellar.py": ["test_xlm"], "apc_xlm.py": ["test_amend0213", "test_xlm", "test_wycheproof", "test_integration"],

@@ -466,6 +466,20 @@ def evaluate_mp3(oc, cc, ev, arts, sd_alg, btime):
     return _first(r for _, r in out), out
 
 
+def _shown(terms, hidden, out):
+    """SPEC 32.30 (d): the outcomes `out` of eval_terms for `terms`, whose containers with a digest nobody disclosed are
+    `hidden` (by identity). A term not shown can be the one the payment breaks: nothing is verified then. An element not
+    shown of an `allowed` list only narrows it, unless no element shown admits the payment."""
+    ids = {id(h) for h in hidden}
+    cons = terms.get("constraints") if isinstance(terms.get("constraints"), list) else []
+    lists = {id(c["allowed"]): i for i, c in enumerate(cons) if isinstance(c, dict) and isinstance(c.get("allowed"), list)}
+    part = {"constraints[%d]" % lists[x] for x in ids if x in lists}
+    out = [(at, "not_evaluated:allowed_undisclosed" if at in part and r.endswith("_not_allowed") else r) for at, r in out]
+    if ids - set(lists):
+        out.append(("(undisclosed)", "not_evaluated:undisclosed_terms"))
+    return _first(r for _, r in out), out
+
+
 def _first(outcomes):
     outcomes = list(outcomes)
     return next((x for x in outcomes if x.startswith("failed")), None) or \
@@ -529,8 +543,9 @@ def check(member, au, acc, btime, tsa_cert=None, svm=None):
     arts = []
     for a in member["pack"]["artifacts"]:
         p = mod.parse_sd_jwt(a["sd_jwt_compact"])
-        resolved = mod.resolve_disclosures(p["payload"], p["disclosures"])
-        arts.append({"name": a["name"], "compact": a["sd_jwt_compact"], "resolved": resolved,
+        census = {}
+        resolved = mod.resolve_disclosures(p["payload"], p["disclosures"], census)
+        arts.append({"name": a["name"], "hidden": census["hidden"], "compact": a["sd_jwt_compact"], "resolved": resolved,
                      "content": _content(resolved), "jwk": a["key"]["jwk"]})
     # MP2 (SPEC 31.2)
     segs = member["chain"].split("~~")
@@ -597,7 +612,8 @@ def check(member, au, acc, btime, tsa_cert=None, svm=None):
     oc, cc = o["content"], c["content"]
     sd_alg = o["resolved"].get("_sd_alg")
     # MP3 (SPEC 31.3, 31.3a): the two Mandate Contents meet the AP2 schemas, then the terms
-    res["MP3"], rep["constraints"] = evaluate_mp3(oc, cc, mod, arts, sd_alg, btime)
+    _, rep["constraints"] = evaluate_mp3(oc, cc, mod, arts, sd_alg, btime)
+    res["MP3"], rep["constraints"] = _shown(oc, o["hidden"], rep["constraints"])
     rep["constraints"] = [list(x) for x in rep["constraints"]]
     # MP4 (SPEC 31.4; on Solana, SPEC 31.9: the Memo carries the chain's SHA-256, this specification's own binding)
     if svm is None:
@@ -658,6 +674,7 @@ def check(member, au, acc, btime, tsa_cert=None, svm=None):
             rc = by[e["in"]]["content"]     # payment.reference hashes with the _sd_alg of the token it is in: R's
             r5, ent["constraints"] = eval_terms(rc, cc, mod, arts, by[e["in"]]["resolved"].get("_sd_alg"), btime,
                                                 record=True)
+            r5, ent["constraints"] = _shown(rc, by[e["in"]]["hidden"], ent["constraints"])
             ent["constraints"] = [list(x) for x in ent["constraints"]]
             if r5.startswith("failed"):
                 r5 = "failed:payment_outside_restriction"
@@ -700,10 +717,24 @@ def check(member, au, acc, btime, tsa_cert=None, svm=None):
                    "exp": min(exps) if ints and exps else None, "nbf": max(nbfs) if ints and nbfs else None}
     if not ints:
         res["MP6"] = "failed:malformed"
+    elif any(h is x for h in o["hidden"] for x in (o["resolved"], oc)):
+        res["MP6"] = "not_evaluated:undisclosed_terms"      # SPEC 32.30 (d): an exp or nbf can be among them
     elif not exps and not nbfs:
         res["MP6"] = "verified"         # no time limit to meet
     elif btime is None:
-        res["MP6"] = "not_evaluated:no_block_time"
+        # SPEC 32.30 (b): the assertions on the clock that the executed transaction carried (as declared as C2 is)
+        low, high = (svm or {}).get("clock") or (None, None)
+        rep["time"]["clock_asserted"] = [low, high]
+        if exps and low is not None and low > min(exps):
+            res["MP6"] = "failed:paid_after_mandate_expiry"
+        elif nbfs and high is not None and high < max(nbfs):
+            res["MP6"] = "failed:paid_before_mandate_validity"
+        elif (not exps or high is not None and high <= min(exps)) and (not nbfs or low is not None and low >= max(nbfs)):
+            res["MP6"] = "verified"
+            notes.append("MP6: no block time is proven; the transaction asserts the chain's clock inside the mandate's "
+                         "limits and would have failed outside them; that it executed is the RPC's word, as in C2")
+        else:
+            res["MP6"] = "not_evaluated:no_block_time"
     else:
         if exps and btime > min(exps):
             res["MP6"] = "failed:paid_after_mandate_expiry"

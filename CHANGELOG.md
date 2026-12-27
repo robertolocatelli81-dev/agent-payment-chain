@@ -2,6 +2,15 @@
 
 The rules and the measurements behind each entry are in `SPEC.md`; each entry names its section.
 
+## 0.23.0 (in preparation; SPEC 32.30)
+
+- Security (SPEC 32.30 (d)): a limit of an AP2 mandate that the presenter leaves undisclosed was not seen, and MP3 said `verified`
+  of a payment beyond it. It is `not_evaluated:undisclosed_terms` now, never `chain_verified`.
+- New (SPEC 32.30 (c)): `apc_guard.py`, the same checks BEFORE a payment is sent, with the total already spent under the
+  mandate, the number and frequency of its uses, the time now, and the user's key. When in doubt it says stop.
+- New (SPEC 32.30 (b)): on Solana MP6 is verified when the payment itself asserts the chain's clock inside the mandate's limits.
+- Changed (SPEC 32.30 (a)): on Solana C3 compares every declared token balance with the transfers, where it can.
+
 ## 0.22.1 (2026-12-26; SPEC 32.29)
 
 - Security (SPEC 32.29 (a)): an Ed25519 signature under a key of small order is refused in signed reports, register seals,
