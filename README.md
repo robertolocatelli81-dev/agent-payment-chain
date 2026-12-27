@@ -150,8 +150,8 @@ exit 2. TO is at least two minutes ago; on an EVM chain it is in a block the nod
 minutes back, measured 2026-12-27).
 
 [`tests/fixtures_spend/`](tests/fixtures_spend/README.md) holds a round of three payments of 2026-12-27 to check again,
-in test EURC on Base Sepolia. The author also paid one in real USDC on Solana mainnet; its files are kept private, so of that there is his word only. What is not covered: two nodes that lie together are believed, the account must serve one mandate while it lasts, and the guard binds only a payer
-that asks it (SPEC 32.30 (c) and (f)).
+in test EURC on Base Sepolia. The author also paid one in real USDC on Solana mainnet; its files are kept private, so of that there is his word only. What is not covered: two nodes that lie together are believed, the account must serve one mandate while it lasts, a mandate
+revoked after the last status list and before the payment is not seen, and the guard binds only a payer that asks it (SPEC 32.30 (c) and (f)).
 
 ## 0.22.1, SPEC 32.29 (released 2026-12-26)
 

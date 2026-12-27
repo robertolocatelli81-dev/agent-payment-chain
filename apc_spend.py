@@ -2,10 +2,12 @@
 One payment cannot show what was spent before it. The account can: the user's mandate names the only account it may be paid
 from, the statement lists every movement of that account, and each payment out of it must be one of the bundles given.
 
-  python3 apc_spend.py --user-key JWK.json --statement FILE --statement FILE [--budget-unit major|minor] BUNDLE.json ...
+  python3 apc_spend.py --user-key JWK.json --statement FILE --statement FILE [--budget-unit major|minor]
+                       [--status-key JWK.json] [--status-max-age SECONDS] BUNDLE.json ...
 
 --statement: what one node says of one token of that account (apc_statement.py asks it); at least two nodes for each
-token the mandate can be paid in. Offline. Exit 0: `mandate_respected`, up to `as_of`; `final` when the mandate had expired by
+token the mandate can be paid in. Offline.
+--status-key, --status-max-age: as in apc_guard.py, at the time of each payment's block. Exit 0: `mandate_respected`, up to `as_of`; `final` when the mandate had expired by
 then. Exit 1: `mandate_exceeded`. Exit 2: `not_established`, with the reason. Exit 64: usage. Exit 70: an error of this program,
 nothing decided. The statements are the word of the nodes: two that lie together are believed. A statement carries no
 signature: ask the nodes yourself, a file from whoever pays is that party's word."""
@@ -76,7 +78,7 @@ def _hides_an_instrument(mod, member, name):
     return any(h is x.get("allowed") for h in census["hidden"] for x in oc["constraints"] if x["type"] == "payment.allowed_payment_instruments")
 
 
-def spend(docs, user_key, statements, budget_unit=None):
+def spend(docs, user_key, statements, budget_unit=None, status_key=None, status_max_age=apc_guard.STATUS_MAX_AGE):
     try:
         uses, mandate, terms = {}, None, None
         for doc in docs:
@@ -109,7 +111,8 @@ def spend(docs, user_key, statements, budget_unit=None):
             if terms not in (None, where):
                 raise Open("two_accounts")
             mandate, terms = ident, where
-            uses[tx] = {"use": use, "cents": apc_mandate._amount(cc["payment_amount"]), "asset": low(acc["asset"])}
+            uses[tx] = {"use": use, "cents": apc_mandate._amount(cc["payment_amount"]), "asset": low(acc["asset"]),
+                        "status": (mod, doc["mandate"], (m["open"], m["closed"]))}
             time = m["time"]
         network, payer = terms
         named = [a for x in oc["constraints"] if x["type"] == "payment.allowed_payment_instruments" for a in x["allowed"]]
@@ -163,6 +166,9 @@ def spend(docs, user_key, statements, budget_unit=None):
             cents, cur = u["cents"]
             if cur != currency or asset != u["asset"] or units != cents * 10 ** (table[network, asset][1] - apc_mandate.ISO4217_EXPONENT[cur]):
                 raise Open("the_statement_moves_another_amount:%s" % tx)
+            unknown = apc_guard.status_unknown(*u["status"], moved[tx][0], status_key, status_max_age)
+            if unknown:
+                raise Open("%s:%s" % (unknown, tx))
             total += cents
         again = [x for x in oc["constraints"] if x["type"] == "payment.agent_recurrence"]
         if len(order) > 1 and not again:
@@ -196,17 +202,24 @@ def main(argv):
     p.add_argument("--user-key", required=True, action="append")
     p.add_argument("--statement", required=True, action="append")
     p.add_argument("--budget-unit", choices=("major", "minor"), action="append")
+    p.add_argument("--status-key", action="append")
+    p.add_argument("--status-max-age", type=int, action="append")
     try:
         a = p.parse_args(argv[1:])
     except SystemExit as e:
         return 64 if e.code else 0
     try:
-        if len(a.user_key) > 1 or len(a.budget_unit or []) > 1:
+        if any(len(x or []) > 1 for x in (a.user_key, a.budget_unit, a.status_key, a.status_max_age)):
             raise ValueError("an option is given twice")
-        docs, sts, (key,) = ([apc_verify.strict_json(apc_verify.read_bundle_bytes(f).decode("utf-8")) for f in x] for x in (a.bundles, a.statement, a.user_key))
+        docs, sts, (key,), status = ([apc_verify.strict_json(apc_verify.read_bundle_bytes(f).decode("utf-8")) for f in x] for x in (a.bundles, a.statement, a.user_key, a.status_key or []))
         if not apc_mandate._p256(key):
             raise ValueError("--user-key: not a P-256 public key in JWK form")
-        out = spend(docs, key, sts, (a.budget_unit or [None])[0])
+        if status and not apc_mandate._p256(status[0]):
+            raise ValueError("--status-key: not a P-256 public key in JWK form")
+        age = (a.status_max_age or [apc_guard.STATUS_MAX_AGE])[0]
+        if age < 0:
+            raise ValueError("--status-max-age: less than 0")
+        out = spend(docs, key, sts, (a.budget_unit or [None])[0], (status or [None])[0], age)
     except (OSError, ValueError, apc_verify.Refusal) as e:
         print("apc_spend: nothing decided: %s" % e, file=sys.stderr)
         return 64

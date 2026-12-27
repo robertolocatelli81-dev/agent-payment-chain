@@ -1,6 +1,8 @@
 """SPEC 32.30 (b) and (c): the check before a payment (apc_guard.py), and MP6 from the clock a Solana payment asserts."""
+import contextlib
 import copy
 import hashlib
+import io
 import json
 import os
 import sqlite3
@@ -9,6 +11,7 @@ import sys
 import tempfile
 import threading
 import unittest
+import zlib
 from unittest import mock
 
 from tests import test_mandate as T        # skips with its reason when the pack or openssl is absent
@@ -59,6 +62,34 @@ def ask(doc, db=None, now=NOW, key=T.USER.jwk, unit=None):
     return r.get("reason", r["decision"])
 
 
+LIST = "https://status.example/lists/1"
+
+
+def names_a_list(content):
+    """The open mandate, whose status is entry 3 of a Token Status List."""
+    return T.issue(content, top={"status": {"status_list": {"idx": 3, "uri": LIST}}})
+
+
+def sealed_pack(o, hop, iat, value=0, signer=T.OTHER, **claims):
+    """The pack with the list's token: `value` is entry 3, `iat` the list's own time."""
+    body = dict({"sub": LIST, "iat": iat, "status_list": {"bits": 1, "lst": T.b64u(zlib.compress(bytes([value << 3])))}}, **claims)
+    with tempfile.TemporaryDirectory() as t:
+        f = os.path.join(t, "p.json")
+        T.AP2.build_evidence([{"name": "open_payment", "sd_jwt": o}, {"name": "closed_payment", "sd_jwt": hop}], f,
+                             keys={"open_payment": T.USER.jwk, "closed_payment": T.AGENT.jwk}, status_keys={"open_payment": signer.jwk},
+                             status_tokens={"open_payment": signer.jws({"alg": "ES256", "typ": "statuslist+jwt"}, body)})
+        with open(f, encoding="utf-8") as fh:
+            return json.load(fh)
+
+
+def listed(iat=NOW - 10, sealed=True, **kw):
+    o = names_a_list(T.open_content([RANGE]))
+    doc = pay(o)
+    if sealed:
+        doc["mandate"]["pack"] = sealed_pack(o, doc["mandate"]["chain"].split("~~")[1], iat, **kw)
+    return doc
+
+
 class Guard(unittest.TestCase):
     def test_limits_of_one_payment(self):
         o = opened([RANGE])
@@ -83,6 +114,67 @@ class Guard(unittest.TestCase):
         db = state()
         ask(d, db)
         self.assertEqual([x[5] for x in db.execute("SELECT * FROM uses")], [NOW + 3599])
+
+    def test_a_mandate_that_names_a_status_list_needs_a_fresh_answer(self):
+        """SPEC 32.30 (c): the four rows of ITU-T FG-TIDA use case 92 (300 s exactly, 301 s, no stamp, no snapshot), and the keys."""
+        def st(doc, key=T.OTHER.jwk, now=NOW, **kw):
+            r = g.decide(copy.deepcopy(doc), T.USER.jwk, state(), now, status_key=key, **kw)
+            return r.get("reason", r["decision"])
+        self.assertEqual(ask(pay(opened([RANGE]))), "pay")                                  # no list named: nothing to ask
+        self.assertEqual(st(listed(NOW - 300)), "pay")
+        self.assertEqual(st(listed(NOW - 301)), "mandate_status_too_old")
+        self.assertEqual(st(listed(NOW - 301), status_max_age=301), "pay")
+        self.assertEqual(st(listed(NOW + 1)), "mandate_status_later_than_the_payment")
+        self.assertEqual(st(listed(sealed=False)), "mandate_status_not_captured")
+        self.assertEqual(st(listed(), key=None), "mandate_status_key_not_given")
+        self.assertEqual(st(listed(signer=T.AGENT)), "mandate_status_not_signed_by_the_status_key")
+        self.assertIn("mandate_status_invalid", st(listed(value=1)))
+        doc = listed(NOW - 10, exp=NOW + 5)
+        self.assertEqual(st(doc, now=NOW + 4), "pay")
+        self.assertEqual(st(doc, now=NOW + 5), "mandate_status_token_expired_at_capture")
+
+    def test_a_status_token_without_its_time_is_never_a_pay(self):
+        doc = listed()
+        sn = doc["mandate"]["pack"]["status_snapshots"][0]
+        uri = sn["uri"]
+        sn["token"] = T.OTHER.jws({"alg": "ES256", "typ": "statuslist+jwt"}, {"sub": uri, "status_list": {"bits": 1, "lst": T.b64u(zlib.compress(b"\0"))}})
+        r = g.decide(doc, T.USER.jwk, state(), NOW, status_key=T.OTHER.jwk)
+        self.assertEqual(r["decision"], "stop", r)
+
+    def test_the_status_of_either_hop_and_each_state(self):
+        self.assertEqual(ask(pay(T.issue(dict(T.open_content([RANGE]), status={"status_list": {"idx": 3, "uri": LIST}})))),
+                         "mandate_status_not_beside_the_mandate")
+        doc, mod = listed(NOW), am._load()[0]
+        self.assertIsNone(g.status_unknown(mod, doc["mandate"], ("open_payment", "closed_payment"), NOW, T.OTHER.jwk, 0))
+        for names in (("open_payment", "closed_payment"), ("closed_payment", "open_payment")):
+            self.assertEqual(g.status_unknown(mod, listed(value=1)["mandate"], names, NOW, T.OTHER.jwk, 300), "mandate_status_invalid")
+
+    def test_the_status_claim_cannot_be_hidden(self):
+        """An agent that leaves out the disclosure of `status` is not paid as if the mandate named no list."""
+        o = T.issue(T.open_content([RANGE]), top={"_sd": [T.digest(T.b64u(b'["s","status",{"status_list":{"idx":3,"uri":"u"}}]'))]})
+        self.assertEqual(ask(pay(o)), "constraint_open:(undisclosed)=not_evaluated:undisclosed_terms")
+
+    def test_the_status_on_the_command_line(self):
+        with tempfile.TemporaryDirectory() as t:
+            def f(name, v):
+                with open(os.path.join(t, name), "w", encoding="utf-8") as fh:
+                    json.dump(v, fh)
+                return os.path.join(t, name)
+            doc, user, key = f("d.json", listed()), f("u.json", T.USER.jwk), f("k.json", T.OTHER.jwk)
+
+            def run(*a):
+                out, err = io.StringIO(), io.StringIO()
+                with mock.patch.object(g.time, "time", return_value=NOW), contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+                    rc = g.main(["apc_guard.py", doc, "--user-key", user, "--state", os.path.join(t, "s%d.db" % len(os.listdir(t))), "--new-state", *a])
+                return rc, out.getvalue()
+            self.assertEqual(run("--status-key", key)[0], 0)
+            for a, why in ((("--status-key", key, "--status-max-age", "9"), "mandate_status_too_old"), ((), "mandate_status_key_not_given")):
+                rc, out = run(*a)
+                self.assertEqual((rc, json.loads(out)["reason"]), (1, why))
+            bad = f("bad.json", {"kty": "x"})
+            for a in (("--status-key", bad), ("--status-key", ""), ("--status-key", key, "--status-max-age", "-1"), ("--status-key", key, "--status-key", key),
+                      ("--status-key", key, "--status-max-age", "x")):
+                self.assertEqual(run(*a), (64, ""), a)
 
     def test_a_restriction_whose_terms_are_not_judged(self):
         o = opened([RANGE])

@@ -15,6 +15,8 @@ The rules and the measurements behind each entry are in `SPEC.md`; each entry na
   now a failed MP4. Its limits are in the SPEC: the nodes are believed, and the reader asks them.
 - New (SPEC 32.30 (c)): `apc_guard.py`, the same checks BEFORE a payment is sent, with the total already spent under the
   mandate, the number and frequency of its uses, the time now, and the user's key. When in doubt it says stop.
+- New (SPEC 32.30 (c), (f)): a mandate that names a Token Status List can be revoked. `apc_guard.py` and `apc_spend.py` need the
+  list's token in the pack, signed by the key in `--status-key` and at most 300 seconds old (`--status-max-age`).
 - New (SPEC 32.30 (b)): on Solana MP6 is verified when the payment itself asserts the chain's clock inside the mandate's limits.
 - Changed (SPEC 32.30 (g)): the mandate is verified by ap2-evidence-pack `v1.15.1` (was `v1.14.0`), eleven files pinned by SHA-256.
 - The PyPI package has three commands more: `guard`, `spend` and `statement`. `apc_statement.py` calls a service every time it

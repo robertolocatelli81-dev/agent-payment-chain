@@ -13,6 +13,7 @@ import unittest
 from unittest import mock
 
 from tests import test_mandate as T        # skips with its reason when the pack or openssl is absent
+from tests import test_guard as G
 from tests.svm_built import Key as SolKey, built
 import apc_mandate as am
 import apc_spend as sp
@@ -27,12 +28,12 @@ def load(name, d=D):
         return json.load(f)
 
 
-def solana_round(d):
+def solana_round(d, listed=None):
     """The same round on Solana, written in `d` with the names of the real one: 9, 8 and 3 cents under a mandate of 20 in all."""
     net, exp = "solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp", T.NOW + 3600
     payer, mint = SolKey(2).addr, SolKey(4).addr
     inst = dict(T.INSTRUMENT, id=net + ":" + payer, payee_address=SolKey(3).addr)
-    o = T.issue(T.open_content([{"type": "payment.amount_range", "currency": "USD", "max": 10}, {"type": "payment.budget", "currency": "USD", "max": 20},
+    o = (T.issue if listed is None else G.names_a_list)(T.open_content([{"type": "payment.amount_range", "currency": "USD", "max": 10}, {"type": "payment.budget", "currency": "USD", "max": 20},
                                 {"type": "payment.agent_recurrence", "frequency": "ON_DEMAND", "max_occurrences": 3},
                                 {"type": "payment.allowed_payment_instruments", "allowed": [inst]}], exp=exp))
     out, moves = {"user": T.USER.jwk}, []
@@ -41,6 +42,8 @@ def solana_round(d):
         clock = bytes([15, 0, 4]) + exp.to_bytes(8, "little", signed=True) + bytes([5])         # Lighthouse: the chain's clock <= exp
         doc = built(chain=True, amount=cents * 10000, guards=(clock,), memo=hashlib.sha256(chain.encode()).hexdigest().encode())
         pack = T.pack([("open_payment", o), ("closed_payment", hop)], {"open_payment": T.USER.jwk, "closed_payment": T.AGENT.jwk}, None)
+        if listed:
+            pack = G.sealed_pack(o, hop, **listed)
         out[str(i)] = dict(doc, mandate={"profile": am.PROFILE, "pack": pack, "chain": chain})
         moves.append({"transaction": doc["settlement"]["transaction"], "time": T.NOW + 60 * (i + 1), "change": -cents * 10000})
     for n in (1, 2):
@@ -70,6 +73,32 @@ class Spend(unittest.TestCase):
     def ask(self, docs, key, sts, unit="minor"):
         r = sp.spend(copy.deepcopy(docs), key, sts, unit)
         return r.get("reason", r["verdict"])
+
+    def test_a_mandate_that_can_be_revoked_needs_its_status_at_each_payment(self):
+        """The three payments are 60, 180 and 300 s after T.NOW; `listed` is the list's token in each pack ({}: none sealed)."""
+        for listed, key, want in (({}, T.OTHER.jwk, "mandate_status_not_captured"), ({"iat": T.NOW}, T.OTHER.jwk, "mandate_respected"),
+                                  ({"iat": T.NOW - 1}, T.OTHER.jwk, "mandate_status_too_old"), ({"iat": T.NOW}, None, "mandate_status_key_not_given"),
+                                  ({"iat": T.NOW + 61}, T.OTHER.jwk, "mandate_status_later_than_the_payment"),
+                                  ({"iat": T.NOW, "signer": T.AGENT}, T.OTHER.jwk, "mandate_status_not_signed_by_the_status_key"),
+                                  ({"iat": T.NOW, "value": 1}, T.OTHER.jwk, "payment_not_shown_executed_under_the_mandate")):
+            with self.subTest(want), tempfile.TemporaryDirectory() as d:
+                solana_round(d, listed)
+                r = sp.spend([load("solana_%d" % i, d) for i in (0, 2, 4)], T.USER.jwk, [load("solana_node%d" % i, d) for i in (1, 2)], "minor", key)
+                self.assertEqual(r.get("reason", r["verdict"]).split(":")[0], want, r)
+
+    def test_the_status_options(self):
+        with tempfile.TemporaryDirectory() as d:
+            solana_round(d, {"iat": T.NOW - 1})
+            for n, v in (("k", T.OTHER.jwk), ("bad", {"kty": "x"})):
+                with open(os.path.join(d, n + ".json"), "w", encoding="utf-8") as f:
+                    json.dump(v, f)
+            p = {n: os.path.join(d, n + ".json") for n in ("k", "bad", "solana_user", "solana_node1", "solana_node2", "solana_0", "solana_2", "solana_4")}
+            base = ["apc_spend.py", "--user-key", p["solana_user"], "--statement", p["solana_node1"], "--statement", p["solana_node2"], "--budget-unit", "minor"]
+            for a, rc in ((["--status-key", p["k"]], 2), (["--status-key", p["k"], "--status-max-age", "301"], 0), (["--status-key", p["bad"]], 64),
+                          (["--status-key", p["k"], "--status-max-age", "-1"], 64), (["--status-key", p["k"], "--status-key", p["k"]], 64),
+                          (["--status-max-age", "9", "--status-max-age", "9"], 64)):
+                with self.subTest(a), contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+                    self.assertEqual(sp.main(base + a + [p["solana_0"], p["solana_2"], p["solana_4"]]), rc)
 
     def test_a_payment_the_chain_s_clock_refused(self):
         """6001 is Lighthouse's AssertionFailed, what Solana answers when the mandate has ended"""

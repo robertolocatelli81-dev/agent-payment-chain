@@ -2,11 +2,14 @@
 payment and its AP2 mandate; then what only the payer's side can know: the time now, and what the mandate has already spent.
 
   python3 apc_guard.py BUNDLE.json --user-key JWK.json --state FILE [--new-state] [--budget-unit major|minor]
+                       [--status-key JWK.json] [--status-max-age SECONDS]
 
 BUNDLE: a bundle with `mandate` and no settlement (apc-0.1 or apc-0.2 with an EIP-3009 authorization, or apc-0.5 on Solana).
 --user-key: the P-256 public key (JWK) that must have signed the open mandate: without it an agent could sign its own.
 --state: the record of the payments approved so far; it must exist, unless --new-state creates it (a wrong path would
-forget what was spent). Exit 0: approved AND recorded, send it. Exit 1: do not send. Exit 64: usage, nothing decided.
+forget what was spent).
+--status-key: whose Token Status Lists say if the mandate is revoked. A mandate that names one needs its token in the pack, signed by
+this key and at most --status-max-age seconds old (300 unless given). Exit 0: approved AND recorded, send it. Exit 1: do not send. Exit 64: usage, nothing decided.
 Every "stop" is recorded there too. Moving the file away stops every payment. An approved payment counts even if it is never sent. It binds only a payer that asks before sending."""
 import calendar
 import contextlib
@@ -27,6 +30,9 @@ PERIOD = {"ON_DEMAND": None, "DAILY": ("days", 1), "WEEKLY": ("days", 7), "BIWEE
           "QUARTERLY": ("months", 3), "ANNUALLY": ("months", 12)}
 NEEDS_STATE = ("not_evaluated:budget_needs_past_spend", "not_evaluated:budget_unit_ambiguous",
                "not_evaluated:recurrence_needs_past_uses")
+
+
+STATUS_MAX_AGE = 300        # seconds
 
 
 class Stop(Exception):
@@ -53,6 +59,39 @@ def _hop(mod, member, name):
     return content, a["key"]["jwk"], hashlib.sha256(p["signing_input"]).hexdigest()
 
 
+def status_unknown(mod, member, names, at, key, max_age):
+    """SPEC 32.30 (c): None when no hop names a Token Status List, or each one that does was `valid` at most `max_age` seconds
+    before the Unix time `at`, by a token `key` signed (the pack's own key is whoever built it); otherwise the reason."""
+    for a in member["pack"]["artifacts"]:
+        if a["name"] not in names:
+            continue
+        p = mod.parse_sd_jwt(a["sd_jwt_compact"])
+        claims = mod.resolve_disclosures(p["payload"], p["disclosures"])
+        ref = mod.status_reference(claims)
+        if ref is None:
+            if "status" in apc_mandate._content(claims):     # named where the pack does not look for it
+                return "mandate_status_not_beside_the_mandate"
+            continue
+        snap = next((s for s in member["pack"].get("status_snapshots", []) if s["artifact"] == a["name"]), None)
+        if snap is None:
+            return "mandate_status_not_captured"
+        if key is None:
+            return "mandate_status_key_not_given"
+        if not apc_mandate._jwk_eq(snap["key"]["jwk"], key):
+            return "mandate_status_not_signed_by_the_status_key"
+        try:
+            s = mod.check_status_snapshot(snap, ref, at)
+        except mod.Ap2EvidenceError as e:
+            return "mandate_" + str(e).split(":")[0]
+        if s["state"] != "valid":
+            return "mandate_status_" + s["state"]
+        if s["iat"] > at:
+            return "mandate_status_later_than_the_payment"
+        if at - s["iat"] > max_age:
+            return "mandate_status_too_old"
+    return None
+
+
 def _window(doc):
     """The last Unix time at which the signed payment can still execute, None when nothing on chain bounds it."""
     pay = doc["payment_payload"]["payload"]
@@ -62,7 +101,7 @@ def _window(doc):
     return int(pay["authorization"]["validBefore"]) - 1          # EIP-3009: block.timestamp < validBefore
 
 
-def decide(doc, user_key, db, now, budget_unit=None):
+def decide(doc, user_key, db, now, budget_unit=None, status_key=None, status_max_age=STATUS_MAX_AGE):
     """{"decision": "pay" | "stop", ...}; "pay" is returned only after the payment is in `db` (an open sqlite3 connection)."""
     try:
         if not isinstance(doc, dict) or doc.get("bundle_version") not in ("apc-0.1", "apc-0.2", "apc-0.5") or "mandate" not in doc \
@@ -85,6 +124,9 @@ def decide(doc, user_key, db, now, budget_unit=None):
         cc, _, use = _hop(mod, doc["mandate"], m["closed"])
         if not apc_mandate._jwk_eq(okey, user_key):
             raise Stop("open_mandate_not_signed_by_the_user_key")
+        unknown = status_unknown(mod, doc["mandate"], (m["open"], m["closed"]), now, status_key, status_max_age)
+        if unknown:
+            raise Stop(unknown)
         exp, nbf = m["time"]["exp"], m["time"]["nbf"]
         if exp is not None and now > exp:
             raise Stop("mandate_expired")
@@ -166,6 +208,8 @@ def main(argv):
     p.add_argument("--state", required=True)
     p.add_argument("--new-state", action="store_true")
     p.add_argument("--budget-unit", choices=("major", "minor"))
+    p.add_argument("--status-key")
+    p.add_argument("--status-max-age", type=int, default=STATUS_MAX_AGE)
     opts = [a.split("=", 1)[0] for a in argv[1:] if a.startswith("--")]
     try:
         a = p.parse_args(argv[1:])
@@ -174,11 +218,16 @@ def main(argv):
     try:
         if len(opts) != len(set(opts)):
             raise ValueError("an option is given twice")
-        doc, key = (apc_verify.strict_json(apc_verify.read_bundle_bytes(f).decode("utf-8")) for f in (a.bundle, a.user_key))
+        doc, key, status = (None if f is None else apc_verify.strict_json(apc_verify.read_bundle_bytes(f).decode("utf-8"))
+                            for f in (a.bundle, a.user_key, a.status_key))
         if not apc_mandate._p256(key):
             raise ValueError("--user-key: not a P-256 public key in JWK form")
+        if a.status_key is not None and not apc_mandate._p256(status):
+            raise ValueError("--status-key: not a P-256 public key in JWK form")
+        if a.status_max_age < 0:
+            raise ValueError("--status-max-age: less than 0")
         with contextlib.closing(open_state(a.state, a.new_state)) as db:
-            out = decide(doc, key, db, int(time.time()), a.budget_unit)
+            out = decide(doc, key, db, int(time.time()), a.budget_unit, status, a.status_max_age)
     except (OSError, ValueError, sqlite3.Error, apc_verify.Refusal) as e:
         print("apc_guard: nothing decided, do not send: %s" % e, file=sys.stderr)
         return 64
