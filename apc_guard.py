@@ -2,14 +2,16 @@
 payment and its AP2 mandate; then what only the payer's side can know: the time now, and what the mandate has already spent.
 
   python3 apc_guard.py BUNDLE.json --user-key JWK.json --state FILE [--new-state] [--budget-unit major|minor]
-                       [--status-key JWK.json] [--status-max-age SECONDS]
+                       [--status-key JWK.json] [--status-max-age SECONDS] [--sign SEED_FILE]
 
 BUNDLE: a bundle with `mandate` and no settlement (apc-0.1 or apc-0.2 with an EIP-3009 authorization, or apc-0.5 on Solana).
 --user-key: the P-256 public key (JWK) that must have signed the open mandate: without it an agent could sign its own.
 --state: the record of the payments approved so far; it must exist, unless --new-state creates it (a wrong path would
 forget what was spent).
 --status-key: whose Token Status Lists say if the mandate is revoked. A mandate that names one needs its token in the pack, signed by
-this key and at most --status-max-age seconds old (300 unless given). Exit 0: approved AND recorded, send it. Exit 1: do not send. Exit 64: usage, nothing decided.
+this key and at most --status-max-age seconds old (300 unless given).
+--sign: print the decision, "stop" too, as a record signed by this Ed25519 seed, numbered and holding the hash of the one before
+(SPEC 32.31); apc_decisions.py checks them. Exit 0: approved AND recorded, send it. Exit 1: do not send. Exit 64: usage, nothing decided.
 Every "stop" is recorded there too. Moving the file away stops every payment. An approved payment counts even if it is never sent. It binds only a payer that asks before sending."""
 import calendar
 import contextlib
@@ -34,6 +36,7 @@ NEEDS_STATE = ("not_evaluated:budget_needs_past_spend", "not_evaluated:budget_un
 
 
 STATUS_MAX_AGE = 300        # seconds
+RECORD = "apc-guard-decision/1"
 
 
 def seconds(text):
@@ -67,9 +70,9 @@ def _hop(mod, member, name):
     return content, a["key"]["jwk"], hashlib.sha256(p["signing_input"]).hexdigest()
 
 
-def status_unknown(mod, member, names, at, key, max_age):
+def status_unknown(mod, member, names, at, key, max_age, seen=None):
     """SPEC 32.30 (c): None when no hop names a Token Status List, or each one that does was `valid` at most `max_age` seconds
-    before the Unix time `at`, by a token `key` signed (the pack's own key is whoever built it); otherwise the reason."""
+    before the Unix time `at`, by a token `key` signed (the pack's own key is whoever built it); otherwise the reason. `seen`, a list, gets what each such hop showed."""
     for a in member["pack"]["artifacts"]:
         if a["name"] not in names:
             continue
@@ -80,9 +83,15 @@ def status_unknown(mod, member, names, at, key, max_age):
             if "status" in apc_mandate._content(claims):     # named where the pack does not look for it
                 return "mandate_status_not_beside_the_mandate"
             continue
+        if not isinstance(ref, tuple):
+            return "mandate_status_" + {"other": "mechanism_not_supported"}.get(ref, "claim_malformed")
+        shown = {"artifact": a["name"], "status_as_of": None, "status_snapshot_sha256": None}
+        if seen is not None:
+            seen.append(shown)
         snap = next((s for s in member["pack"].get("status_snapshots", []) if s["artifact"] == a["name"]), None)
         if snap is None:
             return "mandate_status_not_captured"
+        shown["status_snapshot_sha256"] = hashlib.sha256(snap["token"].encode("utf-8")).hexdigest()
         if key is None:
             return "mandate_status_key_not_given"
         if not apc_mandate._jwk_eq(snap["key"]["jwk"], key):
@@ -91,6 +100,7 @@ def status_unknown(mod, member, names, at, key, max_age):
             s = mod.check_status_snapshot(snap, ref, at)
         except mod.Ap2EvidenceError as e:
             return "mandate_" + str(e).split(":")[0]
+        shown["status_as_of"] = s["iat"]
         if s["state"] != "valid":
             return "mandate_status_" + s["state"]
         if s["iat"] > at:
@@ -111,6 +121,9 @@ def _window(doc):
 
 def decide(doc, user_key, db, now, budget_unit=None, status_key=None, status_max_age=STATUS_MAX_AGE):
     """{"decision": "pay" | "stop", ...}; "pay" is returned only after the payment is in `db` (an open sqlite3 connection)."""
+    bundle = hashlib.sha256(json.dumps(doc, sort_keys=True, separators=(",", ":")).encode("utf-8")).hexdigest()
+    ident, seen = None, []
+    facts = lambda: {"bundle_sha256": bundle, "evaluated_at": now, "mandate_sha256": ident, "status": seen, "status_max_age": status_max_age}  # noqa: E731
     try:
         if not isinstance(doc, dict) or doc.get("bundle_version") not in ("apc-0.1", "apc-0.2", "apc-0.5") or "mandate" not in doc \
                 or {"settlement", "chain_tx"} & set(doc):
@@ -119,6 +132,12 @@ def decide(doc, user_key, db, now, budget_unit=None, status_key=None, status_max
         c, m = rep["checks"], rep.get("mandate") or {}
         if rep["failed"]:
             raise Stop("check_failed:" + ",".join("%s=%s" % (k, c[k]) for k in rep["failed"]))
+        if c.get("MP1") == "verified" and m.get("open") and m.get("closed"):
+            mod = apc_mandate._load()[0]
+            oc, okey, ident = _hop(mod, doc["mandate"], m["open"])
+            unknown = status_unknown(mod, doc["mandate"], (m["open"], m["closed"]), now, status_key, status_max_age, seen)
+            if unknown:
+                raise Stop(unknown)
         if "MP4" not in c:                              # a mandate of a profile apc does not judge
             raise Stop("mandate_not_judged")
         others = [k for k in rep["not_evaluated"] if k not in ("MP3", "MP6")]
@@ -127,14 +146,9 @@ def decide(doc, user_key, db, now, budget_unit=None, status_key=None, status_max
         for at, r in m["constraints"]:
             if r != "verified" and r not in NEEDS_STATE:
                 raise Stop("constraint_open:%s=%s" % (at, r))
-        mod = apc_mandate._load()[0]
-        oc, okey, ident = _hop(mod, doc["mandate"], m["open"])
         cc, _, use = _hop(mod, doc["mandate"], m["closed"])
         if not apc_mandate._jwk_eq(okey, user_key):
             raise Stop("open_mandate_not_signed_by_the_user_key")
-        unknown = status_unknown(mod, doc["mandate"], (m["open"], m["closed"]), now, status_key, status_max_age)
-        if unknown:
-            raise Stop(unknown)
         exp, nbf = m["time"]["exp"], m["time"]["nbf"]
         if exp is not None and now > exp:
             raise Stop("mandate_expired")
@@ -176,12 +190,30 @@ def decide(doc, user_key, db, now, budget_unit=None, status_key=None, status_max
         except BaseException:
             db.execute("ROLLBACK")
             raise
-        return {"decision": "pay", "mandate_sha256": ident, "amount": amount, "currency": currency, "total": total,
+        return {"decision": "pay", **facts(), "amount": amount, "currency": currency, "total": total,
                 "uses": len(past) + 1, "executable_until": last}
     except Stop as e:
-        db.execute("INSERT INTO stops VALUES (?, ?, ?)", (now, str(e), hashlib.sha256(json.dumps(
-            doc, sort_keys=True, separators=(",", ":")).encode("utf-8")).hexdigest()))
-        return {"decision": "stop", "reason": str(e)}
+        db.execute("INSERT INTO stops VALUES (?, ?, ?)", (now, str(e), bundle))
+        return {"decision": "stop", "reason": str(e), **facts()}
+
+
+def sign_next(db, seed, out):
+    """The decision as the next signed record of this state file (SPEC 32.31): its number and the SHA-256 of the one before."""
+    import apc_report       # needs the signature library, which the guard alone does not
+    db.execute("BEGIN IMMEDIATE")
+    try:
+        n, last = db.execute("SELECT n, record FROM decisions ORDER BY n DESC LIMIT 1").fetchone() or (0, None)
+        # what was spent in all stays with the payer: the record is made to be shown
+        record = dict({k: v for k, v in out.items() if k not in ("total", "uses")}, format=RECORD, n=n + 1, previous_sha256=None if last is None else hashlib.sha256(last.encode("utf-8")).hexdigest())
+        text = apc_report.canonical(apc_report.sign(record, seed)).decode("utf-8")
+        db.execute("INSERT INTO decisions VALUES (?, ?)", (n + 1, text))
+        db.execute("COMMIT")
+    except BaseException as e:
+        db.execute("ROLLBACK")
+        if isinstance(e, apc_report.Bad):
+            raise ValueError("the decision cannot be written as a record: %s" % e)
+        raise
+    return text
 
 
 def open_state(path, new):
@@ -202,6 +234,7 @@ def open_state(path, new):
         db.execute("CREATE TABLE uses (use TEXT PRIMARY KEY, mandate TEXT NOT NULL, amount TEXT NOT NULL, "
                    "currency TEXT NOT NULL, at INTEGER NOT NULL, executable_until INTEGER)")
         db.execute("CREATE TABLE stops (at INTEGER NOT NULL, reason TEXT NOT NULL, bundle_sha256 TEXT NOT NULL)")
+    db.execute("CREATE TABLE IF NOT EXISTS decisions (n INTEGER PRIMARY KEY, record TEXT NOT NULL)")     # a file of 0.23.0 has none
     db.execute("SELECT use, mandate, amount, currency, at, executable_until FROM uses LIMIT 1")
     db.execute("SELECT at, reason, bundle_sha256 FROM stops LIMIT 1")
     return db
@@ -218,6 +251,7 @@ def main(argv):
     p.add_argument("--budget-unit", choices=("major", "minor"))
     p.add_argument("--status-key")
     p.add_argument("--status-max-age", type=seconds, default=STATUS_MAX_AGE)
+    p.add_argument("--sign")
     opts = [a.split("=", 1)[0] for a in argv[1:] if a.startswith("--")]
     try:
         a = p.parse_args(argv[1:])
@@ -232,12 +266,19 @@ def main(argv):
             raise ValueError("--user-key: not a P-256 public key in JWK form")
         if a.status_key is not None and not apc_mandate._p256(status):
             raise ValueError("--status-key: not a P-256 public key in JWK form")
+        if a.sign is not None:
+            import apc_report
+            try:
+                seed = apc_report.read_seed(a.sign)
+            except apc_report.Bad as e:
+                raise ValueError("--sign: %s" % e)
         with contextlib.closing(open_state(a.state, a.new_state)) as db:
             out = decide(doc, key, db, int(time.time()), a.budget_unit, status, a.status_max_age)
+            text = json.dumps(out, sort_keys=True) if a.sign is None else sign_next(db, seed, out)
     except (OSError, ValueError, sqlite3.Error, apc_verify.Refusal) as e:
         print("apc_guard: nothing decided, do not send: %s" % e, file=sys.stderr)
         return 64
-    print(json.dumps(out, sort_keys=True))
+    print(text)
     return 0 if out["decision"] == "pay" else 1
 
 

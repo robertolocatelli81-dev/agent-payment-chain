@@ -2,6 +2,11 @@
 
 The rules and the measurements behind each entry are in `SPEC.md`; each entry names its section.
 
+## 0.24.0 (draft; SPEC 32.31)
+
+- New: `apc_guard.py --sign` prints each decision, "stop" too, as a signed record that holds the hash of the one before;
+  `apc_decisions.py` checks the records and computes the age of the mandate's status again.
+
 ## 0.23.0 (2026-12-28; SPEC 32.30)
 
 - Security (SPEC 32.30 (d)): a limit of an AP2 mandate that the presenter leaves undisclosed was not seen, and MP3 said `verified`

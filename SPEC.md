@@ -4946,3 +4946,22 @@ the fix with and without the variable; on this commit with the fix, tools/run_or
 - Whether a receipt issued before the settlement block is an inconsistency (no source says so today).
 - (0.17) A Coinbase Smart Wallet owner address with code (SignatureCheckerLib asks its ERC-1271), the decoder's
   non-canonical WebAuthnAuth forms, and FreshCryptoLib run rather than read; the ZIP-215 rule when SIMD-0376 lands.
+
+### 32.31 Amendment 0.24.0 (draft, 2026-12-28; section 32.30 (c)): the guard's decisions as signed records
+
+`apc_guard.py --sign SEED_FILE` prints its decision, "pay" or "stop", as a signed report of version 1 (SPEC 0.6: Ed25519 over the canonical
+JSON) whose content is `apc-guard-decision/1`, closed at every level: `n`, `previous_sha256`, `decision`, `bundle_sha256` (as in the state
+file, 32.30 (c)), `evaluated_at`, `mandate_sha256` (null when the decision came before it was read), `status_max_age`, `status`; with
+"stop" the `reason`; with "pay" `amount`, `currency` and `executable_until`. `status` has one entry for each hop that names a Token Status List:
+`artifact`, `status_as_of` (the token's own `iat`, null when no valid token was read) and `status_snapshot_sha256` (of the token's
+characters, null when none was in the pack). What was spent in all under the mandate is not in the record.
+(a) The records of one state file are numbered from 1, and each holds the SHA-256 of the signed record before it. One that is taken
+away or written again is seen as soon as a later one is shown. The last ones left out are not seen.
+(b) A run that ends with exit 64 decided nothing and leaves no record. An approval is stored before its record is made: a crash
+between the two leaves an approval without a record, and "pay" was not printed.
+(c) `apc_decisions.py PUBLIC_KEY RECORDS.jsonl` reads them: `refused` for a "stop"; for a "pay" the age `evaluated_at` - `status_as_of` is
+computed again: `allowed` from 0 to `status_max_age`, otherwise `unresolved` (`status_too_old`, `status_later_than_the_decision`,
+`status_time_missing`, `status_snapshot_missing`). `status_named` is false when the mandate names no list. Exit 0 when every record
+is signed by that key, follows the one before and is not `unresolved`; 1 when one is not; 64 for a file outside the grammar.
+(d) Limits. A record is the guard's word: it says what it decided and on what, not that the check was run well. Who holds the bundle can
+run the guard again on it. Nothing here says who bears a loss when a mandate is revoked after `status_as_of` and before the payment.
