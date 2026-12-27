@@ -129,9 +129,9 @@ class Guard(unittest.TestCase):
         self.assertEqual(st(listed(), key=None), "mandate_status_key_not_given")
         self.assertEqual(st(listed(signer=T.AGENT)), "mandate_status_not_signed_by_the_status_key")
         self.assertIn("mandate_status_invalid", st(listed(value=1)))
-        doc = listed(NOW - 10, exp=NOW + 5)
-        self.assertEqual(st(doc, now=NOW + 4), "pay")
-        self.assertEqual(st(doc, now=NOW + 5), "mandate_status_token_expired_at_capture")
+        doc = listed(NOW - 10, exp=NOW + 3000)          # the pack is built by the real clock, which must still be before it
+        self.assertEqual(st(doc, now=NOW + 2999, status_max_age=3600), "pay")
+        self.assertEqual(st(doc, now=NOW + 3000, status_max_age=3600), "mandate_status_token_expired_at_capture")
 
     def test_a_status_token_without_its_time_is_never_a_pay(self):
         doc = listed()
