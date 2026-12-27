@@ -231,7 +231,13 @@ class Balances0230(unittest.TestCase):
         for k in both:
             e["chain_tx"]["meta"][k].pop()
         self.assertEqual(run(e)["checks"]["C3"], "verified")
-
+        e = copy.deepcopy(d)                            # a token-2022 account the transaction names and does not touch
+        for k in both:
+            e["chain_tx"]["meta"][k].append(dict(m[k][0], accountIndex=1, programId=sol.TOKEN_2022, mint=Key(9).addr,
+                                                 uiTokenAmount={"amount": "7", "decimals": 9}))
+        self.assertEqual(run(e)["checks"]["C3"], "verified")
+        e["chain_tx"]["meta"][both[1]][-1]["uiTokenAmount"]["amount"] = "8"
+        self.assertEqual(run(e)["checks"]["C3"], "failed:balances_not_the_transfers")
 
     def test_where_the_balances_are_not_judged(self):
         """another program, or token-2022, can move the balances in ways the transfers do not show"""

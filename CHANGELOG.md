@@ -6,6 +6,9 @@ The rules and the measurements behind each entry are in `SPEC.md`; each entry na
 
 - Security (SPEC 32.30 (d)): a limit of an AP2 mandate that the presenter leaves undisclosed was not seen, and MP3 said `verified`
   of a payment beyond it. It is `not_evaluated:undisclosed_terms` now, never `chain_verified`.
+- Security (SPEC 32.30 (e)): on Solana MP4 compared the mandate's amount with the amount the seller asked, not with what the
+  transaction moves: a transfer of more, or another token instruction beside it, was `chain_verified`. The amount is the transfer's
+  now, and it is verified only when the transfer is alone in the transaction.
 - New (SPEC 32.30 (c)): `apc_guard.py`, the same checks BEFORE a payment is sent, with the total already spent under the
   mandate, the number and frequency of its uses, the time now, and the user's key. When in doubt it says stop.
 - New (SPEC 32.30 (b)): on Solana MP6 is verified when the payment itself asserts the chain's clock inside the mandate's limits.

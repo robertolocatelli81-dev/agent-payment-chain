@@ -773,7 +773,7 @@ class TestSolana(unittest.TestCase):
 
         def mp4(memos, seller=None, amount=12500000, inst=None, doc=doc):
             res, _, rep = am.check(am.parse_member(copy.deepcopy(doc["mandate"])), None, acc, None, None,
-                                   svm={"memos": memos, "seller_memo": seller, "amount": amount, "pay_to": pay})
+                                   svm={"memos": memos, "seller_memo": seller, "amount": amount, "pay_to": pay, "sole": True})
             return rep["x402"]
         self.assertEqual(mp4([want.encode()])["nonce"], "verified")
         self.assertEqual(mp4([want.encode()])["amount"], "verified")          # USDC, 6 decimals, 1250 cents

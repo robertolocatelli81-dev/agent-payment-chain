@@ -198,8 +198,8 @@ def _balances_disagree(pre, post, tx, inner, transfers, pay_to, dest):
         return True
     for i, b in pre.items():
         a = post[i]
-        if (a[0], a[2:]) != (b[0], b[2:]) or a[1] - b[1] != delta.get(i, 0) or b[4] not in (None, sol.SPL_TOKEN) \
-                or (i in facts and (b[0], b[2]) != facts[i]):
+        if (a[0], a[2:]) != (b[0], b[2:]) or a[1] - b[1] != delta.get(i, 0) or (i in facts and (
+                b[4] not in (None, sol.SPL_TOKEN) or (b[0], b[2]) != facts[i])):
             return True
     return dest in pre and pre[dest][3] not in (None, pay_to)
 
@@ -516,7 +516,12 @@ def verify(doc, http_keys=None, signer_trust=None):
     if mandate is not None:                              # SPEC 31.9: MP1-MP7 with the Memo binding; no proven block time
         from apc_verify import AP2_TSA_CERT
         mr, mn, mandate_rep = apc_mandate.check(mandate, None, acc, None, AP2_TSA_CERT[0], svm={
-            "memos": [ix["data"] for ix in memos], "seller_memo": acc["memo"], "amount": acc["amount"],
+            "memos": [ix["data"] for ix in memos], "seller_memo": acc["memo"],
+            # SPEC 32.30 (e): the mandate is held to what the transaction moves, not to what the seller asked
+            "amount": match[0]["amount"] if len(match) == 1 else acc["amount"],
+            "sole": len(match) == 1 and not [x for i, x in inner if i not in ata] and 1 == sum(
+                keys[ix["program"]] not in (sol.COMPUTE_BUDGET, sol.MEMO_PROGRAM, LIGHTHOUSE) for i, ix in enumerate(ixs)
+                if i not in ata),
             "pay_to": acc["pay_to"],
             "clock": clock_bounds(tx) if res["C1"] == res["C2"] == "verified" else [None, None]})
         res.update(mr)

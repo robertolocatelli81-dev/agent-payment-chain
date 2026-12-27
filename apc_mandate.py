@@ -645,6 +645,8 @@ def check(member, au, acc, btime, tsa_cert=None, svm=None):
         a = "not_evaluated:asset_currency_unknown"
     else:
         a = "verified" if value == amt[0] * 10 ** (ai[1] - ISO4217_EXPONENT[cur]) else "failed:value_not_the_mandate_amount"
+    if svm is not None and a == "verified" and not svm["sole"]:
+        a = "not_evaluated:transaction_has_other_instructions"     # SPEC 32.30 (e): they can move more than the amount
     pi = cc.get("payment_instrument")
     if isinstance(pi, dict) and "payee_address" in pi:
         pa = pi["payee_address"]

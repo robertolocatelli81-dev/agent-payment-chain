@@ -21,6 +21,7 @@ import time
 import apc_mandate
 import apc_svm
 import apc_verify
+from nucleo.files import create_private  # noqa: E402  (omega-nucleo-comune, NOTICE; apc_verify puts this folder on sys.path)
 
 PERIOD = {"ON_DEMAND": None, "DAILY": ("days", 1), "WEEKLY": ("days", 7), "BIWEEKLY": ("days", 14), "MONTHLY": ("months", 1),
           "QUARTERLY": ("months", 3), "ANNUALLY": ("months", 12)}
@@ -136,7 +137,15 @@ def decide(doc, user_key, db, now, budget_unit=None):
 def open_state(path, new):
     if new == os.path.exists(path):
         raise OSError("%s %s" % (path, "already exists" if new else "does not exist (--new-state creates it)"))
-    if new:
+    if new and os.name == "nt":     # for this user alone: there a mode does not say it, an access list does (SPEC 32.29 (e))
+        fd, made = create_private(os.path.dirname(path) or ".", "apc-guard-")
+        os.close(fd)
+        try:
+            os.rename(made, path)   # refuses a name already taken
+        except OSError:
+            os.unlink(made)
+            raise
+    elif new:
         os.close(os.open(path, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600))
     db = sqlite3.connect(path, timeout=30, isolation_level=None)
     if new:

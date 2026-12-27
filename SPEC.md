@@ -4410,7 +4410,9 @@ another account, an `owner`, a `programId` or a `decimals` could be anything. No
 TransferChecked of the SPL Token program that the payload carries (top level: ComputeBudget, Memo, Lighthouse and those alone; no
 inner instruction), the two balance lists must be those the transfers make, else `failed:balances_not_the_transfers`. Elsewhere
 (a token-2022 mint can withhold a fee; another program can move, open or close an account) the rule stays the earlier one. An account in
-neither list is not judged. `slot`, `blockTime` and `fee` of `chain_tx` are compared with nothing, and the note says so.
+neither list is not judged. `slot`, `blockTime` and `fee` of `chain_tx` are compared with nothing, and the note says so. An `owner` or a `programId`
+that a balance does not carry is not judged either; the `programId` is asked only of the accounts the transfers touch (a token-2022
+account that the transaction names and leaves alone is no disagreement).
 
 (b) MP6 on Solana. No block time is proven there (31.9), so a mandate with a time limit was always `not_evaluated:no_block_time`.
 A payment can carry the limit itself: a top-level instruction AssertSysvarClock of Lighthouse, a program the x402 SVM scheme
@@ -4419,7 +4421,9 @@ a log level 0..6, 4 (UnixTimestamp), an i64 little endian, an operator 0 `=`, 2 
 time. With C1 and C2 verified (the transaction ran without error), the bounds of these instructions together give the interval
 in which it ran: MP6 is `verified` when the interval is inside the mandate's `exp` and `nbf`, failed (the reasons of 31.6)
 when it is wholly outside, else as before. It is as declared as C2 is: that the transaction ran is the RPC's word, and
-`block_bound` stays false. `mandate.time.clock_asserted` gives the interval. MP7 and `payment.execution_date` still have no time.
+`block_bound` stays false. `mandate.time.clock_asserted` gives the interval. Read against the source of Lighthouse (Jac0xb/lighthouse at
+9590da8, borsh 0.10.3: enums by index) and measured with `simulateTransaction` on mainnet on 2026-12-27: the program at
+L2TExMFKdjpN9kozasaurPirfHy9P8sbXoAN1qA3S95 has no upgrade authority. MP7 and `payment.execution_date` still have no time.
 
 (c) apc_guard.py, the check before a payment is sent. It runs `verify_bundle` on the payment not yet sent (apc-0.1 or apc-0.2 with an
 EIP-3009 authorization, apc-0.5), then judges what the payer's side alone can know. "pay" needs all of these; anything else is
@@ -4439,7 +4443,7 @@ EIP-3009 authorization, apc-0.5), then judges what the payer's side alone can kn
 The uses are counted by the SHA-256 of the open mandate's signed bytes (JOSE header and payload), so neither another choice of
 disclosures nor the twin (r, n - s) of its signature starts a new count. An approval is written, in one SQLite transaction,
 before "pay" is returned, and counts even if the payment is never sent. A state file that is not there is an error (exit 64),
-not an empty record: moving it away stops every payment. An approval keeps `executable_until`, the last time its payment can still run. Each stop is written too: time, reason, SHA-256 of the bundle. Limits: it binds only a payer that asks it, so an agent that holds the paying key can go around it; whoever
+not an empty record: moving it away stops every payment. An approval keeps `executable_until`, the last time its payment can still run. Each stop is written too: time, reason, and the SHA-256 of the bundle's JSON written again with sorted keys and no spaces (`json.dumps(doc, sort_keys=True, separators=(",", ":"))`, UTF-8), which is not the SHA-256 of the file. The state file is made for this user alone: mode 0600, on Windows an access list (32.29 (e)). Limits: it binds only a payer that asks it, so an agent that holds the paying key can go around it; whoever
 can write the state file can erase it; the time is this machine's.
 
 (d) Terms not disclosed (security). SD-JWT lets a presenter leave out a disclosure. Up to 0.22.1 a constraint of the open mandate left
@@ -4448,6 +4452,14 @@ disclosure anywhere in the open mandate, but in an `allowed` list, makes MP3 `no
 `exp`. It cannot be told from a decoy digest (RFC 9901, 4.2.5), which gives the same outcome. An element left out of an `allowed` list only
 narrows it: MP3 stays verified when an element shown admits the payment, else `not_evaluated:allowed_undisclosed`. A restriction
 record with an undisclosed digest was already `not_evaluated` in MP5: the pack's own verification says `undisclosed_digests`.
+
+(e) What the transaction moves (security). Up to 0.22.1, on Solana, MP4 compared the mandate's amount with `accepted.amount`, what
+the seller asked, and S2 tolerates a transfer of more (SVM 1.4): a payment of 99 under a mandate of 12.50 was `chain_verified`, and so
+was one whose transaction carried a second transfer, a Transfer or an Approve of the token program beside the payment. Now the
+amount compared is the one of the matching TransferChecked, and it is `verified` only when that transfer is the transaction's only
+instruction outside ComputeBudget, Memo, Lighthouse and the CreateIdempotent of 32.26 (d), with no inner instruction but that one's:
+else `not_evaluated:transaction_has_other_instructions` (a wallet's program call included: what else it moves is not read).
+apc_guard.py says stop in both cases. On EVM an EIP-3009 authorization moves `value` and nothing else.
 
 Tests: tests/test_guard.py; `Balances0230` of tests/test_x402_drift_20261223.py.
 

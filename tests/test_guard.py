@@ -72,6 +72,9 @@ class Guard(unittest.TestCase):
         self.assertEqual(ask(pay(opened([RANGE], exp=NOW + 3598))), "payment_can_execute_after_the_mandate_expires")
         self.assertEqual(ask(pay(opened([RANGE], exp=NOW + 3599))), "pay")
         self.assertEqual(ask(dict(d, settlement={})), "not_an_unsent_payment_with_a_mandate")
+        self.assertEqual(ask(dict(d, chain_tx={})), "not_an_unsent_payment_with_a_mandate")
+        self.assertEqual(ask(pay(opened([RANGE], nbf=NOW))), "pay")
+        self.assertEqual(ask(pay(opened([RANGE], nbf=NOW + 1))), "mandate_not_yet_valid")
         e = copy.deepcopy(d)
         e["payment_payload"]["payload"]["authorization"]["value"] = "1"
         self.assertTrue(ask(e).startswith("check_failed:"))
@@ -158,6 +161,8 @@ class Guard(unittest.TestCase):
         d = pay(T.issue(dict(T.open_content([RANGE]), _sd=[T.digest(T.b64u(b'["s","exp",1]'))])))
         r = T.run(d)["checks"]
         self.assertEqual((r["MP3"], r["MP6"]), ("not_evaluated:undisclosed_terms",) * 2)
+        r = T.run(pay(T.issue(T.open_content([RANGE]), top={"_sd": [T.digest("q")]})))["checks"]    # beside a top-level exp
+        self.assertEqual((r["MP3"], r["MP6"]), ("not_evaluated:undisclosed_terms",) * 2)
         o = opened([RANGE, {"type": "payment.budget", "currency": "USD", "_sd": [T.digest("x")]}])
         self.assertNotEqual(T.run(pay(o))["checks"]["MP3"], "verified")
         # one merchant of the list not shown: the list shown is narrower, never wider
@@ -165,6 +170,25 @@ class Guard(unittest.TestCase):
                                                        "not_evaluated:allowed_undisclosed")):
             o = opened([RANGE, {"type": "payment.allowed_payees", "allowed": [shown, {"...": T.digest("y")}]}])
             self.assertEqual(T.run(pay(o))["checks"]["MP3"], want)
+
+    def test_the_state_is_for_this_user_alone(self):
+        with tempfile.TemporaryDirectory() as t:
+            f = os.path.join(t, "s.db")
+            g.open_state(f, True).close()
+            if os.name != "nt":
+                self.assertEqual(os.stat(f).st_mode & 0o777, 0o600)
+            made = []
+
+            def private(folder, prefix):        # Windows: the access list is set by create_private, then the file renamed
+                fd, name = tempfile.mkstemp(dir=folder, prefix=prefix)
+                made.append(name)
+                return fd, name
+            f2 = os.path.join(t, "w.db")
+            with mock.patch.object(g.os, "name", "nt"), mock.patch.object(g, "create_private", private):
+                g.open_state(f2, True).close()
+                self.assertRaises(OSError, g.open_state, f2, True)
+            self.assertEqual((len(made), os.path.exists(made[0]), os.path.exists(f2)), (1, False, True))
+            self.assertEqual(os.path.dirname(made[0]), t)
 
     def test_two_agents_at_once(self):
         with tempfile.TemporaryDirectory() as t:
@@ -237,6 +261,7 @@ class SolanaClock(unittest.TestCase):
                              ((clock(exp, 2),), ("failed:paid_after_mandate_expiry", "chain_failed"))):
             self.assertEqual(self.mp6(guards), want, guards)
         self.assertEqual(self.mp6((clock(exp, 5),), nbf=NOW), no)
+        self.assertEqual(self.mp6((clock(NOW, 5),), nbf=NOW), no)               # it can have run at nbf itself
         self.assertEqual(self.mp6((clock(exp, 5), clock(NOW, 4)), nbf=NOW), yes)
         self.assertEqual(self.mp6((clock(exp, 5), clock(NOW - 1, 4)), nbf=NOW), no)
         self.assertEqual(self.mp6((clock(NOW - 1, 5),), nbf=NOW)[0], "failed:paid_before_mandate_validity")
@@ -244,6 +269,9 @@ class SolanaClock(unittest.TestCase):
     def test_only_when_the_transaction_executed(self):
         b = self.bundle((clock(NOW + 3600, 5),))
         self.assertEqual(av.verify_bundle(b)["checks"]["MP6"], "verified")
+        other = self.bundle(())                 # the transaction that ran is not the one of the payload
+        r = av.verify_bundle(dict(b, chain_tx=other["chain_tx"], settlement=other["settlement"]))["checks"]
+        self.assertEqual((r["C1"], r["C2"], r["MP6"]), ("failed:chain_tx_not_the_payload", "verified", "not_evaluated:no_block_time"))
         b["chain_tx"]["meta"]["err"] = {"InstructionError": [1, {"Custom": 6001}]}
         self.assertEqual(av.verify_bundle(b)["checks"]["MP6"], "not_evaluated:no_block_time")
         b = self.bundle((clock(NOW + 3600, 5),), chain=False)
@@ -261,6 +289,42 @@ class SolanaClock(unittest.TestCase):
             self.assertEqual(bounds(clock(7, op)), want, op)
         self.assertEqual(bounds(clock(7, 4), clock(5, 4), clock(9, 5), clock(20, 5)), [7, 9])
         self.assertEqual(bounds(clock(7, 0), program=apc_svm.sol.MEMO_PROGRAM), [None, None])
+        self.assertEqual(bounds(bytes([14]) + clock(7, 5)[1:]), [None, None])     # another instruction of Lighthouse
+        self.assertEqual(bounds(clock(-5, 5)), [None, -5])
+
+    def test_what_the_transaction_moves_is_what_the_mandate_is_held_to(self):
+        """SPEC 32.30 (e): a transfer larger than the seller asked, or another token instruction beside it"""
+        from tests import svm_built
+        tok, orig = apc_svm.sol.b58decode(apc_svm.sol.SPL_TOKEN, 32), svm_built.message
+
+        def more(data, accounts):
+            def message(h, keys, ixs, v="legacy", lk=()):
+                return orig(h, keys, ixs + [(keys.index(tok), accounts(keys), data)], v, lk)
+            return mock.patch.object(svm_built, "message", message)
+        ok = self.bundle((clock(NOW + 3600, 5),))
+        self.assertEqual(av.verify_bundle(ok)["mandate"]["x402"]["amount"], "verified")
+        inst = dict(T.INSTRUMENT, payee_address=SolKey(3).addr)
+        d, parts = T.scenario([RANGE], closed_kw={"payment_instrument": inst})
+        memo = hashlib.sha256(parts["chain"].encode()).hexdigest().encode()
+        for chain in (True, False):
+            b = built(chain=chain, amount=99000000, guards=(clock(NOW + 3600, 5),), memo=memo)
+            b["payment_payload"]["accepted"]["amount"] = "12500000"         # the seller asked 12.50, the transfer is 99
+            b["mandate"] = d["mandate"]
+            self.assertEqual(av.verify_bundle(copy.deepcopy(b))["mandate"]["x402"]["amount"], "failed:value_not_the_mandate_amount")
+        self.assertTrue(ask(b).startswith("check_failed:"), ask(b))
+        for data, accounts in ((b"\x0c" + (5 * 10 ** 8).to_bytes(8, "little") + b"\x06", lambda k: [2, k.index(SolKey(4).pub), 4, 1]),
+                               (b"\x03" + (10 ** 9).to_bytes(8, "little"), lambda k: [2, 4, 1]),      # Transfer
+                               (b"\x04" + (2 ** 64 - 1).to_bytes(8, "little"), lambda k: [2, 4, 1])):  # Approve
+            for chain in (True, False):
+                with more(data, accounts):
+                    b = dict(built(chain=chain, amount=12500000, guards=(clock(NOW + 3600, 5),), extra_accounts=1, memo=memo),
+                             mandate=d["mandate"])
+                r = av.verify_bundle(copy.deepcopy(b))
+                self.assertEqual(r["mandate"]["x402"]["amount"], "not_evaluated:transaction_has_other_instructions", data)
+                self.assertNotEqual(r["verdict"], "chain_verified")
+            self.assertEqual(ask(b), "check_open:MP4=not_evaluated:transaction_has_other_instructions")
+        b = dict(built(chain=True, inner=True, amount=12500000, memo=memo), mandate=d["mandate"])      # inside a wallet's call
+        self.assertEqual(av.verify_bundle(b)["mandate"]["x402"]["amount"], "not_evaluated:transaction_has_other_instructions")
 
     def test_clock_bounds_never_raises(self):
         import random
