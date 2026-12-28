@@ -2898,7 +2898,7 @@ transaction as executed; MP4a not evaluated (a throwaway mint, not USDC); MP6 no
   `risk_data`, 9 on a pre-set payee and 0 disagree; 744 apc not_evaluated and 0 SDK errors outside the comparison (33.14:
   until 2026-11-03 "0 disagreements on 13 549 pairs"). apc-0.10 keeps M1 of section 9; apc-0.12, apc-0.15 and apc-0.16 refuse the member.
 
-## 32. SPEC 0.21 (draft, 2026-11-01, local; apc_verify 0.21.0, 0.21.1 by Amendment 32.10, 0.21.2 by Amendment 32.11, 0.21.3 by Amendment 32.12, 0.21.4 by Amendment 32.13, 0.21.5 by Amendment 32.14, 0.21.6 by Amendment 32.15, 0.21.7 by Amendment 32.16, 0.21.8 by Amendment 32.17, 0.21.9 by Amendment 32.18, 0.21.10 by Amendment 32.19, 0.21.11 by Amendment 32.20, and 0.21.12 by Amendment 32.21, 0.21.13 by Amendment 32.22, 0.21.14 by Amendment 32.23, 0.22.0 by Amendment 32.24, 0.22.0 by Amendment 32.25, 0.22.0 by Amendment 32.26, 0.22.0 by Amendment 32.27, 0.22.0 by Amendment 32.28, 0.22.1 by Amendment 32.29, 0.23.0 by Amendment 32.30, 0.24.0 by Amendment 32.31, 0.25.0 by Amendment 32.32, 0.25.0 by Amendment 32.33, 0.26.0 by Amendment 32.34, 0.26.0 by Amendment 32.35, 0.26.0 by Amendment 32.36, 0.26.0 by Amendment 32.37, apc_msca.py, apc_siglib.py; bundle versions apc-0.2 and apc-0.3, apc-0.13 read as v2; 32.2 in every bundle version this file reads) — a 65-byte signature of a payer with code: USDC's (v,r,s) path, and the ERC-1271 of Circle_SingleOwnerMSCA 1.0.0 proven from state
+## 32. SPEC 0.21 (draft, 2026-11-01, local; apc_verify 0.21.0, 0.21.1 by Amendment 32.10, 0.21.2 by Amendment 32.11, 0.21.3 by Amendment 32.12, 0.21.4 by Amendment 32.13, 0.21.5 by Amendment 32.14, 0.21.6 by Amendment 32.15, 0.21.7 by Amendment 32.16, 0.21.8 by Amendment 32.17, 0.21.9 by Amendment 32.18, 0.21.10 by Amendment 32.19, 0.21.11 by Amendment 32.20, and 0.21.12 by Amendment 32.21, 0.21.13 by Amendment 32.22, 0.21.14 by Amendment 32.23, 0.22.0 by Amendment 32.24, 0.22.0 by Amendment 32.25, 0.22.0 by Amendment 32.26, 0.22.0 by Amendment 32.27, 0.22.0 by Amendment 32.28, 0.22.1 by Amendment 32.29, 0.23.0 by Amendment 32.30, 0.24.0 by Amendment 32.31, 0.25.0 by Amendment 32.32, 0.25.0 by Amendment 32.33, 0.26.0 by Amendment 32.34, 0.26.0 by Amendment 32.35, 0.26.0 by Amendment 32.36, 0.26.0 by Amendment 32.37, 0.26.0 by Amendment 32.38, apc_msca.py, apc_siglib.py; bundle versions apc-0.2 and apc-0.3, apc-0.13 read as v2; 32.2 in every bundle version this file reads) — a 65-byte signature of a payer with code: USDC's (v,r,s) path, and the ERC-1271 of Circle_SingleOwnerMSCA 1.0.0 proven from state
 
 **Sources, read 2026-11-01.** Circle stablecoin-evm fc85788 (sources/circle_stablecoin-evm_fc85788): `EIP3009.sol` 84-104
 (`transferWithAuthorization(…, uint8 v, bytes32 r, bytes32 s)` forwards `abi.encodePacked(r, s, v)` to the `bytes` form),
@@ -5213,3 +5213,42 @@ each once. `a_payment_settled_after_the_mandate` stands after `a_payment_is_not_
 rows and `also`; a limit past by the counted payments is then in `also`, so it is not hidden. Of payments that do not go together (two mandates, two currencies, one given twice) the first given
 stays and the later ones cannot be used. A statement that cannot be used is left out of the reading. The figures are given with every verdict when at least one payment can be used: with
 `not_established` they are what was counted, not what was spent.
+
+### 32.38 Amendment 0.26.0 (2026-12-28; sections 32.31, 32.33): who accepted a risk, in a record of its own
+
+Asked by a participant in FG-TIDA/use-cases 92 on 2026-12-28. Three things are kept apart: the technical result (the guard's record and what
+`apc_decisions.py` says of it), the decision of an organisation to accept a risk, and who bears a loss by law or contract.
+(a) The record `apc-risk-acceptance/1` is a signed report of version 1 (section 8), under the key of who accepts. Closed at every level:
+
+| member | holds |
+|---|---|
+| `format` | `apc-risk-acceptance/1` |
+| `bearer` | who bears the risk: `organisation`, `role` |
+| `authority` | the act that lets that role accept it: `act`, its name; `act_sha256`, 64 hex digits, or null |
+| `decision` | `risk`; `payments`, the `record_sha256` (32.33 (c)) of each guard's record it covers, one or more, none twice; `accepted_at`, a Unix time; `conditions`, a list, empty when there are none |
+| `limits` | who may `suspend` it, `restrict` it, and `approve_beyond` it: each an `organisation` and a `role` |
+| `review` | who does the `review`, follows the `disputes`, and may `close` it: each an `organisation` and a `role` |
+| `loss` | who bears the loss: `rule:NAME` (a law or scheme rule), `contract:NAME`, or `not_established` |
+
+Each text is 1 to 300 printable characters, with no space at either end. It names organisations and roles, never a person: no member asks for a name of one.
+`apc_risk.py SEED_FILE FIELDS.json` signs the members but `format`. The payments are named by the guard's records and not by their bundles, so an acceptance
+is tied to one decision, with its time and its status, and to no other of the same payment.
+(b) `apc_decisions.py --risk FILE --risk-key KEY` reads such records, one on a line. Each answer has two members more, always there, `risk_acceptance` and `loss_allocation`.
+
+| records given that name this decision | `risk_acceptance` | `loss_allocation` |
+|---|---|---|
+| no `--risk` | `not_established`, `no_risk_record_given` | `not_established` |
+| the decision itself is not the guard's | `not_established`, `the_decision_is_not_the_guard_s` | `not_established` |
+| two or more, signed by KEY | `not_established`, `more_than_one_risk_record` | `not_established` |
+| one signed by KEY, `accepted_at` before the decision's `evaluated_at` | `not_established`, `accepted_before_the_decision` | `not_established` |
+| one signed by KEY, not before | `accepted`, with its members and its SHA-256 | its `loss` |
+| none signed by KEY, one or more under another key or with a signature that fails | `not_established`, `not_signed_by_that_key` | `not_established` |
+| none, and a line, or the file, cannot be read or is outside the grammar | `not_established`, `a_risk_record_cannot_be_read` | `not_established` |
+| none | `not_established`, `no_risk_record_names_this_decision` | `not_established` |
+
+(c) It never changes the technical result. `verdict`, `reason`, every other member and the exit code are the same with a good record, a bad one, or none; a file that
+cannot be read is said on standard error. Only the options themselves are held: one without the other, or given twice, is exit 64. `allowed` does not mean that a risk was accepted; `stale`, `unresolved` and `refused` stay so beside an
+acceptance, and none of them becomes an accepted exception by itself.
+(d) What it does not show. The record is the word of who holds KEY: that the act exists, that it gives that power, that the conditions were met, that the rule or contract
+says so, are not checked; the reader takes KEY from the organisation. `accepted_at` is its own word too. `gap_loss` of the guard's record (32.33 (b)) stays beside it: that is the word of who runs the guard, not of who bears the risk. An acceptance signed under the guard's own key
+shows no separate decision; nothing refuses it.

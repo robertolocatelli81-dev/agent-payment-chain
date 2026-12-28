@@ -1,6 +1,6 @@
 """apc_decisions.py: the signed decisions of apc_guard.py --sign, read by someone who was not there (SPEC 32.31). Offline.
 
-  python3 apc_decisions.py PUBLIC_KEY RECORDS.jsonl [--head SHA256]
+  python3 apc_decisions.py PUBLIC_KEY RECORDS.jsonl [--head SHA256] [--risk FILE --risk-key KEY]
 
 PUBLIC_KEY: the guard's Ed25519 key, 64 hex digits. RECORDS: one record per line, as printed. Each line of the answer is one record:
 `allowed`, `refused`, `stale` when the status behind a "pay" was older than the record's own bound, `unresolved` with its reason when the
@@ -15,7 +15,10 @@ A record is the guard's word, fixed when it was made: it does not prove that the
 records exist. `gap_loss` is what the record states on who bears the loss of a revocation after the status shown, or that
 it states nothing: it changes no verdict. `pay_does_not_show`, beside a "pay": the guard counts only what it allowed itself, so its "pay" does
 not show that the payment was within the mandate's total; apc_spend.py checks the total on the account. The bundle and the status token are named by their hashes: whoever holds them can compare; apc_guard.py run again
-answers for the time of the new run, not for the time of the record."""
+answers for the time of the new run, not for the time of the record.
+`risk_acceptance` and `loss_allocation` are apart from all this: whether an organisation accepted, in a record of its own (apc_risk.py, --risk, one on a
+line) signed by --risk-key, the risk this decision left, and who bears a loss. Without one, or with one that is not good, `not_established` and why.
+They never change a verdict nor the exit code: `allowed` does not say that a risk was accepted, and a risk accepted makes nothing `allowed`."""
 import hashlib
 import json
 import sys
@@ -24,6 +27,7 @@ import apc_siglib
 apc_siglib.guard("apc_decisions", __name__ == "__main__")  # SPEC 32.12 (f): without the signature library one line, exit 64, no traceback
 import apc_guard  # noqa: E402
 import apc_report  # noqa: E402
+import apc_risk  # noqa: E402
 import apc_verify  # noqa: E402
 
 FACTS = {"format", "n", "previous_sha256", "decision", "bundle_sha256", "evaluated_at", "mandate_sha256", "status", "status_max_age", "gap_loss"}
@@ -82,8 +86,8 @@ def judge(r):
     return "allowed", None
 
 
-def check(lines, key):
-    """(answers, every record holds and follows the one before)."""
+def check(lines, key, risks=None):
+    """(answers, every record holds and follows the one before). risks: what apc_risk.records gave; it changes two members and nothing else."""
     out, good, last = [], True, None
     for line in lines:
         signed = apc_verify.strict_json(line)
@@ -100,7 +104,8 @@ def check(lines, key):
                     "status": [{"artifact": h["artifact"], "age": None if h["status_as_of"] is None else r["evaluated_at"] - h["status_as_of"],
                                 "snapshot_named": h["status_snapshot_sha256"] is not None} for h in r["status"]],
                     "gap_loss": r.get("gap_loss", "not_in_format_1"), "record_sha256": last[1],
-                    **({"pay_does_not_show": apc_guard.PAY_DOES_NOT_SHOW} if r["decision"] == "pay" else {})})
+                    **({"pay_does_not_show": apc_guard.PAY_DOES_NOT_SHOW} if r["decision"] == "pay" else {}),
+                    **apc_risk.beside(last[1], r["evaluated_at"], held == "verified", risks)})
     return out, good
 
 
@@ -109,17 +114,23 @@ def main(argv):
         print(__doc__)
         return 0
     try:
-        head = argv[4] if len(argv) == 5 and argv[3] == "--head" else None
-        if len(argv) != (3 if head is None else 5) or not all(apc_report.HEX32.match(x) for x in (argv[1], head or argv[1])) or head == "":
-            raise ValueError("usage: apc_decisions.py PUBLIC_KEY RECORDS.jsonl [--head SHA256]")
+        names, opts = argv[3::2], dict(zip(argv[3::2], argv[4::2]))
+        if len(argv) < 3 or len(opts) != len(names) or not set(opts) <= {"--head", "--risk", "--risk-key"} \
+                or ("--risk" in opts) != ("--risk-key" in opts) or not opts.get("--risk", "x") \
+                or not all(apc_report.HEX32.match(x) for x in [argv[1]] + [v for k, v in opts.items() if k != "--risk"]):
+            raise ValueError("usage: apc_decisions.py PUBLIC_KEY RECORDS.jsonl [--head SHA256] [--risk FILE --risk-key KEY]")
+        head = opts.get("--head")
         text = apc_verify.read_bundle_bytes(argv[2]).decode("utf-8")
         lines = text[:-1].split("\n") if text.endswith("\n") else text.split("\n")     # not splitlines(): U+2028, U+0085, FF and others end no line here; the CR of CRLF is JSON white space
         if not text:
             raise ValueError("no record")
-        out, good = check(lines, argv[1])
+        risks = apc_risk.records(opts["--risk"], opts["--risk-key"]) if "--risk" in opts else None
+        out, good = check(lines, argv[1], risks)
     except (OSError, ValueError, apc_verify.Refusal, apc_report.Bad) as e:
         print("apc_decisions: nothing decided: %s" % e, file=sys.stderr)
         return 64
+    for why in risks[1] if risks else ():
+        print("apc_decisions: --risk: %s; no verdict depends on it" % why, file=sys.stderr)
     for x in out:
         print(json.dumps(x, sort_keys=True))
     if head is not None and head not in [x["record_sha256"] for x in out if x["verdict"] != "not_the_guard_s"]:
