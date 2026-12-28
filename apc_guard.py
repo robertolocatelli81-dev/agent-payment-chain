@@ -213,7 +213,8 @@ def sign_next(db, seed, out):
         if isinstance(e, apc_report.Bad):
             raise ValueError("the decision cannot be written as a record: %s" % e)
         raise
-    return text
+    # in ASCII, one line whatever a name holds (U+2028, or a character that a Windows pipe cannot write)
+    return json.dumps(json.loads(text), sort_keys=True, separators=(",", ":"))
 
 
 def open_state(path, new):

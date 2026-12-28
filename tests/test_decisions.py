@@ -73,6 +73,14 @@ class Decisions(unittest.TestCase):
             self.assertRaises(ValueError, ad.read, wrong)
         self.assertRaises(ValueError, self.unwritable)
 
+    def test_a_record_is_one_ascii_line(self):
+        db = G.state()
+        db.execute("CREATE TABLE decisions (n INTEGER PRIMARY KEY, record TEXT NOT NULL)")
+        out = {k: v for k, v in json.loads(self.records([G.listed(value=1)])[0])["report"].items() if k not in ("format", "n", "previous_sha256")}
+        lines = [g.sign_next(db, SEED, dict(out, reason="a\u2028\u00e9")) for _ in range(2)]
+        self.assertTrue(all(x.isascii() and len(x.splitlines()) == 1 for x in lines))
+        self.assertEqual(([x["reason"] for x in ad.check(lines, KEY)[0]], ad.check(lines, KEY)[1]), (["a\u2028\u00e9"] * 2, True))
+
     def unwritable(self):
         db = G.state()
         db.execute("CREATE TABLE decisions (n INTEGER PRIMARY KEY, record TEXT NOT NULL)")

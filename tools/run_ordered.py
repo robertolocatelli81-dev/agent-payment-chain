@@ -13,57 +13,10 @@ import unittest
 sys.path.insert(0, os.getcwd())
 import apc_siglib  # noqa: E402
 apc_siglib.guard("tools/run_ordered", __name__ == "__main__")  # SPEC 32.12 (f): without the signature library one line, exit 64, no traceback
-MODS = ["test_apc03", "test_removed", "test_l1proof", "test_high_s", "test_failed_but_executed", "test_amend032",
-        "test_review032", "test_reverted", "test_self_payment", "test_sender", "test_svm", "test_l1state",
-        "test_report", "test_mcp", "test_provenance", "test_ap2", "test_review070",
-        # the 0.2 suite and the canonical tool's tests too (25/10: N34 and N35 lived in b14 because the test that
-        # kills them was only in test_apc); a mutant lives only if the whole suite lets it live. Not test_standin:
-        # it tests only tools/siglib_standin, loaded by file path, which no mutant changes (it runs under `discover`).
-        "test_apc", "test_canonical_tool", "test_review071", "test_http", "test_registry", "test_permit2",
-        "test_permit2_state", "test_offer_receipt", "test_builder_code", "test_payid", "test_guard",
-        "test_transport", "test_drafts", "test_intl", "test_world",
-        "test_kanon", "test_xlm", "test_v1",
-        "test_report_keys", "test_drafts2", "test_drafts3", "test_authcap", "test_xrp", "test_integration",
-        # 26/10: the frozen regression corpus (sample; the full corpus is `tools/regress.py check`) and the real negatives
-        "test_regress", "test_negatives",
-        # 26/10: SPEC 29, the bundle as hostile input
-        "test_hostile",
-        # 26/10: SPEC 28, Wycheproof and the passkey owners (branch passkey-wycheproof)
-        "test_webauthn", "test_wycheproof",
-        # 27/10: SPEC 25 C1, the apc-0.15 logs bind the transaction's block (the author's decision)
-        "test_authcap_block",
-        # 26/10: the coverage census (branch coverage-net)
-        "test_coverage_census",
-        # 27/10: SPEC 29.8, the equivalence tools read the real bundles by the closed table
-        "test_equiv_tools",
-        # 27/10: SPEC 30, the evidence level of a verdict (branch evidence-level)
-        "test_evidence_level",
-        # 27/10: SPEC 30.2 and 30.4 read as text (the second reviewer's commit 94f5e82, revised for 0.19.1)
-        "test_spec30_table",
-        # 31/10: SPEC 31, the AP2 mandate as an ap2-evidence-pack 1.7.1 pack (branch mandate-ring; needs APC_AP2EV)
-        "test_mandate",
-        # 01/11: SPEC 32, payer_state and the ERC-1271 of Circle_SingleOwnerMSCA (branch erc1271-msca); the review of
-        # 19b0ecd (R1, R2, R4) and Amendment 0.21.1 (32.10, the anchored block)
-        "test_msca", "test_review_msca", "test_msca_anchor",
-        # 01/11: SPEC 33, the list of the real corpus and its rebuild (branch corpus-rebuild)
-        "test_corpus_manifest",
-        # 02/11: SPEC 32.11 (0.21.2), the verifier's environment: sibling pack, cause named, exit 64, the suite skipping;
-        # 32.12 (0.21.3), the code run is the code hashed (pack and signature library), APC_REQUIRE_DEPS
-        "test_amend0212",
-        # 03/11: SPEC 32.13 (0.21.4), the x402 ResourceInfo by one rule in every reader (serviceName, tags, iconUrl)
-        "test_amend0213",
-        # 03/11: SPEC 33.14, the report of tools/diff_mandate_sdk.py counts every pair once (`compared`; needs APC_AP2EV)
-        "test_diff_mandate_sdk",
-        # 03/11: SPEC 32.14 (0.21.5), a member of the PaymentRequired that x402 does not define: ignored and reported
-        "test_amend0214",
-        # 20/11-21/11: SPEC 8 and 10.1 (Amendment 0.21.6, 32.15): apc_mcp's lines, ids and batches by era, the X7 window
-        # at the block time, the keys given, --require-http-signature. Not test_bench_journal: it tests the bench's own
-        # tools (bench_journal, bench_cert, the journal of mutants03), which no mutant of the verifier changes.
-        "test_fix_20261120", "test_mcp_eras_20261121", "test_mcp_batch_20261121", "test_mcp_lines_20261121",
-        "test_window_20261121",
-        # 23/11-24/11: SPEC 10.2 (Amendment 0.21.7, 32.16), X7 under the sources in force; 29.1 and 33.11, the nesting
-        # counted before the parser, 32.12 line ends, the Windows and macOS equivalents
-        "test_http9421_20261123", "test_platforms_20261124"]
+# Every module of tests/, read from the folder: up to 0.23.0 this was a list written by hand, and 17 modules were missing from it.
+# Not the two that test the bench's own tools (bench_journal, bench_cert, tools/siglib_standin), which no mutant changes.
+MODS = sorted(f[:-3] for f in os.listdir("tests") if f.startswith("test_") and f.endswith(".py")
+              and f not in ("test_bench_journal.py", "test_standin.py"))
 NEAR = {"apc_svm.py": ["test_amend0213", "test_mandate", "test_hostile", "test_svm", "test_wycheproof", "test_review070", "test_review071",
                        "test_integration"],
         "apc_solana.py": ["test_hostile", "test_wycheproof", "test_svm", "test_review070", "test_review071"],
