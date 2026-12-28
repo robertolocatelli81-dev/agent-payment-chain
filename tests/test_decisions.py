@@ -224,10 +224,10 @@ class Decisions(unittest.TestCase):
             if os.name != "nt":             # there a folder cannot be opened at all: OSError, exit 64 the same
                 self.assertRaises(rep.Bad, rep.read_seed, t)
             long = os.path.join(t, "long")          # what lies beyond the bound is not ignored
-            with open(long, "w", encoding="ascii") as fh:
+            with open(long, "w", encoding="ascii", newline="\n") as fh:
                 fh.write(SEED.hex() + "\n" + " " * 200)
             self.assertRaises(rep.Bad, rep.read_seed, long)
-            with open(long, "w", encoding="ascii") as fh:
+            with open(long, "w", encoding="ascii", newline="\n") as fh:
                 fh.write(SEED.hex() + "\n" + " " * 191)
             self.assertEqual(rep.read_seed(long), SEED)
             for prog in ("apc_decisions", "apc_guard", "apc_spend"):        # SPEC 32.12 (f): without the signature library, one line and exit 64
