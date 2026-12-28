@@ -2898,7 +2898,7 @@ transaction as executed; MP4a not evaluated (a throwaway mint, not USDC); MP6 no
   `risk_data`, 9 on a pre-set payee and 0 disagree; 744 apc not_evaluated and 0 SDK errors outside the comparison (33.14:
   until 2026-11-03 "0 disagreements on 13 549 pairs"). apc-0.10 keeps M1 of section 9; apc-0.12, apc-0.15 and apc-0.16 refuse the member.
 
-## 32. SPEC 0.21 (draft, 2026-11-01, local; apc_verify 0.21.0, 0.21.1 by Amendment 32.10, 0.21.2 by Amendment 32.11, 0.21.3 by Amendment 32.12, 0.21.4 by Amendment 32.13, 0.21.5 by Amendment 32.14, 0.21.6 by Amendment 32.15, 0.21.7 by Amendment 32.16, 0.21.8 by Amendment 32.17, 0.21.9 by Amendment 32.18, 0.21.10 by Amendment 32.19, 0.21.11 by Amendment 32.20, and 0.21.12 by Amendment 32.21, 0.21.13 by Amendment 32.22, 0.21.14 by Amendment 32.23, 0.22.0 by Amendment 32.24, 0.22.0 by Amendment 32.25, 0.22.0 by Amendment 32.26, 0.22.0 by Amendment 32.27, 0.22.0 by Amendment 32.28, 0.22.1 by Amendment 32.29, 0.23.0 by Amendment 32.30, 0.24.0 by Amendment 32.31, 0.25.0 by Amendment 32.32, 0.25.0 by Amendment 32.33, 0.26.0 by Amendment 32.34, 0.26.0 by Amendment 32.35, 0.26.0 by Amendment 32.36, 0.26.0 by Amendment 32.37, 0.26.0 by Amendment 32.38, 0.26.0 by Amendment 32.39, apc_msca.py, apc_siglib.py; bundle versions apc-0.2 and apc-0.3, apc-0.13 read as v2; 32.2 in every bundle version this file reads) — a 65-byte signature of a payer with code: USDC's (v,r,s) path, and the ERC-1271 of Circle_SingleOwnerMSCA 1.0.0 proven from state
+## 32. SPEC 0.21 (draft, 2026-11-01, local; apc_verify 0.21.0, 0.21.1 by Amendment 32.10, 0.21.2 by Amendment 32.11, 0.21.3 by Amendment 32.12, 0.21.4 by Amendment 32.13, 0.21.5 by Amendment 32.14, 0.21.6 by Amendment 32.15, 0.21.7 by Amendment 32.16, 0.21.8 by Amendment 32.17, 0.21.9 by Amendment 32.18, 0.21.10 by Amendment 32.19, 0.21.11 by Amendment 32.20, and 0.21.12 by Amendment 32.21, 0.21.13 by Amendment 32.22, 0.21.14 by Amendment 32.23, 0.22.0 by Amendment 32.24, 0.22.0 by Amendment 32.25, 0.22.0 by Amendment 32.26, 0.22.0 by Amendment 32.27, 0.22.0 by Amendment 32.28, 0.22.1 by Amendment 32.29, 0.23.0 by Amendment 32.30, 0.24.0 by Amendment 32.31, 0.25.0 by Amendment 32.32, 0.25.0 by Amendment 32.33, 0.26.0 by Amendment 32.34, 0.26.0 by Amendment 32.35, 0.26.0 by Amendment 32.36, 0.26.0 by Amendment 32.37, 0.26.0 by Amendment 32.38, 0.26.0 by Amendment 32.39, 0.26.0 by Amendment 32.40, apc_msca.py, apc_siglib.py; bundle versions apc-0.2 and apc-0.3, apc-0.13 read as v2; 32.2 in every bundle version this file reads) — a 65-byte signature of a payer with code: USDC's (v,r,s) path, and the ERC-1271 of Circle_SingleOwnerMSCA 1.0.0 proven from state
 
 **Sources, read 2026-11-01.** Circle stablecoin-evm fc85788 (sources/circle_stablecoin-evm_fc85788): `EIP3009.sol` 84-104
 (`transferWithAuthorization(…, uint8 v, bytes32 r, bytes32 s)` forwards `abi.encodePacked(r, s, v)` to the `bytes` form),
@@ -5291,3 +5291,32 @@ The Ed25519 signature is always judged, and its reason comes first. A risk recor
 package, as in 10.2) `apc_decisions.py` decides nothing and exits 64: it never answers as if that key had not been given; a risk record is then `a_risk_record_cannot_be_read`.
 (d) Limits. Without the ML-DSA key a record of version 3 is worth its Ed25519 signature and no more. The second signature protects the record, not the time it was made nor the payment, whose
 own signatures (secp256k1, Ed25519) are those of its chain. `apc_report.py verify` reads versions 1 and 2 as before and refuses 3.
+
+### 32.40 Amendment 0.26.0 (2026-12-28; sections 8, 32.31, 32.39): one decision among all, without the others
+
+The records of a guard are linked one to the next, so to show that one of them belongs to the list is to show the list, with the amounts and the times of the other mandates. A
+Merkle tree over the records shows one alone. Sources: RFC 9162 (Experimental, December 2021, in force; it obsoletes RFC 6962), 2.1.1 the tree hash, 2.1.3 inclusion, 2.1.4 consistency;
+test vectors of transparency-dev/merkle at 5362033 (Apache-2.0).
+(a) The tree. The leaf of the record `n` is at index `n` - 1; its bytes are the canonical JSON (RFC 8785) of the whole signed record, whose SHA-256 is `record_sha256`. HASH is
+SHA-256, with 0x00 before a leaf and 0x01 before a node.
+(b) The head is a signed report of version 1 or 3 whose `report` is, closed: `format` `apc-decision-head/1`, `size` (1 or more), `root_sha256`, and `at` (Unix time). `apc_log.py head RECORDS SEED_FILE [--ml-dsa SEED_FILE]`
+signs it, with the key of the records and no other, over records that start from 1, all read, all signed by that key and each following the one before; otherwise exit 64 and nothing is signed. RECORDS is
+the file of the printed lines, or the guard's state file, which keeps every record.
+(c) `apc_log.py inclusion RECORDS N [SIZE]` and `apc_log.py consistency RECORDS OLD_SIZE [SIZE]` print a proof, closed: `format` `apc-decision-proof/1`, `kind` (`inclusion` with
+`leaf_index`, or `consistency` with `old_size`), `size`, `path`, a list of at most 64 hashes in hex.
+(d) `apc_log.py check KEY HEAD RECORD PROOF [--ml-dsa-key FILE]` answers on one record:
+
+| finding, in this order | `verdict` | `reason` |
+|---|---|---|
+| the head is not signed by the key (or not by the ML-DSA key given) | `not_shown` | `head:` and what 32.39 says |
+| the record is not | `not_shown` | `record:` and the same |
+| the proof is of another kind, size or index than the head's `size` and the record's `n` | `not_shown` | `the_proof_is_of_another_place` |
+| the path does not give the root (RFC 9162 2.1.3.2) | `not_shown` | `the_path_does_not_give_the_root` |
+| none of these | `in_the_log` | null |
+
+Beside it, `decision`: the record's own answer of 32.31 (c), whatever the proof says. Exit 0 with `in_the_log` and a `decision` that is `allowed` or `refused`, 1 otherwise.
+`apc_log.py grown KEY OLD_HEAD HEAD PROOF [--ml-dsa-key FILE]` answers on two heads: `grown` when the second list starts with the whole first one (2.1.4.2; for two heads of one size, when the roots are equal and the path
+empty), otherwise `not_shown` with `old_head:`, `head:`, `the_proof_is_of_another_place`, or `the_first_list_is_not_the_start_of_the_second`.
+The sizes come from the signed heads, never from the proof: with the root of one size and the number of another, a path can hold.
+(e) Limits. A head says what list the guard signed, when it says so. A guard can sign two lists and show each to another reader: who compares two heads by `grown` sees it, who has
+one does not. `at` is the guard's word. The size tells how many decisions there were; the path tells hashes only, and a record is not to be guessed from its hash, for it holds a signature.

@@ -74,6 +74,8 @@ IETF: RFC 8941, 9421, 9530, 9651 (http_20261025) and draft-ietf-webbotauth-https
   (webbotauth_c2sp_20261123), reproduced in full and without modification under the IETF Trust Legal Provisions 5.0
   (effective 2015-03-25, the version in force on 2026-11-23), section 3.c.i, each with its own copyright notice and
   legend. Copyright (c) IETF Trust and the persons identified as the document authors.
+transparency-dev/merkle @5362033 (2026-07-27; the release v0.0.2 has no such files), Apache-2.0 (LICENSES/Apache-2.0.txt): transparency_merkle_5362033,
+  the 196 files of testdata/inclusion and testdata/consistency, changed only in that each folder is joined into one JSON object by path; read by tests/test_log.py.
 C2SP httpsig-pq v1.0.1 (C2SP/C2SP @63169cf, httpsig-pq.md; author Soatok Dreamseeker), CC BY 4.0
   (https://creativecommons.org/licenses/by/4.0/, as the footer of c2sp.org states): webbotauth_c2sp_20261123, copied
   without modification; its test vectors are read by tests/test_http9421_20261123.py.

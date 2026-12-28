@@ -77,7 +77,8 @@ class Two(unittest.TestCase):
             self.assertEqual(held, {"other": "failed:signed_by_another_key"}.get(ed, "failed:signature_invalid" if ed == "broken" or ml == "swapped" else "verified"), (ed, ml))
             self.assertEqual(says, "key_not_given" if given is None else {"ok": "verified", "broken": "failed:signature_invalid"}.get(ml, "failed:signed_by_another_key"), (ed, ml))
             out, good = ad.check([one(s)], KEY, None, given)
-            self.assertEqual(out[0]["reason"], held if held != "verified" else None if says in ("verified", "key_not_given") else "ml_dsa_65:" + says, (ed, ml))
+            why = held if held != "verified" else None if says in ("verified", "key_not_given") else "ml_dsa_65:" + says
+            self.assertEqual((out[0]["verdict"], out[0]["reason"]), ("not_the_guard_s" if why else "allowed", why), (ed, ml))
             self.assertEqual(good, held == "verified" and says in ("verified", "key_not_given"), (ed, ml, given is None))
 
     def test_neither_signature_is_one_of_another_version(self):
