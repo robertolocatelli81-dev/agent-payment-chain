@@ -325,6 +325,42 @@ class Svm737fae0(unittest.TestCase):
         self.assertEqual(run(d)["checks"]["T1"], "failed:settlement_payer_mismatch")
 
 
+class SvmAmount06279b2(unittest.TestCase):
+    """SPEC 32.35: the amount is equal, unless a program that can be a smart wallet is at the top level."""
+    MORE = "failed:the_transfer_is_more_than_the_amount"
+
+    def test_below_equal_above_on_every_shape(self):
+        import random
+        r, seen = random.Random(4903), {}
+        for _ in range(400):
+            shape = {"inner": r.random() < 0.4, "chain": r.random() < 0.7, "ata_create": r.random() < 0.4, "memos": r.choice((0, 1, 2)),
+                     "guards": r.choice(((), (b"\x02",))), "version": r.choice(("legacy", 0))}
+            if shape["inner"]:
+                shape["chain"] = True                       # what a program calls is read from chain_tx only
+            paid = r.choice((1, 2, 1000, 10 ** 12))
+            asked = max(0, paid + r.choice((-10 ** 6, -1, 0, 0, 1, 10 ** 6)))
+            d = built(amount=paid, **shape)
+            d["payment_payload"]["accepted"]["amount"] = str(asked)
+            under = "failed:no_matching_transfer" if shape["chain"] or not shape["ata_create"] else "not_evaluated:transfer_may_be_inside_a_program_call"
+            want = under if asked > paid else "verified" if asked == paid or shape["inner"] else self.MORE
+            got = run(d)
+            self.assertEqual(got["checks"]["S2"], want, (shape, paid, asked))
+            self.assertEqual(any("is not in the bundle" in n for n in got["notes"] if n.startswith("S2:")), asked < paid and shape["inner"])
+            if want == self.MORE:
+                self.assertEqual(got["verdict"], "chain_failed")
+            k = (shape["inner"], shape["ata_create"], (asked > paid) - (asked < paid))
+            seen[k] = seen.get(k, 0) + 1
+        self.assertEqual(len(seen), 12, seen)               # every shape with every side of the amount
+
+    def test_two_defects_at_once(self):
+        d = built(chain=True, amount=1001)
+        d["payment_payload"]["accepted"]["amount"] = "1000"
+        d["settlement"]["payer"] = Key(9).addr
+        d["payment_payload"]["accepted"]["extra"]["memo"] = "x"
+        c = run(d)["checks"]
+        self.assertEqual([c[k] for k in ("S2", "S5", "T1")], [self.MORE, "failed:memo_mismatch", "failed:settlement_payer_mismatch"])
+
+
 class Sources(unittest.TestCase):
     def test_the_fourteen_files_are_pinned_and_copied(self):
         with open(os.path.join(ROOT, "SOURCES.json"), encoding="utf-8") as fh:
@@ -342,12 +378,16 @@ class Sources(unittest.TestCase):
                  "x402-transport-a2a": "a2a.md"}
         self.assertEqual(sorted(sums), sorted(names.values()))
         import hashlib
+        with open(os.path.join(ROOT, "sources", "x402_specs_20261228", "SHA256SUMS"), encoding="utf-8") as fh:     # SPEC 32.35: moved since
+            later = dict(reversed(line.split()) for line in fh)
+        self.assertEqual(list(later), ["scheme_exact_svm.md"])
         for i, n in names.items():
             self.assertEqual(src[i]["kind"], "github-commit")
             self.assertTrue(src[i]["ref"].startswith("x402-foundation/x402@main:specs/") and src[i]["ref"].endswith("/" + n))
-            with open(os.path.join(d, n), "rb") as fh:
-                h = hashlib.sha256(fh.read()).hexdigest()
-            self.assertEqual(h, sums[n], n)
+            for folder, listed in [(d, sums)] + [(d.replace("20261223", "20261228"), later)] * (n in later):
+                with open(os.path.join(folder, n), "rb") as fh:
+                    h = hashlib.sha256(fh.read()).hexdigest()
+                self.assertEqual(h, listed[n], n)
             self.assertIn("sha256 %s...%s" % (h[:8], h[-4:]), src[i]["why"])
 
     def test_every_x402_file_the_code_cites_is_pinned(self):

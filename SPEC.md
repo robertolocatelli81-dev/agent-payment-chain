@@ -501,12 +501,13 @@ Checks (each `verified`, `failed:<reason>`, `not_evaluated:<reason>`, as in sect
   (`failed:signer_<i>_signature_invalid`); the fee payer's slot is 64 zero bytes (the partially signed transaction of
   SVM step 4) or its valid signature.
 - S2 exactly one `TransferChecked` (spl-token or token-2022, instruction 12) matches: mint = `asset`, destination = the
-  associated token account of (`payTo`, that token program, `asset`), amount ≥ `accepted.amount` (SVM §1.1, §1.4).
+  associated token account of (`payTo`, that token program, `asset`), amount ≥ `accepted.amount` (SVM §1.1, §1.4), and
+  equal to it without a program that can be a smart wallet (32.35).
   Top-level instructions are read from the payload; inner instructions only from `chain_tx.meta.innerInstructions`.
   Zero matches with only known programs (ComputeBudget, the two token programs, Memo, Lighthouse) at top level:
   `failed:no_matching_transfer`; zero matches with another program and no `chain_tx`: `not_evaluated:
   transfer_may_be_inside_a_program_call` (a smart wallet, SVM §3.2, needs the CPI trace); more than one:
-  `failed:more_than_one_matching_transfer`. An amount above the requirement is noted (tolerated, SVM §1.4).
+  `failed:more_than_one_matching_transfer`. An amount above the requirement is noted where it is tolerated (SVM §1.4, 32.35).
 - S3 fee payer isolation (SVM §2.1.1, §2.1.2): account 0 is in no instruction's accounts, top-level or inner, and is no
   instruction's program; with address lookup tables, `not_evaluated:lookup_tables_not_resolved` unless `chain_tx.meta.
   loadedAddresses` gives them; the fee payer is never the authority of a transfer.
@@ -2897,7 +2898,7 @@ transaction as executed; MP4a not evaluated (a throwaway mint, not USDC); MP6 no
   `risk_data`, 9 on a pre-set payee and 0 disagree; 744 apc not_evaluated and 0 SDK errors outside the comparison (33.14:
   until 2026-11-03 "0 disagreements on 13 549 pairs"). apc-0.10 keeps M1 of section 9; apc-0.12, apc-0.15 and apc-0.16 refuse the member.
 
-## 32. SPEC 0.21 (draft, 2026-11-01, local; apc_verify 0.21.0, 0.21.1 by Amendment 32.10, 0.21.2 by Amendment 32.11, 0.21.3 by Amendment 32.12, 0.21.4 by Amendment 32.13, 0.21.5 by Amendment 32.14, 0.21.6 by Amendment 32.15, 0.21.7 by Amendment 32.16, 0.21.8 by Amendment 32.17, 0.21.9 by Amendment 32.18, 0.21.10 by Amendment 32.19, 0.21.11 by Amendment 32.20, and 0.21.12 by Amendment 32.21, 0.21.13 by Amendment 32.22, 0.21.14 by Amendment 32.23, 0.22.0 by Amendment 32.24, 0.22.0 by Amendment 32.25, 0.22.0 by Amendment 32.26, 0.22.0 by Amendment 32.27, 0.22.0 by Amendment 32.28, 0.22.1 by Amendment 32.29, 0.23.0 by Amendment 32.30, 0.24.0 by Amendment 32.31, 0.25.0 by Amendment 32.32, 0.25.0 by Amendment 32.33, 0.26.0 by Amendment 32.34, apc_msca.py, apc_siglib.py; bundle versions apc-0.2 and apc-0.3, apc-0.13 read as v2; 32.2 in every bundle version this file reads) — a 65-byte signature of a payer with code: USDC's (v,r,s) path, and the ERC-1271 of Circle_SingleOwnerMSCA 1.0.0 proven from state
+## 32. SPEC 0.21 (draft, 2026-11-01, local; apc_verify 0.21.0, 0.21.1 by Amendment 32.10, 0.21.2 by Amendment 32.11, 0.21.3 by Amendment 32.12, 0.21.4 by Amendment 32.13, 0.21.5 by Amendment 32.14, 0.21.6 by Amendment 32.15, 0.21.7 by Amendment 32.16, 0.21.8 by Amendment 32.17, 0.21.9 by Amendment 32.18, 0.21.10 by Amendment 32.19, 0.21.11 by Amendment 32.20, and 0.21.12 by Amendment 32.21, 0.21.13 by Amendment 32.22, 0.21.14 by Amendment 32.23, 0.22.0 by Amendment 32.24, 0.22.0 by Amendment 32.25, 0.22.0 by Amendment 32.26, 0.22.0 by Amendment 32.27, 0.22.0 by Amendment 32.28, 0.22.1 by Amendment 32.29, 0.23.0 by Amendment 32.30, 0.24.0 by Amendment 32.31, 0.25.0 by Amendment 32.32, 0.25.0 by Amendment 32.33, 0.26.0 by Amendment 32.34, 0.26.0 by Amendment 32.35, apc_msca.py, apc_siglib.py; bundle versions apc-0.2 and apc-0.3, apc-0.13 read as v2; 32.2 in every bundle version this file reads) — a 65-byte signature of a payer with code: USDC's (v,r,s) path, and the ERC-1271 of Circle_SingleOwnerMSCA 1.0.0 proven from state
 
 **Sources, read 2026-11-01.** Circle stablecoin-evm fc85788 (sources/circle_stablecoin-evm_fc85788): `EIP3009.sol` 84-104
 (`transferWithAuthorization(…, uint8 v, bytes32 r, bytes32 s)` forwards `abi.encodePacked(r, s, v)` to the `bytes` form),
@@ -5126,3 +5127,24 @@ spend provable. In one transaction, an unrelated debit beside the payment needs 
 asking, is not in its total. `apc_guard.py` without `--sign`, beside a "pay", and `apc_decisions.py`, beside each record of a "pay", say so
 in `pay_does_not_show`. The records keep their format (`apc-guard-decision/2`): those of 0.24.0 and 0.25.0 are read as before.
 tests/fixtures_over_the_total is a round of 2026-12-28 on Base Sepolia, a test network, where this happened.
+
+### 32.35 Amendment 0.26.0 (2026-12-28; sections 7, 32.26 (d), 32.30 (e)): SVM at 06279b2, a transfer of more than the amount
+
+x402 pull request 4903, merged in `main` on 2026-12-28 at 17:09 UTC (06279b235a501893a82f545719de3f7ff8a5498a), limits a sentence of
+`scheme_exact_svm.md` §1.4. A matching transfer still MUST NOT be less than the amount. It MAY exceed it only on Path 2, the smart wallets (§3.2);
+on Path 1, the standard wallets (§3.1), it MUST equal it. Up to 0.25.0 S2 tolerated more on both. The file is copied in
+sources/x402_specs_20261228 and pinned in SOURCES.json; the other thirteen of 32.26 have not moved.
+Which path a facilitator took is not in a bundle. Path 2 runs only when Path 1 cannot classify the instructions (§3.3), and a wrong amount never
+falls through to it. So S2 reads the programs called at the top level:
+
+| the one matching transfer | a top-level program outside ComputeBudget, the two token programs, Memo, Lighthouse, the associated token account program | S2 |
+|---|---|---|
+| less than the amount | any | no match, as in section 7 |
+| equal | any | `verified` |
+| more | none | `failed:the_transfer_is_more_than_the_amount` |
+| more | one or more | `verified`, with a note that names them: that the facilitator accepts each of them as a wallet is not in the bundle |
+
+Read here, not said there: known programs out of the order of §3.1 are a layout Path 1 gives up on too, but the wallets Path 2 admits by default (§2.2.2) do
+not include the token programs, so more than the amount fails there as well. An operator that adds them to its own list is not covered.
+What a mandate allows is compared with what moved, in both cases (32.30 (e)).
+Measured: no verdict and no check of the 1123 real bundles changes, those on Solana included: none of them pays more than it was asked.

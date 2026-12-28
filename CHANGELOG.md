@@ -2,7 +2,7 @@
 
 The rules and the measurements behind each entry are in `SPEC.md`; each entry names its section.
 
-## 0.26.0 (unreleased; SPEC 32.34)
+## 0.26.0 (unreleased; SPEC 32.34, 32.35)
 
 - Changed: `apc_spend.py` with nodes that disagree. Only the debits that every node reports alike are counted; when those alone are over the
   mandate the answer is `mandate_exceeded` (exit 1) with `also`: `the_nodes_disagree`. It was always `not_established`. When the total is over only
@@ -18,6 +18,8 @@ The rules and the measurements behind each entry are in `SPEC.md`; each entry na
 - New: `tests/fixtures_over_the_total`, three payments over the total of their mandate, on Base Sepolia, a test network; and the round of
   `tests/fixtures_spend` read up to the mandate's last second, beside the reading after it (asked by XFuel-Lab, x402 issue 3500).
 - New: `tests/test_spend_rule.py` holds `apc_spend.py` to a second reading of the tables of SPEC 32.34 on generated cases.
+- Changed: on Solana a transfer of more than the amount asked is `S2` `failed:the_transfer_is_more_than_the_amount`, unless a program that can be a
+  smart wallet is called at the top level (x402 pull request 4903, merged on 2026-12-28). It was tolerated everywhere. No verdict on the real bundles changes.
 
 ## 0.25.0 (2026-12-28; SPEC 32.32, 32.33)
 

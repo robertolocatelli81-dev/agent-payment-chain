@@ -89,8 +89,8 @@
       "id": "x402-scheme-exact-svm",
       "kind": "github-commit",
       "ref": "x402-foundation/x402@main:specs/schemes/exact/scheme_exact_svm.md",
-      "pinned": "737fae0faf2fab5ea7e81e99e8b4d39ba32432a3",
-      "why": "the SVM exact scheme read by apc_svm.py (S1-S7, SPEC 7 and 32.26 (d)); copy in sources/x402_specs_20261223 (sha256 3a4f5407...548b)"
+      "pinned": "06279b235a501893a82f545719de3f7ff8a5498a",
+      "why": "the SVM exact scheme read by apc_svm.py (S1-S7, SPEC 7, 32.26 (d) and 32.35); copy in sources/x402_specs_20261228 (sha256 3a4e3c31...8b62)"
     },
     {
       "id": "x402-scheme-exact-stellar",

@@ -143,10 +143,8 @@ class Broken(unittest.TestCase):
                 self.assertEqual(r["checks"]["C3"], "not_evaluated:no_single_matching_transfer", k)
                 self.assertIsNone(r["payer"])
             d = copy.deepcopy(d0)
-            d["payment_payload"]["accepted"]["amount"] = str(int(a["amount"]) - 1)    # overpayment: tolerated
-            r = run(d)
-            self.assertEqual(r["checks"]["S2"], "verified")
-            self.assertEqual(len([n for n in r["notes"] if "more than the" in n]), 1)
+            d["payment_payload"]["accepted"]["amount"] = str(int(a["amount"]) - 1)    # no wallet program: SPEC 32.35
+            self.assertEqual(run(d)["checks"]["S2"], "failed:the_transfer_is_more_than_the_amount")
 
     def test_transfer_inside_an_unknown_program(self):
         d = load(os.path.join(DIR, "s039_openx402.json"))        # top level holds the ATA and System programs

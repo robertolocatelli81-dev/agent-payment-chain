@@ -293,11 +293,17 @@ def verify(doc, http_keys=None, signer_trust=None):
     match = [t for t in transfers if t["mint"] == acc["asset"] and t["destination"] == atas[t["program"]]
              and t["amount"] >= acc["amount"]]
     unknown_top = sorted({keys[ix["program"]] for ix in ixs} - KNOWN_TOP)
-    if len(match) == 1:
+    # SPEC 32.35: only a program outside these can be a wallet that wraps the transfer (SVM 3.2); without one the amount is exact (3.1)
+    wrapped = bool(set(unknown_top) - {sol.ATA_PROGRAM})
+    if len(match) == 1 and match[0]["amount"] > acc["amount"] and not wrapped:
+        res["S2"] = "failed:the_transfer_is_more_than_the_amount"
+        notes.append("S2: the transfer pays %d, not the %d required (SVM 1.4: equal without a wallet program)" % (match[0]["amount"], acc["amount"]))
+    elif len(match) == 1:
         res["S2"] = "verified"
         if match[0]["amount"] > acc["amount"]:
-            notes.append("S2: the transfer pays %d, more than the %d required (tolerated, SVM 1.4)"
-                         % (match[0]["amount"], acc["amount"]))
+            notes.append("S2: the transfer pays %d, more than the %d required: tolerated only for a smart wallet the facilitator accepts (SVM "
+                         "1.4, 3.2); that %s is one is not in the bundle"
+                         % (match[0]["amount"], acc["amount"], ", ".join(sorted(set(unknown_top) - {sol.ATA_PROGRAM}))))
     elif match:
         res["S2"] = "failed:more_than_one_matching_transfer"
     elif unknown_top and ct is None:
