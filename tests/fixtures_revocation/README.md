@@ -9,7 +9,7 @@ written before the first one.
 |---|---|---|---|---|
 | 0 | fresh, valid | 0.05 | `pay` | paid |
 | 1 | fresh, revoked | 0.04 | `mandate_status_invalid` | not sent |
-| 2 | the list of request 0 again, still "valid", more than 300 seconds old | 0.03 | `mandate_status_too_old` | not sent |
+| 2 | a list with the time and the content of the one in request 0, "valid", more than 300 seconds old | 0.03 | `mandate_status_too_old` | not sent |
 | 3 | fresh, revoked | 0.02 | `mandate_status_invalid` | sent all the same, on purpose: the chain paid it |
 
 `asked_0` to `asked_3` are what the guard was asked, `decisions.jsonl` its four signed records and `guard_key.txt` the key that signs them
