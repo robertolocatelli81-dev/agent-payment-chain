@@ -4975,8 +4975,11 @@ is not a record. Each answer holds `n`, `verdict`, `reason`, `bundle_sha256` and
 is not that key's; `a_record_is_missing_or_changed_before_this_one` when a signed record does not follow the line before it. `status_named`
 is false when the record names no list: with "pay", the mandate names none. Exit 0 when every record is signed by that key, follows the one
 before and is `allowed` or `refused`; 1 when one is not; 64 for a file outside the grammar, or when the signature library is absent.
-`apc_spend.py` (32.30 (f)) names the status too: a payment that is on the chain, and whose pack says the mandate is revoked or suspended (MP2
-`not_evaluated:mandate_status_...`), is `not_established` with that name and its transaction, no longer `payment_not_shown_executed_under_the_mandate`.
+`apc_spend.py` (32.30 (f)) names the status too: a payment that is on the chain (T1, C1, C2 and C3 verified), and whose pack gives the mandate
+a status other than `valid` (MP2 `not_evaluated:mandate_status_...`: `invalid` for a revoked one, `suspended`, `application_specific`, or a
+status the pack cannot read), is `not_established` with that name and its transaction, no longer `payment_not_shown_executed_under_the_mandate`.
+The name is the pack's word, and the pack's own key is whoever built it: with `--status-key`, a token that key did not sign is
+`mandate_status_not_signed_by_the_status_key` with the transaction, as the guard says of it.
 tests/fixtures_revocation is a round of 2026-12-28 on Base Sepolia, a test network: one mandate, a payment, its revocation, and what the guard and the
 whole spend say after it.
 (d) Limits. A record is the guard's word: it says what it decided and on what, not that the check was run well. Who holds the bundle and

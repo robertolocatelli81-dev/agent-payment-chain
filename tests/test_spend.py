@@ -10,6 +10,7 @@ import os
 import shutil
 import tempfile
 import unittest
+import zlib
 from unittest import mock
 
 from tests import test_mandate as T        # skips with its reason when the pack or openssl is absent
@@ -85,6 +86,36 @@ class Spend(unittest.TestCase):
                 solana_round(d, listed)
                 r = sp.spend([load("solana_%d" % i, d) for i in (0, 2, 4)], T.USER.jwk, [load("solana_node%d" % i, d) for i in (1, 2)], "minor", key)
                 self.assertEqual(r.get("reason", r["verdict"]).split(":")[0], want, r)
+
+    def test_the_status_named_by_the_pack(self):
+        """SPEC 32.31: the name is given only for a payment that is on the chain, for any status but `valid`, and with a
+        status key only when that key signed the token. `edit` rewrites checks of the verifier's report."""
+        real = sp.apc_verify.verify_bundle
+
+        def ask(listed, key=T.OTHER.jwk, edit=None):
+            def edited(doc):
+                rep = real(doc)
+                rep["checks"].update(edit or {})
+                return rep
+            with tempfile.TemporaryDirectory() as d, mock.patch.object(sp.apc_verify, "verify_bundle", edited):
+                solana_round(d, listed)
+                docs = [load("solana_%d" % i, d) for i in (0, 2, 4)]
+                r = sp.spend(docs, T.USER.jwk, [load("solana_node%d" % i, d) for i in (1, 2)], "minor", key)
+                return r.get("reason", r["verdict"]).replace(docs[0]["settlement"]["transaction"], "TX")
+
+        def two_bits(v):
+            return {"iat": T.NOW, "status_list": {"bits": 2, "lst": T.b64u(zlib.compress(bytes([v << 6])))}}
+        revoked, not_shown = {"iat": T.NOW, "value": 1}, "payment_not_shown_executed_under_the_mandate"
+        self.assertEqual(ask({"iat": T.NOW}), "mandate_respected")
+        self.assertEqual(ask(revoked), "mandate_status_invalid:TX")
+        self.assertEqual(ask(two_bits(1)), "mandate_status_invalid:TX")
+        self.assertEqual(ask(two_bits(2)), "mandate_status_suspended:TX")
+        self.assertEqual(ask(two_bits(3)), "mandate_status_application_specific:TX")
+        self.assertEqual(ask(dict(revoked, signer=T.AGENT)), "mandate_status_not_signed_by_the_status_key:TX")
+        self.assertEqual(ask(dict(revoked, signer=T.AGENT), key=None), "mandate_status_invalid:TX")       # no key given: the pack's word
+        for k in ("T1", "C1", "C2", "C3"):
+            self.assertEqual((ask(revoked, edit={k: "not_evaluated:x"}), ask({"iat": T.NOW}, edit={k: "not_evaluated:x"})), (not_shown, not_shown), k)
+        self.assertEqual(ask(revoked, edit={"MP2": "not_evaluated:ap2_evidence_pack_check_not_run"}), not_shown)
 
     def test_the_status_options(self):
         with tempfile.TemporaryDirectory() as d:

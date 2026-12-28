@@ -91,8 +91,11 @@ def spend(docs, user_key, statements, budget_unit=None, status_key=None, status_
             if rep["failed"]:
                 raise Open("check_failed:" + ",".join("%s=%s" % (k, c[k]) for k in rep["failed"]))
             shown = all(c.get(k) == "verified" for k in ("T1", "C1", "C2", "C3"))
-            if shown and c.get("MP2", "").startswith("not_evaluated:mandate_status_"):      # revoked or suspended, by the token in the pack
-                raise Open("%s:%s" % (c["MP2"].split(":", 1)[1], doc["settlement"]["transaction"]))
+            if shown and c.get("MP2", "").startswith("not_evaluated:mandate_status_"):      # any status but `valid`, by the token in the pack
+                why, not_that_key = c["MP2"].split(":", 1)[1], "mandate_status_not_signed_by_the_status_key"
+                if apc_guard.status_unknown(apc_mandate._load()[0], doc["mandate"], (m["open"], m["closed"]), 0, status_key, status_max_age) == not_that_key:
+                    why = not_that_key      # the pack's own key is whoever built it: the guard's answer on the same pack
+                raise Open("%s:%s" % (why, doc["settlement"]["transaction"]))
             if not shown or c.get("MP4") != "verified":
                 raise Open("payment_not_shown_executed_under_the_mandate")
             others = [k for k in rep["not_evaluated"] if k not in ("MP3", "MP6")]

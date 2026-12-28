@@ -12,8 +12,10 @@ The rules and the measurements behind each entry are in `SPEC.md`; each entry na
   is stopped, `payment_can_no_longer_execute`; 0.23.0 approved it and counted it as a use of the mandate.
 - Changed: without `--sign` the line printed holds more members: `bundle_sha256`, `evaluated_at`, `status` and `status_max_age`, and
   with "stop" `mandate_sha256` too. A state file of 0.23.0 gets a table `decisions` the first time 0.24.0 opens it; 0.23.0 still reads it.
-- Changed: `apc_spend.py` on a payment whose own pack says the mandate was revoked or suspended gives that as the reason,
-  `mandate_status_invalid:<transaction>` (0.23.0: `payment_not_shown_executed_under_the_mandate`); still `not_established`, exit 2.
+- Changed: `apc_spend.py` on a payment that is on the chain and whose own pack gives the mandate a status other than `valid` gives that
+  as the reason, `mandate_status_<state>:<transaction>` (`mandate_status_invalid` for a revoked one, `mandate_status_suspended`, ...;
+  with `--status-key`, `mandate_status_not_signed_by_the_status_key` when that key did not sign the token); 0.23.0 said
+  `payment_not_shown_executed_under_the_mandate`. Still `not_established`, exit 2.
 - New: `tests/fixtures_revocation`, a mandate revoked while it lasted, on Base Sepolia, a test network.
 - Fixed: `apc_guard.py` and `apc_spend.py` without the signature library end with one line and exit 64 (a traceback and exit 1 in 0.23.0).
   A seed file that is not a regular file, or longer than 256 bytes, is refused (`apc_report.py sign` waited on a FIFO).
