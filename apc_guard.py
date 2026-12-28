@@ -17,7 +17,8 @@ this key and at most --status-max-age seconds old (300 unless given).
 it, by name, or `no_rule_found` if you looked and found none. It is written beside the decision and never changes it; without the option it
 is `not_stated` (SPEC 32.33).
 Exit 0: approved AND recorded, send it. Exit 1: do not send. Exit 64: usage or a failure, nothing decided and nothing stored.
-Every "stop" is recorded there too. Moving the file away stops every payment. An approved payment counts even if it is never sent. It binds only a payer that asks before sending."""
+Every "stop" is recorded there too. Moving the file away stops every payment. An approved payment counts even if it is never sent. It binds only a payer that asks before sending: a payment sent without asking, or
+against a "stop", is not counted, so a "pay" does not show that the payment was within the mandate's total (apc_spend.py checks that)."""
 import calendar
 import contextlib
 import datetime
@@ -44,6 +45,7 @@ NEEDS_STATE = ("not_evaluated:budget_needs_past_spend", "not_evaluated:budget_un
 
 STATUS_MAX_AGE = 300        # seconds
 RECORD = "apc-guard-decision/2"
+PAY_DOES_NOT_SHOW = "that the payment was within the mandate's total: only what this guard allowed is counted"     # SPEC 32.34 (f)
 
 
 def gap_loss(text):
@@ -329,7 +331,8 @@ def main(argv):
             lines = []
             out = decide(doc, key, db, int(time.time()), a.budget_unit, status, a.status_max_age,
                          None if a.sign is None else lambda o: lines.append(sign_next(db, seed, o)), a.gap_loss)
-            text = json.dumps(out, sort_keys=True) if a.sign is None else lines[0]
+            more = {"pay_does_not_show": PAY_DOES_NOT_SHOW} if out["decision"] == "pay" else {}
+            text = json.dumps(dict(out, **more), sort_keys=True) if a.sign is None else lines[0]
     except (OSError, ValueError, sqlite3.Error, apc_verify.Refusal) as e:
         print("apc_guard: nothing decided, do not send: %s" % e, file=sys.stderr)
         return 64

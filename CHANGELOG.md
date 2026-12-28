@@ -2,6 +2,23 @@
 
 The rules and the measurements behind each entry are in `SPEC.md`; each entry names its section.
 
+## 0.26.0 (unreleased; SPEC 32.34)
+
+- Changed: `apc_spend.py` with nodes that disagree. Only the debits that every node reports alike are counted; when those alone are over the
+  mandate the answer is `mandate_exceeded` (exit 1) with `also`: `the_nodes_disagree`. It was always `not_established`. When the total is over only
+  with a debit in dispute it still is. The rule is the one TruceHQ gave (x402 issue 3500).
+- Changed: the same for every other gap in the evidence. A token with the statements of one node only, a statement that starts too late, a
+  payment shown that is not in the statements or has another amount there, a status too old, a mandate that does not name one account: none
+  hides a breach that the other payments prove. Each is named in `also`. `not_counted` lists the payments shown that are left out of the total.
+- Changed, the reason only: a payment made inside another contract's call is `payment_inside_another_call` (it was
+  `payment_not_shown_executed_under_the_mandate`); one whose debit is in another token of the currency is
+  `a_payment_is_not_in_the_statement_within_the_mandate` (it was `the_statement_moves_another_amount`); `one_transaction_pays_in_two_tokens` names the transaction.
+- New: `pay_does_not_show`, beside each "pay" that `apc_guard.py` prints without `--sign` and that `apc_decisions.py` reads: the guard counts only
+  what it allowed. The signed records are the same (`apc-guard-decision/2`).
+- New: `tests/fixtures_over_the_total`, three payments over the total of their mandate, on Base Sepolia, a test network; and the round of
+  `tests/fixtures_spend` read up to the mandate's last second, beside the reading after it (asked by XFuel-Lab, x402 issue 3500).
+- New: `tests/test_spend_rule.py` holds `apc_spend.py` to a second reading of the tables of SPEC 32.34 on generated cases.
+
 ## 0.25.0 (2026-12-28; SPEC 32.32, 32.33)
 
 - New: `apc_unpaid.py` says of a signed x402 payment (`exact`, EIP-3009) whether it is `expired_unsettled` (never executed, and it no longer can

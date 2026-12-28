@@ -299,7 +299,7 @@ class Logic(unittest.TestCase):
     def test_clone_layout(self):
         real = lp.code
         for cut in (lambda c: c[:-1], lambda c: c[:-2] + (len(c) + 7).to_bytes(2, "big"),
-                    lambda c: b"\x00" + c[1:]):
+                    lambda c: bytes([c[0] ^ 1]) + c[1:]):
             with mock.patch.object(lp, "code", lambda h, c: cut(real(h, c))):
                 got = run(copy.deepcopy(self.d0), self.cp)["checks"]["L1"]
             self.assertTrue(got.startswith("failed:l1_state:game_"), got)

@@ -13,7 +13,8 @@ among the records shown (exit 1 and a line on standard error when it is not): a 
 whether its snapshot is named: an age beside a snapshot that is not named is the age of nothing that can be looked up.
 A record is the guard's word, fixed when it was made: it does not prove that the check was run well, nor that earlier or later
 records exist. `gap_loss` is what the record states on who bears the loss of a revocation after the status shown, or that
-it states nothing: it changes no verdict. The bundle and the status token are named by their hashes: whoever holds them can compare; apc_guard.py run again
+it states nothing: it changes no verdict. `pay_does_not_show`, beside a "pay": the guard counts only what it allowed itself, so its "pay" does
+not show that the payment was within the mandate's total; apc_spend.py checks the total on the account. The bundle and the status token are named by their hashes: whoever holds them can compare; apc_guard.py run again
 answers for the time of the new run, not for the time of the record."""
 import hashlib
 import json
@@ -98,7 +99,8 @@ def check(lines, key):
         out.append({"n": r["n"], "verdict": verdict, "reason": why, "bundle_sha256": r["bundle_sha256"], "status_named": bool(r["status"]),
                     "status": [{"artifact": h["artifact"], "age": None if h["status_as_of"] is None else r["evaluated_at"] - h["status_as_of"],
                                 "snapshot_named": h["status_snapshot_sha256"] is not None} for h in r["status"]],
-                    "gap_loss": r.get("gap_loss", "not_in_format_1"), "record_sha256": last[1]})
+                    "gap_loss": r.get("gap_loss", "not_in_format_1"), "record_sha256": last[1],
+                    **({"pay_does_not_show": apc_guard.PAY_DOES_NOT_SHOW} if r["decision"] == "pay" else {})})
     return out, good
 
 

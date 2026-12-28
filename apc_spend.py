@@ -8,8 +8,9 @@ from, the statement lists every movement of that account, and each payment out o
 --statement: what one node says of one token of that account (apc_statement.py asks it); at least two nodes for each
 token the mandate can be paid in. Offline.
 --status-key, --status-max-age: as in apc_guard.py, at the time of each payment's block. Exit 0: `mandate_respected`, up to `as_of`; `final` when the mandate had expired by
-then. Exit 1: `mandate_exceeded`, also when a payment is not shown (`also`): it could only add. `received`: what came into the account, not
-subtracted. Exit 2: `not_established`, with the reason. Exit 64: usage. Exit 70: an error of this program,
+then. Exit 1: `mandate_exceeded`, by the payments shown that every node reports alike; what is missing or in dispute is named in `also`: it
+could only add (SPEC 32.34). `not_counted`: the payments shown that are left out of the total for that. `received`: what came into the account,
+not subtracted. Exit 2: `not_established`, with the reason. Exit 64: usage. Exit 70: an error of this program,
 nothing decided. The statements are the word of the nodes: two that lie together are believed. A statement carries no
 signature: ask the nodes yourself, a file from whoever pays is that party's word."""
 import json
@@ -27,10 +28,6 @@ KEYS = {"format", "source", "network", "asset", "account", "from_time", "to_time
 
 
 class Open(Exception):
-    pass
-
-
-class Exceeded(Exception):
     pass
 
 
@@ -82,7 +79,7 @@ def _hides_an_instrument(mod, member, name):
 
 
 def spend(docs, user_key, statements, budget_unit=None, status_key=None, status_max_age=apc_guard.STATUS_MAX_AGE):
-    missing, told = None, {}
+    gaps, breaches = [], []     # what is missing or in dispute, and what is over: SPEC 32.34 (b)
     try:
         uses, mandate, terms = {}, None, None
         for doc in docs:
@@ -98,6 +95,8 @@ def spend(docs, user_key, statements, budget_unit=None, status_key=None, status_
                 if apc_guard.status_unknown(apc_mandate._load()[0], doc["mandate"], (m["open"], m["closed"]), 0, status_key, status_max_age) == not_that_key:
                     why = not_that_key      # the pack's own key is whoever built it: the guard's answer on the same pack
                 raise Open("%s:%s" % (why, doc["settlement"]["transaction"]))
+            if c.get("C1") == "not_applicable:indirect_call" and all(c.get(k) == "verified" for k in ("T1", "C2", "C3")):
+                raise Open("payment_inside_another_call:" + doc["settlement"]["transaction"])      # SPEC 32.34 (d)
             if not shown or c.get("MP4") != "verified":
                 raise Open("payment_not_shown_executed_under_the_mandate")
             others = [k for k in rep["not_evaluated"] if k not in ("MP3", "MP6")]
@@ -109,7 +108,7 @@ def spend(docs, user_key, statements, budget_unit=None, status_key=None, status_
             if not apc_mandate._jwk_eq(okey, user_key):
                 raise Open("open_mandate_not_signed_by_the_user_key")
             if _hides_an_instrument(mod, doc["mandate"], m["open"]):
-                raise Open("the_mandate_can_name_an_account_not_shown")
+                gaps.append("the_mandate_can_name_an_account_not_shown")
             if mandate not in (None, ident):
                 raise Open("two_mandates")
             acc = doc["payment_payload"]["accepted"]
@@ -127,15 +126,17 @@ def spend(docs, user_key, statements, budget_unit=None, status_key=None, status_
         network, payer = terms
         named = [a for x in oc["constraints"] if x["type"] == "payment.allowed_payment_instruments" for a in x["allowed"]]
         if not named or not all(apc_mandate.names_account(a, network, payer) for a in named):
-            raise Open("the_mandate_does_not_name_one_account")
+            gaps.append("the_mandate_does_not_name_one_account")
         if "payment_amount" not in oc and not any(x["type"] in ("payment.amount_range", "payment.budget") for x in oc["constraints"]):
-            raise Open("mandate_without_an_amount_limit")   # nothing binds its currency: a use in another one is not looked at
+            gaps.append("mandate_without_an_amount_limit")  # nothing binds its currency: a use in another one is not looked at
         if not any(x["type"] == "payment.budget" for x in oc["constraints"]) and any(
                 x["type"] == "payment.agent_recurrence" for x in oc["constraints"]):
-            raise Open("mandate_without_a_total")
+            gaps.append("mandate_without_a_total")
         exp, nbf = time["exp"], time["nbf"]
         starts = [t for t in (oc.get("iat"), nbf) if type(t) is int]
         start = max(starts) if starts else 0
+        if len({u["cents"][1] for u in uses.values()}) > 1:
+            raise Open("two_currencies")
         currency = next(iter(uses.values()))["cents"][1]
         tables = [(k[1], v[0]) for t in (apc_assets.ASSETS, apc_mandate.SVM_ASSETS) for k, v in t.items() if k[0] == network]
         assets = {a for a, s in tables if apc_mandate.TOKEN_CURRENCY.get(s) == currency}
@@ -145,69 +146,74 @@ def spend(docs, user_key, statements, budget_unit=None, status_key=None, status_
             if d["network"] != network or low(d["account"]) != payer or low(d["asset"]) not in assets:
                 raise Open("a_statement_is_of_another_account_or_token")
             if d["from_time"] > start:
-                raise Open("a_statement_starts_after_the_mandate")
+                gaps.append("a_statement_starts_after_the_mandate")
             found.setdefault(low(d["asset"]), []).append((d["source"], {low(t): x for t, x in moves.items() if x[1]}, d))
             as_of = d["to_time"] if as_of is None else min(as_of, d["to_time"])
-        moved, late, received = {}, set(), []
+        moved, late, received, doubt = {}, set(), [], set()     # doubt: the payments whose own token is told by one node, or not alike
         for a in sorted(assets):
-            got = found.get(a, [])
+            got, of_a = found.get(a, []), [tx for tx, u in uses.items() if u["asset"] == a]
             if len({s for s, _, _ in got}) < 2:
-                raise Open("needs_the_statements_of_two_nodes:%s" % a)
+                gaps.append("needs_the_statements_of_two_nodes:%s" % a)
+                doubt.update(of_a)
+                continue
             if any({k: v for k, v in d.items() if k != "source"} != {k: v for k, v in got[0][2].items() if k != "source"} for _, _, d in got):
-                raise Open("the_nodes_disagree:%s" % a)
+                gaps.append("the_nodes_disagree:%s" % a)
+            doubt.update(tx for tx in of_a if len({m.get(tx) for _, m, _ in got}) > 1)
             for tx, (t, change) in got[0][1].items():
+                if any(m.get(tx) != (t, change) for _, m, _ in got):
+                    continue                            # one node's word, or two that differ: no debit to count (SPEC 32.34 (a))
                 if change < 0 and t >= start and (exp is None or t <= exp):
-                    if tx in moved:
-                        raise Open("one_transaction_pays_in_two_tokens")
-                    moved[tx] = (t, -change, a)
+                    moved.setdefault(tx, {})[a] = (t, -change)
                 elif change < 0 and exp is not None and t > exp:
                     late.add(tx)
                 elif change > 0 and t >= start:
                     received.append({"transaction": tx, "time": t, "asset": a, "units": change})
-        hidden = sorted(set(moved) - set(uses))
-        if hidden:
-            missing = "payments_not_shown:" + ",".join(hidden)     # said at the end: a payment more cannot undo a breach
-        if set(uses) - set(moved):
-            raise Open("a_payment_is_not_in_the_statement_within_the_mandate:" + ",".join(sorted(set(uses) - set(moved))))
-        if late:    # signed while the mandate lasted and settled after it, or another use of the account: the statement cannot say which
-            missing = missing or "the_account_paid_after_the_mandate:" + ",".join(sorted(late))
-        total, order = 0, sorted(uses, key=lambda t: moved[t][0])
+        table = apc_mandate.SVM_ASSETS if network.startswith("solana:") else apc_assets.ASSETS
+        mine = {tx: moved[tx][u["asset"]] for tx, u in uses.items() if u["asset"] in moved.get(tx, {})}
+        times = {tx: t for tx, (t, units) in mine.items()       # the payments counted
+                 if units == uses[tx]["cents"][0] * 10 ** (table[network, uses[tx]["asset"]][1] - apc_mandate.ISO4217_EXPONENT[currency])}
+        order = sorted(times, key=lambda tx: (times[tx], tx))
+        for why, txs in (("payments_not_shown", set(moved) - set(uses)),
+                         ("a_payment_is_not_in_the_statement_within_the_mandate", set(uses) - set(mine) - doubt),
+                         ("the_account_paid_after_the_mandate", late),      # signed in time and settled after, or another use of the account: a statement cannot say which
+                         ("one_transaction_pays_in_two_tokens", {tx for tx in uses if set(moved.get(tx, ())) - {uses[tx]["asset"]}}),
+                         ("the_statement_moves_another_amount", set(mine) - set(times))):
+            if txs:
+                gaps.append(why + ":" + ",".join(sorted(txs)))
         for tx in order:
-            u, (_, units, asset) = uses[tx], moved[tx]
-            table = apc_mandate.SVM_ASSETS if network.startswith("solana:") else apc_assets.ASSETS
-            cents, cur = u["cents"]
-            if cur != currency or asset != u["asset"] or units != cents * 10 ** (table[network, asset][1] - apc_mandate.ISO4217_EXPONENT[cur]):
-                raise Open("the_statement_moves_another_amount:%s" % tx)
-            unknown = apc_guard.status_unknown(*u["status"], moved[tx][0], status_key, status_max_age)
-            if unknown:
-                raise Open("%s:%s" % (unknown, tx))
-            total += cents
+            stale = apc_guard.status_unknown(*uses[tx]["status"], times[tx], status_key, status_max_age)
+            if stale:
+                gaps.append("%s:%s" % (stale, tx))
+        total = sum(uses[tx]["cents"][0] for tx in order)
         told = {"mandate_sha256": mandate, "payments": len(order), "total": total, "currency": currency, "network": network, "as_of": as_of,
-                "received": sorted(received, key=lambda r: (r["time"], r["transaction"])), "nodes": sorted({d["source"] for d in statements})}
+                "received": sorted(received, key=lambda r: (r["time"], r["transaction"], r["asset"])), "nodes": sorted({d["source"] for d in statements})}
+        if set(uses) - set(order):
+            told["not_counted"] = sorted(set(uses) - set(order))
         again = [x for x in oc["constraints"] if x["type"] == "payment.agent_recurrence"]
         if len(order) > 1 and not again:
-            raise Exceeded("used_more_than_once")
+            breaches.append("used_more_than_once")
         for r in again:
-            if r["frequency"] not in apc_guard.PERIOD:
-                raise Open("recurrence_frequency_unknown")
             if r.get("max_occurrences") is not None and len(order) > r["max_occurrences"]:
-                raise Exceeded("max_occurrences")
-            for a, b in zip(order, order[1:]):
-                if moved[b][0] < apc_guard.next_use(moved[a][0], r["frequency"]):
-                    raise Exceeded("too_soon_for_the_frequency")
+                breaches.append("max_occurrences")
+            if r["frequency"] not in apc_guard.PERIOD:
+                gaps.append("recurrence_frequency_unknown")
+            elif any(times[b] < apc_guard.next_use(times[a], r["frequency"]) for a, b in zip(order, order[1:])):
+                breaches.append("too_soon_for_the_frequency")
         for b in (x for x in oc["constraints"] if x["type"] == "payment.budget"):
             units, why = apc_mandate._budget_readings(b["max"], b["currency"])
             if units is None:
-                raise Open(why)
-            if total > {"major": units[-1], "minor": units[0], None: units[0]}[budget_unit]:
-                raise (Exceeded("budget") if budget_unit or total > units[-1] else Open("budget_unit_ambiguous"))
-        if missing:
-            raise Open(missing)
-        return dict(told, verdict="mandate_respected", final=exp is not None and as_of > exp)
+                gaps.append(why)
+            elif total > units[-1] or (budget_unit == "minor" and total > units[0]):
+                breaches.append("budget")
+            elif budget_unit is None and total > units[0]:
+                gaps.append("budget_unit_ambiguous")
     except Open as e:
-        return {"verdict": "not_established", "reason": missing or str(e)}
-    except Exceeded as e:
-        return dict(told, verdict="mandate_exceeded", reason=str(e), **({"also": missing} if missing else {}))
+        return {"verdict": "not_established", "reason": (gaps + [str(e)])[0]}
+    if breaches:
+        return dict(told, verdict="mandate_exceeded", reason=breaches[0], **({"also": gaps[0]} if gaps else {}))
+    if gaps:
+        return {"verdict": "not_established", "reason": gaps[0]}
+    return dict(told, verdict="mandate_respected", final=exp is not None and as_of > exp)
 
 
 def main(argv):

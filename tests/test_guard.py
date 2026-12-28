@@ -315,10 +315,10 @@ class Guard(unittest.TestCase):
             self.assertEqual(cmd(*base, "--new-state", "--new-state"), (64, ""))
             self.assertFalse(os.path.exists(s))
             rc, out = cmd(*base, "--new-state")
-            self.assertEqual((rc, json.loads(out)["decision"]), (0, "pay"))
+            self.assertEqual((rc, json.loads(out)["decision"], json.loads(out)["pay_does_not_show"]), (0, "pay", g.PAY_DOES_NOT_SHOW))
             self.assertEqual(cmd(*base, "--new-state"), (64, ""))        # never over an existing one
             rc, out = cmd(*base)
-            self.assertEqual((rc, json.loads(out)["reason"]), (1, "already_approved"))
+            self.assertEqual((rc, json.loads(out)["reason"], "pay_does_not_show" in json.loads(out)), (1, "already_approved", False))
             self.assertEqual(cmd(b, "--user-key", b, "--state", s), (64, ""))
             self.assertEqual(cmd(b, "--state", s), (64, ""))
             with open(s, "w") as fh:

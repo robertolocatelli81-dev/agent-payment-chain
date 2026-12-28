@@ -65,8 +65,9 @@ def bloom(logs):
     return "0x" + b.hex()
 
 
-def make(out, btime, restriction_max, tsa, label, exp=None):
-    """exp: the open mandate's exp (default btime + 3600, so that only the case that asks for it is expired)."""
+def make(out, btime, restriction_max, tsa, label, exp=None, batch=False):
+    """exp: the open mandate's exp (default btime + 3600, so that only the case that asks for it is expired). batch: the transaction calls
+    another contract, which makes the payment and moves 1 more unit of the payer's token to a third address (SPEC 32.34 (d))."""
     payer, payee = (secrets.randbelow(av.SECP_N - 1) + 1 for _ in range(2))
     settler = secrets.randbelow(av.SECP_N - 1) + 1
     cents = 1250
@@ -89,13 +90,14 @@ def make(out, btime, restriction_max, tsa, label, exp=None):
     if ss > av.SECP_N // 2:          # low-s, as the token requires
         ss, rec = av.SECP_N - ss, rec ^ 1
     pp["payload"]["signature"] = "0x" + (rr.to_bytes(32, "big") + ss.to_bytes(32, "big") + bytes([27 + rec])).hex()
+    target = "0x" + "ca" * 20 if batch else USDC
     # the settlement transaction: transferWithAuthorization(from, to, value, validAfter, validBefore, nonce, v, r, s)
     data = bytes.fromhex("e3ee160e") + b"".join(word(x) for x in (
         au["from"], au["to"], int(au["value"]), 0, int(au["validBefore"]), au["nonce"], 27 + rec, rr, ss))
     tx = {"type": "0x2", "chainId": "0x2105", "nonce": "0x0", "gas": "0x186a0", "maxFeePerGas": "0x3b9aca00",
-          "maxPriorityFeePerGas": "0x1", "to": USDC, "value": "0x0", "accessList": [], "input": "0x" + data.hex()}
+          "maxPriorityFeePerGas": "0x1", "to": target, "value": "0x0", "accessList": [], "input": "0x" + data.hex()}
     body = [ab._int_bytes(0x2105), ab._int_bytes(0), ab._int_bytes(1), ab._int_bytes(0x3b9aca00), ab._int_bytes(0x186a0),
-            bytes.fromhex(USDC[2:]), b"", data, []]
+            bytes.fromhex(target[2:]), b"", data, []]
     th = av.keccak256(b"\x02" + ab.rlp(body))
     tr, ts_, trec = sig65(th, settler)
     if ts_ > av.SECP_N // 2:
@@ -108,6 +110,8 @@ def make(out, btime, restriction_max, tsa, label, exp=None):
             {"address": USDC, "topics": ["0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef",
                                          "0x" + word(au["from"]).hex(), "0x" + word(au["to"]).hex()],
              "data": "0x" + word(int(au["value"])).hex()}]
+    if batch:
+        logs.append({"address": USDC, "topics": logs[1]["topics"][:2] + ["0x" + word("0x" + "77" * 20).hex()], "data": "0x" + word(1).hex()})
     rc = {"type": "0x2", "status": "0x1", "cumulativeGasUsed": "0xea60", "logsBloom": bloom(logs), "logs": logs}
     hdr = copy.deepcopy(HEADER)
     hdr.update(number="0x3200000", timestamp=hex(btime), gasUsed="0xea60", logsBloom=bloom(logs),
@@ -120,7 +124,7 @@ def make(out, btime, restriction_max, tsa, label, exp=None):
             "transactionHash": tx["hash"], "transactionIndex": "0x0", "removed": False}
     tx.update(blockHash=hdr["hash"], blockNumber=hdr["number"], transactionIndex="0x0", blockTimestamp=hdr["timestamp"],
               gasPrice="0x2")
-    la, lt = (dict(lg, logIndex=hex(i), **meta) for i, lg in enumerate(logs))
+    la, lt = (dict(lg, logIndex=hex(i), **meta) for i, lg in enumerate(logs[:2]))
     doc = {"bundle_version": "apc-0.3", "payment_payload": pp,
            "settlement": {"success": True, "transaction": tx["hash"], "network": "eip155:8453", "payer": au["from"]},
            "chain_tx": {"network": "eip155:8453", "tx": tx, "log_authorization_used": la, "log_transfer": lt},

@@ -314,6 +314,7 @@ class Decisions(unittest.TestCase):
                 self.assertEqual(rc, want)
                 self.assertNotIn(SEED.hex(), out)
                 self.assertEqual(json.loads(out)["report"]["gap_loss"], "not_stated")       # never `no_rule_found` unless the guard was told so
+                self.assertNotIn("pay_does_not_show", json.loads(out)["report"])            # the record is closed: its reader says it (SPEC 32.34 (f))
                 lines += out
             self.assertEqual(run(ad.main, "d", KEY, f("r", lines))[0], 0)
             for v, want in (("rule:PSD2 Art. 73", 0), ("rule:", 64), ("", 64)):        # SPEC 32.33 (b)

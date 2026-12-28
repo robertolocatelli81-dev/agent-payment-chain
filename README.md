@@ -5,7 +5,7 @@ and what the verdict rests on is said level by level below ("What exit 0 stands 
 AP2 mandate as an ap2-evidence-pack), the payment
 (x402 schemes: EIP-3009, Permit2, ERC-7710, auth-capture, Solana, XRPL, Stellar), the acceptance record, and the links
 between them (amount, asset, payee, time windows, hashes), against the chain data carried in the bundle (headers,
-transactions, receipts, inclusion proofs, state proofs). The specification is `SPEC.md` (0.21, amended up to 32.33); the verifier is
+transactions, receipts, inclusion proofs, state proofs). The specification is `SPEC.md` (0.21, amended up to 32.34); the verifier is
 `apc_verify.py` (0.25.0) with its modules `apc_*.py`; the tools that built and measured it are in `tools/`; the tests in
 `tests/`. Code identifiers and docstrings are in English.
 
@@ -128,7 +128,18 @@ own code imports is now hashed and run from those bytes (on 0.21.13 and 0.21.14 
 by name from the folder, unhashed), and a pack whose Ed25519 producer signature is under a key of mixed order, or has
 an R of small order, is MP1 `failed:ap2_pack_not_valid` (SPEC 32.28).
 
-## 0.25.0, SPEC 32.32 and 32.33 (dated 2026-12-28; released when the tag v0.25.0 has its GitHub release)
+## 0.26.0, SPEC 32.34
+
+`apc_spend.py` counts a payment only when every node asked reports its debit alike. When those alone are over the mandate the answer is
+`mandate_exceeded`, also when something is missing or in dispute (`also` names it: `the_nodes_disagree`, `payments_not_shown`, a status too old, ...);
+when only a debit in dispute would make it so, `not_established`. One node that lies cannot make a breach, and no disagreement ever ends in `mandate_respected`.
+AP2 does not give the unit of a budget: `--budget-unit minor` or `major` is the reader's, and without it a total between the two readings is `budget_unit_ambiguous`.
+
+A guard's `pay` counts only the payments that guard allowed. It does not show that the payment was within the mandate's total: one
+sent against a "stop" is not in its count. [`tests/fixtures_over_the_total/`](tests/fixtures_over_the_total/README.md) holds a round on Base
+Sepolia, a test network, where the guard stopped the second of three payments, it was sent all the same, and the guard then allowed the third.
+
+## 0.25.0, SPEC 32.32 and 32.33 (released 2026-12-28)
 
 A signed payment that was never paid leaves nothing on the chain. `apc_unpaid.py` proves it from the token's own state: never executed, and
 no longer executable (`expired_unsettled`, exit 0); still `open`; or `used_or_cancelled`.
@@ -177,7 +188,7 @@ python3 apc_spend.py --user-key USER.json --statement NODE1.json --statement NOD
 ```
 
 FROM and TO are Unix times, the same for every node: two statements that end at different times are `the_nodes_disagree`,
-exit 2. TO is at least two minutes ago; on an EVM chain it is in a block the node holds final (on Base Sepolia some twenty
+exit 2 (exit 1 from 0.26.0, when what both report is already over the mandate). TO is at least two minutes ago; on an EVM chain it is in a block the node holds final (on Base Sepolia some twenty
 minutes back, measured 2026-12-27).
 
 [`tests/fixtures_spend/`](tests/fixtures_spend/README.md) holds a round of three payments of 2026-12-27 to check again,

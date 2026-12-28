@@ -21,6 +21,8 @@ python3 ../../apc_spend.py --user-key base_sepolia_user.json --statement base_se
 - As written: `mandate_respected`, 3 payments, total 20 (cents), `final` true, exit 0.
 - Without `base_sepolia_4.json`: `not_established`, `payments_not_shown` with the transaction left out, exit 2.
 - With one node given twice: `not_established`, exit 2.
+- With `base_sepolia_node1_at_expiry.json` and `base_sepolia_node2_at_expiry.json`: `mandate_respected` again, but `final` false. The same two
+  nodes, asked on 2026-12-28 for the movements up to the mandate's last second (`exp`, 1798384234) and no further: `final` is true only when the statements end after it.
 
 ## What is real, what is a test, what is made up
 
