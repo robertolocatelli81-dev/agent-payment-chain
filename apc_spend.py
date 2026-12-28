@@ -149,16 +149,14 @@ def spend(docs, user_key, statements, budget_unit=None, status_key=None, status_
                 gaps.append("a_statement_starts_after_the_mandate")
             found.setdefault(low(d["asset"]), []).append((d["source"], {low(t): x for t, x in moves.items() if x[1]}, d))
             as_of = d["to_time"] if as_of is None else min(as_of, d["to_time"])
-        moved, late, received, doubt = {}, set(), [], set()     # doubt: the payments whose own token is told by one node, or not alike
+        moved, late, received = {}, set(), []
         for a in sorted(assets):
-            got, of_a = found.get(a, []), [tx for tx, u in uses.items() if u["asset"] == a]
+            got = found.get(a, [])
             if len({s for s, _, _ in got}) < 2:
                 gaps.append("needs_the_statements_of_two_nodes:%s" % a)
-                doubt.update(of_a)
                 continue
             if any({k: v for k, v in d.items() if k != "source"} != {k: v for k, v in got[0][2].items() if k != "source"} for _, _, d in got):
                 gaps.append("the_nodes_disagree:%s" % a)
-            doubt.update(tx for tx in of_a if len({m.get(tx) for _, m, _ in got}) > 1)
             for tx, (t, change) in got[0][1].items():
                 if any(m.get(tx) != (t, change) for _, m, _ in got):
                     continue                            # one node's word, or two that differ: no debit to count (SPEC 32.34 (a))
@@ -174,7 +172,7 @@ def spend(docs, user_key, statements, budget_unit=None, status_key=None, status_
                  if units == uses[tx]["cents"][0] * 10 ** (table[network, uses[tx]["asset"]][1] - apc_mandate.ISO4217_EXPONENT[currency])}
         order = sorted(times, key=lambda tx: (times[tx], tx))
         for why, txs in (("payments_not_shown", set(moved) - set(uses)),
-                         ("a_payment_is_not_in_the_statement_within_the_mandate", set(uses) - set(mine) - doubt),
+                         ("a_payment_is_not_in_the_statement_within_the_mandate", set(uses) - set(mine)),
                          ("the_account_paid_after_the_mandate", late),      # signed in time and settled after, or another use of the account: a statement cannot say which
                          ("one_transaction_pays_in_two_tokens", {tx for tx in uses if set(moved.get(tx, ())) - {uses[tx]["asset"]}}),
                          ("the_statement_moves_another_amount", set(mine) - set(times))):
@@ -208,7 +206,7 @@ def spend(docs, user_key, statements, budget_unit=None, status_key=None, status_
             elif budget_unit is None and total > units[0]:
                 gaps.append("budget_unit_ambiguous")
     except Open as e:
-        return {"verdict": "not_established", "reason": (gaps + [str(e)])[0]}
+        return {"verdict": "not_established", "reason": str(e)}
     if breaches:
         return dict(told, verdict="mandate_exceeded", reason=breaches[0], **({"also": gaps[0]} if gaps else {}))
     if gaps:

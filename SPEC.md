@@ -5099,8 +5099,8 @@ split between two accounts of the owner) are the gap `the_nodes_disagree` even w
 
 At the limit exactly is not over. `mandate_respected` asks for no gap at all, so no disagreement and nothing missing ever gives it.
 What cannot be used is a payment shown that is not proven by its own bundle (a check that fails or stays open, a status that is not `valid` in the
-pack, one given twice, two mandates, two accounts, two currencies) and a statement that is of another account or token, or whose movements do not give its balance: it must be
-left out, and the question asked again. A gap says that something is missing, or in dispute. The gaps, in the order in which the first is named:
+pack, one given twice, two mandates, two accounts, two currencies) and a statement that is of another account or token, or whose movements do not give its balance: its own name is the
+`reason`, it must be left out, and the question asked again. A gap says that something is missing, or in dispute. The gaps, in the order in which the first is named:
 `the_mandate_can_name_an_account_not_shown`, `the_mandate_does_not_name_one_account`, `mandate_without_an_amount_limit`, `mandate_without_a_total`;
 `a_statement_starts_after_the_mandate`; for each token `needs_the_statements_of_two_nodes` or `the_nodes_disagree`; `payments_not_shown`;
 `a_payment_is_not_in_the_statement_within_the_mandate`; `the_account_paid_after_the_mandate`; `one_transaction_pays_in_two_tokens`; `the_statement_moves_another_amount`;

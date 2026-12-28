@@ -283,6 +283,7 @@ class Spend(unittest.TestCase):
                               ({"without": ("payment.budget",)}, "mandate_without_a_total"),
                               ({"without": ("payment.budget", "payment.amount_range", "payment.agent_recurrence")}, "used_more_than_once"),
                               ({"without": ("payment.allowed_payment_instruments",)}, "the_mandate_does_not_name_one_account"),
+                              ({"payment.budget": {"max": 0.001}}, "not_evaluated:budget_unit"),
                               ({"payment.agent_recurrence": {"frequency": "SOMETIMES"}}, "recurrence_frequency_unknown")):
                 change.clear()
                 change.update(how)
@@ -638,6 +639,13 @@ class Terms(unittest.TestCase):
                                  ([self.only], "mandate_respected", {"payment_amount": {"amount": 1000, "currency": "USD"}})):
             x = self.pay(self.opened(cons, **kw))
             self.assertEqual(self.ask([x], self.said([(x, T.NOW)])), reason)
+        o = self.opened([self.only])                        # no limit binds the currency: one payment in dollars, one in euros
+        x, y = self.pay(o), self.pay(o)
+        chain = T.present(o, T.closed_content(500, payment_instrument=self.inst, payment_amount={"amount": 500, "currency": "EUR"}), nonce="eur")
+        y["mandate"].update(chain=chain[1], pack=T.pack([("open_payment", o), ("closed_payment", chain[0])], {"open_payment": T.USER.jwk, "closed_payment": T.AGENT.jwk}, None))
+        y["payment_payload"] = T.payload(chain[1], 500 * 10000, asset=T.EURC, domain=("EURC", "2"))
+        for docs in ([x, y], [y, x]):
+            self.assertEqual(self.ask(docs, self.said([(x, T.NOW)])), "two_currencies")
 
     def test_a_check_that_is_not_verified(self):
         o = self.opened()
