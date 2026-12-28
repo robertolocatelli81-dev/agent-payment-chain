@@ -1,0 +1,336 @@
+{
+ "bundle_version": "apc-0.3",
+ "payment_required": {
+  "x402Version": 2,
+  "resource": {
+   "url": "https://api.example.com/weather",
+   "description": "Weather data",
+   "mimeType": "application/json"
+  },
+  "accepts": [
+   {
+    "scheme": "exact",
+    "network": "eip155:84532",
+    "amount": "20000",
+    "asset": "0x808456652fdb597867f38412077A9182bf77359F",
+    "payTo": "0x9342f4C2d47DC2f7f8a7a2722cf5f2FDE85852Da",
+    "maxTimeoutSeconds": 600,
+    "extra": {
+     "name": "EURC",
+     "version": "2"
+    }
+   }
+  ]
+ },
+ "payment_payload": {
+  "x402Version": 2,
+  "resource": {
+   "url": "https://api.example.com/weather",
+   "description": "Weather data",
+   "mimeType": "application/json"
+  },
+  "accepted": {
+   "scheme": "exact",
+   "network": "eip155:84532",
+   "amount": "20000",
+   "asset": "0x808456652fdb597867f38412077A9182bf77359F",
+   "payTo": "0x9342f4C2d47DC2f7f8a7a2722cf5f2FDE85852Da",
+   "maxTimeoutSeconds": 600,
+   "extra": {
+    "name": "EURC",
+    "version": "2"
+   }
+  },
+  "payload": {
+   "signature": "0x91e709939fc3a8da0f964089c554c215e3cc84bdc055e2e1581f546d72270648333213827287617df14c6340dd393d83cb62b4eba9b403e418db89e4ad0490351c",
+   "authorization": {
+    "from": "0xC7c73A9C63DF2FE7F3A1e5F22ca330fbbB46369e",
+    "to": "0x9342f4C2d47DC2f7f8a7a2722cf5f2FDE85852Da",
+    "value": "20000",
+    "validAfter": "0",
+    "validBefore": "1798437129",
+    "nonce": "0xf17936948698d0b6e3b44bca5043dbd9d459b5616388d72338ceb7a7073849c4"
+   }
+  }
+ },
+ "mandate": {
+  "profile": "ap2-evidence-pack/1.7.1",
+  "pack": {
+   "artifacts": [
+    {
+     "header": {
+      "alg": "ES256",
+      "typ": "example+sd-jwt"
+     },
+     "kb_jwt": {
+      "present": false
+     },
+     "key": {
+      "jwk": {
+       "crv": "P-256",
+       "kty": "EC",
+       "x": "v4hOvGKU8gMM3gPE88DzpFatnBXQcno-zAmcAgORquk",
+       "y": "iB0CQl_sFPIsb7kX0b11HnMOV0vrYryaX11-jpbW68w"
+      },
+      "note": "key material supplied by the caller (caller vouches); the caller's choice is the policy, whatever the header carries",
+      "provenance_class": "supplied"
+     },
+     "name": "open_payment",
+     "resolved_claims": {
+      "delegate_payload": [
+       {
+        "cnf": {
+         "jwk": {
+          "crv": "P-256",
+          "kty": "EC",
+          "x": "tdfX_idi_6xKDN96go8FA408cZY9AvHxA8h0HKNTDVY",
+          "y": "-Acfdx84D7cVBz4jZogcZafjPhGVFl6l9pTlhzeSyHk"
+         }
+        },
+        "constraints": [
+         {
+          "currency": "EUR",
+          "max": 10,
+          "min": 0,
+          "type": "payment.amount_range"
+         },
+         {
+          "allowed": [
+           {
+            "id": "merchant-1",
+            "name": "Demo Merchant",
+            "website": "https://merchant.example"
+           }
+          ],
+          "type": "payment.allowed_payees"
+         },
+         {
+          "currency": "EUR",
+          "max": 20,
+          "type": "payment.budget"
+         },
+         {
+          "allowed": [
+           {
+            "description": "the only account",
+            "id": "eip155:84532:0xC7c73A9C63DF2FE7F3A1e5F22ca330fbbB46369e",
+            "type": "x402"
+           }
+          ],
+          "type": "payment.allowed_payment_instruments"
+         }
+        ],
+        "exp": 1798437526,
+        "iat": 1798436226,
+        "vct": "mandate.payment.open.1"
+       }
+      ],
+      "status": {
+       "status_list": {
+        "idx": 3,
+        "uri": "https://status.example/lists/1"
+       }
+      }
+     },
+     "sd_jwt_compact": "eyJhbGciOiAiRVMyNTYiLCAidHlwIjogImV4YW1wbGUrc2Qtand0In0.eyJzdGF0dXMiOiB7InN0YXR1c19saXN0IjogeyJpZHgiOiAzLCAidXJpIjogImh0dHBzOi8vc3RhdHVzLmV4YW1wbGUvbGlzdHMvMSJ9fSwgIl9zZF9hbGciOiAic2hhLTI1NiIsICJkZWxlZ2F0ZV9wYXlsb2FkIjogW3siLi4uIjogIko0TEJKZHRtQzZSWVRNNkR0d3FqWmFDdFh6TUsxc0JjMjdSRnBuZzlFaWsifV19.ps0AUX0bD2NHuXJADRIxt3WxC6SlzhazREps7RASDnwKuHS7egktMhuIotyLyNMpNnuac17wE3iJ_uI5vv0s6w~WyIwSzk5NWpta19nS2pIXzhJIiwgeyJ2Y3QiOiAibWFuZGF0ZS5wYXltZW50Lm9wZW4uMSIsICJjb25zdHJhaW50cyI6IFt7InR5cGUiOiAicGF5bWVudC5hbW91bnRfcmFuZ2UiLCAiY3VycmVuY3kiOiAiRVVSIiwgIm1pbiI6IDAsICJtYXgiOiAxMH0sIHsidHlwZSI6ICJwYXltZW50LmFsbG93ZWRfcGF5ZWVzIiwgImFsbG93ZWQiOiBbeyJpZCI6ICJtZXJjaGFudC0xIiwgIm5hbWUiOiAiRGVtbyBNZXJjaGFudCIsICJ3ZWJzaXRlIjogImh0dHBzOi8vbWVyY2hhbnQuZXhhbXBsZSJ9XX0sIHsidHlwZSI6ICJwYXltZW50LmJ1ZGdldCIsICJjdXJyZW5jeSI6ICJFVVIiLCAibWF4IjogMjB9LCB7InR5cGUiOiAicGF5bWVudC5hbGxvd2VkX3BheW1lbnRfaW5zdHJ1bWVudHMiLCAiYWxsb3dlZCI6IFt7ImlkIjogImVpcDE1NTo4NDUzMjoweEM3YzczQTlDNjNERjJGRTdGM0ExZTVGMjJjYTMzMGZiYkI0NjM2OWUiLCAidHlwZSI6ICJ4NDAyIiwgImRlc2NyaXB0aW9uIjogInRoZSBvbmx5IGFjY291bnQifV19XSwgImNuZiI6IHsiandrIjogeyJrdHkiOiAiRUMiLCAiY3J2IjogIlAtMjU2IiwgIngiOiAidGRmWF9pZGlfNnhLRE45NmdvOEZBNDA4Y1pZOUF2SHhBOGgwSEtOVERWWSIsICJ5IjogIi1BY2ZkeDg0RDdjVkJ6NGpab2djWmFmalBoR1ZGbDZsOXBUbGh6ZVN5SGsifX0sICJpYXQiOiAxNzk4NDM2MjI2LCAiZXhwIjogMTc5ODQzNzUyNn1d~",
+     "verified_at_build": {
+      "disclosures_ok": true,
+      "signature_ok": true
+     }
+    },
+    {
+     "header": {
+      "alg": "ES256",
+      "typ": "kb+sd-jwt"
+     },
+     "kb_jwt": {
+      "present": false
+     },
+     "key": {
+      "jwk": {
+       "crv": "P-256",
+       "kty": "EC",
+       "x": "tdfX_idi_6xKDN96go8FA408cZY9AvHxA8h0HKNTDVY",
+       "y": "-Acfdx84D7cVBz4jZogcZafjPhGVFl6l9pTlhzeSyHk"
+      },
+      "note": "key material supplied by the caller (caller vouches); the caller's choice is the policy, whatever the header carries",
+      "provenance_class": "supplied"
+     },
+     "name": "closed_payment",
+     "resolved_claims": {
+      "aud": "credential-provider",
+      "delegate_payload": [
+       {
+        "payee": {
+         "id": "merchant-1",
+         "name": "Demo Merchant",
+         "website": "https://merchant.example"
+        },
+        "payment_amount": {
+         "amount": 2,
+         "currency": "EUR"
+        },
+        "payment_instrument": {
+         "description": "the only account",
+         "id": "eip155:84532:0xC7c73A9C63DF2FE7F3A1e5F22ca330fbbB46369e",
+         "payee_address": "0x9342f4C2d47DC2f7f8a7a2722cf5f2FDE85852Da",
+         "type": "x402"
+        },
+        "transaction_id": "checkout-3",
+        "vct": "mandate.payment.1"
+       }
+      ],
+      "iat": 1798436529,
+      "nonce": "n-3",
+      "sd_hash": "TPLb5ScYmxF7iPmcQftzrfJFgg2A0q61VSaLlecMBBk"
+     },
+     "sd_jwt_compact": "eyJhbGciOiAiRVMyNTYiLCAidHlwIjogImtiK3NkLWp3dCJ9.eyJfc2RfYWxnIjogInNoYS0yNTYiLCAiZGVsZWdhdGVfcGF5bG9hZCI6IFt7Ii4uLiI6ICJkdDhMVEh6WnNndDdDdkpNdjhKTThKd2dCalBiSGF5UzJickJnTTgxLW9JIn1dLCAiaWF0IjogMTc5ODQzNjUyOSwgImF1ZCI6ICJjcmVkZW50aWFsLXByb3ZpZGVyIiwgIm5vbmNlIjogIm4tMyIsICJzZF9oYXNoIjogIlRQTGI1U2NZbXhGN2lQbWNRZnR6cmZKRmdnMkEwcTYxVlNhTGxlY01CQmsifQ.H0D-A1JEX8CUPO48rSaCJJ4IoTPnGhzmNigc7XzZK3nNiX4Ftl1vwZ4HMfxF2BDWalaIS1gZjReeJ-VGMrHhCA~WyJrZ21DT3ZjellaU0dnRzlMIiwgeyJ2Y3QiOiAibWFuZGF0ZS5wYXltZW50LjEiLCAidHJhbnNhY3Rpb25faWQiOiAiY2hlY2tvdXQtMyIsICJwYXllZSI6IHsiaWQiOiAibWVyY2hhbnQtMSIsICJuYW1lIjogIkRlbW8gTWVyY2hhbnQiLCAid2Vic2l0ZSI6ICJodHRwczovL21lcmNoYW50LmV4YW1wbGUifSwgInBheW1lbnRfYW1vdW50IjogeyJhbW91bnQiOiAyLCAiY3VycmVuY3kiOiAiRVVSIn0sICJwYXltZW50X2luc3RydW1lbnQiOiB7ImlkIjogImVpcDE1NTo4NDUzMjoweEM3YzczQTlDNjNERjJGRTdGM0ExZTVGMjJjYTMzMGZiYkI0NjM2OWUiLCAidHlwZSI6ICJ4NDAyIiwgImRlc2NyaXB0aW9uIjogInRoZSBvbmx5IGFjY291bnQiLCAicGF5ZWVfYWRkcmVzcyI6ICIweDkzNDJmNEMyZDQ3REMyZjdmOGE3YTI3MjJjZjVmMkZERTg1ODUyRGEifX1d~",
+     "verified_at_build": {
+      "disclosures_ok": true,
+      "signature_ok": true
+     }
+    }
+   ],
+   "bindings": [
+    {
+     "claim": "sd_hash",
+     "commits_to": "open_payment",
+     "encoding": "b64url",
+     "in": "closed_payment"
+    }
+   ],
+   "created_utc": "2026-12-28T05:42:09Z",
+   "evidence_digest_sha256": "da9b1df0b5a8e2213832b9144ed56c3c3dce192310d696dfca79fb990a4d43d6",
+   "evidence_format": "ap2-evidence-pack/1.0",
+   "honest_scope": "Proves: these exact SD-JWT artifacts, with the snapshotted key material (see each key's provenance_class), verified at build time; the RFC 3161 token (if present) binds this digest to a TimeStampResp, and attests the TSA's clock only once the relying party has verified the TSA's signature (--tsa-cert): a self-issued token satisfies the binding alone. Does NOT prove the issuer authorised the key beyond what the provenance class states, does NOT confer eIDAS qualified-archive legal presumption, and does NOT by itself validate x5c chains to a trust anchor \u2014 that is an act of the relying party at verification time, with `--trust-anchor`, reported in `chain_verified` and in each artifact's `x5c_leaf` (SPEC \u00a76.7): the x5c bytes are sealed inside the signed header, the validation RESULT never is \u2014 and never proves the truth of the recorded transaction itself. When a producer signature is present, it protects the SEALED CONTENT (the file minus the digest, the anchor block and the signatures themselves - so a removed or downgraded time anchor is caught only under a require-anchor policy), and authenticity ONLY for a relying party that has PINNED the producer public key out of band (an embedded key alone proves consistency, not authenticity), across the retention window (hybrid: a classical signature + FIPS-204 ML-DSA-65, surviving the quantum transition per NIST IR 8547); it does NOT retro-protect the underlying ES256 mandate signature - for the existed-before-a-quantum-adversary claim you still need a trusted time anchor (RFC 3161 / RFC 4998 renewal). 'valid' means each artifact verifies and the SEALED CONTENT is intact \u2014 NOT that the file as a whole is unaltered (the anchor block lies outside the digest), NOT that the mandates form a bound chain (read `bindings`) nor that self-asserted keys prove issuer identity (read `provenance_classes`/`self_asserted_only`). KB-JWT holder binding is verified when the issuer payload carries cnf.jwk; without cnf.jwk it is recorded as present-but-unverifiable, never painted green. KB-JWT aud/nonce/iat are RECORDED for the auditor, not validated \u2014 their expected values are transaction context this tool cannot know offline.",
+   "rfc3161_timestamp": {
+    "anchored": false,
+    "note": "no TSA provided"
+   },
+   "status_snapshots": [
+    {
+     "artifact": "open_payment",
+     "captured": "supplied",
+     "idx": 3,
+     "key": {
+      "jwk": {
+       "crv": "P-256",
+       "kty": "EC",
+       "x": "SwydfSvFoiLJ0I13C3DE4jES3yjTHOuCb6Y3Uz34gKc",
+       "y": "sK8lAWjk8fJQQuiib7e4v1FZgCB_8BwymngfJ_h7ZQg"
+      },
+      "source": "supplied"
+     },
+     "token": "eyJhbGciOiAiRVMyNTYiLCAidHlwIjogInN0YXR1c2xpc3Qrand0In0.eyJzdWIiOiAiaHR0cHM6Ly9zdGF0dXMuZXhhbXBsZS9saXN0cy8xIiwgImlhdCI6IDE3OTg0MzY1MjksICJzdGF0dXNfbGlzdCI6IHsiYml0cyI6IDEsICJsc3QiOiAiZUp6akFBQUFDUUFKIn19.7Pws0PAcWPOhXidqDN4XTHsoGL-tTYZVktaBPpRX0dYlbYU2d2OO3dGTkSfzq0tzDhhiHqCKjDLcZ3_MsZ0EHg",
+     "uri": "https://status.example/lists/1"
+    }
+   ],
+   "subject": "agentic-payment mandate evidence"
+  },
+  "chain": "eyJhbGciOiAiRVMyNTYiLCAidHlwIjogImV4YW1wbGUrc2Qtand0In0.eyJzdGF0dXMiOiB7InN0YXR1c19saXN0IjogeyJpZHgiOiAzLCAidXJpIjogImh0dHBzOi8vc3RhdHVzLmV4YW1wbGUvbGlzdHMvMSJ9fSwgIl9zZF9hbGciOiAic2hhLTI1NiIsICJkZWxlZ2F0ZV9wYXlsb2FkIjogW3siLi4uIjogIko0TEJKZHRtQzZSWVRNNkR0d3FqWmFDdFh6TUsxc0JjMjdSRnBuZzlFaWsifV19.ps0AUX0bD2NHuXJADRIxt3WxC6SlzhazREps7RASDnwKuHS7egktMhuIotyLyNMpNnuac17wE3iJ_uI5vv0s6w~WyIwSzk5NWpta19nS2pIXzhJIiwgeyJ2Y3QiOiAibWFuZGF0ZS5wYXltZW50Lm9wZW4uMSIsICJjb25zdHJhaW50cyI6IFt7InR5cGUiOiAicGF5bWVudC5hbW91bnRfcmFuZ2UiLCAiY3VycmVuY3kiOiAiRVVSIiwgIm1pbiI6IDAsICJtYXgiOiAxMH0sIHsidHlwZSI6ICJwYXltZW50LmFsbG93ZWRfcGF5ZWVzIiwgImFsbG93ZWQiOiBbeyJpZCI6ICJtZXJjaGFudC0xIiwgIm5hbWUiOiAiRGVtbyBNZXJjaGFudCIsICJ3ZWJzaXRlIjogImh0dHBzOi8vbWVyY2hhbnQuZXhhbXBsZSJ9XX0sIHsidHlwZSI6ICJwYXltZW50LmJ1ZGdldCIsICJjdXJyZW5jeSI6ICJFVVIiLCAibWF4IjogMjB9LCB7InR5cGUiOiAicGF5bWVudC5hbGxvd2VkX3BheW1lbnRfaW5zdHJ1bWVudHMiLCAiYWxsb3dlZCI6IFt7ImlkIjogImVpcDE1NTo4NDUzMjoweEM3YzczQTlDNjNERjJGRTdGM0ExZTVGMjJjYTMzMGZiYkI0NjM2OWUiLCAidHlwZSI6ICJ4NDAyIiwgImRlc2NyaXB0aW9uIjogInRoZSBvbmx5IGFjY291bnQifV19XSwgImNuZiI6IHsiandrIjogeyJrdHkiOiAiRUMiLCAiY3J2IjogIlAtMjU2IiwgIngiOiAidGRmWF9pZGlfNnhLRE45NmdvOEZBNDA4Y1pZOUF2SHhBOGgwSEtOVERWWSIsICJ5IjogIi1BY2ZkeDg0RDdjVkJ6NGpab2djWmFmalBoR1ZGbDZsOXBUbGh6ZVN5SGsifX0sICJpYXQiOiAxNzk4NDM2MjI2LCAiZXhwIjogMTc5ODQzNzUyNn1d~~eyJhbGciOiAiRVMyNTYiLCAidHlwIjogImtiK3NkLWp3dCJ9.eyJfc2RfYWxnIjogInNoYS0yNTYiLCAiZGVsZWdhdGVfcGF5bG9hZCI6IFt7Ii4uLiI6ICJkdDhMVEh6WnNndDdDdkpNdjhKTThKd2dCalBiSGF5UzJickJnTTgxLW9JIn1dLCAiaWF0IjogMTc5ODQzNjUyOSwgImF1ZCI6ICJjcmVkZW50aWFsLXByb3ZpZGVyIiwgIm5vbmNlIjogIm4tMyIsICJzZF9oYXNoIjogIlRQTGI1U2NZbXhGN2lQbWNRZnR6cmZKRmdnMkEwcTYxVlNhTGxlY01CQmsifQ.H0D-A1JEX8CUPO48rSaCJJ4IoTPnGhzmNigc7XzZK3nNiX4Ftl1vwZ4HMfxF2BDWalaIS1gZjReeJ-VGMrHhCA~WyJrZ21DT3ZjellaU0dnRzlMIiwgeyJ2Y3QiOiAibWFuZGF0ZS5wYXltZW50LjEiLCAidHJhbnNhY3Rpb25faWQiOiAiY2hlY2tvdXQtMyIsICJwYXllZSI6IHsiaWQiOiAibWVyY2hhbnQtMSIsICJuYW1lIjogIkRlbW8gTWVyY2hhbnQiLCAid2Vic2l0ZSI6ICJodHRwczovL21lcmNoYW50LmV4YW1wbGUifSwgInBheW1lbnRfYW1vdW50IjogeyJhbW91bnQiOiAyLCAiY3VycmVuY3kiOiAiRVVSIn0sICJwYXltZW50X2luc3RydW1lbnQiOiB7ImlkIjogImVpcDE1NTo4NDUzMjoweEM3YzczQTlDNjNERjJGRTdGM0ExZTVGMjJjYTMzMGZiYkI0NjM2OWUiLCAidHlwZSI6ICJ4NDAyIiwgImRlc2NyaXB0aW9uIjogInRoZSBvbmx5IGFjY291bnQiLCAicGF5ZWVfYWRkcmVzcyI6ICIweDkzNDJmNEMyZDQ3REMyZjdmOGE3YTI3MjJjZjVmMkZERTg1ODUyRGEifX1d~"
+ },
+ "settlement": {
+  "success": true,
+  "transaction": "0x090d7a9e5f2a8eed44ff8b9a3ddfc1393cb1a9a62d9e2b8cf4ae99b16a5efbab",
+  "network": "eip155:84532",
+  "payer": "0xC7c73A9C63DF2FE7F3A1e5F22ca330fbbB46369e"
+ },
+ "chain_tx": {
+  "network": "eip155:84532",
+  "tx": {
+   "type": "0x2",
+   "chainId": "0x14a34",
+   "nonce": "0x4a2862",
+   "gas": "0x15287",
+   "maxFeePerGas": "0x6acfc0",
+   "maxPriorityFeePerGas": "0xf4240",
+   "to": "0x808456652fdb597867f38412077a9182bf77359f",
+   "value": "0x0",
+   "accessList": [],
+   "input": "0xe3ee160e000000000000000000000000c7c73a9c63df2fe7f3a1e5f22ca330fbbb46369e0000000000000000000000009342f4c2d47dc2f7f8a7a2722cf5f2fde85852da0000000000000000000000000000000000000000000000000000000000004e200000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000006b31f909f17936948698d0b6e3b44bca5043dbd9d459b5616388d72338ceb7a7073849c4000000000000000000000000000000000000000000000000000000000000001c91e709939fc3a8da0f964089c554c215e3cc84bdc055e2e1581f546d72270648333213827287617df14c6340dd393d83cb62b4eba9b403e418db89e4ad049035",
+   "r": "0x8b8536c9f2317f87626b140184a2f092634ec5bdadbf0de263c710ec001d3312",
+   "s": "0x77e3b66c4f9562f6e32495da93bc97e79ebd3f0ec77e9553a99adfa27d6eb629",
+   "yParity": "0x1",
+   "v": "0x1",
+   "hash": "0x090d7a9e5f2a8eed44ff8b9a3ddfc1393cb1a9a62d9e2b8cf4ae99b16a5efbab",
+   "blockHash": "0xc0cd21cda03e07f2c2bbce57a891d9486515e5db4cf5129d4592984aa6847d7d",
+   "blockNumber": "0x49facc9",
+   "transactionIndex": "0x5",
+   "blockTimestamp": "0x6b31f6b5",
+   "blockTimestampMs": "0x1a2bb2bb308",
+   "from": "0xd407e409e34e0b9afb99ecceb609bdbcd5e7f1bf",
+   "gasPrice": "0x5b8d80"
+  },
+  "log_authorization_used": {
+   "address": "0x808456652fdb597867f38412077a9182bf77359f",
+   "topics": [
+    "0x98de503528ee59b575ef0c0a2576a82497bfc029a5685b209e9ec333479b10a5",
+    "0x000000000000000000000000c7c73a9c63df2fe7f3a1e5f22ca330fbbb46369e",
+    "0xf17936948698d0b6e3b44bca5043dbd9d459b5616388d72338ceb7a7073849c4"
+   ],
+   "data": "0x",
+   "blockHash": "0xc0cd21cda03e07f2c2bbce57a891d9486515e5db4cf5129d4592984aa6847d7d",
+   "blockNumber": "0x49facc9",
+   "blockTimestamp": "0x6b31f6b5",
+   "transactionHash": "0x090d7a9e5f2a8eed44ff8b9a3ddfc1393cb1a9a62d9e2b8cf4ae99b16a5efbab",
+   "transactionIndex": "0x5",
+   "logIndex": "0x10",
+   "removed": false,
+   "blockTimestampMs": "0x1a2bb2bb308"
+  },
+  "log_transfer": {
+   "address": "0x808456652fdb597867f38412077a9182bf77359f",
+   "topics": [
+    "0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef",
+    "0x000000000000000000000000c7c73a9c63df2fe7f3a1e5f22ca330fbbb46369e",
+    "0x0000000000000000000000009342f4c2d47dc2f7f8a7a2722cf5f2fde85852da"
+   ],
+   "data": "0x0000000000000000000000000000000000000000000000000000000000004e20",
+   "blockHash": "0xc0cd21cda03e07f2c2bbce57a891d9486515e5db4cf5129d4592984aa6847d7d",
+   "blockNumber": "0x49facc9",
+   "blockTimestamp": "0x6b31f6b5",
+   "transactionHash": "0x090d7a9e5f2a8eed44ff8b9a3ddfc1393cb1a9a62d9e2b8cf4ae99b16a5efbab",
+   "transactionIndex": "0x5",
+   "logIndex": "0x11",
+   "removed": false,
+   "blockTimestampMs": "0x1a2bb2bb308"
+  }
+ },
+ "inclusion": {
+  "block_header": {
+   "parentHash": "0x9a22dacc7db0a46283e0099f5b5b62e57722acb17568c172c50f971964363cfc",
+   "sha3Uncles": "0x1dcc4de8dec75d7aab85b567b6ccd41ad312451b948a7413f0a142fd40d49347",
+   "miner": "0x4200000000000000000000000000000000000011",
+   "stateRoot": "0x554523be5950750d4b24fc476eddd32a518f092fdee780049335c970d43a19a7",
+   "transactionsRoot": "0x79e3b2308871c78c2c7a7a65b84b1cb76b99baae3e06c2b6c53dc1852ae8246d",
+   "receiptsRoot": "0xb088761b944ecc016e837e67eaba3cb0900bcf1ad5687046d4352acebf8def65",
+   "logsBloom": "0x0000000000000000000000000000004000000020200100000000000000d000020100300000000100500080800000c008000000000000000000000002100020000800020400000000020088180000022004000004000000020240000080000008401004000008201048480000000002000002000000000000000200100040000003020001008000000000000000a004000000000000000000c0000110000004010000000004000000004000000000800000044000100a1000004020000000000000000002000000000000000400000000000000000008108140000000080400400000000000000c00000000000000900000800000020000800001080000202000",
+   "difficulty": "0x0",
+   "number": "0x49facc9",
+   "gasLimit": "0x7270e00",
+   "gasUsed": "0xad3a1",
+   "timestamp": "0x6b31f6b5",
+   "extraData": "0x01000003e80000000f00000000004c4b40",
+   "mixHash": "0xdaa064a6ded425de257aec725c2185314e46d523a7bdb801af6a529b74e2507e",
+   "nonce": "0x0000000000000000",
+   "baseFeePerGas": "0x4c4b40",
+   "withdrawalsRoot": "0xd5422aa2b991686c74127999c02b937f7a4a5ff3c09a6bd38cb1d4a45b5eee23",
+   "blobGasUsed": "0x650c0",
+   "excessBlobGas": "0x0",
+   "parentBeaconBlockRoot": "0xce7664a1ef94601fcd823f61173bc3e53b782c0c8e287c38a3522985c5324cde",
+   "requestsHash": "0xe3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "hash": "0xc0cd21cda03e07f2c2bbce57a891d9486515e5db4cf5129d4592984aa6847d7d"
+  },
+  "transaction_index": "0x5",
+  "tx_proof": [
+   "0xf851a023c5bf9657ebfb21bc368f232d18dccdf29d014f73144d4a3f6e49cc421b268e80808080808080a0af985e2e842b1e68048204a368f937004a767e213514c4952aa762faa9d9617d8080808080808080",
+   "0xf8d180a098ca7f58308292a273f99691dc98ac52c19002f7a930fcc5dd887e9d88ffb2a5a060f2507e4d83595f6b8b9fb34146e9e01ad1403b689886b99b829ec5dc88b0b0a0d728f9637f7837839a1a341338acc49d8139ad92ddf6fcf4ff7c5f0723e1c375a09a6160ac5544cfde3ee56a978238103dfb027eebc96105d7872c93aca3794149a04b62f99ae5f990bc6d3dbaa1cef66a5361adc0eadcf98a85c05c8a1f66cd55f7a0b8c5e5a8879bcffcf7548f235db9cefb64954c4b04ad45274dd1c281444502ae80808080808080808080",
+   "0xf9019d20b9019902f9019583014a34834a2862830f4240836acfc08301528794808456652fdb597867f38412077a9182bf77359f80b90124e3ee160e000000000000000000000000c7c73a9c63df2fe7f3a1e5f22ca330fbbb46369e0000000000000000000000009342f4c2d47dc2f7f8a7a2722cf5f2fde85852da0000000000000000000000000000000000000000000000000000000000004e200000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000006b31f909f17936948698d0b6e3b44bca5043dbd9d459b5616388d72338ceb7a7073849c4000000000000000000000000000000000000000000000000000000000000001c91e709939fc3a8da0f964089c554c215e3cc84bdc055e2e1581f546d72270648333213827287617df14c6340dd393d83cb62b4eba9b403e418db89e4ad049035c001a08b8536c9f2317f87626b140184a2f092634ec5bdadbf0de263c710ec001d3312a077e3b66c4f9562f6e32495da93bc97e79ebd3f0ec77e9553a99adfa27d6eb629"
+  ],
+  "receipt_proof": [
+   "0xf851a09d8727ad4a4127307aaef59358b7f4328a45e559042a046dac8b9a4d15d811d580808080808080a0ca1ef26a1ecb3de0fd4222dbe62fc311e3e468353b7248ae31f5cbe6fe42df9a8080808080808080",
+   "0xf8d180a0d064e7bfce8d2734afe510c8fc3bf218c64f47ba85adc11b1bfa17048ed92e0ea005f2389c50b7c7b212553b38703d9260590774c8238eb5d994df091d6676c9aaa0fd52c9149d6d81b224ac10e66b540ca1312e0addbeb5f62e921e8628b14c5e00a009081b27b36cfb8bada68e95a58ba97d63b350e6306c8b09a8e97d271d287b04a049145be104c2e4fc9670a38d2f5ec71b0f673fb4e7a35ba9825519d14ceeb792a00d6f993a752c52d144febfb9c2fe6219a30f2aab1c385289434e69f356cb8bf080808080808080808080",
+   "0xf9022d20b9022902f902250183094d5bb9010000000000000000000000000000000040000000000000000000000000000000020000300000000100000000000000000000000000000000000000000200000000000000000000000000000008000000000000000000000000000000000000000040000000000000000008000000000000000200000000000000000010000000000000000000000000000000000020000000000000000000004000000000000000000000000400000000000000000000000004000010000000000000000000000000000002000000000000000000000000000000000000000000000000000000000000000000000000000000000000100000000000000000000000000000000000f9011af87b94808456652fdb597867f38412077a9182bf77359ff863a098de503528ee59b575ef0c0a2576a82497bfc029a5685b209e9ec333479b10a5a0000000000000000000000000c7c73a9c63df2fe7f3a1e5f22ca330fbbb46369ea0f17936948698d0b6e3b44bca5043dbd9d459b5616388d72338ceb7a7073849c480f89b94808456652fdb597867f38412077a9182bf77359ff863a0ddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3efa0000000000000000000000000c7c73a9c63df2fe7f3a1e5f22ca330fbbb46369ea00000000000000000000000009342f4c2d47dc2f7f8a7a2722cf5f2fde85852daa00000000000000000000000000000000000000000000000000000000000004e20"
+  ]
+ }
+}

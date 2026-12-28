@@ -6,7 +6,7 @@ AP2 mandate as an ap2-evidence-pack), the payment
 (x402 schemes: EIP-3009, Permit2, ERC-7710, auth-capture, Solana, XRPL, Stellar), the acceptance record, and the links
 between them (amount, asset, payee, time windows, hashes), against the chain data carried in the bundle (headers,
 transactions, receipts, inclusion proofs, state proofs). The specification is `SPEC.md` (0.21, amended up to 32.30); the verifier is
-`apc_verify.py` (0.23.0) with its modules `apc_*.py`; the tools that built and measured it are in `tools/`; the tests in
+`apc_verify.py` (0.24.0) with its modules `apc_*.py`; the tools that built and measured it are in `tools/`; the tests in
 `tests/`. Code identifiers and docstrings are in English.
 
 The first commit of this repository (37a506f, 2026-11-02) was built from the author's working tree by a publication
@@ -128,7 +128,21 @@ own code imports is now hashed and run from those bytes (on 0.21.13 and 0.21.14 
 by name from the folder, unhashed), and a pack whose Ed25519 producer signature is under a key of mixed order, or has
 an R of small order, is MP1 `failed:ap2_pack_not_valid` (SPEC 32.28).
 
-## 0.23.0, SPEC 32.30 (dated 2026-12-28; released when the tag v0.23.0 has its GitHub release)
+## 0.24.0, SPEC 32.31 (dated 2026-12-28; released when the tag v0.24.0 has its GitHub release)
+
+`apc_guard.py --sign SEED_FILE` signs each decision, "stop" too; each record holds the hash of the one before, and `apc_decisions.py` checks
+them. A payment that can no longer execute is stopped (0.23.0 approved it).
+
+```
+python3 apc_guard.py PAYMENT.json --user-key USER.json --status-key STATUS.json --state SPENT.db --sign SEED_FILE >> DECISIONS.jsonl     # the first time with --new-state
+python3 apc_decisions.py PUBLIC_KEY DECISIONS.jsonl
+```
+
+[`tests/fixtures_revocation/`](tests/fixtures_revocation/README.md) holds a mandate revoked while it lasted, on Base Sepolia, a test network: the
+guard stops the payments after the revocation, and one sent all the same does not pass the check of the whole spend, shown or left out.
+A record is the guard's word on its time and on what it saw, and a revocation after the last status list is not seen.
+
+## 0.23.0, SPEC 32.30 (released 2026-12-28)
 
 Security: up to 0.22.1 a limit of an AP2 mandate that the presenter left undisclosed was not seen, and on Solana the mandate was
 held to the amount the seller asked, not to the one the transaction moved. In both cases a payment beyond the mandate could be `chain_verified`.

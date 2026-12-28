@@ -1,6 +1,6 @@
 regress/MANIFEST - frozen regression corpus (tools/regress.py write)
-verifier: apc_verify 0.23.0
-VERDICTS.json sha256: 6aa94a01d6456a3a06f0694d11492648a7e2aa544aeffb76b72639b4d1ebd814
+verifier: apc_verify 0.24.0
+VERDICTS.json sha256: 38e39856387a83146017828b05f1b515f0db77a188e230050896566a5c635200
 bundles: 1123; full run 14 s on this machine (nice 0, one process)
 per directory: bundles, verdicts, sha256 over its sorted 'path sha256' lines, what is real, where said, options
 bundles/authcap_real_20261026 | 20 | {"chain_verified":20} | b5744e05bc958a282c1cef2d49b1ea2c190cdf5b1dc7a04ee9aed031944eb674 | Base commerce-payments v1.0 authorizations; payload rebuilt from the authorize call | SPEC §25 | -

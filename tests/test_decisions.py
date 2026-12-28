@@ -16,6 +16,7 @@ from tests import test_guard as G
 import apc_decisions as ad
 import apc_guard as g
 import apc_report as rep
+import apc_spend as sp
 
 SEED, OTHER = bytes(range(32)), bytes(range(1, 33))
 KEY, NOW = rep.sol.ed25519_public(SEED).hex(), G.NOW
@@ -258,6 +259,34 @@ class Decisions(unittest.TestCase):
             for a in ((KEY,), ("x", f("r1", lines)), (KEY, f("r2", "")), (KEY, f("r3", "{}")), (KEY, os.path.join(t, "none")), (KEY, f("r4", lines), "more")):
                 self.assertEqual(run(ad.main, "d", *a)[0], 64, a)
             self.assertEqual(run(g.main, "g", f("d", G.listed()), "--user-key", user, "--state", db, "--sign", f("bad", "zz")), (64, ""))
+
+
+class Revocation(unittest.TestCase):
+    """tests/fixtures_revocation: a mandate revoked while it lasted, on Base Sepolia, 2026-12-28 (its README)."""
+
+    def test_the_round(self):
+        d = os.path.join(os.path.dirname(os.path.abspath(__file__)), "fixtures_revocation")
+
+        def load(name):
+            with open(os.path.join(d, name), encoding="utf-8") as f:
+                return f.read()
+        doc = {n: json.loads(load(n + ".json")) for n in ("asked_0", "asked_1", "asked_2", "asked_3", "paid_0", "paid_3", "node1", "node2", "user", "status_key")}
+        user, status = doc["user"], doc["status_key"]
+        lines, key = load("decisions.jsonl").splitlines(), load("guard_key.txt").strip()
+        out, good = ad.check(lines, key)
+        self.assertTrue(good)
+        self.assertEqual([(x["verdict"], x["reason"]) for x in out], [("allowed", None), ("refused", "mandate_status_invalid"),
+                         ("refused", "mandate_status_too_old"), ("refused", "mandate_status_invalid")])
+        db = G.state()                      # the guard asked again, at the times its records say
+        for i, line in enumerate(lines):
+            r = json.loads(line)["report"]
+            again = g.decide(doc["asked_%d" % i], user, db, r["evaluated_at"], "minor", status)
+            self.assertEqual((again["decision"], again["bundle_sha256"], again.get("reason", "").split(":")[0], again["status"]),
+                             (r["decision"], r["bundle_sha256"], r.get("reason", ""), r["status"]), i)
+        paid, nodes = [doc["paid_0"], doc["paid_3"]], [doc["node1"], doc["node2"]]
+        tx = paid[1]["settlement"]["transaction"]
+        for docs, sts, want in ((paid, nodes, "mandate_status_invalid:" + tx), (paid[:1], nodes, "payments_not_shown:" + tx)):
+            self.assertEqual(sp.spend(copy.deepcopy(docs), user, sts, "minor", status), {"verdict": "not_established", "reason": want})
 
 
 if __name__ == "__main__":

@@ -2897,7 +2897,7 @@ transaction as executed; MP4a not evaluated (a throwaway mint, not USDC); MP6 no
   `risk_data`, 9 on a pre-set payee and 0 disagree; 744 apc not_evaluated and 0 SDK errors outside the comparison (33.14:
   until 2026-11-03 "0 disagreements on 13 549 pairs"). apc-0.10 keeps M1 of section 9; apc-0.12, apc-0.15 and apc-0.16 refuse the member.
 
-## 32. SPEC 0.21 (draft, 2026-11-01, local; apc_verify 0.21.0, 0.21.1 by Amendment 32.10, 0.21.2 by Amendment 32.11, 0.21.3 by Amendment 32.12, 0.21.4 by Amendment 32.13, 0.21.5 by Amendment 32.14, 0.21.6 by Amendment 32.15, 0.21.7 by Amendment 32.16, 0.21.8 by Amendment 32.17, 0.21.9 by Amendment 32.18, 0.21.10 by Amendment 32.19, 0.21.11 by Amendment 32.20, and 0.21.12 by Amendment 32.21, 0.21.13 by Amendment 32.22, 0.21.14 by Amendment 32.23, 0.22.0 by Amendment 32.24, 0.22.0 by Amendment 32.25, 0.22.0 by Amendment 32.26, 0.22.0 by Amendment 32.27, 0.22.0 by Amendment 32.28, 0.22.1 by Amendment 32.29, 0.23.0 by Amendment 32.30, apc_msca.py, apc_siglib.py; bundle versions apc-0.2 and apc-0.3, apc-0.13 read as v2; 32.2 in every bundle version this file reads) — a 65-byte signature of a payer with code: USDC's (v,r,s) path, and the ERC-1271 of Circle_SingleOwnerMSCA 1.0.0 proven from state
+## 32. SPEC 0.21 (draft, 2026-11-01, local; apc_verify 0.21.0, 0.21.1 by Amendment 32.10, 0.21.2 by Amendment 32.11, 0.21.3 by Amendment 32.12, 0.21.4 by Amendment 32.13, 0.21.5 by Amendment 32.14, 0.21.6 by Amendment 32.15, 0.21.7 by Amendment 32.16, 0.21.8 by Amendment 32.17, 0.21.9 by Amendment 32.18, 0.21.10 by Amendment 32.19, 0.21.11 by Amendment 32.20, and 0.21.12 by Amendment 32.21, 0.21.13 by Amendment 32.22, 0.21.14 by Amendment 32.23, 0.22.0 by Amendment 32.24, 0.22.0 by Amendment 32.25, 0.22.0 by Amendment 32.26, 0.22.0 by Amendment 32.27, 0.22.0 by Amendment 32.28, 0.22.1 by Amendment 32.29, 0.23.0 by Amendment 32.30, 0.24.0 by Amendment 32.31, apc_msca.py, apc_siglib.py; bundle versions apc-0.2 and apc-0.3, apc-0.13 read as v2; 32.2 in every bundle version this file reads) — a 65-byte signature of a payer with code: USDC's (v,r,s) path, and the ERC-1271 of Circle_SingleOwnerMSCA 1.0.0 proven from state
 
 **Sources, read 2026-11-01.** Circle stablecoin-evm fc85788 (sources/circle_stablecoin-evm_fc85788): `EIP3009.sol` 84-104
 (`transferWithAuthorization(…, uint8 v, bytes32 r, bytes32 s)` forwards `abi.encodePacked(r, s, v)` to the `bytes` form),
@@ -4947,7 +4947,7 @@ the fix with and without the variable; on this commit with the fix, tools/run_or
 - (0.17) A Coinbase Smart Wallet owner address with code (SignatureCheckerLib asks its ERC-1271), the decoder's
   non-canonical WebAuthnAuth forms, and FreshCryptoLib run rather than read; the ZIP-215 rule when SIMD-0376 lands.
 
-### 32.31 Amendment 0.24.0 (draft, 2026-12-28; section 32.30 (c)): the guard's decisions as signed records
+### 32.31 Amendment 0.24.0 (2026-12-28; section 32.30 (c)): the guard's decisions as signed records
 
 `apc_guard.py --sign SEED_FILE` prints its decision, "pay" or "stop", as a signed report of version 1 (SPEC 0.6: Ed25519 over the canonical
 JSON) whose content is closed at every level: `format` (`apc-guard-decision/1`), `n`, `previous_sha256`, `decision`, `bundle_sha256` (as in
@@ -4975,6 +4975,10 @@ is not a record. Each answer holds `n`, `verdict`, `reason`, `bundle_sha256` and
 is not that key's; `a_record_is_missing_or_changed_before_this_one` when a signed record does not follow the line before it. `status_named`
 is false when the record names no list: with "pay", the mandate names none. Exit 0 when every record is signed by that key, follows the one
 before and is `allowed` or `refused`; 1 when one is not; 64 for a file outside the grammar, or when the signature library is absent.
+`apc_spend.py` (32.30 (f)) names the status too: a payment that is on the chain, and whose pack says the mandate is revoked or suspended (MP2
+`not_evaluated:mandate_status_...`), is `not_established` with that name and its transaction, no longer `payment_not_shown_executed_under_the_mandate`.
+tests/fixtures_revocation is a round of 2026-12-28 on Base Sepolia, a test network: one mandate, a payment, its revocation, and what the guard and the
+whole spend say after it.
 (d) Limits. A record is the guard's word: it says what it decided and on what, not that the check was run well. Who holds the bundle and
 the status token can compare their hashes with the record; the guard run again on the bundle answers for the time of that run
 (`mandate_status_too_old` 301 seconds later, `mandate_expired` after the mandate's end), not for `evaluated_at`. A decision taken without

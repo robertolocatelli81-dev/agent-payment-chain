@@ -1,0 +1,232 @@
+{
+ "bundle_version": "apc-0.2",
+ "payment_required": {
+  "x402Version": 2,
+  "resource": {
+   "url": "https://api.example.com/weather",
+   "description": "Weather data",
+   "mimeType": "application/json"
+  },
+  "accepts": [
+   {
+    "scheme": "exact",
+    "network": "eip155:84532",
+    "amount": "40000",
+    "asset": "0x808456652fdb597867f38412077A9182bf77359F",
+    "payTo": "0x9342f4C2d47DC2f7f8a7a2722cf5f2FDE85852Da",
+    "maxTimeoutSeconds": 600,
+    "extra": {
+     "name": "EURC",
+     "version": "2"
+    }
+   }
+  ]
+ },
+ "payment_payload": {
+  "x402Version": 2,
+  "resource": {
+   "url": "https://api.example.com/weather",
+   "description": "Weather data",
+   "mimeType": "application/json"
+  },
+  "accepted": {
+   "scheme": "exact",
+   "network": "eip155:84532",
+   "amount": "40000",
+   "asset": "0x808456652fdb597867f38412077A9182bf77359F",
+   "payTo": "0x9342f4C2d47DC2f7f8a7a2722cf5f2FDE85852Da",
+   "maxTimeoutSeconds": 600,
+   "extra": {
+    "name": "EURC",
+    "version": "2"
+   }
+  },
+  "payload": {
+   "signature": "0x82ed4b1ae86fcb61b28e36f015ac9bd7ebb74cdcb00138c1fd97281647750d241952e21247ef63f341f2a464bf1a067dd59ed95c3458d55e455104d9cdba7a671c",
+   "authorization": {
+    "from": "0xC7c73A9C63DF2FE7F3A1e5F22ca330fbbB46369e",
+    "to": "0x9342f4C2d47DC2f7f8a7a2722cf5f2FDE85852Da",
+    "value": "40000",
+    "validAfter": "0",
+    "validBefore": "1798436843",
+    "nonce": "0x923b737d6a063880141323fd2439a59f95fcc94acaa2ee4b436c56429ae13393"
+   }
+  }
+ },
+ "mandate": {
+  "profile": "ap2-evidence-pack/1.7.1",
+  "pack": {
+   "artifacts": [
+    {
+     "header": {
+      "alg": "ES256",
+      "typ": "example+sd-jwt"
+     },
+     "kb_jwt": {
+      "present": false
+     },
+     "key": {
+      "jwk": {
+       "crv": "P-256",
+       "kty": "EC",
+       "x": "v4hOvGKU8gMM3gPE88DzpFatnBXQcno-zAmcAgORquk",
+       "y": "iB0CQl_sFPIsb7kX0b11HnMOV0vrYryaX11-jpbW68w"
+      },
+      "note": "key material supplied by the caller (caller vouches); the caller's choice is the policy, whatever the header carries",
+      "provenance_class": "supplied"
+     },
+     "name": "open_payment",
+     "resolved_claims": {
+      "delegate_payload": [
+       {
+        "cnf": {
+         "jwk": {
+          "crv": "P-256",
+          "kty": "EC",
+          "x": "tdfX_idi_6xKDN96go8FA408cZY9AvHxA8h0HKNTDVY",
+          "y": "-Acfdx84D7cVBz4jZogcZafjPhGVFl6l9pTlhzeSyHk"
+         }
+        },
+        "constraints": [
+         {
+          "currency": "EUR",
+          "max": 10,
+          "min": 0,
+          "type": "payment.amount_range"
+         },
+         {
+          "allowed": [
+           {
+            "id": "merchant-1",
+            "name": "Demo Merchant",
+            "website": "https://merchant.example"
+           }
+          ],
+          "type": "payment.allowed_payees"
+         },
+         {
+          "currency": "EUR",
+          "max": 20,
+          "type": "payment.budget"
+         },
+         {
+          "allowed": [
+           {
+            "description": "the only account",
+            "id": "eip155:84532:0xC7c73A9C63DF2FE7F3A1e5F22ca330fbbB46369e",
+            "type": "x402"
+           }
+          ],
+          "type": "payment.allowed_payment_instruments"
+         }
+        ],
+        "exp": 1798437526,
+        "iat": 1798436226,
+        "vct": "mandate.payment.open.1"
+       }
+      ],
+      "status": {
+       "status_list": {
+        "idx": 3,
+        "uri": "https://status.example/lists/1"
+       }
+      }
+     },
+     "sd_jwt_compact": "eyJhbGciOiAiRVMyNTYiLCAidHlwIjogImV4YW1wbGUrc2Qtand0In0.eyJzdGF0dXMiOiB7InN0YXR1c19saXN0IjogeyJpZHgiOiAzLCAidXJpIjogImh0dHBzOi8vc3RhdHVzLmV4YW1wbGUvbGlzdHMvMSJ9fSwgIl9zZF9hbGciOiAic2hhLTI1NiIsICJkZWxlZ2F0ZV9wYXlsb2FkIjogW3siLi4uIjogIko0TEJKZHRtQzZSWVRNNkR0d3FqWmFDdFh6TUsxc0JjMjdSRnBuZzlFaWsifV19.ps0AUX0bD2NHuXJADRIxt3WxC6SlzhazREps7RASDnwKuHS7egktMhuIotyLyNMpNnuac17wE3iJ_uI5vv0s6w~WyIwSzk5NWpta19nS2pIXzhJIiwgeyJ2Y3QiOiAibWFuZGF0ZS5wYXltZW50Lm9wZW4uMSIsICJjb25zdHJhaW50cyI6IFt7InR5cGUiOiAicGF5bWVudC5hbW91bnRfcmFuZ2UiLCAiY3VycmVuY3kiOiAiRVVSIiwgIm1pbiI6IDAsICJtYXgiOiAxMH0sIHsidHlwZSI6ICJwYXltZW50LmFsbG93ZWRfcGF5ZWVzIiwgImFsbG93ZWQiOiBbeyJpZCI6ICJtZXJjaGFudC0xIiwgIm5hbWUiOiAiRGVtbyBNZXJjaGFudCIsICJ3ZWJzaXRlIjogImh0dHBzOi8vbWVyY2hhbnQuZXhhbXBsZSJ9XX0sIHsidHlwZSI6ICJwYXltZW50LmJ1ZGdldCIsICJjdXJyZW5jeSI6ICJFVVIiLCAibWF4IjogMjB9LCB7InR5cGUiOiAicGF5bWVudC5hbGxvd2VkX3BheW1lbnRfaW5zdHJ1bWVudHMiLCAiYWxsb3dlZCI6IFt7ImlkIjogImVpcDE1NTo4NDUzMjoweEM3YzczQTlDNjNERjJGRTdGM0ExZTVGMjJjYTMzMGZiYkI0NjM2OWUiLCAidHlwZSI6ICJ4NDAyIiwgImRlc2NyaXB0aW9uIjogInRoZSBvbmx5IGFjY291bnQifV19XSwgImNuZiI6IHsiandrIjogeyJrdHkiOiAiRUMiLCAiY3J2IjogIlAtMjU2IiwgIngiOiAidGRmWF9pZGlfNnhLRE45NmdvOEZBNDA4Y1pZOUF2SHhBOGgwSEtOVERWWSIsICJ5IjogIi1BY2ZkeDg0RDdjVkJ6NGpab2djWmFmalBoR1ZGbDZsOXBUbGh6ZVN5SGsifX0sICJpYXQiOiAxNzk4NDM2MjI2LCAiZXhwIjogMTc5ODQzNzUyNn1d~",
+     "verified_at_build": {
+      "disclosures_ok": true,
+      "signature_ok": true
+     }
+    },
+    {
+     "header": {
+      "alg": "ES256",
+      "typ": "kb+sd-jwt"
+     },
+     "kb_jwt": {
+      "present": false
+     },
+     "key": {
+      "jwk": {
+       "crv": "P-256",
+       "kty": "EC",
+       "x": "tdfX_idi_6xKDN96go8FA408cZY9AvHxA8h0HKNTDVY",
+       "y": "-Acfdx84D7cVBz4jZogcZafjPhGVFl6l9pTlhzeSyHk"
+      },
+      "note": "key material supplied by the caller (caller vouches); the caller's choice is the policy, whatever the header carries",
+      "provenance_class": "supplied"
+     },
+     "name": "closed_payment",
+     "resolved_claims": {
+      "aud": "credential-provider",
+      "delegate_payload": [
+       {
+        "payee": {
+         "id": "merchant-1",
+         "name": "Demo Merchant",
+         "website": "https://merchant.example"
+        },
+        "payment_amount": {
+         "amount": 4,
+         "currency": "EUR"
+        },
+        "payment_instrument": {
+         "description": "the only account",
+         "id": "eip155:84532:0xC7c73A9C63DF2FE7F3A1e5F22ca330fbbB46369e",
+         "payee_address": "0x9342f4C2d47DC2f7f8a7a2722cf5f2FDE85852Da",
+         "type": "x402"
+        },
+        "transaction_id": "checkout-1",
+        "vct": "mandate.payment.1"
+       }
+      ],
+      "iat": 1798436243,
+      "nonce": "n-1",
+      "sd_hash": "TPLb5ScYmxF7iPmcQftzrfJFgg2A0q61VSaLlecMBBk"
+     },
+     "sd_jwt_compact": "eyJhbGciOiAiRVMyNTYiLCAidHlwIjogImtiK3NkLWp3dCJ9.eyJfc2RfYWxnIjogInNoYS0yNTYiLCAiZGVsZWdhdGVfcGF5bG9hZCI6IFt7Ii4uLiI6ICJtbElLcmlvVjd5aWdPVnVFdFlheUpkTlpnSVB6bk10MDVzZjh5dVRFQ09rIn1dLCAiaWF0IjogMTc5ODQzNjI0MywgImF1ZCI6ICJjcmVkZW50aWFsLXByb3ZpZGVyIiwgIm5vbmNlIjogIm4tMSIsICJzZF9oYXNoIjogIlRQTGI1U2NZbXhGN2lQbWNRZnR6cmZKRmdnMkEwcTYxVlNhTGxlY01CQmsifQ.97mHbR563_vniHyKGpB0T57ckBnmU9gXM68LqbV2LZWXhvtwDPLMfRnXcREzrRC3aTBf-GX85MiXgUy8O5xR0g~WyI0UGZJOWcxNmRDVTBwZ1NVIiwgeyJ2Y3QiOiAibWFuZGF0ZS5wYXltZW50LjEiLCAidHJhbnNhY3Rpb25faWQiOiAiY2hlY2tvdXQtMSIsICJwYXllZSI6IHsiaWQiOiAibWVyY2hhbnQtMSIsICJuYW1lIjogIkRlbW8gTWVyY2hhbnQiLCAid2Vic2l0ZSI6ICJodHRwczovL21lcmNoYW50LmV4YW1wbGUifSwgInBheW1lbnRfYW1vdW50IjogeyJhbW91bnQiOiA0LCAiY3VycmVuY3kiOiAiRVVSIn0sICJwYXltZW50X2luc3RydW1lbnQiOiB7ImlkIjogImVpcDE1NTo4NDUzMjoweEM3YzczQTlDNjNERjJGRTdGM0ExZTVGMjJjYTMzMGZiYkI0NjM2OWUiLCAidHlwZSI6ICJ4NDAyIiwgImRlc2NyaXB0aW9uIjogInRoZSBvbmx5IGFjY291bnQiLCAicGF5ZWVfYWRkcmVzcyI6ICIweDkzNDJmNEMyZDQ3REMyZjdmOGE3YTI3MjJjZjVmMkZERTg1ODUyRGEifX1d~",
+     "verified_at_build": {
+      "disclosures_ok": true,
+      "signature_ok": true
+     }
+    }
+   ],
+   "bindings": [
+    {
+     "claim": "sd_hash",
+     "commits_to": "open_payment",
+     "encoding": "b64url",
+     "in": "closed_payment"
+    }
+   ],
+   "created_utc": "2026-12-28T05:37:23Z",
+   "evidence_digest_sha256": "e616aca71dd3519a13edc1306005381967e77ec2386b8cfbce329fa60a17fe9a",
+   "evidence_format": "ap2-evidence-pack/1.0",
+   "honest_scope": "Proves: these exact SD-JWT artifacts, with the snapshotted key material (see each key's provenance_class), verified at build time; the RFC 3161 token (if present) binds this digest to a TimeStampResp, and attests the TSA's clock only once the relying party has verified the TSA's signature (--tsa-cert): a self-issued token satisfies the binding alone. Does NOT prove the issuer authorised the key beyond what the provenance class states, does NOT confer eIDAS qualified-archive legal presumption, and does NOT by itself validate x5c chains to a trust anchor \u2014 that is an act of the relying party at verification time, with `--trust-anchor`, reported in `chain_verified` and in each artifact's `x5c_leaf` (SPEC \u00a76.7): the x5c bytes are sealed inside the signed header, the validation RESULT never is \u2014 and never proves the truth of the recorded transaction itself. When a producer signature is present, it protects the SEALED CONTENT (the file minus the digest, the anchor block and the signatures themselves - so a removed or downgraded time anchor is caught only under a require-anchor policy), and authenticity ONLY for a relying party that has PINNED the producer public key out of band (an embedded key alone proves consistency, not authenticity), across the retention window (hybrid: a classical signature + FIPS-204 ML-DSA-65, surviving the quantum transition per NIST IR 8547); it does NOT retro-protect the underlying ES256 mandate signature - for the existed-before-a-quantum-adversary claim you still need a trusted time anchor (RFC 3161 / RFC 4998 renewal). 'valid' means each artifact verifies and the SEALED CONTENT is intact \u2014 NOT that the file as a whole is unaltered (the anchor block lies outside the digest), NOT that the mandates form a bound chain (read `bindings`) nor that self-asserted keys prove issuer identity (read `provenance_classes`/`self_asserted_only`). KB-JWT holder binding is verified when the issuer payload carries cnf.jwk; without cnf.jwk it is recorded as present-but-unverifiable, never painted green. KB-JWT aud/nonce/iat are RECORDED for the auditor, not validated \u2014 their expected values are transaction context this tool cannot know offline.",
+   "rfc3161_timestamp": {
+    "anchored": false,
+    "note": "no TSA provided"
+   },
+   "status_snapshots": [
+    {
+     "artifact": "open_payment",
+     "captured": "supplied",
+     "idx": 3,
+     "key": {
+      "jwk": {
+       "crv": "P-256",
+       "kty": "EC",
+       "x": "SwydfSvFoiLJ0I13C3DE4jES3yjTHOuCb6Y3Uz34gKc",
+       "y": "sK8lAWjk8fJQQuiib7e4v1FZgCB_8BwymngfJ_h7ZQg"
+      },
+      "source": "supplied"
+     },
+     "token": "eyJhbGciOiAiRVMyNTYiLCAidHlwIjogInN0YXR1c2xpc3Qrand0In0.eyJzdWIiOiAiaHR0cHM6Ly9zdGF0dXMuZXhhbXBsZS9saXN0cy8xIiwgImlhdCI6IDE3OTg0MzYyNDMsICJzdGF0dXNfbGlzdCI6IHsiYml0cyI6IDEsICJsc3QiOiAiZUp6akFBQUFDUUFKIn19.OlZR_OhcmcA3idykdy7SV3SSONMftnfFrcjRZUb2IlN99Rftx7VLjFWjE9SEPUWhyCllbi3KNzaNypiiymUeQA",
+     "uri": "https://status.example/lists/1"
+    }
+   ],
+   "subject": "agentic-payment mandate evidence"
+  },
+  "chain": "eyJhbGciOiAiRVMyNTYiLCAidHlwIjogImV4YW1wbGUrc2Qtand0In0.eyJzdGF0dXMiOiB7InN0YXR1c19saXN0IjogeyJpZHgiOiAzLCAidXJpIjogImh0dHBzOi8vc3RhdHVzLmV4YW1wbGUvbGlzdHMvMSJ9fSwgIl9zZF9hbGciOiAic2hhLTI1NiIsICJkZWxlZ2F0ZV9wYXlsb2FkIjogW3siLi4uIjogIko0TEJKZHRtQzZSWVRNNkR0d3FqWmFDdFh6TUsxc0JjMjdSRnBuZzlFaWsifV19.ps0AUX0bD2NHuXJADRIxt3WxC6SlzhazREps7RASDnwKuHS7egktMhuIotyLyNMpNnuac17wE3iJ_uI5vv0s6w~WyIwSzk5NWpta19nS2pIXzhJIiwgeyJ2Y3QiOiAibWFuZGF0ZS5wYXltZW50Lm9wZW4uMSIsICJjb25zdHJhaW50cyI6IFt7InR5cGUiOiAicGF5bWVudC5hbW91bnRfcmFuZ2UiLCAiY3VycmVuY3kiOiAiRVVSIiwgIm1pbiI6IDAsICJtYXgiOiAxMH0sIHsidHlwZSI6ICJwYXltZW50LmFsbG93ZWRfcGF5ZWVzIiwgImFsbG93ZWQiOiBbeyJpZCI6ICJtZXJjaGFudC0xIiwgIm5hbWUiOiAiRGVtbyBNZXJjaGFudCIsICJ3ZWJzaXRlIjogImh0dHBzOi8vbWVyY2hhbnQuZXhhbXBsZSJ9XX0sIHsidHlwZSI6ICJwYXltZW50LmJ1ZGdldCIsICJjdXJyZW5jeSI6ICJFVVIiLCAibWF4IjogMjB9LCB7InR5cGUiOiAicGF5bWVudC5hbGxvd2VkX3BheW1lbnRfaW5zdHJ1bWVudHMiLCAiYWxsb3dlZCI6IFt7ImlkIjogImVpcDE1NTo4NDUzMjoweEM3YzczQTlDNjNERjJGRTdGM0ExZTVGMjJjYTMzMGZiYkI0NjM2OWUiLCAidHlwZSI6ICJ4NDAyIiwgImRlc2NyaXB0aW9uIjogInRoZSBvbmx5IGFjY291bnQifV19XSwgImNuZiI6IHsiandrIjogeyJrdHkiOiAiRUMiLCAiY3J2IjogIlAtMjU2IiwgIngiOiAidGRmWF9pZGlfNnhLRE45NmdvOEZBNDA4Y1pZOUF2SHhBOGgwSEtOVERWWSIsICJ5IjogIi1BY2ZkeDg0RDdjVkJ6NGpab2djWmFmalBoR1ZGbDZsOXBUbGh6ZVN5SGsifX0sICJpYXQiOiAxNzk4NDM2MjI2LCAiZXhwIjogMTc5ODQzNzUyNn1d~~eyJhbGciOiAiRVMyNTYiLCAidHlwIjogImtiK3NkLWp3dCJ9.eyJfc2RfYWxnIjogInNoYS0yNTYiLCAiZGVsZWdhdGVfcGF5bG9hZCI6IFt7Ii4uLiI6ICJtbElLcmlvVjd5aWdPVnVFdFlheUpkTlpnSVB6bk10MDVzZjh5dVRFQ09rIn1dLCAiaWF0IjogMTc5ODQzNjI0MywgImF1ZCI6ICJjcmVkZW50aWFsLXByb3ZpZGVyIiwgIm5vbmNlIjogIm4tMSIsICJzZF9oYXNoIjogIlRQTGI1U2NZbXhGN2lQbWNRZnR6cmZKRmdnMkEwcTYxVlNhTGxlY01CQmsifQ.97mHbR563_vniHyKGpB0T57ckBnmU9gXM68LqbV2LZWXhvtwDPLMfRnXcREzrRC3aTBf-GX85MiXgUy8O5xR0g~WyI0UGZJOWcxNmRDVTBwZ1NVIiwgeyJ2Y3QiOiAibWFuZGF0ZS5wYXltZW50LjEiLCAidHJhbnNhY3Rpb25faWQiOiAiY2hlY2tvdXQtMSIsICJwYXllZSI6IHsiaWQiOiAibWVyY2hhbnQtMSIsICJuYW1lIjogIkRlbW8gTWVyY2hhbnQiLCAid2Vic2l0ZSI6ICJodHRwczovL21lcmNoYW50LmV4YW1wbGUifSwgInBheW1lbnRfYW1vdW50IjogeyJhbW91bnQiOiA0LCAiY3VycmVuY3kiOiAiRVVSIn0sICJwYXltZW50X2luc3RydW1lbnQiOiB7ImlkIjogImVpcDE1NTo4NDUzMjoweEM3YzczQTlDNjNERjJGRTdGM0ExZTVGMjJjYTMzMGZiYkI0NjM2OWUiLCAidHlwZSI6ICJ4NDAyIiwgImRlc2NyaXB0aW9uIjogInRoZSBvbmx5IGFjY291bnQiLCAicGF5ZWVfYWRkcmVzcyI6ICIweDkzNDJmNEMyZDQ3REMyZjdmOGE3YTI3MjJjZjVmMkZERTg1ODUyRGEifX1d~"
+ }
+}

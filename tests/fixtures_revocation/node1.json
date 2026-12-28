@@ -1,0 +1,28 @@
+{
+ "account": "0xC7c73A9C63DF2FE7F3A1e5F22ca330fbbB46369e",
+ "accounts": [
+  {
+   "address": "0xc7c73a9c63df2fe7f3a1e5f22ca330fbbb46369e",
+   "closing": 12040000,
+   "movements": [
+    {
+     "change": -50000,
+     "time": 1798436230,
+     "transaction": "0x4c328fef5acf03a455dc89a0ad52ebf26986469daf885d563c6b37137b850e0d"
+    },
+    {
+     "change": -20000,
+     "time": 1798436533,
+     "transaction": "0x090d7a9e5f2a8eed44ff8b9a3ddfc1393cb1a9a62d9e2b8cf4ae99b16a5efbab"
+    }
+   ],
+   "opening": 12110000
+  }
+ ],
+ "asset": "0x808456652fdb597867f38412077A9182bf77359F",
+ "format": "apc-spend-statement/1",
+ "from_time": 1798436226,
+ "network": "eip155:84532",
+ "source": "base",
+ "to_time": 1798437963
+}

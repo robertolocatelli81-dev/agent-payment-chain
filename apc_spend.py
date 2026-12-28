@@ -90,7 +90,10 @@ def spend(docs, user_key, statements, budget_unit=None, status_key=None, status_
             c, m = rep["checks"], rep.get("mandate") or {}
             if rep["failed"]:
                 raise Open("check_failed:" + ",".join("%s=%s" % (k, c[k]) for k in rep["failed"]))
-            if any(c.get(k) != "verified" for k in ("T1", "C1", "C2", "C3", "MP4")):
+            shown = all(c.get(k) == "verified" for k in ("T1", "C1", "C2", "C3"))
+            if shown and c.get("MP2", "").startswith("not_evaluated:mandate_status_"):      # revoked or suspended, by the token in the pack
+                raise Open("%s:%s" % (c["MP2"].split(":", 1)[1], doc["settlement"]["transaction"]))
+            if not shown or c.get("MP4") != "verified":
                 raise Open("payment_not_shown_executed_under_the_mandate")
             others = [k for k in rep["not_evaluated"] if k not in ("MP3", "MP6")]
             if others or any(r != "verified" and r not in apc_guard.NEEDS_STATE for _, r in m["constraints"]):

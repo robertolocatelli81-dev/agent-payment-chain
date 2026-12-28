@@ -80,7 +80,7 @@ class Spend(unittest.TestCase):
                                   ({"iat": T.NOW - 1}, T.OTHER.jwk, "mandate_status_too_old"), ({"iat": T.NOW}, None, "mandate_status_key_not_given"),
                                   ({"iat": T.NOW + 61}, T.OTHER.jwk, "mandate_status_later_than_the_payment"),
                                   ({"iat": T.NOW, "signer": T.AGENT}, T.OTHER.jwk, "mandate_status_not_signed_by_the_status_key"),
-                                  ({"iat": T.NOW, "value": 1}, T.OTHER.jwk, "payment_not_shown_executed_under_the_mandate")):
+                                  ({"iat": T.NOW, "value": 1}, T.OTHER.jwk, "mandate_status_invalid")):
             with self.subTest(want), tempfile.TemporaryDirectory() as d:
                 solana_round(d, listed)
                 r = sp.spend([load("solana_%d" % i, d) for i in (0, 2, 4)], T.USER.jwk, [load("solana_node%d" % i, d) for i in (1, 2)], "minor", key)

@@ -18,7 +18,7 @@ C115 tests/test_negatives.py:129 evm_reason restituisce solo motivo e «replay»
 C115 tests/test_permit2.py:561 lo stato e' l'elenco «refused», asserito uguale a c nella riga prima
 C20 tests/test_platforms_20261124.py:237 testo di una docstring; il figlio nasce con os.fork, non con exec: vedi tools/fuzz_bundles.py
 C115 tests/test_window_20261121.py:797 verdetto ed elenco «refused» sono asseriti nella tupla subito prima
-C115 tests/test_decisions.py:166 la decisione «stop» e' asserita due righe prima
+C115 tests/test_decisions.py:168 la decisione «stop» e' asserita due righe prima
 C115 tests/test_decisions.py:167 _shown restituisce solo il testo del motivo: non esiste un verdetto da asserire
 C9 tools/fuzz_bundles.py:114 blob_kind classifica una stringa: «non e' base64» e' la risposta, non un dato perso
 C53 tools/fuzz_bundles.py:78 load legge i casi da alterare, non giudica: NaN deve arrivare a apc_verify, che lo rifiuta (strict_json)
@@ -32,7 +32,7 @@ C112 tools/fuzz_bundles.py:376 ramo di os.fork, che su Windows non esiste; nessu
 C112 tools/fuzz_bundles.py:377 ramo di os.fork, che su Windows non esiste; nessun dato privato
 C155 tools/fuzz_bundles.py:777 RecursionError del generatore di casi, non di un lettore: il caso si salta e si conta
 C41 README.md:122 storia datata: la voce di una versione passata dice la versione del nucleo di allora
-C41 README.md:248 storia datata: la voce di una versione passata dice la versione del nucleo di allora
+C41 README.md:262 storia datata: la voce di una versione passata dice la versione del nucleo di allora
 C41 SPEC.md:3698 storia datata: l'emendamento dice la versione del nucleo di allora, o quella dentro il pacchetto AP2 v1.14.0
 C41 SPEC.md:3700 storia datata: l'emendamento dice la versione del nucleo di allora, o quella dentro il pacchetto AP2 v1.14.0
 C41 SPEC.md:3806 storia datata: l'emendamento dice la versione del nucleo di allora, o quella dentro il pacchetto AP2 v1.14.0
