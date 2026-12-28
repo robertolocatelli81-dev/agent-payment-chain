@@ -5106,19 +5106,20 @@ pack, one given twice, two mandates, two accounts, two currencies) and a stateme
 `a_payment_is_not_in_the_statement_within_the_mandate`; `the_account_paid_after_the_mandate`; `one_transaction_pays_in_two_tokens`; `the_statement_moves_another_amount`;
 for each payment counted, in the order of time, a status that is not shown valid then (`mandate_status_too_old`, `mandate_status_not_captured` and the
 others of 32.30 (c)); `recurrence_frequency_unknown`; the reading of the budget (`budget_unit_ambiguous`). Up to 0.25.0 every one of them but
-`payments_not_shown` and `the_account_paid_after_the_mandate` came before the total, and hid a breach.
+`payments_not_shown`, `the_account_paid_after_the_mandate` and the reading of a single budget was looked at before a breach, and hid it.
 `payments`, `total` and the uses are those of the counted payments.
 (c) What one node can do. One node that lies, beside at least one that does not, can leave out, add or change what it likes: it can turn
 `mandate_respected` or `mandate_exceeded` into `not_established`, and never makes a `mandate_exceeded` that the honest statements do not give, nor a
 `mandate_respected`. Who chooses which nodes to ask, or which payments to show, can still leave out the statement that disagrees, or a payment that
-no node knows: neither can be seen from what is given. The reader asks the nodes.
+no node knows: neither can be seen from what is given. Two names given to
+one node are two nodes here. The reader asks the nodes, and names them. A statement outside the grammar is exit 64, no verdict.
 (d) Payments and the token's own key, (authorizer, nonce). On EVM the bundle ties the payment to its transaction by that pair: C1 finds the
 authorization, nonce included, in the calldata of the signed transaction, C2 the token's `AuthorizationUsed` event with it. A statement has only transactions, and
 the token's transfers carry no mandate, so the pair tells which debits ARE payments shown; of another debit it cannot tell whether it was the
 mandate's. An unrelated debit inside the mandate's time is therefore `payments_not_shown`, a gap, whatever it was for: a payment
 somebody hides looks the same. The payment of another mandate, shown, is `two_mandates`. An account that serves the mandate alone is what makes the
 spend provable. In one transaction, an unrelated debit beside the payment needs a contract that makes both calls. There C1 is
-`not_applicable:indirect_call`: which authorization ran rests on logs, proven at best under a block header the bundle itself names, and not on signed calldata. Such a payment is the defect
+`not_applicable:indirect_call`: which authorization ran rests on logs, proven at best under a block header the bundle itself names, and not on signed calldata. Such a payment cannot be used:
 `payment_inside_another_call`, with its transaction (up to 0.25.0 the same verdict, as `payment_not_shown_executed_under_the_mandate`).
 (e) The reading that ends at the expiry. `final` is true when the statements end after `exp`, false when they end at `exp` or before: blocks of that very second may still come.
 (f) The guard's "pay". It counts what this guard allowed under the mandate, with this state file, and nothing else: a payment sent against its "stop", or without
