@@ -20,7 +20,7 @@ repository, with its two dependencies in place (README, "Running it"):
 ```
 cd tests/fixtures_over_the_total
 python3 ../../apc_decisions.py $(cat guard_key.txt) decisions.jsonl
-python3 ../../apc_spend.py --user-key user.json --budget-unit minor --statement node1.json --statement node2.json paid_0.json paid_1.json paid_2.json
+python3 ../../apc_spend.py --user-key user.json --budget-unit minor --asked base --asked publicnode --statement node1.json --statement node2.json paid_0.json paid_1.json paid_2.json
 ```
 
 The records: `allowed`, `refused`, `allowed`, exit 0. The spend, the same with either pair of statements:

@@ -20,7 +20,7 @@ with its two dependencies in place (README, "Running it"):
 ```
 cd tests/fixtures_revocation
 python3 ../../apc_decisions.py $(cat guard_key.txt) decisions.jsonl
-python3 ../../apc_spend.py --user-key user.json --status-key status_key.json --budget-unit minor --statement node1.json --statement node2.json paid_0.json paid_3.json
+python3 ../../apc_spend.py --user-key user.json --status-key status_key.json --budget-unit minor --asked base --asked publicnode --statement node1.json --statement node2.json paid_0.json paid_3.json
 ```
 
 - The records: one `allowed`, three `refused`, exit 0. Without the second line of the file: exit 1, the third says a record is missing before it.

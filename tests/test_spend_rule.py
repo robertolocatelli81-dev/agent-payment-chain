@@ -1,4 +1,4 @@
-"""SPEC 32.34 (a) to (c): apc_spend.py against a second reading of the same tables, written here from the SPEC and sharing nothing with the
+"""SPEC 32.34 (a) to (c) and 32.36: apc_spend.py against a second reading of the same tables, written here from the SPEC and sharing nothing with the
 program, on generated cases. APC_SPEND_CASES sets how many (1500 unless given); the seed is fixed, so a failure can be run again."""
 import contextlib
 import copy
@@ -23,7 +23,7 @@ def reading(c):
     def inside(t):
         return t >= START and (c["exp"] is None or t <= c["exp"])
 
-    first, tokens, unseen, late, lost, two, other, counted, received = [], [], set(), set(), set(), set(), set(), {}, []
+    first, tokens, ghosts, unseen, late, lost, two, other, counted, received = [], [], set(), set(), set(), set(), set(), set(), {}, []
     if c["hides"]:
         first.append("the_mandate_can_name_an_account_not_shown")
     if any(s["from"] > START for s in c["statements"]):
@@ -58,7 +58,9 @@ def reading(c):
         w = word(a, tx)
         if w in ("few", "dispute"):
             continue
-        elif w == "none" or w[1] > 0 or not inside(w[0]):
+        elif w == "none":
+            ghosts.add(tx)
+        elif w[1] > 0 or not inside(w[0]):
             lost.add(tx)
         elif -w[1] != cents * 10 ** 4:
             other.add(tx)
@@ -74,12 +76,17 @@ def reading(c):
         over += ["too_soon_for_the_frequency"] * (c["again"][0] == "DAILY" and any(b - a < DAY for a, b in zip(times, times[1:])))
     over += ["budget"] * (total > high)
     gaps = first + tokens + [name + ":" + ",".join(sorted(txs)) for name, txs in (
-        ("payments_not_shown", unseen), ("a_payment_is_not_in_the_statement_within_the_mandate", lost), ("the_account_paid_after_the_mandate", late),
+        ("payments_not_shown", unseen), ("no_node_reports_a_payment_shown", ghosts), ("a_payment_is_not_in_the_statement_within_the_mandate", lost), ("the_account_paid_after_the_mandate", late),
         ("one_transaction_pays_in_two_tokens", two), ("the_statement_moves_another_amount", other)) if txs] + \
         ["mandate_status_too_old:" + tx for tx in sorted(counted, key=lambda t: (counted[t][0], t)) if tx in c["old"]] + \
         ["recurrence_frequency_unknown"] * (c["again"] is not None and c["again"][0] == "SOMETIMES") + \
         ["budget_unit_ambiguous"] * (low < total <= high)
-    figures = {"payments": len(times), "total": total, "not_counted": sorted(set(c["shown"]) - set(counted)), "received": sorted(received),
+    if not c["asked"]:
+        gaps.append("the_nodes_asked_are_not_declared")
+    else:
+        gaps += ["a_statement_of_a_node_not_declared:" + n for n in sorted({s["source"] for s in c["statements"]}) if n not in c["asked"]]
+        gaps += ["a_node_asked_gives_no_statement:%s:%s" % (n, a) for a in (ONE, TWO) for n in sorted(c["asked"]) if n not in [s["source"] for s in said[a]]]
+    figures = {"nodes_asked": sorted(c["asked"]), "payments": len(times), "total": total, "not_counted": sorted(set(c["shown"]) - set(counted)), "received": sorted(received),
                "as_of": min(s["to"] for s in c["statements"]) if c["statements"] else None}
     if over:
         return "mandate_exceeded", over[0], gaps[0] if gaps else None, figures
@@ -143,7 +150,7 @@ class Rule(unittest.TestCase):
                 d = dict(d, payment_payload=dict(d["payment_payload"], accepted=dict(d["payment_payload"]["accepted"], asset=asset)))
             docs.append(d)
         with self.terms_of(c):
-            return sp.spend(docs, T.USER.jwk, [self.statement(s) for s in c["statements"]], c["unit"])
+            return sp.spend(docs, T.USER.jwk, [self.statement(s) for s in c["statements"]], c["unit"], asked=c["asked"])
 
     def honest(self, r):
         """A mandate, an account, and nodes that all say the same of it; everything in it true, not everything shown."""
@@ -175,7 +182,7 @@ class Rule(unittest.TestCase):
             rows = {tx: x for tx, x in sorted(ledger[a].items(), key=lambda y: y[1][0]) if frm <= x[0] <= to}
             split = r.randint(0, len(rows))
             sts += [{"source": "n%d" % i, "asset": a, "from": frm, "to": to, "opening": 10 ** 12, "split": split, "rows": dict(rows)} for i in range(nodes)]
-        return {"exp": exp, "cap": max(cap, 0), "unit": unit, "again": again, "shown": shown, "statements": sts, "hides": False, "old": set()}
+        return {"exp": exp, "cap": max(cap, 0), "unit": unit, "again": again, "shown": shown, "statements": sts, "asked": ["n%d" % i for i in range(nodes)], "hides": False, "old": set()}
 
     def lie(self, r, s):
         """One change to what one node says (now and then none)."""
@@ -235,6 +242,8 @@ class Rule(unittest.TestCase):
             if r.random() < 0.05:
                 tx = r.choice(sorted(c["shown"]))
                 c["shown"][tx] = (TWO if c["shown"][tx][0] == ONE else ONE, c["shown"][tx][1])      # the bundle names the other token
+            if r.random() < 0.1:                                                    # no declaration, a node that is silent, one that is not declared
+                c["asked"] = r.choice(([], c["asked"] + ["n9"], c["asked"][:-1]))
             c["hides"] = r.random() < 0.03
             c["old"] = {tx for tx in c["shown"] if r.random() < 0.03}
             if c["again"] is not None and r.random() < 0.04:
@@ -245,7 +254,8 @@ class Rule(unittest.TestCase):
         # the bench reaches every verdict, every breach alone and with a dispute, and every gap: not a pass on nothing
         for k in [("mandate_respected", "", "")] + [("mandate_exceeded", w, g) for w in ("budget", "used_more_than_once", "max_occurrences", "too_soon_for_the_frequency")
                                                     for g in ("", "the_nodes_disagree")] + [("not_established", w, "") for w in (
-                "the_nodes_disagree", "payments_not_shown", "needs_the_statements_of_two_nodes", "the_account_paid_after_the_mandate", "a_statement_starts_after_the_mandate",
+                "the_nodes_disagree", "payments_not_shown", "no_node_reports_a_payment_shown", "the_nodes_asked_are_not_declared", "a_statement_of_a_node_not_declared",
+                "a_node_asked_gives_no_statement", "needs_the_statements_of_two_nodes", "the_account_paid_after_the_mandate", "a_statement_starts_after_the_mandate",
                 "a_payment_is_not_in_the_statement_within_the_mandate", "the_statement_moves_another_amount", "budget_unit_ambiguous", "mandate_status_too_old",
                 "the_mandate_can_name_an_account_not_shown", "recurrence_frequency_unknown")]:
             self.assertGreater(seen.get(k, 0), 0, (k, seen))
@@ -278,8 +288,9 @@ class Rule(unittest.TestCase):
             for i in range(len(c["statements"])):                                # a statement left out
                 fewer = self.run_program(dict(c, statements=c["statements"][:i] + c["statements"][i + 1:]))["verdict"]
                 self.assertIn(fewer, (true, "not_established"))
-                if len(c["statements"]) == 4:
-                    self.assertNotEqual(fewer, "mandate_respected")
+                self.assertNotEqual(fewer, "mandate_respected")                  # every node asked is named: none can fall silent (SPEC 32.36)
+            silent = [s for s in bad["statements"] if s["source"] != who]
+            self.assertNotEqual(self.run_program(dict(bad, statements=silent))["verdict"], "mandate_respected")      # the one that answered otherwise, left out
             seen[true, got] = seen.get((true, got), 0) + 1
         for k in (("mandate_exceeded", "mandate_exceeded"), ("mandate_exceeded", "not_established"), ("mandate_respected", "not_established")):
             self.assertGreater(seen.get(k, 0), 0, seen)

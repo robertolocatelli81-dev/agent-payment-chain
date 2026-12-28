@@ -5,7 +5,7 @@ and what the verdict rests on is said level by level below ("What exit 0 stands 
 AP2 mandate as an ap2-evidence-pack), the payment
 (x402 schemes: EIP-3009, Permit2, ERC-7710, auth-capture, Solana, XRPL, Stellar), the acceptance record, and the links
 between them (amount, asset, payee, time windows, hashes), against the chain data carried in the bundle (headers,
-transactions, receipts, inclusion proofs, state proofs). The specification is `SPEC.md` (0.21, amended up to 32.35); the verifier is
+transactions, receipts, inclusion proofs, state proofs). The specification is `SPEC.md` (0.21, amended up to 32.36); the verifier is
 `apc_verify.py` (0.26.0) with its modules `apc_*.py`; the tools that built and measured it are in `tools/`; the tests in
 `tests/`. Code identifiers and docstrings are in English.
 
@@ -128,11 +128,13 @@ own code imports is now hashed and run from those bytes (on 0.21.13 and 0.21.14 
 by name from the folder, unhashed), and a pack whose Ed25519 producer signature is under a key of mixed order, or has
 an R of small order, is MP1 `failed:ap2_pack_not_valid` (SPEC 32.28).
 
-## 0.26.0, SPEC 32.34
+## 0.26.0, SPEC 32.34 to 32.36
 
 `apc_spend.py` counts a payment only when every node asked reports its debit alike. When those alone are over the mandate the answer is
 `mandate_exceeded`, also when something is missing or in dispute (`also` names it: `the_nodes_disagree`, `payments_not_shown`, a status too old, ...);
 when only a debit in dispute would make it so, `not_established`. One node that lies cannot make a breach, and no disagreement ever ends in `mandate_respected`.
+`--asked NODE` names each node that was asked, whatever it answered: with one of them silent, or none named, no answer is `mandate_respected`. A node asked and
+not named is not seen, and `does_not_show`, in the answer, says so.
 AP2 does not give the unit of a budget: `--budget-unit minor` or `major` is the reader's, and without it a total between the two readings is `budget_unit_ambiguous`.
 
 A guard's `pay` counts only the payments that guard allowed. It does not show that the payment was within the mandate's total: one
@@ -184,7 +186,7 @@ New, around a payment:
 ```
 python3 apc_guard.py PAYMENT.json --user-key USER.json --state SPENT.db
 python3 apc_statement.py RPC_URL NODE_NAME NETWORK TOKEN ACCOUNT FROM TO > NODE1.json     # and NODE2.json from another node
-python3 apc_spend.py --user-key USER.json --statement NODE1.json --statement NODE2.json PAYMENT1.json PAYMENT2.json
+python3 apc_spend.py --user-key USER.json --asked NODE_NAME1 --asked NODE_NAME2 --statement NODE1.json --statement NODE2.json PAYMENT1.json PAYMENT2.json
 ```
 
 FROM and TO are Unix times, the same for every node: two statements that end at different times are `the_nodes_disagree`,

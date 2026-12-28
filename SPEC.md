@@ -2898,7 +2898,7 @@ transaction as executed; MP4a not evaluated (a throwaway mint, not USDC); MP6 no
   `risk_data`, 9 on a pre-set payee and 0 disagree; 744 apc not_evaluated and 0 SDK errors outside the comparison (33.14:
   until 2026-11-03 "0 disagreements on 13 549 pairs"). apc-0.10 keeps M1 of section 9; apc-0.12, apc-0.15 and apc-0.16 refuse the member.
 
-## 32. SPEC 0.21 (draft, 2026-11-01, local; apc_verify 0.21.0, 0.21.1 by Amendment 32.10, 0.21.2 by Amendment 32.11, 0.21.3 by Amendment 32.12, 0.21.4 by Amendment 32.13, 0.21.5 by Amendment 32.14, 0.21.6 by Amendment 32.15, 0.21.7 by Amendment 32.16, 0.21.8 by Amendment 32.17, 0.21.9 by Amendment 32.18, 0.21.10 by Amendment 32.19, 0.21.11 by Amendment 32.20, and 0.21.12 by Amendment 32.21, 0.21.13 by Amendment 32.22, 0.21.14 by Amendment 32.23, 0.22.0 by Amendment 32.24, 0.22.0 by Amendment 32.25, 0.22.0 by Amendment 32.26, 0.22.0 by Amendment 32.27, 0.22.0 by Amendment 32.28, 0.22.1 by Amendment 32.29, 0.23.0 by Amendment 32.30, 0.24.0 by Amendment 32.31, 0.25.0 by Amendment 32.32, 0.25.0 by Amendment 32.33, 0.26.0 by Amendment 32.34, 0.26.0 by Amendment 32.35, apc_msca.py, apc_siglib.py; bundle versions apc-0.2 and apc-0.3, apc-0.13 read as v2; 32.2 in every bundle version this file reads) — a 65-byte signature of a payer with code: USDC's (v,r,s) path, and the ERC-1271 of Circle_SingleOwnerMSCA 1.0.0 proven from state
+## 32. SPEC 0.21 (draft, 2026-11-01, local; apc_verify 0.21.0, 0.21.1 by Amendment 32.10, 0.21.2 by Amendment 32.11, 0.21.3 by Amendment 32.12, 0.21.4 by Amendment 32.13, 0.21.5 by Amendment 32.14, 0.21.6 by Amendment 32.15, 0.21.7 by Amendment 32.16, 0.21.8 by Amendment 32.17, 0.21.9 by Amendment 32.18, 0.21.10 by Amendment 32.19, 0.21.11 by Amendment 32.20, and 0.21.12 by Amendment 32.21, 0.21.13 by Amendment 32.22, 0.21.14 by Amendment 32.23, 0.22.0 by Amendment 32.24, 0.22.0 by Amendment 32.25, 0.22.0 by Amendment 32.26, 0.22.0 by Amendment 32.27, 0.22.0 by Amendment 32.28, 0.22.1 by Amendment 32.29, 0.23.0 by Amendment 32.30, 0.24.0 by Amendment 32.31, 0.25.0 by Amendment 32.32, 0.25.0 by Amendment 32.33, 0.26.0 by Amendment 32.34, 0.26.0 by Amendment 32.35, 0.26.0 by Amendment 32.36, apc_msca.py, apc_siglib.py; bundle versions apc-0.2 and apc-0.3, apc-0.13 read as v2; 32.2 in every bundle version this file reads) — a 65-byte signature of a payer with code: USDC's (v,r,s) path, and the ERC-1271 of Circle_SingleOwnerMSCA 1.0.0 proven from state
 
 **Sources, read 2026-11-01.** Circle stablecoin-evm fc85788 (sources/circle_stablecoin-evm_fc85788): `EIP3009.sol` 84-104
 (`transferWithAuthorization(…, uint8 v, bytes32 r, bytes32 s)` forwards `abi.encodePacked(r, s, v)` to the `bytes` form),
@@ -5078,7 +5078,7 @@ For each transaction, and each token of the mandate's currency:
 | two sources or more, agree | a debit after `exp` | no, or in another token | gap `the_account_paid_after_the_mandate` |
 | two sources or more, agree | a debit before the start, or no debit | no, or in another token | nothing |
 | two sources or more, agree | a debit outside, or no debit | in this token | not counted; gap `a_payment_is_not_in_the_statement_within_the_mandate` |
-| two sources or more, none holds it | | in this token | not counted; gap `a_payment_is_not_in_the_statement_within_the_mandate` |
+| two sources or more, none holds it | | in this token | not counted; gap `no_node_reports_a_payment_shown` (32.36 (b)) |
 | two sources or more, do not agree (one lacks it, or gives another time or change) | any | in this token | not counted; gap `the_nodes_disagree` |
 | two sources or more, do not agree | any | no, or in another token | gap `the_nodes_disagree` |
 | fewer than two sources | any | in this token | not counted; gap `needs_the_statements_of_two_nodes` |
@@ -5103,16 +5103,16 @@ What cannot be used is a payment shown that is not proven by its own bundle (a c
 pack, one given twice, two mandates, two accounts, two currencies) and a statement that is of another account or token, or whose movements do not give its balance: its own name is the
 `reason`, it must be left out, and the question asked again. A gap says that something is missing, or in dispute. The gaps, in the order in which the first is named:
 `the_mandate_can_name_an_account_not_shown`, `the_mandate_does_not_name_one_account`, `mandate_without_an_amount_limit`, `mandate_without_a_total`;
-`a_statement_starts_after_the_mandate`; for each token `needs_the_statements_of_two_nodes` or `the_nodes_disagree`; `payments_not_shown`;
+`a_statement_starts_after_the_mandate`; for each token `needs_the_statements_of_two_nodes` or `the_nodes_disagree`; `payments_not_shown`; `no_node_reports_a_payment_shown`;
 `a_payment_is_not_in_the_statement_within_the_mandate`; `the_account_paid_after_the_mandate`; `one_transaction_pays_in_two_tokens`; `the_statement_moves_another_amount`;
 for each payment counted, in the order of time, a status that is not shown valid then (`mandate_status_too_old`, `mandate_status_not_captured` and the
-others of 32.30 (c)); `recurrence_frequency_unknown`; the reading of the budget (`budget_unit_ambiguous`). Up to 0.25.0 every one of them but
+others of 32.30 (c)); `recurrence_frequency_unknown`; the reading of the budget (`budget_unit_ambiguous`); the nodes asked (32.36 (a)). Up to 0.25.0 every one of them but
 `payments_not_shown`, `the_account_paid_after_the_mandate` and the reading of a single budget was looked at before a breach, and hid it.
 `payments`, `total` and the uses are those of the counted payments.
 (c) What one node can do. One node that lies, beside at least one that does not, can leave out, add or change what it likes: it can turn
 `mandate_respected` or `mandate_exceeded` into `not_established`, and never makes a `mandate_exceeded` that the honest statements do not give, nor a
 `mandate_respected`. Who chooses which nodes to ask, or which payments to show, can still leave out the statement that disagrees, or a payment that
-no node knows: neither can be seen from what is given. Two names given to
+no node knows: 32.36 says what is asked for against it, and what still cannot be seen. Two names given to
 one node are two nodes here. The reader asks the nodes, and names them. A statement outside the grammar is exit 64, no verdict.
 (d) Payments and the token's own key, (authorizer, nonce). On EVM the bundle ties the payment to its transaction by that pair: C1 finds the
 authorization, nonce included, in the calldata of the signed transaction, C2 the token's `AuthorizationUsed` event with it. A statement has only transactions, and
@@ -5148,3 +5148,28 @@ Read here, not said there: known programs out of the order of §3.1 are a layout
 not include the token programs, so more than the amount fails there as well. An operator that adds them to its own list is not covered.
 What a mandate allows is compared with what moved, in both cases (32.30 (e)).
 Measured: no verdict and no check of the 1123 real bundles changes, those on Solana included: none of them pays more than it was asked.
+
+### 32.36 Amendment 0.26.0 (2026-12-28; sections 32.30 (f), 32.34 (c)): the nodes that were asked, and what no answer can show
+
+Up to 0.25.0, of three nodes asked, the statement of the one that disagreed could be left out, and the two others gave `mandate_respected` with
+no trace of it.
+(a) The nodes asked are declared. `apc_spend.py --asked NODE`, once for each node that was asked, whatever it answered; NODE is the `source` of its
+statements. An empty name or one given twice is exit 64. The answer holds them in `nodes_asked`, and in `statements` the source, the token and
+the SHA-256 of each statement it rests on (its JSON with sorted keys and no spaces), so that an answer is tied to its statements.
+
+| declared | statements given | what follows |
+|---|---|---|
+| no node | any | gap `the_nodes_asked_are_not_declared` |
+| a node | none of a token of the mandate's currency | gap `a_node_asked_gives_no_statement`, with the node and the token |
+| not this node | one or more | gap `a_statement_of_a_node_not_declared`, with the node |
+| each node, and no other | one of each token for each | nothing |
+
+These are gaps as those of 32.34 (b), named after all the others: none of them hides a breach, and none ends in `mandate_respected`. So a statement left out
+gives `mandate_respected` only when its node is left out of the declaration too.
+(b) A payment shown that no node reports. Its bundle says that the chain ran it, and every node asked, for the token it was paid in, holds no
+movement of that transaction: `no_node_reports_a_payment_shown`, with the transaction (up to 0.25.0 `a_payment_is_not_in_the_statement_within_the_mandate`, which stays
+for a transaction the nodes do hold, outside the mandate's time or bringing money in).
+(c) What cannot be seen is said in the answer. `does_not_show`, a list, with `mandate_respected` holds both sentences, with `mandate_exceeded` the first:
+"that no other node was asked, and answered otherwise: `nodes_asked` is the word of who asked"; "a payment left out here that none of these nodes reports".
+No file closes the first: a list of nodes signed or dated before would still be written by who asks. The second would need a node
+that reports it. Who must not take somebody's word asks the nodes, of his own choice.

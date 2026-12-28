@@ -2,7 +2,7 @@
 
 The rules and the measurements behind each entry are in `SPEC.md`; each entry names its section.
 
-## 0.26.0 (unreleased; SPEC 32.34, 32.35)
+## 0.26.0 (unreleased; SPEC 32.34 to 32.36)
 
 - Changed: `apc_spend.py` with nodes that disagree. Only the debits that every node reports alike are counted; when those alone are over the
   mandate the answer is `mandate_exceeded` (exit 1) with `also`: `the_nodes_disagree`. It was always `not_established`. When the total is over only
@@ -20,6 +20,10 @@ The rules and the measurements behind each entry are in `SPEC.md`; each entry na
 - New: `tests/test_spend_rule.py` holds `apc_spend.py` to a second reading of the tables of SPEC 32.34 on generated cases.
 - Changed: on Solana a transfer of more than the amount asked is `S2` `failed:the_transfer_is_more_than_the_amount`, unless a program that can be a
   smart wallet is called at the top level (x402 pull request 4903, merged on 2026-12-28). It was tolerated everywhere. No verdict on the real bundles changes.
+- Changed, look at your commands: `apc_spend.py` needs `--asked NODE` for each node that was asked. Without it, or when one of them has no
+  statement, the answer is never `mandate_respected`: the statement of a node that disagrees could be left out in silence. A breach is still said.
+- New: `does_not_show` in the answer, what it cannot say; `nodes_asked`; `statements`, the SHA-256 of each statement the answer rests on.
+- Changed, the reason only: a payment shown that no node reports is `no_node_reports_a_payment_shown`.
 
 ## 0.25.0 (2026-12-28; SPEC 32.32, 32.33)
 
