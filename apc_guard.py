@@ -135,6 +135,9 @@ def _window(doc):
     if doc["bundle_version"] == "apc-0.5":
         import base64
         return apc_svm.clock_bounds(apc_svm.sol.parse_tx(base64.b64decode(pay["transaction"])))[1]
+    if doc["bundle_version"] == "apc-0.26":
+        import apc_hedera
+        return apc_hedera.parse(pay["transaction"], "transaction")["window"][1]
     return int(pay["authorization"]["validBefore"]) - 1          # EIP-3009: block.timestamp < validBefore
 
 
@@ -150,7 +153,7 @@ def decide(doc, user_key, db, now, budget_unit=None, status_key=None, status_max
     ident, seen = None, []
     facts = lambda: {"bundle_sha256": bundle, "evaluated_at": now, "mandate_sha256": ident, "status": seen, "status_max_age": status_max_age, "gap_loss": gap}  # noqa: E731
     try:
-        if not isinstance(doc, dict) or doc.get("bundle_version") not in ("apc-0.1", "apc-0.2", "apc-0.5", "apc-0.13") or "mandate" not in doc \
+        if not isinstance(doc, dict) or doc.get("bundle_version") not in ("apc-0.1", "apc-0.2", "apc-0.5", "apc-0.13", "apc-0.26") or "mandate" not in doc \
                 or {"settlement", "chain_tx"} & set(doc):
             raise Stop("not_an_unsent_payment_with_a_mandate")
         rep, doc = apc_verify.verify_bundle(doc), apc_v1.read(doc)          # SPEC 32.42 (c)

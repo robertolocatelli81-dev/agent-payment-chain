@@ -24,7 +24,7 @@ from unittest import mock
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 sys.path.insert(0, os.path.join(ROOT, "tests"))
-from tests import real_corpus  # noqa: E402
+from tests import hedera_built, real_corpus  # noqa: E402
 real_corpus.need("*", "real_v03_canonical", "real_v04_l1state", "xlm_real_20261026", oracle=("xrpl_20261026",))   # the real corpus is not distributed (SPEC 33): skip with the reason
 import apc_verify as av  # noqa: E402
 
@@ -251,6 +251,7 @@ STEPS = {   # name -> (bundle, l1 checkpoint or None, the levels after 0, 1, 2, 
     "apc-0.15": (lambda: load("bundles/authcap_real_20261026/18ddc9b4ad8a.json"), None,
                  ["settlement_record", "signature"]),
     "apc-0.16": (lambda: load(XRP_BOUND), "xrp", ["inclusion_proof", "settlement_record", "signature"]),
+    "apc-0.26": (lambda: hedera_built.built(), None, ["settlement_record", "signature"]),
 }
 
 
@@ -472,6 +473,7 @@ SPEC_TABLE = {
     "apc-0.12": (("G1", "G2"), ("T1",), ("C1", "C2", "C3"), False, False),
     "apc-0.15": (("AC5", "AC6", "AC7"), ("T1",), ("C1", "C2", "C3", "C4"), False, False),
     "apc-0.16": (("R3", "R4", "R5", "R6", "R10"), ("T1",), ("C1", "C2", "C3", "C4"), True, False),
+    "apc-0.26": (("H1", "H2", "H3"), ("T1",), ("C1", "C2", "C3"), False, False),
 }
 OTHER = ("K4", "K5", "K6", "F1", "F2", "S3", "S4", "S5", "G3", "G4", "AC1", "AC2", "AC3", "AC4", "AC8", "R7", "R8", "R9",
          "A1", "A2", "M1", "B1", "B2", "B3", "B4", "O1", "O2", "O3", "O4", "L1", "I1", "I2", "E1")

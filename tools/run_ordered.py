@@ -34,7 +34,7 @@ NEAR = {"apc_svm.py": ["test_amend0213", "test_mandate", "test_hostile", "test_s
         "apc_drafts.py": ["test_drafts"], "apc_intl.py": ["test_intl"],
         "apc_assets.py": ["test_world", "test_high_s"],
         "apc_stellar.py": ["test_xlm"], "apc_xlm.py": ["test_amend0213", "test_xlm", "test_wycheproof", "test_integration"],
-        "apc_v1.py": ["test_v1", "test_v1_all"],
+        "apc_v1.py": ["test_v1", "test_v1_all"], "apc_hedera.py": ["test_hedera", "test_hedera_mandate"], "apc_statement.py": ["test_hedera"],
         "apc_drafts2.py": ["test_drafts2", "test_hostile"], "apc_drafts3.py": ["test_drafts3", "test_hostile"],
         "apc_dr3783.py": ["test_hostile", "test_drafts3"],
         "apc_authcap.py": ["test_amend0213", "test_authcap_block", "test_hostile", "test_authcap", "test_integration"], "apc_xrp.py": ["test_amend0213", "test_hostile", "test_xrp", "test_integration"],

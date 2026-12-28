@@ -753,6 +753,9 @@ def _verify_bundle(doc, l1_checkpoint=None, http_keys=None, signer_trust=None):
     ver = doc.get("bundle_version") if isinstance(doc, dict) else None
     if ver in EVM_VERSIONS:
         _no_upper_x(doc)
+    if ver == "apc-0.26":       # SPEC 32.43: Hedera
+        import apc_hedera
+        return dict(apc_hedera.verify(doc, http_keys, signer_trust), verifier=VERSION)
     if ver == "apc-0.16":       # SPEC 0.16 (section 26): XRP Ledger
         import apc_xrp
         return dict(apc_xrp.verify(doc, l1_checkpoint, http_keys, signer_trust), verifier=VERSION)
@@ -778,7 +781,7 @@ def _verify_bundle(doc, l1_checkpoint=None, http_keys=None, signer_trust=None):
          + (("inclusion", "canonical", "facilitator", "provenance", "exchange") if v03 else ())
          + (("exchange_mcp", "exchange_a2a") if v03 else ()))
     if doc["bundle_version"] not in ("apc-0.1", "apc-0.2", "apc-0.3"):
-        raise Refusal("bundle_version %r (this verifier reads apc-0.1, apc-0.2, apc-0.3, apc-0.5, apc-0.10, apc-0.12, apc-0.13, apc-0.15 and apc-0.16)"
+        raise Refusal("bundle_version %r (this verifier reads apc-0.1, apc-0.2, apc-0.3, apc-0.5, apc-0.10, apc-0.12, apc-0.13, apc-0.15, apc-0.16 and apc-0.26)"
                       % doc["bundle_version"])
     pp = parse_payload(doc["payment_payload"])
     acc, au = pp["accepted"], pp["auth"]
@@ -1968,7 +1971,7 @@ EVIDENCE_QUALIFIED = {
     "apc-0.10": {"L2.sig": (r"verified \(ERC-1271 Kernel 0\.3\.3 by EIP-7702\)",
                             r"verified \(ERC-1271 EIP7702StatelessDeleGator by EIP-7702\)"),
                  "K3": (r"verified \(token; chainId by L2\.sig\)",)},
-    "apc-0.5": {}, "apc-0.12": {}, "apc-0.15": {}, "apc-0.16": {},
+    "apc-0.5": {}, "apc-0.12": {}, "apc-0.15": {}, "apc-0.16": {}, "apc-0.26": {},
 }
 
 
@@ -2014,6 +2017,7 @@ EVIDENCE_RULES = {
     "apc-0.12": (("G1", "G2"), ("T1",), _all("C1", "C2", "C3"), False, False),
     "apc-0.15": (("AC5", "AC6", "AC7"), ("T1",), _all("C1", "C2", "C3", "C4"), False, False),
     "apc-0.16": (("R3", "R4", "R5", "R6", "R10"), ("T1",), _all("C1", "C2", "C3", "C4"), True, False),
+    "apc-0.26": (("H1", "H2", "H3"), ("T1",), _all("C1", "C2", "C3"), False, False),
 }
 
 

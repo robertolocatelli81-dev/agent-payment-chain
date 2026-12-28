@@ -86,6 +86,11 @@ def _key(doc):
             import apc_permit2
             return (r["network"], apc_permit2.PERMIT2, w["auth"]["from"], str(w["auth"]["nonce"])), {"resource_url": url}
         return (r["network"], r["asset"], w["auth"]["from"], "0x" + w["auth"]["nonce"].hex()), {"resource_url": url}
+    if doc["bundle_version"] == "apc-0.26":
+        import apc_hedera                  # SPEC 32.43: the network takes a transaction id once
+        pl = doc["payment_payload"]
+        tx = apc_hedera.parse(pl["payload"]["transaction"], "t")
+        return (pl["accepted"]["network"], pl["accepted"]["asset"], tx["id"].split("@")[0], tx["id"]), {"resource_url": (pl.get("resource") or {}).get("url")}
     pp = av.parse_payload(doc["payment_payload"])
     acc, au = pp["accepted"], pp["auth"]
     return (acc["network"], acc["asset"], au["from"], au["nonce"]), pp
@@ -134,7 +139,7 @@ def check_set(docs):
             url = _delivery(doc, pp)[0]
             import apc_intl                         # SPEC 0.11.4: an IDN host and its A-label are one merchant
             origin = apc_intl.origin(url) if isinstance(url, str) else None
-            low = (lambda a: a.lower()) if doc["bundle_version"] not in ("apc-0.5", "apc-0.12", "apc-0.16") else (lambda a: a)
+            low = (lambda a: a.lower()) if doc["bundle_version"] not in ("apc-0.5", "apc-0.12", "apc-0.16", "apc-0.26") else (lambda a: a)
             merchant = (str(acc.get("network")), low(str(acc.get("payTo"))), origin)
             # PI "Request Binding": the fingerprint is scheme, network, asset, amount, payTo, resource (not the nonce)
             fp = (acc.get("scheme"), str(acc.get("amount")), low(str(acc.get("asset"))), url)

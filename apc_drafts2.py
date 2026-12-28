@@ -59,7 +59,7 @@ def terms(doc, rep):
     res = (pp.get("resource") or {}).get("url") or ((doc.get("payment_required") or {}).get("resource") or {}).get("url")
     t = {"network": acc.get("network"), "asset": acc.get("asset"), "pay_to": acc.get("payTo"),
          "amount": acc.get("amount"), "transaction": st.get("transaction") if st.get("success") is True else None,
-         "resource_url": res, "evm": v not in ("apc-0.5", "apc-0.12", "apc-0.16")}
+         "resource_url": res, "evm": v not in ("apc-0.5", "apc-0.12", "apc-0.16", "apc-0.26")}
     if t["evm"]:
         t["payer"] = (pp.get("payload", {}).get("authorization") or {}).get("from")
     else:

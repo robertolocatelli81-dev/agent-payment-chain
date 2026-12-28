@@ -170,6 +170,41 @@
       "why": "the network names of x402 v1 on Solana read by apc_v1.py (SPEC 32.42 (b))"
     },
     {
+      "id": "x402-scheme-exact-hedera",
+      "kind": "github-commit",
+      "ref": "x402-foundation/x402@main:specs/schemes/exact/scheme_exact_hedera.md",
+      "pinned": "8228bd6d837f58b77037603e45825dc2520f31c9",
+      "why": "the Hedera exact scheme read by apc_hedera.py (SPEC 32.43); copy in sources/x402_specs_20261228 (sha256 a05f88ab...a65c)"
+    },
+    {
+      "id": "hedera-proto-transaction",
+      "kind": "github-commit",
+      "ref": "hiero-ledger/hiero-consensus-node@main:hapi/hedera-protobuf-java-api/src/main/proto/services/transaction.proto",
+      "pinned": "bbd86c90cf4a5bbd209ac89b6caac0b3f06789d0",
+      "why": "the Hedera messages read by apc_hedera.py (SPEC 32.43): a field added there is refused until it is read here"
+    },
+    {
+      "id": "hedera-proto-transaction-contents",
+      "kind": "github-commit",
+      "ref": "hiero-ledger/hiero-consensus-node@main:hapi/hedera-protobuf-java-api/src/main/proto/services/transaction_contents.proto",
+      "pinned": "9a25f60a8b755ee066575b6382fd067ada0fd971",
+      "why": "the Hedera messages read by apc_hedera.py (SPEC 32.43): a field added there is refused until it is read here"
+    },
+    {
+      "id": "hedera-proto-crypto-transfer",
+      "kind": "github-commit",
+      "ref": "hiero-ledger/hiero-consensus-node@main:hapi/hedera-protobuf-java-api/src/main/proto/services/crypto_transfer.proto",
+      "pinned": "bb014388a72daf292c708f2ffe5052b06f22d90d",
+      "why": "the Hedera messages read by apc_hedera.py (SPEC 32.43): a field added there is refused until it is read here"
+    },
+    {
+      "id": "hedera-proto-basic-types",
+      "kind": "github-commit",
+      "ref": "hiero-ledger/hiero-consensus-node@main:hapi/hedera-protobuf-java-api/src/main/proto/services/basic_types.proto",
+      "pinned": "bbd86c90cf4a5bbd209ac89b6caac0b3f06789d0",
+      "why": "the Hedera messages read by apc_hedera.py (SPEC 32.43): a field added there is refused until it is read here"
+    },
+    {
       "id": "x402-transport-a2a",
       "kind": "github-commit",
       "ref": "x402-foundation/x402@main:specs/transports-v2/a2a.md",

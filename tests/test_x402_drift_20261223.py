@@ -380,7 +380,7 @@ class Sources(unittest.TestCase):
         import hashlib
         with open(os.path.join(ROOT, "sources", "x402_specs_20261228", "SHA256SUMS"), encoding="utf-8") as fh:     # SPEC 32.35: moved since
             later = dict(reversed(line.split()) for line in fh)
-        self.assertEqual(list(later), ["scheme_exact_svm.md"])
+        self.assertEqual(sorted(later), ["scheme_exact_hedera.md", "scheme_exact_svm.md"])
         for i, n in names.items():
             self.assertEqual(src[i]["kind"], "github-commit")
             self.assertTrue(src[i]["ref"].startswith("x402-foundation/x402@main:specs/") and src[i]["ref"].endswith("/" + n))

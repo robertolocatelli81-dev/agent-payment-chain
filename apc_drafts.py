@@ -39,7 +39,7 @@ def p3910(doc, rep):
     """scheme_exact.md (PR): "the resolved payer address MUST NOT equal paymentRequirements.payTo
     (invalid_self_payment)", case-insensitively normalized (x402-specification-v2 10.3 of the PR)."""
     acc = doc["payment_payload"]["accepted"]
-    if doc["bundle_version"] in ("apc-0.5", "apc-0.12", "apc-0.16"):   # Solana, Stellar, XRPL: the report's payer
+    if doc["bundle_version"] in ("apc-0.5", "apc-0.12", "apc-0.16", "apc-0.26"):   # Solana, Stellar, XRPL, Hedera: the report's payer
         payer = rep.get("payer")
         if payer is None:
             return {"DS1": "not_evaluated:no_resolved_payer"}
@@ -52,7 +52,7 @@ def p3910(doc, rep):
 # ------------------------------------------------------------------ PR 3925
 def p3925(doc, rep):
     """The five "Facilitator Verification Rules (MUST)" of the PR, read after the fact from the bundle (EVM only)."""
-    if doc["bundle_version"] in ("apc-0.5", "apc-0.12", "apc-0.16"):
+    if doc["bundle_version"] in ("apc-0.5", "apc-0.12", "apc-0.16", "apc-0.26"):
         return None
     ck = rep["checks"]
     pp = av.parse_payload(doc["payment_payload"])
@@ -124,7 +124,7 @@ def p3827(doc, rep, trust):
     if not isinstance(ext, dict):
         return None
     import apc_offer as ao
-    evm = doc["bundle_version"] not in ("apc-0.5", "apc-0.12", "apc-0.16")
+    evm = doc["bundle_version"] not in ("apc-0.5", "apc-0.12", "apc-0.16", "apc-0.26")
     if not evm:
         return {"DR1": "not_evaluated:eip3009_method_only"}
     pp = av.parse_payload(doc["payment_payload"])

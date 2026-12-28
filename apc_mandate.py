@@ -78,7 +78,8 @@ ISO4217_EXPONENT = {
     "WST": 2, "XAD": 2, "XAF": 0, "XCD": 2, "XCG": 2, "XOF": 0, "XPF": 0, "YER": 2, "ZAR": 2, "ZMW": 2, "ZWG": 2}
 # SPEC 31.9: SVM tokens by (network, mint): (symbol, decimals); decimals measured with getTokenSupply on 2026-10-31
 # (slot 463662928, api.mainnet-beta.solana.com)
-SVM_ASSETS = {("solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp", "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v"): ("USDC", 6)}
+SVM_ASSETS = {("solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp", "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v"): ("USDC", 6),
+              ("hedera:mainnet", "0.0.456858"): ("USDC", 6), ("hedera:testnet", "0.0.429274"): ("USDC", 6)}      # SPEC 32.43 (d)
 DATE = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}")
 DATETIME = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z")
 _AP2EV = []          # [(module, hashes, None, None)] once loaded; [(None, hashes, reason, cause)] when it cannot be
@@ -459,10 +460,10 @@ def eval_terms(terms, closed, ev, arts, sd_alg, btime, record=False):
 
 
 def names_account(instrument, network, payer):
-    """SPEC 32.30 (f): an instrument whose `id` is an account in CAIP-10 form (eip155 or solana). True when it is the
+    """SPEC 32.30 (f): an instrument whose `id` is an account in CAIP-10 form (eip155, solana or hedera). True when it is the
     payer's on this network, False when it is another one, None when the id is not of that form."""
     pid = instrument.get("id") if isinstance(instrument, dict) else None
-    if not isinstance(pid, str) or not re.fullmatch(r"(?i:eip155):[0-9]{1,32}:0[xX][0-9a-fA-F]{40}|(?i:solana):[1-9A-HJ-NP-Za-km-z]{32}:[1-9A-HJ-NP-Za-km-z]{32,44}", pid):
+    if not isinstance(pid, str) or not re.fullmatch(r"(?i:eip155):[0-9]{1,32}:0[xX][0-9a-fA-F]{40}|(?i:solana):[1-9A-HJ-NP-Za-km-z]{32}:[1-9A-HJ-NP-Za-km-z]{32,44}|(?i:hedera):(?:mainnet|testnet):(?:(?:0|[1-9][0-9]{0,18})[.]){2}(?:0|[1-9][0-9]{0,18})", pid):
         return None
     low = str.lower if network.startswith("eip155:") else str
     return low(pid) == low("%s:%s" % (network, payer))
@@ -627,7 +628,7 @@ def check(member, au, acc, btime, tsa_cert=None, svm=None):
     _, rep["constraints"] = evaluate_mp3(oc, cc, mod, arts, sd_alg, btime)
     res["MP3"], rep["constraints"] = _shown(oc, o["hidden"], rep["constraints"])
     rep["constraints"] = [list(x) for x in rep["constraints"]]
-    # MP4 (SPEC 31.4; on Solana, SPEC 31.9: the Memo carries the chain's SHA-256, this specification's own binding)
+    # MP4 (SPEC 31.4; on Solana and Hedera, SPEC 31.9 and 32.43: the memo carries the chain's SHA-256, this specification's own binding)
     if svm is None:
         n = "verified" if au["nonce"] == _keccak_hex(member["chain"].encode("ascii")) else "failed:nonce_not_the_chain_hash"
         value, to = au["value"], au["to"]
@@ -644,7 +645,7 @@ def check(member, au, acc, btime, tsa_cert=None, svm=None):
             n = "verified" if svm["memos"][0] == want.encode("ascii") else "failed:memo_not_the_chain_hash"
         value, to = svm["amount"], svm["pay_to"]
         ai = SVM_ASSETS.get((acc["network"], acc["asset"]))
-        addr_ok, addr_eq = re.compile(r"[1-9A-HJ-NP-Za-km-z]{32,44}").fullmatch, lambda x: x == to
+        addr_ok, addr_eq = re.compile(r"[1-9A-HJ-NP-Za-km-z]{32,44}|[0-9]+[.][0-9]+[.][0-9]+").fullmatch, lambda x: x == to
     amt = _amount(cc.get("payment_amount"))
     cur = TOKEN_CURRENCY.get(ai[0]) if ai else None
     if cur is None:
@@ -669,7 +670,8 @@ def check(member, au, acc, btime, tsa_cert=None, svm=None):
     else:
         p = "not_evaluated:mandate_names_no_address"
     rep["x402"] = {"nonce": n, "amount": a, "payee": p}
-    w = names_account(pi, acc["network"], au["from"] if svm is None else svm["payer"])
+    who = au["from"] if svm is None else svm["payer"]
+    w = None if who is None else names_account(pi, acc["network"], who)      # no single payer: `amount` above is already open
     if w is False:                                      # SPEC 32.30 (f)
         rep["x402"]["payer"] = "failed:instrument_names_another_account"
     res["MP4"] = _first((n, a, p, rep["x402"].get("payer", "verified")))

@@ -91,7 +91,7 @@ def _hides_an_instrument(mod, member, name):
 
 def _usable(doc, user_key, status_key, status_max_age):
     """One payment as its own bundle proves it under its mandate, or Open with the reason why it cannot be used (SPEC 32.34 (b))."""
-    if not isinstance(doc, dict) or doc.get("bundle_version") not in ("apc-0.1", "apc-0.2", "apc-0.3", "apc-0.5", "apc-0.13") or "mandate" not in doc:
+    if not isinstance(doc, dict) or doc.get("bundle_version") not in ("apc-0.1", "apc-0.2", "apc-0.3", "apc-0.5", "apc-0.13", "apc-0.26") or "mandate" not in doc:
         raise Open("not_a_payment_with_a_mandate")
     rep, doc = apc_verify.verify_bundle(doc), apc_v1.read(doc)              # SPEC 32.42 (c)
     c, m = rep["checks"], rep.get("mandate") or {}
@@ -115,7 +115,7 @@ def _usable(doc, user_key, status_key, status_max_age):
     cc, _, use = apc_guard._hop(mod, doc["mandate"], m["closed"])
     if not apc_mandate._jwk_eq(okey, user_key):
         raise Open("open_mandate_not_signed_by_the_user_key")
-    svm, acc = doc["bundle_version"] == "apc-0.5", doc["payment_payload"]["accepted"]
+    svm, acc = doc["bundle_version"] in ("apc-0.5", "apc-0.26"), doc["payment_payload"]["accepted"]
     low = str if svm else str.lower
     payer, signed = rep["payer"] if svm else doc["payment_payload"]["payload"]["authorization"]["from"].lower(), (m.get("closed_hop") or {}).get("iat")
     amount, currency = apc_mandate._amount(cc["payment_amount"])

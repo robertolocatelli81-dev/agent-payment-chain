@@ -2,7 +2,7 @@
 
 The rules and the measurements behind each entry are in `SPEC.md`; each entry names its section.
 
-## 0.26.0 (unreleased; SPEC 32.34 to 32.42)
+## 0.26.0 (unreleased; SPEC 32.34 to 32.43)
 
 - Changed: `apc_spend.py` with nodes that disagree. Only the debits that every node reports alike are counted; when those alone are over the
   mandate the answer is `mandate_exceeded` (exit 1) with `also`: `the_nodes_disagree`. It was always `not_established`. When the total is over only
@@ -45,6 +45,8 @@ The rules and the measurements behind each entry are in `SPEC.md`; each entry na
 - Fixed, in every release that reads x402 version 1 (apc-0.13): `apc_report.py policy` compared the cap of `max_amount` with the amount asked, not with the amount paid, which version 1 lets be
   higher. A payment of 12.50 for something priced 0.01 met a policy with a cap of 0.01. The same for a Solana wallet program that pays more than the amount.
 - x402 version 1 (apc-0.13): Solana, 11 more EVM networks, and the bundle is taken by `apc_guard.py` and `apc_spend.py` too.
+- New: Hedera (x402 `exact`, method `cryptoTransfer`), bundle `apc-0.26`: the verifier, a mandate, the guard, the spend, and `apc_statement.py` on a mirror node. **No payment was made on Hedera with it**: it was
+  tried on transactions made by the Hedera SDK with test keys, against the answers of the x402 reference facilitator, and on public records read only.
 
 ## 0.25.0 (2026-12-28; SPEC 32.32, 32.33)
 

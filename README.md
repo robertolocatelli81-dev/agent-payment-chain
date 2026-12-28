@@ -3,9 +3,9 @@
 A verifier of payments made by AI agents: one bundle in, one verdict out, offline; `apc_verify.py` calls no service,
 and what the verdict rests on is said level by level below ("What exit 0 stands on"). It checks the authorization (an
 AP2 mandate as an ap2-evidence-pack), the payment
-(x402 schemes: EIP-3009, Permit2, ERC-7710, auth-capture, Solana, XRPL, Stellar), the acceptance record, and the links
+(x402 schemes: EIP-3009, Permit2, ERC-7710, auth-capture, Solana, XRPL, Stellar, Hedera), the acceptance record, and the links
 between them (amount, asset, payee, time windows, hashes), against the chain data carried in the bundle (headers,
-transactions, receipts, inclusion proofs, state proofs). The specification is `SPEC.md` (0.21, amended up to 32.42); the verifier is
+transactions, receipts, inclusion proofs, state proofs). The specification is `SPEC.md` (0.21, amended up to 32.43); the verifier is
 `apc_verify.py` (0.26.0) with its modules `apc_*.py`; the tools that built and measured it are in `tools/`; the tests in
 `tests/`. Code identifiers and docstrings are in English.
 
@@ -128,7 +128,7 @@ own code imports is now hashed and run from those bytes (on 0.21.13 and 0.21.14 
 by name from the folder, unhashed), and a pack whose Ed25519 producer signature is under a key of mixed order, or has
 an R of small order, is MP1 `failed:ap2_pack_not_valid` (SPEC 32.28).
 
-## 0.26.0, SPEC 32.34 to 32.42
+## 0.26.0, SPEC 32.34 to 32.43
 
 `apc_spend.py` counts a payment only when every node asked reports its debit alike. When those alone are over the mandate the answer is
 `mandate_exceeded`, also when something is missing or in dispute (`also` names it: `the_nodes_disagree`, `payments_not_shown`, a status too old, ...);
@@ -145,6 +145,8 @@ The guard's decisions and those records can have a second signature, ML-DSA-65, 
 `apc_log.py` shows one decision to belong to the guard's whole list without showing the others: a signed head, an inclusion proof, and a consistency proof between two heads (RFC 9162).
 `apc_klobos.py` reads a second form of mandate, Phi Klobos 0.1 (x402-foundation/wg-identity issue 63): is the payment tied to it, inside its limits, and not revoked when it was made.
 x402 version 1 payments, on EVM and now on Solana, are taken by the guard and by `apc_spend.py` as those of version 2 are. `apc_report.py policy` holds its cap to what is paid: in version 1 it was held to what was asked.
+Hedera: `apc_hedera.py` reads x402 `exact` payments signed as a plain transfer, in HBAR or in a token, and `apc_guard.py`, `apc_spend.py` and `apc_statement.py` work on them. **It has not seen a payment of its own on the network yet**:
+it gives the answers of the x402 reference facilitator on 300 payments made by the Hedera SDK with test keys, and reads public records of mainnet. The key of who pays and the record of the transfer are the word of a mirror node.
 AP2 does not give the unit of a budget: `--budget-unit minor` or `major` is the reader's, and without it a total between the two readings is `budget_unit_ambiguous`.
 
 A guard's `pay` counts only the payments that guard allowed. It does not show that the payment was within the mandate's total: one
@@ -416,7 +418,7 @@ that depended on it re-run and re-stated.
 
 ## Trademarks
 
-x402, AP2, Coinbase, Base, Circle, USDC, EURC, MetaMask, ZeroDev, Uniswap, Permit2, Solana, Stellar, XRP Ledger,
+x402, AP2, Coinbase, Base, Circle, USDC, EURC, MetaMask, ZeroDev, Uniswap, Permit2, Solana, Stellar, XRP Ledger, Hedera,
 Google, OpenZeppelin, Routescan, Sourcify, x402scan and every other name in this tree belong to their respective
 holders. They are used descriptively, to say which formats, contracts and services this verifier checks conformance
 with; nothing here is affiliated with, endorsed by or approved by any of them.

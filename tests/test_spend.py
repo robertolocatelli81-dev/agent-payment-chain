@@ -489,7 +489,7 @@ class Terms(unittest.TestCase):
 
     def test_the_table_of_solana_tokens(self):
         """Spend pays its Solana round in a mint of its own, so the real row is held here (SPEC 31.9)"""
-        self.assertEqual(am.SVM_ASSETS, {("solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp", "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v"): ("USDC", 6)})
+        self.assertEqual(am.SVM_ASSETS, {("solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp", "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v"): ("USDC", 6), ("hedera:mainnet", "0.0.456858"): ("USDC", 6), ("hedera:testnet", "0.0.429274"): ("USDC", 6)})
 
     def test_total_and_unit(self):
         o = self.opened()

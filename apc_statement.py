@@ -5,6 +5,8 @@ Solana: the finalized transactions that name the owner or one of its token accou
 these transactions show), each account from its balance before FROM to its balance now, with no gap. Nothing leaves without the
 owner's signature, a delegate's aside: another account of the owner that only a delegate moves is not seen.
 EVM: the token's Transfer events, and balanceOf at both ends.
+Hedera: RPC_URL is a mirror node (https://mainnet-public.mirrornode.hedera.com); the movements between its balance snapshots around FROM and TO must give the
+difference between them. TO: at most its last snapshot (one about every 15 minutes), which is taken when no TO is given.
 A movement is the net of one transaction: where the token both enters and leaves the account in one transaction, no statement is
 made. An answer that does not add up, or a node whose history does not go back to FROM, is an error, not a statement."""
 import json
@@ -30,6 +32,65 @@ def rpc(url, method, params, tries=8):
             return r["result"]
         time.sleep(1 + n)
     raise SystemExit("no answer to %s: %s" % (method, json.dumps(r.get("error"))[:200]))
+
+
+def get(url, path, tries=8):
+    for n in range(tries):
+        try:
+            with urllib.request.urlopen(urllib.request.Request(url.rstrip("/") + path, headers={"User-Agent": "rpc-client"}), timeout=60) as f:
+                return json.load(f)
+        except OSError as e:
+            why = str(e)
+        time.sleep(1 + n)
+    raise SystemExit("no answer to %s: %s" % (path.split("?")[0], why))
+
+
+def hedera_id(x):
+    """The transaction id as the Hedera SDK writes it; a mirror node writes 0.0.N-seconds-nanos and the rest beside it."""
+    who, s, ns = x["transaction_id"].split("-")
+    return "%s@%s.%s%s%s" % (who, s, ns, "?scheduled" if x["scheduled"] else "", "/%d" % x["nonce"] if x["nonce"] else "")
+
+
+def _snapshot(url, asset, owner, bound):
+    """(time in nanoseconds, balance) of a balance snapshot the bound allows."""
+    ask = "balances?account.id=%s&timestamp=%s&limit=1" % (owner, bound)
+    d = {} if asset == "0.0.0" else get(url, "/api/v1/tokens/%s/%s" % (asset, ask))
+    if not d.get("balances"):
+        d = get(url, "/api/v1/" + ask)                  # HBAR, or an account that does not hold the token: the list says so, unless it is cut
+        if not d.get("balances") or asset != "0.0.0" and (len(d["balances"][0]["tokens"]) >= 50 or any(t["token_id"] == asset for t in d["balances"][0]["tokens"])):
+            raise SystemExit("the node has no balance of the account at %s" % bound)
+        d["balances"][0]["balance"] *= asset == "0.0.0"
+    if d["balances"][0]["account"] != owner:
+        raise SystemExit("the node answers for another account")
+    return _ns(d["timestamp"]), d["balances"][0]["balance"]
+
+
+def _ns(t):
+    return int(t.split(".")[0]) * 10 ** 9 + int(t.split(".")[1])
+
+
+def hedera(url, asset, owner, start, end):
+    a, first = _snapshot(url, asset, owner, "lt:%d" % start)
+    b, last = _snapshot(url, asset, owner, "gte:%d" % (end + 1))        # the newest snapshot there is
+    path, moves, prev = "/api/v1/transactions?account.id=%s&timestamp=gt:%d.%09d&timestamp=lte:%d.%09d&limit=100&order=asc" % (owner, *divmod(a, 10 ** 9), *divmod(b, 10 ** 9)), [], a
+    while path:
+        d = get(url, path)
+        for x in d["transactions"]:
+            t, rows = _ns(x["consensus_timestamp"]), x["transfers"] if asset == "0.0.0" else [r for r in x["token_transfers"] if r["token_id"] == asset]
+            if not prev < t <= b:
+                raise SystemExit("the node's list is not in order, or outside the time asked")
+            prev, mine = t, [r["amount"] for r in rows if r["account"] == owner]
+            if mine and min(mine) < 0 < max(mine):
+                raise SystemExit("%s moves the token into the account and out of it: not a statement" % hedera_id(x))
+            if sum(mine):
+                moves.append((t, hedera_id(x), sum(mine)))
+        path = d["links"]["next"]
+    if first + sum(m[2] for m in moves) != last:
+        raise SystemExit("the movements do not give the balance")
+    inside = [m for m in moves if start * 10 ** 9 <= m[0] < (end + 1) * 10 ** 9]
+    opening = first + sum(m[2] for m in moves if m[0] < start * 10 ** 9)
+    return [{"address": owner, "opening": opening, "closing": opening + sum(m[2] for m in inside),
+             "movements": [{"transaction": i, "time": t // 10 ** 9, "change": n} for t, i, n in inside]}]
 
 
 def _flows(t, mine):
@@ -170,7 +231,10 @@ def main(argv):
         return 64
     url, source, network, asset, account, start = argv[1:7]
     start, end = int(start), int(argv[7]) if len(argv) == 8 else int(time.time()) - 120
-    if len(argv) == 7 and not network.startswith("solana:"):
+    hbar = network.startswith("hedera:")
+    if hbar and len(argv) == 7:
+        end = min(end, _ns(get(url, "/api/v1/balances?limit=1&timestamp=lte:%d" % end)["timestamp"]) // 10 ** 9 - 1)
+    elif len(argv) == 7 and not network.startswith("solana:"):
         # no TO given: up to the last second before the block the node holds final (often minutes behind), not past two minutes ago
         end = min(end, int(rpc(url, "eth_getBlockByNumber", ["finalized", False])["timestamp"], 16) - 1)
     if end > time.time() - 120 or start > end:
@@ -180,6 +244,8 @@ def main(argv):
         if rpc(url, "getGenesisHash", [])[:32] != network.split(":")[1]:
             raise SystemExit("the node is of another network")
         accounts = solana(url, asset, account, start, end)
+    elif hbar:
+        accounts = hedera(url, asset, account, start, end)
     else:
         accounts = evm(url, network, asset, account, start, end)
     print(json.dumps({"format": "apc-spend-statement/1", "source": source, "network": network, "asset": asset, "account": account,
