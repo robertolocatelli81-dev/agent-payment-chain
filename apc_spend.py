@@ -8,7 +8,8 @@ from, the statement lists every movement of that account, and each payment out o
 --statement: what one node says of one token of that account (apc_statement.py asks it); at least two nodes for each
 token the mandate can be paid in. Offline.
 --status-key, --status-max-age: as in apc_guard.py, at the time of each payment's block. Exit 0: `mandate_respected`, up to `as_of`; `final` when the mandate had expired by
-then. Exit 1: `mandate_exceeded`. Exit 2: `not_established`, with the reason. Exit 64: usage. Exit 70: an error of this program,
+then. Exit 1: `mandate_exceeded`, also when a payment is not shown (`also`): it could only add. `received`: what came into the account, not
+subtracted. Exit 2: `not_established`, with the reason. Exit 64: usage. Exit 70: an error of this program,
 nothing decided. The statements are the word of the nodes: two that lie together are believed. A statement carries no
 signature: ask the nodes yourself, a file from whoever pays is that party's word."""
 import json
@@ -81,6 +82,7 @@ def _hides_an_instrument(mod, member, name):
 
 
 def spend(docs, user_key, statements, budget_unit=None, status_key=None, status_max_age=apc_guard.STATUS_MAX_AGE):
+    missing, told = None, {}
     try:
         uses, mandate, terms = {}, None, None
         for doc in docs:
@@ -146,7 +148,7 @@ def spend(docs, user_key, statements, budget_unit=None, status_key=None, status_
                 raise Open("a_statement_starts_after_the_mandate")
             found.setdefault(low(d["asset"]), []).append((d["source"], {low(t): x for t, x in moves.items() if x[1]}, d))
             as_of = d["to_time"] if as_of is None else min(as_of, d["to_time"])
-        moved, late = {}, set()
+        moved, late, received = {}, set(), []
         for a in sorted(assets):
             got = found.get(a, [])
             if len({s for s, _, _ in got}) < 2:
@@ -160,13 +162,15 @@ def spend(docs, user_key, statements, budget_unit=None, status_key=None, status_
                     moved[tx] = (t, -change, a)
                 elif change < 0 and exp is not None and t > exp:
                     late.add(tx)
+                elif change > 0 and t >= start:
+                    received.append({"transaction": tx, "time": t, "asset": a, "units": change})
         hidden = sorted(set(moved) - set(uses))
         if hidden:
-            raise Open("payments_not_shown:" + ",".join(hidden))
+            missing = "payments_not_shown:" + ",".join(hidden)     # said at the end: a payment more cannot undo a breach
         if set(uses) - set(moved):
             raise Open("a_payment_is_not_in_the_statement_within_the_mandate:" + ",".join(sorted(set(uses) - set(moved))))
         if late:    # signed while the mandate lasted and settled after it, or another use of the account: the statement cannot say which
-            raise Open("the_account_paid_after_the_mandate:" + ",".join(sorted(late)))
+            missing = missing or "the_account_paid_after_the_mandate:" + ",".join(sorted(late))
         total, order = 0, sorted(uses, key=lambda t: moved[t][0])
         for tx in order:
             u, (_, units, asset) = uses[tx], moved[tx]
@@ -178,6 +182,8 @@ def spend(docs, user_key, statements, budget_unit=None, status_key=None, status_
             if unknown:
                 raise Open("%s:%s" % (unknown, tx))
             total += cents
+        told = {"mandate_sha256": mandate, "payments": len(order), "total": total, "currency": currency, "network": network, "as_of": as_of,
+                "received": sorted(received, key=lambda r: (r["time"], r["transaction"])), "nodes": sorted({d["source"] for d in statements})}
         again = [x for x in oc["constraints"] if x["type"] == "payment.agent_recurrence"]
         if len(order) > 1 and not again:
             raise Exceeded("used_more_than_once")
@@ -195,12 +201,13 @@ def spend(docs, user_key, statements, budget_unit=None, status_key=None, status_
                 raise Open(why)
             if total > {"major": units[-1], "minor": units[0], None: units[0]}[budget_unit]:
                 raise (Exceeded("budget") if budget_unit or total > units[-1] else Open("budget_unit_ambiguous"))
-        return {"verdict": "mandate_respected", "mandate_sha256": mandate, "payments": len(order), "total": total, "currency": currency,
-                "network": network, "as_of": as_of, "final": exp is not None and as_of > exp, "nodes": sorted({d["source"] for d in statements})}
+        if missing:
+            raise Open(missing)
+        return dict(told, verdict="mandate_respected", final=exp is not None and as_of > exp)
     except Open as e:
-        return {"verdict": "not_established", "reason": str(e)}
+        return {"verdict": "not_established", "reason": missing or str(e)}
     except Exceeded as e:
-        return {"verdict": "mandate_exceeded", "reason": str(e)}
+        return dict(told, verdict="mandate_exceeded", reason=str(e), **({"also": missing} if missing else {}))
 
 
 def main(argv):

@@ -2897,7 +2897,7 @@ transaction as executed; MP4a not evaluated (a throwaway mint, not USDC); MP6 no
   `risk_data`, 9 on a pre-set payee and 0 disagree; 744 apc not_evaluated and 0 SDK errors outside the comparison (33.14:
   until 2026-11-03 "0 disagreements on 13 549 pairs"). apc-0.10 keeps M1 of section 9; apc-0.12, apc-0.15 and apc-0.16 refuse the member.
 
-## 32. SPEC 0.21 (draft, 2026-11-01, local; apc_verify 0.21.0, 0.21.1 by Amendment 32.10, 0.21.2 by Amendment 32.11, 0.21.3 by Amendment 32.12, 0.21.4 by Amendment 32.13, 0.21.5 by Amendment 32.14, 0.21.6 by Amendment 32.15, 0.21.7 by Amendment 32.16, 0.21.8 by Amendment 32.17, 0.21.9 by Amendment 32.18, 0.21.10 by Amendment 32.19, 0.21.11 by Amendment 32.20, and 0.21.12 by Amendment 32.21, 0.21.13 by Amendment 32.22, 0.21.14 by Amendment 32.23, 0.22.0 by Amendment 32.24, 0.22.0 by Amendment 32.25, 0.22.0 by Amendment 32.26, 0.22.0 by Amendment 32.27, 0.22.0 by Amendment 32.28, 0.22.1 by Amendment 32.29, 0.23.0 by Amendment 32.30, 0.24.0 by Amendment 32.31, 0.25.0 by Amendments 32.32 and 32.33, apc_msca.py, apc_siglib.py; bundle versions apc-0.2 and apc-0.3, apc-0.13 read as v2; 32.2 in every bundle version this file reads) — a 65-byte signature of a payer with code: USDC's (v,r,s) path, and the ERC-1271 of Circle_SingleOwnerMSCA 1.0.0 proven from state
+## 32. SPEC 0.21 (draft, 2026-11-01, local; apc_verify 0.21.0, 0.21.1 by Amendment 32.10, 0.21.2 by Amendment 32.11, 0.21.3 by Amendment 32.12, 0.21.4 by Amendment 32.13, 0.21.5 by Amendment 32.14, 0.21.6 by Amendment 32.15, 0.21.7 by Amendment 32.16, 0.21.8 by Amendment 32.17, 0.21.9 by Amendment 32.18, 0.21.10 by Amendment 32.19, 0.21.11 by Amendment 32.20, and 0.21.12 by Amendment 32.21, 0.21.13 by Amendment 32.22, 0.21.14 by Amendment 32.23, 0.22.0 by Amendment 32.24, 0.22.0 by Amendment 32.25, 0.22.0 by Amendment 32.26, 0.22.0 by Amendment 32.27, 0.22.0 by Amendment 32.28, 0.22.1 by Amendment 32.29, 0.23.0 by Amendment 32.30, 0.24.0 by Amendment 32.31, 0.25.0 by Amendment 32.32, 0.25.0 by Amendment 32.33, apc_msca.py, apc_siglib.py; bundle versions apc-0.2 and apc-0.3, apc-0.13 read as v2; 32.2 in every bundle version this file reads) — a 65-byte signature of a payer with code: USDC's (v,r,s) path, and the ERC-1271 of Circle_SingleOwnerMSCA 1.0.0 proven from state
 
 **Sources, read 2026-11-01.** Circle stablecoin-evm fc85788 (sources/circle_stablecoin-evm_fc85788): `EIP3009.sol` 84-104
 (`transferWithAuthorization(…, uint8 v, bytes32 r, bytes32 s)` forwards `abi.encodePacked(r, s, v)` to the `bytes` form),
@@ -4498,7 +4498,7 @@ the mandate had expired by then. More than allowed is `mandate_exceeded` (exit 1
 with its reason, never a pass: a payment out that no bundle explains is `payments_not_shown`, so the account must serve this
 mandate alone while it lasts. A payment out after `exp`, up to the end of a statement, is `the_account_paid_after_the_mandate`: it can
 have been signed under the mandate and settled late, and a statement cannot tell. One that settles after the end of the statements
-is not seen. Exit 64 is usage, 70 an error of the program: neither is a verdict. Limits: the statements are what
+is not seen. Exit 64 is usage, 70 an error of the program: neither is a verdict. (Amended by 32.33 (e).) Limits: the statements are what
 the nodes say, and two that lie together, or leave out the same, are believed; a token outside the tables is not looked at, and
 no payment in it is verified by MP4 either.
 
@@ -5011,7 +5011,9 @@ time); otherwise `open` (exit 2: it can still be sent, now or from `validAfter` 
 tokens where `tools/measure_nonce_slot.py` found it, in one of two ways, and by both, where both answer, the same: nonces that the token
 itself logged as used (`AuthorizationUsed`), or payments known to be executed, all read non-zero at one base slot only, and the same nonces
 with the last bit turned read zero; or the token's own `authorizationState`, in an `eth_call` whose state holds 1 at the slot of one base,
-answers 1 for one base only, and 0 with nothing set. The base slot differs
+answers 1 for one base only, and 0 with nothing set. The bases tried are 0 to 399, ten at a time, and the search stops at the first ten
+with an answer. The second way shows where the token reads the word, not that an executed authorization is written there: for 41 of
+the 81 tokens it is the only way that answered. The base slot differs
 from token to token. A token behind a proxy whose code is replaced has another implementation, and gets no answer until it is measured again.
 (c) `apc_nonce_proof.py RPC_URL PAYMENT.json OTHER_RPC_URL ...` writes PROOF and prints HASH: few public nodes keep the proofs of a final
 block, so where RPC_URL does not, the proof is taken at its latest block, and the program waits until every node named holds that block
@@ -5020,7 +5022,7 @@ final under the same hash. With HASH from nodes the reader trusts, the node that
 another payment for the same thing is not seen. It holds as long as the token's code is the measured one: an issuer that replaces it later
 can change the rule. A word that is set does not say whether the authorization was executed or cancelled: the event does. Networks whose
 header or state is not Ethereum's (section 6) fail at 3 or 4, and get no answer.
-(e) `apc_statement.py` on an EVM network asks the log 10,000 blocks at a time, and a fifth of that each time the node refuses, down to the
+(e) `apc_statement.py` on an EVM network asks the log 10,000 blocks at a time, then 2,000, then 400, a step each time the node refuses, down to the
 200 of 0.24.0: Base makes a block every 200 ms since its Denim upgrade (mainnet 2026-11-05, docs.base.org, read on 2026-12-28), and 200
 blocks are 40 seconds. A reply that leaves movements out is still caught by the balances at both ends, unless what it leaves out sums to
 zero; then only the second node can tell. `timestampMs`, which Base adds to a block since then, is allowed in the reply `apc_block.py`
@@ -5028,7 +5030,7 @@ reads and is not read: the block's hash does not cover it.
 
 ### 32.33 Amendment 0.25.0 (2026-12-28; section 32.31): what an auditor asked of the records
 
-Asked in FG-TIDA/use-cases 92 (ITU-T focus group on trust and identity of agents) by a participant who recomputed five records of 0.24.0.
+Asked in FG-TIDA/use-cases 92 (TIDA, the ITU-T Focus Group on Trust and Identity for Humans and Agentic AI) by a participant who recomputed five records of 0.24.0.
 (a) A "pay" whose status was older than the record's own `status_max_age` has the verdict `stale`, no longer `unresolved`: it is a breach
 that the record itself shows, not evidence that is missing. The reason is still `status_too_old`, and the exit still 1. `unresolved` is left
 for a time or a snapshot that is missing, a status later than the decision, and a window closed before it.
@@ -5041,4 +5043,17 @@ the rule exists or applies. A record of format 1 is read as before, its `gap_los
 (c) `apc_decisions.py` prints the `record_sha256` of each record: what the next one holds as `previous_sha256`. `--head SHA256` takes one noted
 before, and the answer is exit 1, with a line on standard error, when no record shown has it: a list cut before that record, or signed
 again without one, holds by itself and is seen only this way. The hash must have been kept where the guard's key holder cannot change it
-(with the reader, in a time stamp, in a public log); records after it can still be left out.
+(with the reader, in a time stamp, in a public log); records after it can still be left out, or signed again.
+(d) For each status a record names, the answer also gives, apart from the verdict, `age` in seconds (null when the source gave no time) and
+`snapshot_named`: an age beside a snapshot that is not named is the age of nothing that can be looked up. The record is unchanged.
+(e) Two things wrong at once (asked by TruceHQ, x402 issue 3500, 2026-12-28). What is shown can prove a breach by itself, and what is
+missing can only add to it. `apc_spend.py` (32.30 (f)): when the payments shown, each with its amount in the statements, are already over
+the total, too many or too close, the answer is `mandate_exceeded`, exit 1, also with a payment out that no bundle explains or one after
+`exp`; that reason stands in `also`. Up to 0.24.0 it was `not_established`, exit 2. Exactly at the limit nothing is proven, and what is
+missing stays the answer. Statements that disagree, or of one node, give no verdict on the total, as before, each with its own reason. So does a payment shown that
+has a defect of its own (a check that fails, an amount that is not the one in the statements, a payment that is not in them), whatever the
+others sum to: it must be left out, and the question asked again.
+`mandate_exceeded` gives the figures too. `received` lists, in every answer with figures, what came into the account from the start of the
+mandate to the end of the statements, in the token's own units: it is not subtracted, and a statement does not say who sent it or why, so
+it is not called a refund. `apc_decisions.py`: a "pay" with one status named, dated and older than the bound is `stale` whatever the
+others lack.

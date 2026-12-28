@@ -1,0 +1,1322 @@
+[
+ {
+  "network": "eip155:1",
+  "asset": "0x1abaea1f7c830bd89acc67ec4af516284b1bc33c",
+  "symbol": "EURC",
+  "outcome": "measured",
+  "base": 16,
+  "nonces": 3,
+  "asked": true,
+  "implementation": [
+   [
+    "0x7050c9e0f4ca769c69bd3a8ef740bc37934f8e2c036e5a723fd8ee048ed3f8c3",
+    "0x00000000000000000000000043506849d7c04f9138d1a2050bbf3a0c054402dd"
+   ]
+  ],
+  "block": 26728303
+ },
+ {
+  "network": "eip155:1",
+  "asset": "0x70e8de73ce538da2beed35d14187f6959a8eca96",
+  "symbol": "XSGD",
+  "outcome": "measured",
+  "base": 13,
+  "nonces": 2,
+  "asked": true,
+  "implementation": [
+   [
+    "0x7050c9e0f4ca769c69bd3a8ef740bc37934f8e2c036e5a723fd8ee048ed3f8c3",
+    "0x000000000000000000000000256bf13787d308fe15b4297369ea00006b638fbf"
+   ]
+  ],
+  "block": 26728303
+ },
+ {
+  "network": "eip155:1",
+  "asset": "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48",
+  "symbol": "USDC",
+  "outcome": "measured",
+  "base": 16,
+  "nonces": 3,
+  "asked": true,
+  "implementation": [
+   [
+    "0x7050c9e0f4ca769c69bd3a8ef740bc37934f8e2c036e5a723fd8ee048ed3f8c3",
+    "0x00000000000000000000000043506849d7c04f9138d1a2050bbf3a0c054402dd"
+   ]
+  ],
+  "block": 26728303
+ },
+ {
+  "network": "eip155:1",
+  "asset": "0xc08e7e23c235073c6807c2efe7021304cb7c2815",
+  "symbol": "XUSD",
+  "outcome": "measured",
+  "base": 13,
+  "nonces": 0,
+  "asked": true,
+  "implementation": [
+   [
+    "0x7050c9e0f4ca769c69bd3a8ef740bc37934f8e2c036e5a723fd8ee048ed3f8c3",
+    "0x000000000000000000000000671ac667a0a7677fe3fd5768a66f788d093203e8"
+   ]
+  ],
+  "block": 26728303
+ },
+ {
+  "network": "eip155:10",
+  "asset": "0x0b2c639c533813f4aa9d7837caf62653d097ff85",
+  "symbol": "USDC",
+  "outcome": "measured",
+  "base": 16,
+  "nonces": 3,
+  "asked": true,
+  "implementation": [
+   [
+    "0x7050c9e0f4ca769c69bd3a8ef740bc37934f8e2c036e5a723fd8ee048ed3f8c3",
+    "0x000000000000000000000000ded3b9a8dbedc2f9cb725b55d0e686a81e6d06dc"
+   ]
+  ],
+  "block": 161427950
+ },
+ {
+  "network": "eip155:10143",
+  "asset": "0x534b2f3a21130d7a60830c2df862319e593943a3",
+  "symbol": "USDC",
+  "outcome": "measured",
+  "base": 16,
+  "nonces": 0,
+  "asked": true,
+  "implementation": [
+   [
+    "0x7050c9e0f4ca769c69bd3a8ef740bc37934f8e2c036e5a723fd8ee048ed3f8c3",
+    "0x00000000000000000000000021240161521d6854be79f7d3a0a65c6beddb42fb"
+   ]
+  ],
+  "block": 92056736
+ },
+ {
+  "network": "eip155:11142220",
+  "asset": "0x01c5c0122039549ad1493b8220cabedd739bc44e",
+  "symbol": "USDC",
+  "outcome": "measured",
+  "base": 16,
+  "nonces": 3,
+  "asked": true,
+  "implementation": [
+   [
+    "0x7050c9e0f4ca769c69bd3a8ef740bc37934f8e2c036e5a723fd8ee048ed3f8c3",
+    "0x00000000000000000000000018b2bf98579267d4b108c5d82f816710a17efbb6"
+   ]
+  ],
+  "block": 45170689
+ },
+ {
+  "network": "eip155:11155111",
+  "asset": "0x08210f9170f89ab7658f0b5e3ff39b0e03c594d4",
+  "symbol": "EURC",
+  "outcome": "measured",
+  "base": 16,
+  "nonces": 3,
+  "asked": true,
+  "implementation": [
+   [
+    "0x7050c9e0f4ca769c69bd3a8ef740bc37934f8e2c036e5a723fd8ee048ed3f8c3",
+    "0x00000000000000000000000076a1b9e4712e45c4c3d0ac6e2c3028ee0ce4d3b0"
+   ]
+  ],
+  "block": 12429411
+ },
+ {
+  "network": "eip155:11155111",
+  "asset": "0x1c7d4b196cb0c7b01d743fbc6116a902379c7238",
+  "symbol": "USDC",
+  "outcome": "measured",
+  "base": 16,
+  "nonces": 3,
+  "asked": true,
+  "implementation": [
+   [
+    "0x7050c9e0f4ca769c69bd3a8ef740bc37934f8e2c036e5a723fd8ee048ed3f8c3",
+    "0x000000000000000000000000da317c1d3e835dd5f1be459006471acaa1289068"
+   ]
+  ],
+  "block": 12429411
+ },
+ {
+  "network": "eip155:11155420",
+  "asset": "0x5fd84259d66cd46123540766be93dfe6d43130d7",
+  "symbol": "USDC",
+  "outcome": "measured",
+  "base": 16,
+  "nonces": 3,
+  "asked": true,
+  "implementation": [
+   [
+    "0x7050c9e0f4ca769c69bd3a8ef740bc37934f8e2c036e5a723fd8ee048ed3f8c3",
+    "0x000000000000000000000000101e1c9757c99867a39ceb41117b44f2292cb253"
+   ]
+  ],
+  "block": 53326068
+ },
+ {
+  "network": "eip155:130",
+  "asset": "0x078d782b760474a361dda0af3839290b0ef57ad6",
+  "symbol": "USDC",
+  "outcome": "measured",
+  "base": 16,
+  "nonces": 1,
+  "asked": true,
+  "implementation": [
+   [
+    "0x7050c9e0f4ca769c69bd3a8ef740bc37934f8e2c036e5a723fd8ee048ed3f8c3",
+    "0x000000000000000000000000be959c573dc03a18a57e31c9ace210ccf66f0f6e"
+   ]
+  ],
+  "block": 67706316
+ },
+ {
+  "network": "eip155:1301",
+  "asset": "0x31d0220469e10c4e71834a79b1f276d740d3768f",
+  "symbol": "USDC",
+  "outcome": "measured",
+  "base": 16,
+  "nonces": 0,
+  "asked": true,
+  "implementation": [
+   [
+    "0x7050c9e0f4ca769c69bd3a8ef740bc37934f8e2c036e5a723fd8ee048ed3f8c3",
+    "0x00000000000000000000000067ce6da63b1181557493a4a3d17b2cfbfa7d54a1"
+   ]
+  ],
+  "block": 71602248
+ },
+ {
+  "network": "eip155:1328",
+  "asset": "0x4fcf1784b31630811181f670aea7a7bef803eaed",
+  "symbol": "USDC",
+  "outcome": "measured",
+  "base": 16,
+  "nonces": 0,
+  "asked": true,
+  "implementation": [
+   [
+    "0x7050c9e0f4ca769c69bd3a8ef740bc37934f8e2c036e5a723fd8ee048ed3f8c3",
+    "0x000000000000000000000000f2bc9c3a552021fc61a02bef173a615ba93aa94c"
+   ]
+  ],
+  "block": 292540008
+ },
+ {
+  "network": "eip155:1329",
+  "asset": "0xe15fc38f6d8c56af07bbcbe3baf5708a2bf42392",
+  "symbol": "USDC",
+  "outcome": "measured",
+  "base": 16,
+  "nonces": 0,
+  "asked": true,
+  "implementation": [
+   [
+    "0x7050c9e0f4ca769c69bd3a8ef740bc37934f8e2c036e5a723fd8ee048ed3f8c3",
+    "0x000000000000000000000000cafdc392214661c8c6c7165e491890ad84bed171"
+   ]
+  ],
+  "block": 251303256
+ },
+ {
+  "network": "eip155:137",
+  "asset": "0x3c499c542cef5e3811e1192ce70d8cc03d5c3359",
+  "symbol": "USDC",
+  "outcome": "measured",
+  "base": 16,
+  "nonces": 3,
+  "asked": true,
+  "implementation": [
+   [
+    "0x7050c9e0f4ca769c69bd3a8ef740bc37934f8e2c036e5a723fd8ee048ed3f8c3",
+    "0x000000000000000000000000235ae97b28466db30469b89a9fe4cff0659f82cb"
+   ]
+  ],
+  "block": 99832761
+ },
+ {
+  "network": "eip155:137",
+  "asset": "0xdc3326e71d45186f113a2f448984ca0e8d201995",
+  "symbol": "XSGD",
+  "outcome": "measured",
+  "base": 13,
+  "nonces": 0,
+  "asked": true,
+  "implementation": [
+   [
+    "0x7050c9e0f4ca769c69bd3a8ef740bc37934f8e2c036e5a723fd8ee048ed3f8c3",
+    "0x00000000000000000000000081cedffe10a0f74409df26177e85b38b56017628"
+   ]
+  ],
+  "block": 99832761
+ },
+ {
+  "network": "eip155:137",
+  "asset": "0xe7c3d8c9a439fede00d2600032d5db0be71c3c29",
+  "symbol": "JPYC",
+  "outcome": "measured",
+  "base": 309,
+  "nonces": 0,
+  "asked": true,
+  "implementation": [
+   [
+    "0x360894a13ba1a3210667c828492db98dca3e2076cc3735a920a3ca505d382bbc",
+    "0x000000000000000000000000afac17fc3936a29ca2d2787ced3c5d1c52007d2e"
+   ]
+  ],
+  "block": 99832772
+ },
+ {
+  "network": "eip155:14",
+  "asset": "0xe7cd86e13ac4309349f30b3435a9d337750fc82d",
+  "symbol": "USD₮0",
+  "outcome": "measured",
+  "base": 257,
+  "nonces": 0,
+  "asked": true,
+  "implementation": [
+   [
+    "0x360894a13ba1a3210667c828492db98dca3e2076cc3735a920a3ca505d382bbc",
+    "0x000000000000000000000000779ded0c9e1022225f8e0630b35a9b54be713736"
+   ]
+  ],
+  "block": 77862440
+ },
+ {
+  "network": "eip155:143",
+  "asset": "0x754704bc059f8c67012fed69bc8a327a5aafb603",
+  "symbol": "USDC",
+  "outcome": "measured",
+  "base": 16,
+  "nonces": 3,
+  "asked": true,
+  "implementation": [
+   [
+    "0x7050c9e0f4ca769c69bd3a8ef740bc37934f8e2c036e5a723fd8ee048ed3f8c3",
+    "0x000000000000000000000000bd520ea8cbb4f81b62aff3c3ffe7affd69800b6d"
+   ]
+  ],
+  "block": 134710828
+ },
+ {
+  "network": "eip155:1439",
+  "asset": "0x0c382e685bbeefe5d3d9c29e29e341fee8e84c5d",
+  "symbol": "USDC",
+  "outcome": "measured",
+  "base": 16,
+  "nonces": 3,
+  "asked": true,
+  "implementation": [
+   [
+    "0x7050c9e0f4ca769c69bd3a8ef740bc37934f8e2c036e5a723fd8ee048ed3f8c3",
+    "0x0000000000000000000000003b7719ecdb19528fc89b4e8a7154763e0fa96168"
+   ]
+  ],
+  "block": 155273070
+ },
+ {
+  "network": "eip155:146",
+  "asset": "0x29219dd400f2bf60e5a23d13be72b486d4038894",
+  "symbol": "USDC",
+  "outcome": "measured",
+  "base": 16,
+  "nonces": 2,
+  "asked": true,
+  "implementation": [
+   [
+    "0x7050c9e0f4ca769c69bd3a8ef740bc37934f8e2c036e5a723fd8ee048ed3f8c3",
+    "0x000000000000000000000000229e64252e2901a424600e22c28a722404d92dcc"
+   ]
+  ],
+  "block": 84725513
+ },
+ {
+  "network": "eip155:1776",
+  "asset": "0xa00c59ff5a080d2b954d0c75e46e22a0c371235a",
+  "symbol": "USDC",
+  "outcome": "measured",
+  "base": 16,
+  "nonces": 0,
+  "asked": true,
+  "implementation": [
+   [
+    "0x7050c9e0f4ca769c69bd3a8ef740bc37934f8e2c036e5a723fd8ee048ed3f8c3",
+    "0x000000000000000000000000faff041a2e6820fce6d076c546ad608102f657d5"
+   ]
+  ],
+  "block": 197972448
+ },
+ {
+  "network": "eip155:181228",
+  "asset": "0x401ecb1d350407f13ba348573e5630b83638e30d",
+  "symbol": "USDC.e",
+  "outcome": "measured",
+  "base": 16,
+  "nonces": 3,
+  "asked": false,
+  "implementation": [
+   [
+    "0x7050c9e0f4ca769c69bd3a8ef740bc37934f8e2c036e5a723fd8ee048ed3f8c3",
+    "0x0000000000000000000000009cc4db22b06a3a45f530be156d372d36570d07d2"
+   ]
+  ],
+  "block": 543130
+ },
+ {
+  "network": "eip155:190415",
+  "asset": "0x401ecb1d350407f13ba348573e5630b83638e30d",
+  "symbol": "USDC.e",
+  "outcome": "measured",
+  "base": 16,
+  "nonces": 3,
+  "asked": false,
+  "implementation": [
+   [
+    "0x7050c9e0f4ca769c69bd3a8ef740bc37934f8e2c036e5a723fd8ee048ed3f8c3",
+    "0x0000000000000000000000009cc4db22b06a3a45f530be156d372d36570d07d2"
+   ]
+  ],
+  "block": 2126158
+ },
+ {
+  "network": "eip155:1952",
+  "asset": "0xdec90b78111ba2fc6fc6d84d8b9ec159a2d4b9b3",
+  "symbol": "USDC",
+  "outcome": "measured",
+  "base": 16,
+  "nonces": 0,
+  "asked": true,
+  "implementation": [
+   [
+    "0x7050c9e0f4ca769c69bd3a8ef740bc37934f8e2c036e5a723fd8ee048ed3f8c3",
+    "0x000000000000000000000000fff29ce069581b90eaef17e6e055ee3d1c7092f8"
+   ]
+  ],
+  "block": 49995912
+ },
+ {
+  "network": "eip155:196",
+  "asset": "0xb6ceceab302e2e4948951ee7843fc24e92933061",
+  "symbol": "USDC",
+  "outcome": "measured",
+  "base": 16,
+  "nonces": 1,
+  "asked": true,
+  "implementation": [
+   [
+    "0x7050c9e0f4ca769c69bd3a8ef740bc37934f8e2c036e5a723fd8ee048ed3f8c3",
+    "0x000000000000000000000000908cb63cded85ee69525e2f95f7f38da25ae0245"
+   ]
+  ],
+  "block": 79685714
+ },
+ {
+  "network": "eip155:2201",
+  "asset": "0x78cf24370174180738c5b8e352b6d14c83a6c9a9",
+  "symbol": "USD₮0",
+  "outcome": "measured",
+  "base": 257,
+  "nonces": 0,
+  "asked": true,
+  "implementation": [
+   [
+    "0x360894a13ba1a3210667c828492db98dca3e2076cc3735a920a3ca505d382bbc",
+    "0x0000000000000000000000003f9e27457ac494fc729beb50e6af04ec34e3828e"
+   ]
+  ],
+  "block": 81698541
+ },
+ {
+  "network": "eip155:25",
+  "asset": "0x3d7f2c478aafdb65542bcb44bceec05849999d2d",
+  "symbol": "USDC",
+  "outcome": "measured",
+  "base": 16,
+  "nonces": 0,
+  "asked": true,
+  "implementation": [
+   [
+    "0x7050c9e0f4ca769c69bd3a8ef740bc37934f8e2c036e5a723fd8ee048ed3f8c3",
+    "0x000000000000000000000000007f588ca3ffe53f20cb03553ca38bb13542ff89"
+   ]
+  ],
+  "block": 114454684
+ },
+ {
+  "network": "eip155:25",
+  "asset": "0xa6de01a2d62c6b5f3525d768f34d276652c554c8",
+  "symbol": "EURC",
+  "outcome": "measured",
+  "base": 16,
+  "nonces": 0,
+  "asked": true,
+  "implementation": [
+   [
+    "0x7050c9e0f4ca769c69bd3a8ef740bc37934f8e2c036e5a723fd8ee048ed3f8c3",
+    "0x000000000000000000000000007f588ca3ffe53f20cb03553ca38bb13542ff89"
+   ]
+  ],
+  "block": 114454684
+ },
+ {
+  "network": "eip155:2818",
+  "asset": "0xcfb1186f4e93d60e60a8bdd997427d1f33bc372b",
+  "symbol": "USDC",
+  "outcome": "measured",
+  "base": 16,
+  "nonces": 0,
+  "asked": true,
+  "implementation": [
+   [
+    "0x7050c9e0f4ca769c69bd3a8ef740bc37934f8e2c036e5a723fd8ee048ed3f8c3",
+    "0x0000000000000000000000000454ccf1849e88919d537cef6e391afb4f3abad1"
+   ]
+  ],
+  "block": 32091969
+ },
+ {
+  "network": "eip155:324",
+  "asset": "0x1d17cbcf0d6d143135ae902365d2e5e2a16538d4",
+  "symbol": "USDC",
+  "outcome": "measured",
+  "base": 16,
+  "nonces": 3,
+  "asked": true,
+  "implementation": [
+   [
+    "0x7050c9e0f4ca769c69bd3a8ef740bc37934f8e2c036e5a723fd8ee048ed3f8c3",
+    "0x000000000000000000000000f4d6912ed152600356ea991f027046f6d1740b8d"
+   ]
+  ],
+  "block": 73573661
+ },
+ {
+  "network": "eip155:338",
+  "asset": "0x31f7538adb53cf16350e6b0c89d03d91b7d12c46",
+  "symbol": "EURC",
+  "outcome": "measured",
+  "base": 16,
+  "nonces": 0,
+  "asked": true,
+  "implementation": [
+   [
+    "0x7050c9e0f4ca769c69bd3a8ef740bc37934f8e2c036e5a723fd8ee048ed3f8c3",
+    "0x0000000000000000000000007bc706da718e297b2507083e4e1c6c4ae8b921be"
+   ]
+  ],
+  "block": 136535778
+ },
+ {
+  "network": "eip155:338",
+  "asset": "0xeb33dc5fac03833e132593659e1de7256ab59794",
+  "symbol": "USDC",
+  "outcome": "measured",
+  "base": 16,
+  "nonces": 0,
+  "asked": true,
+  "implementation": [
+   [
+    "0x7050c9e0f4ca769c69bd3a8ef740bc37934f8e2c036e5a723fd8ee048ed3f8c3",
+    "0x0000000000000000000000007bc706da718e297b2507083e4e1c6c4ae8b921be"
+   ]
+  ],
+  "block": 136535781
+ },
+ {
+  "network": "eip155:36900",
+  "asset": "0x9cb8142aebbcdc60af7c97af897a67a8f3ca71c2",
+  "symbol": "USDC.e",
+  "outcome": "measured",
+  "base": 16,
+  "nonces": 3,
+  "asked": true,
+  "implementation": [
+   [
+    "0x7050c9e0f4ca769c69bd3a8ef740bc37934f8e2c036e5a723fd8ee048ed3f8c3",
+    "0x0000000000000000000000008b1484d57abbe239bb280661377363b03c89caea"
+   ]
+  ],
+  "block": 2356753
+ },
+ {
+  "network": "eip155:42161",
+  "asset": "0xaf88d065e77c8cc2239327c5edb3a432268e5831",
+  "symbol": "USDC",
+  "outcome": "measured",
+  "base": 16,
+  "nonces": 3,
+  "asked": true,
+  "implementation": [
+   [
+    "0x7050c9e0f4ca769c69bd3a8ef740bc37934f8e2c036e5a723fd8ee048ed3f8c3",
+    "0x00000000000000000000000086e721b43d4ecfa71119dd38c0f938a75fdb57b3"
+   ]
+  ],
+  "block": 537417623
+ },
+ {
+  "network": "eip155:42161",
+  "asset": "0xe333e7754a2dc1e020a162ecab019254b9dab653",
+  "symbol": "XSGD",
+  "outcome": "measured",
+  "base": 13,
+  "nonces": 0,
+  "asked": true,
+  "implementation": [
+   [
+    "0x7050c9e0f4ca769c69bd3a8ef740bc37934f8e2c036e5a723fd8ee048ed3f8c3",
+    "0x000000000000000000000000b9f5fc449ddd21302ab52af1ffea8d7a49614d3b"
+   ]
+  ],
+  "block": 537417662
+ },
+ {
+  "network": "eip155:421614",
+  "asset": "0x75faf114eafb1bdbe2f0316df893fd58ce46aa4d",
+  "symbol": "USDC",
+  "outcome": "measured",
+  "base": 16,
+  "nonces": 3,
+  "asked": true,
+  "implementation": [
+   [
+    "0x7050c9e0f4ca769c69bd3a8ef740bc37934f8e2c036e5a723fd8ee048ed3f8c3",
+    "0x000000000000000000000000fbb8ee011af0f15ee171e79c0688d05a58f7f566"
+   ]
+  ],
+  "block": 341827149
+ },
+ {
+  "network": "eip155:42220",
+  "asset": "0x48065fbbe25f71c9282ddf5e1cd6d6a887483d5e",
+  "symbol": "USD₮",
+  "outcome": "measured",
+  "base": 257,
+  "nonces": 3,
+  "asked": true,
+  "implementation": [
+   [
+    "0x360894a13ba1a3210667c828492db98dca3e2076cc3735a920a3ca505d382bbc",
+    "0x000000000000000000000000bf83f8436ac46a8b1da5a9348ed84f68aee07b98"
+   ]
+  ],
+  "block": 86554035
+ },
+ {
+  "network": "eip155:42220",
+  "asset": "0xceba9300f2b948710d2653dd7b07f33a8b32118c",
+  "symbol": "USDC",
+  "outcome": "measured",
+  "base": 16,
+  "nonces": 3,
+  "asked": true,
+  "implementation": [
+   [
+    "0x7050c9e0f4ca769c69bd3a8ef740bc37934f8e2c036e5a723fd8ee048ed3f8c3",
+    "0x000000000000000000000000da06d4e3f59fe2c8ff3077a9d50d5be5e231becd"
+   ]
+  ],
+  "block": 86554035
+ },
+ {
+  "network": "eip155:42220",
+  "asset": "0xd2ab3c9a02dbbab236bfec45d1d755df4267f771",
+  "symbol": "USAT",
+  "outcome": "measured",
+  "base": 257,
+  "nonces": 3,
+  "asked": true,
+  "implementation": [
+   [
+    "0x360894a13ba1a3210667c828492db98dca3e2076cc3735a920a3ca505d382bbc",
+    "0x000000000000000000000000dcc9e86b559d04dae816caba1e44481fe7903e59"
+   ]
+  ],
+  "block": 86554035
+ },
+ {
+  "network": "eip155:43111",
+  "asset": "0xad11a8beb98bbf61dbb1aa0f6d6f2ecd87b35afa",
+  "symbol": "USDC.e",
+  "outcome": "measured",
+  "base": 16,
+  "nonces": 3,
+  "asked": true,
+  "implementation": [
+   [
+    "0x7050c9e0f4ca769c69bd3a8ef740bc37934f8e2c036e5a723fd8ee048ed3f8c3",
+    "0x0000000000000000000000004f5f42799d1e01662b629ede265baea223e9f9c7"
+   ]
+  ],
+  "block": 6049007
+ },
+ {
+  "network": "eip155:43113",
+  "asset": "0x5425890298aed601595a70ab815c96711a31bc65",
+  "symbol": "USDC",
+  "outcome": "measured",
+  "base": 16,
+  "nonces": 3,
+  "asked": true,
+  "implementation": [
+   [
+    "0x7050c9e0f4ca769c69bd3a8ef740bc37934f8e2c036e5a723fd8ee048ed3f8c3",
+    "0x0000000000000000000000006f3c4787bab4eeebf62efb8c35dc9259fdc9d9f4"
+   ]
+  ],
+  "block": 63439151
+ },
+ {
+  "network": "eip155:43113",
+  "asset": "0x5e44db7996c682e92a960b65ac713a54ad815c6b",
+  "symbol": "EURC",
+  "outcome": "measured",
+  "base": 16,
+  "nonces": 0,
+  "asked": true,
+  "implementation": [
+   [
+    "0x7050c9e0f4ca769c69bd3a8ef740bc37934f8e2c036e5a723fd8ee048ed3f8c3",
+    "0x0000000000000000000000006f3c4787bab4eeebf62efb8c35dc9259fdc9d9f4"
+   ]
+  ],
+  "block": 63439151
+ },
+ {
+  "network": "eip155:43114",
+  "asset": "0x431d5dff03120afa4bdf332c61a6e1766ef37bdb",
+  "symbol": "JPYC",
+  "outcome": "measured",
+  "base": 309,
+  "nonces": 0,
+  "asked": true,
+  "implementation": [
+   [
+    "0x360894a13ba1a3210667c828492db98dca3e2076cc3735a920a3ca505d382bbc",
+    "0x000000000000000000000000f2fab05f26dc8da5a3f24d015fb043db7a8751cf"
+   ]
+  ],
+  "block": 104288901
+ },
+ {
+  "network": "eip155:43114",
+  "asset": "0xb2f85b7ab3c2b6f62df06de6ae7d09c010a5096e",
+  "symbol": "XSGD",
+  "outcome": "measured",
+  "base": 13,
+  "nonces": 0,
+  "asked": true,
+  "implementation": [
+   [
+    "0x7050c9e0f4ca769c69bd3a8ef740bc37934f8e2c036e5a723fd8ee048ed3f8c3",
+    "0x0000000000000000000000007c0fe33b1acb50de0c15b70b8a5f40a294b2fccb"
+   ]
+  ],
+  "block": 104288901
+ },
+ {
+  "network": "eip155:43114",
+  "asset": "0xb97ef9ef8734c71904d8002f8b6bc66dd9c48a6e",
+  "symbol": "USDC",
+  "outcome": "measured",
+  "base": 16,
+  "nonces": 3,
+  "asked": true,
+  "implementation": [
+   [
+    "0x7050c9e0f4ca769c69bd3a8ef740bc37934f8e2c036e5a723fd8ee048ed3f8c3",
+    "0x00000000000000000000000030dfe0469803bce76f8f62ac24b18d33d3d6ffe6"
+   ]
+  ],
+  "block": 104288902
+ },
+ {
+  "network": "eip155:43114",
+  "asset": "0xc891eb4cbdeff6e073e859e987815ed1505c2acd",
+  "symbol": "EURC",
+  "outcome": "measured",
+  "base": 16,
+  "nonces": 1,
+  "asked": true,
+  "implementation": [
+   [
+    "0x7050c9e0f4ca769c69bd3a8ef740bc37934f8e2c036e5a723fd8ee048ed3f8c3",
+    "0x00000000000000000000000030dfe0469803bce76f8f62ac24b18d33d3d6ffe6"
+   ]
+  ],
+  "block": 104288902
+ },
+ {
+  "network": "eip155:4663",
+  "asset": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+  "symbol": "USDG",
+  "outcome": "measured",
+  "base": 50,
+  "nonces": 3,
+  "asked": true,
+  "implementation": [
+   [
+    "0x360894a13ba1a3210667c828492db98dca3e2076cc3735a920a3ca505d382bbc",
+    "0x00000000000000000000000068184c449e1a8f34fa18d289737129fd27b66f8f"
+   ]
+  ],
+  "block": 148293830
+ },
+ {
+  "network": "eip155:480",
+  "asset": "0x1c60ba0a0ed1019e8eb035e6daf4155a5ce2380b",
+  "symbol": "EURC",
+  "outcome": "measured",
+  "base": 16,
+  "nonces": 0,
+  "asked": true,
+  "implementation": [
+   [
+    "0x7050c9e0f4ca769c69bd3a8ef740bc37934f8e2c036e5a723fd8ee048ed3f8c3",
+    "0x0000000000000000000000008378ae07072d24fc8f572fbce35700352d0aae6a"
+   ]
+  ],
+  "block": 39559602
+ },
+ {
+  "network": "eip155:480",
+  "asset": "0x79a02482a880bce3f13e09da970dc34db4cd24d1",
+  "symbol": "USDC",
+  "outcome": "measured",
+  "base": 16,
+  "nonces": 0,
+  "asked": true,
+  "implementation": [
+   [
+    "0x7050c9e0f4ca769c69bd3a8ef740bc37934f8e2c036e5a723fd8ee048ed3f8c3",
+    "0x00000000000000000000000064eb0d1556dd282c051fcd7dccf36359cd2cf5f9"
+   ]
+  ],
+  "block": 39559604
+ },
+ {
+  "network": "eip155:4801",
+  "asset": "0x66145f38cbac35ca6f1dfb4914df98f1614aea88",
+  "symbol": "USDC",
+  "outcome": "measured",
+  "base": 16,
+  "nonces": 0,
+  "asked": true,
+  "implementation": [
+   [
+    "0x7050c9e0f4ca769c69bd3a8ef740bc37934f8e2c036e5a723fd8ee048ed3f8c3",
+    "0x000000000000000000000000983a77fa303a8955f69033d0d4553afb08bea7fa"
+   ]
+  ],
+  "block": 38953717
+ },
+ {
+  "network": "eip155:4801",
+  "asset": "0xe479eca5740ac65d6e1823bea2f1c08bc14e954f",
+  "symbol": "EURC",
+  "outcome": "measured",
+  "base": 16,
+  "nonces": 0,
+  "asked": true,
+  "implementation": [
+   [
+    "0x7050c9e0f4ca769c69bd3a8ef740bc37934f8e2c036e5a723fd8ee048ed3f8c3",
+    "0x00000000000000000000000066684faf672d8329542a2d9643b92338eb95bded"
+   ]
+  ],
+  "block": 38953717
+ },
+ {
+  "network": "eip155:5042",
+  "asset": "0x3600000000000000000000000000000000000000",
+  "symbol": "USDC",
+  "outcome": "measured",
+  "base": 16,
+  "nonces": 3,
+  "asked": true,
+  "implementation": [
+   [
+    "0x7050c9e0f4ca769c69bd3a8ef740bc37934f8e2c036e5a723fd8ee048ed3f8c3",
+    "0x000000000000000000000000c6ad664ac6679f4ce74e10e91449c93ec1ae3ca6"
+   ]
+  ],
+  "block": 38723375
+ },
+ {
+  "network": "eip155:5042",
+  "asset": "0xbbe6aab0ed76e90aea0d1cd978ec231c8adcdf8b",
+  "symbol": "GBPA",
+  "outcome": "slot_not_found"
+ },
+ {
+  "network": "eip155:5042",
+  "asset": "0xbef5f6d51cb62b58e6a8f77868681825c6fe21c1",
+  "symbol": "EURC",
+  "outcome": "measured",
+  "base": 16,
+  "nonces": 0,
+  "asked": true,
+  "implementation": [
+   [
+    "0x7050c9e0f4ca769c69bd3a8ef740bc37934f8e2c036e5a723fd8ee048ed3f8c3",
+    "0x000000000000000000000000c6061272419bb754a6c0386d1df81ddb3fe5cf3c"
+   ]
+  ],
+  "block": 38723640
+ },
+ {
+  "network": "eip155:5042",
+  "asset": "0xe7c3d8c9a439fede00d2600032d5db0be71c3c29",
+  "symbol": "JPYC",
+  "outcome": "measured",
+  "base": 309,
+  "nonces": 0,
+  "asked": true,
+  "implementation": [
+   [
+    "0x360894a13ba1a3210667c828492db98dca3e2076cc3735a920a3ca505d382bbc",
+    "0x000000000000000000000000afac17fc3936a29ca2d2787ced3c5d1c52007d2e"
+   ]
+  ],
+  "block": 38723621
+ },
+ {
+  "network": "eip155:5042",
+  "asset": "0xf197ffc28c23e0309b5559e7a166f2c6164c80aa",
+  "symbol": "MXNB",
+  "outcome": "measured",
+  "base": 16,
+  "nonces": 0,
+  "asked": true,
+  "implementation": [
+   [
+    "0x7050c9e0f4ca769c69bd3a8ef740bc37934f8e2c036e5a723fd8ee048ed3f8c3",
+    "0x00000000000000000000000072beddf7032eec58f199857b79a8e37020c14e42"
+   ]
+  ],
+  "block": 38723621
+ },
+ {
+  "network": "eip155:5042",
+  "asset": "0xfb0705023603dc86325b83d9ff6b0da7921fec17",
+  "symbol": "TRYB",
+  "outcome": "measured",
+  "base": 16,
+  "nonces": 0,
+  "asked": true,
+  "implementation": [
+   [
+    "0x7050c9e0f4ca769c69bd3a8ef740bc37934f8e2c036e5a723fd8ee048ed3f8c3",
+    "0x0000000000000000000000001f21c1a4b91dcee1443c56c600db8d5d1520f02f"
+   ]
+  ],
+  "block": 38723640
+ },
+ {
+  "network": "eip155:5042002",
+  "asset": "0x3600000000000000000000000000000000000000",
+  "symbol": "USDC",
+  "outcome": "measured",
+  "base": 16,
+  "nonces": 3,
+  "asked": true,
+  "implementation": [
+   [
+    "0x7050c9e0f4ca769c69bd3a8ef740bc37934f8e2c036e5a723fd8ee048ed3f8c3",
+    "0x000000000000000000000000c6ad664ac6679f4ce74e10e91449c93ec1ae3ca6"
+   ]
+  ],
+  "block": 79691036
+ },
+ {
+  "network": "eip155:5042002",
+  "asset": "0x89b50855aa3be2f677cd6303cec089b5f319d72a",
+  "symbol": "EURC",
+  "outcome": "measured",
+  "base": 16,
+  "nonces": 0,
+  "asked": true,
+  "implementation": [
+   [
+    "0x7050c9e0f4ca769c69bd3a8ef740bc37934f8e2c036e5a723fd8ee048ed3f8c3",
+    "0x000000000000000000000000eca045ed98a6d70887d2050f3be1fb0f0311017c"
+   ]
+  ],
+  "block": 79691038
+ },
+ {
+  "network": "eip155:51",
+  "asset": "0xb5ab69f7bbada22b28e79c8ffaece55ef1c771d4",
+  "symbol": "USDC",
+  "outcome": "measured",
+  "base": 16,
+  "nonces": 3,
+  "asked": true,
+  "implementation": [
+   [
+    "0x7050c9e0f4ca769c69bd3a8ef740bc37934f8e2c036e5a723fd8ee048ed3f8c3",
+    "0x000000000000000000000000b873075537672822bf08992679114d9bc195dea4"
+   ]
+  ],
+  "block": 87212031
+ },
+ {
+  "network": "eip155:56",
+  "asset": "0xf81ac2e1a0373dde1bce01e2fe694a9b7e3bfcb9",
+  "symbol": "XUSD",
+  "outcome": "measured",
+  "base": 13,
+  "nonces": 0,
+  "asked": true,
+  "implementation": [
+   [
+    "0x7050c9e0f4ca769c69bd3a8ef740bc37934f8e2c036e5a723fd8ee048ed3f8c3",
+    "0x000000000000000000000000cd6c1a317222f51fd406d84c31b921df7f49a599"
+   ]
+  ],
+  "block": 141970678
+ },
+ {
+  "network": "eip155:57073",
+  "asset": "0x2d270e6886d130d724215a266106e6832161eaed",
+  "symbol": "USDC",
+  "outcome": "measured",
+  "base": 16,
+  "nonces": 3,
+  "asked": true,
+  "implementation": [
+   [
+    "0x7050c9e0f4ca769c69bd3a8ef740bc37934f8e2c036e5a723fd8ee048ed3f8c3",
+    "0x000000000000000000000000dd588d02e5df74d112f9c167cdea0b8ba5382369"
+   ]
+  ],
+  "block": 64956528
+ },
+ {
+  "network": "eip155:57073",
+  "asset": "0x7956db5b0e49d12cf9f1216bbb8f60e2d719a63f",
+  "symbol": "EURC",
+  "outcome": "measured",
+  "base": 16,
+  "nonces": 0,
+  "asked": true,
+  "implementation": [
+   [
+    "0x7050c9e0f4ca769c69bd3a8ef740bc37934f8e2c036e5a723fd8ee048ed3f8c3",
+    "0x000000000000000000000000dd588d02e5df74d112f9c167cdea0b8ba5382369"
+   ]
+  ],
+  "block": 64956537
+ },
+ {
+  "network": "eip155:59144",
+  "asset": "0x176211869ca2b568f2a7d4ee941e073a821ee1ff",
+  "symbol": "USDC",
+  "outcome": "measured",
+  "base": 16,
+  "nonces": 3,
+  "asked": true,
+  "implementation": [
+   [
+    "0x7050c9e0f4ca769c69bd3a8ef740bc37934f8e2c036e5a723fd8ee048ed3f8c3",
+    "0x000000000000000000000000ab838fe7d492c621a5b1b23952af99cc37a2e0d3"
+   ]
+  ],
+  "block": 33017297
+ },
+ {
+  "network": "eip155:763373",
+  "asset": "0x14e4ae1e59676865c8c76362e2d13156880315d6",
+  "symbol": "EURC",
+  "outcome": "measured",
+  "base": 16,
+  "nonces": 0,
+  "asked": true,
+  "implementation": [
+   [
+    "0x7050c9e0f4ca769c69bd3a8ef740bc37934f8e2c036e5a723fd8ee048ed3f8c3",
+    "0x000000000000000000000000a0aaba7468574b8e774b5ad6710e023711003d50"
+   ]
+  ],
+  "block": 69451659
+ },
+ {
+  "network": "eip155:763373",
+  "asset": "0xfabab97dce620294d2b0b0e46c68964e326300ac",
+  "symbol": "USDC",
+  "outcome": "measured",
+  "base": 16,
+  "nonces": 0,
+  "asked": true,
+  "implementation": [
+   [
+    "0x7050c9e0f4ca769c69bd3a8ef740bc37934f8e2c036e5a723fd8ee048ed3f8c3",
+    "0x000000000000000000000000a0aaba7468574b8e774b5ad6710e023711003d50"
+   ]
+  ],
+  "block": 69451671
+ },
+ {
+  "network": "eip155:80002",
+  "asset": "0x41e94eb019c0762f9bfcf9fb1e58725bfb0e7582",
+  "symbol": "USDC",
+  "outcome": "measured",
+  "base": 16,
+  "nonces": 3,
+  "asked": true,
+  "implementation": [
+   [
+    "0x7050c9e0f4ca769c69bd3a8ef740bc37934f8e2c036e5a723fd8ee048ed3f8c3",
+    "0x000000000000000000000000c8a087ac4bab015261dfc3469201f1169b8a5e00"
+   ]
+  ],
+  "block": 56632186
+ },
+ {
+  "network": "eip155:81224",
+  "asset": "0xd996633a415985dbd7d6d12f4a4343e31f5037cf",
+  "symbol": "USDC",
+  "outcome": "not asked: [{\"jsonrpc\": \"2.0\", \"id\": 0, \"result\": \"0x0000000000000000000000000000000000000000000000000000000000000000\"}, {\"jsonrpc\""
+ },
+ {
+  "network": "eip155:812242",
+  "asset": "0x6d7f141b6819c2c9cc2f818e6ad549e7ca090f8f",
+  "symbol": "USDC",
+  "outcome": "not asked: [{\"jsonrpc\": \"2.0\", \"id\": 0, \"result\": \"0x0000000000000000000000000000000000000000000000000000000000000000\"}, {\"jsonrpc\""
+ },
+ {
+  "network": "eip155:8453",
+  "asset": "0x0a4c9cb2778ab3302996a34befcf9a8bc288c33b",
+  "symbol": "XSGD",
+  "outcome": "measured",
+  "base": 13,
+  "nonces": 0,
+  "asked": true,
+  "implementation": [
+   [
+    "0x7050c9e0f4ca769c69bd3a8ef740bc37934f8e2c036e5a723fd8ee048ed3f8c3",
+    "0x000000000000000000000000cff17e464626adef615ffc1ecdb1661f1ed1ca16"
+   ]
+  ],
+  "block": 76322985
+ },
+ {
+  "network": "eip155:8453",
+  "asset": "0x60a3e35cc302bfa44cb288bc5a4f316fdb1adb42",
+  "symbol": "EURC",
+  "outcome": "measured",
+  "base": 16,
+  "nonces": 0,
+  "asked": true,
+  "implementation": [
+   [
+    "0x7050c9e0f4ca769c69bd3a8ef740bc37934f8e2c036e5a723fd8ee048ed3f8c3",
+    "0x0000000000000000000000002ce6311ddae708829bc0784c967b7d77d19fd779"
+   ]
+  ],
+  "block": 76323005
+ },
+ {
+  "network": "eip155:8453",
+  "asset": "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913",
+  "symbol": "USDC",
+  "outcome": "measured",
+  "base": 16,
+  "nonces": 0,
+  "asked": true,
+  "implementation": [
+   [
+    "0x7050c9e0f4ca769c69bd3a8ef740bc37934f8e2c036e5a723fd8ee048ed3f8c3",
+    "0x0000000000000000000000002ce6311ddae708829bc0784c967b7d77d19fd779"
+   ]
+  ],
+  "block": 76323201
+ },
+ {
+  "network": "eip155:84532",
+  "asset": "0x036cbd53842c5426634e7929541ec2318f3dcf7e",
+  "symbol": "USDC",
+  "outcome": "measured",
+  "base": 16,
+  "nonces": 3,
+  "asked": true,
+  "implementation": [
+   [
+    "0x7050c9e0f4ca769c69bd3a8ef740bc37934f8e2c036e5a723fd8ee048ed3f8c3",
+    "0x000000000000000000000000d74cc5d436923b8ba2c179b4bca2841d8a52c5b5"
+   ]
+  ],
+  "block": 77665761
+ },
+ {
+  "network": "eip155:84532",
+  "asset": "0x808456652fdb597867f38412077a9182bf77359f",
+  "symbol": "EURC",
+  "outcome": "measured",
+  "base": 16,
+  "nonces": 1,
+  "asked": true,
+  "implementation": [
+   [
+    "0x7050c9e0f4ca769c69bd3a8ef740bc37934f8e2c036e5a723fd8ee048ed3f8c3",
+    "0x000000000000000000000000d74cc5d436923b8ba2c179b4bca2841d8a52c5b5"
+   ]
+  ],
+  "block": 77665764
+ },
+ {
+  "network": "eip155:9745",
+  "asset": "0x2d661c89d812261039af9764eceaaee884f5f67f",
+  "symbol": "USDC",
+  "outcome": "measured",
+  "base": 16,
+  "nonces": 3,
+  "asked": true,
+  "implementation": [
+   [
+    "0x7050c9e0f4ca769c69bd3a8ef740bc37934f8e2c036e5a723fd8ee048ed3f8c3",
+    "0x000000000000000000000000473e9087cdb6ce785327c96e806c6b04a1643987"
+   ]
+  ],
+  "block": 41478502
+ },
+ {
+  "network": "eip155:9745",
+  "asset": "0x3ee196e78d4d4248b849b8e1c7f44c5457fafd2c",
+  "symbol": "EURC",
+  "outcome": "measured",
+  "base": 16,
+  "nonces": 0,
+  "asked": true,
+  "implementation": [
+   [
+    "0x7050c9e0f4ca769c69bd3a8ef740bc37934f8e2c036e5a723fd8ee048ed3f8c3",
+    "0x000000000000000000000000473e9087cdb6ce785327c96e806c6b04a1643987"
+   ]
+  ],
+  "block": 41478503
+ },
+ {
+  "network": "eip155:9745",
+  "asset": "0xb8ce59fc3717ada4c02eadf9682a9e934f625ebb",
+  "symbol": "USDT0",
+  "outcome": "measured",
+  "base": 257,
+  "nonces": 3,
+  "asked": true,
+  "implementation": [
+   [
+    "0x360894a13ba1a3210667c828492db98dca3e2076cc3735a920a3ca505d382bbc",
+    "0x000000000000000000000000f555a12bffaef20cc201a74ae6513cb4aadb34b9"
+   ]
+  ],
+  "block": 41478506
+ },
+ {
+  "network": "eip155:9746",
+  "asset": "0x98afa0f93dd993b736399f9074edcebd1985a330",
+  "symbol": "EURC",
+  "outcome": "measured",
+  "base": 16,
+  "nonces": 0,
+  "asked": true,
+  "implementation": [
+   [
+    "0x7050c9e0f4ca769c69bd3a8ef740bc37934f8e2c036e5a723fd8ee048ed3f8c3",
+    "0x0000000000000000000000002c6acd5b2e155e8de2341dd8b1dc266e7621c266"
+   ]
+  ],
+  "block": 42617161
+ },
+ {
+  "network": "eip155:9746",
+  "asset": "0xe67fb267022cba8064dd388cc2fed724f3120d9d",
+  "symbol": "USDC",
+  "outcome": "measured",
+  "base": 16,
+  "nonces": 0,
+  "asked": true,
+  "implementation": [
+   [
+    "0x7050c9e0f4ca769c69bd3a8ef740bc37934f8e2c036e5a723fd8ee048ed3f8c3",
+    "0x0000000000000000000000002c6acd5b2e155e8de2341dd8b1dc266e7621c266"
+   ]
+  ],
+  "block": 42617161
+ },
+ {
+  "network": "eip155:988",
+  "asset": "0x779ded0c9e1022225f8e0630b35a9b54be713736",
+  "symbol": "USDT0",
+  "outcome": "measured",
+  "base": 257,
+  "nonces": 0,
+  "asked": true,
+  "implementation": [
+   [
+    "0x360894a13ba1a3210667c828492db98dca3e2076cc3735a920a3ca505d382bbc",
+    "0x000000000000000000000000d797a3cbb946b109d1269067fa53d2d57863e893"
+   ]
+  ],
+  "block": 52268984
+ },
+ {
+  "network": "eip155:98866",
+  "asset": "0x222365ef19f7947e5484218551b56bb3965aa7af",
+  "symbol": "USDC",
+  "outcome": "measured",
+  "base": 16,
+  "nonces": 0,
+  "asked": true,
+  "implementation": [
+   [
+    "0x7050c9e0f4ca769c69bd3a8ef740bc37934f8e2c036e5a723fd8ee048ed3f8c3",
+    "0x000000000000000000000000c98e8c6cb80ac48e4bbd3b56f5895dd64da7d10a"
+   ]
+  ],
+  "block": 115299855
+ },
+ {
+  "network": "eip155:98867",
+  "asset": "0xcb5f30e335672893c7eb944b374c196392c19d18",
+  "symbol": "USDC",
+  "outcome": "measured",
+  "base": 16,
+  "nonces": 3,
+  "asked": false,
+  "implementation": [
+   [
+    "0x7050c9e0f4ca769c69bd3a8ef740bc37934f8e2c036e5a723fd8ee048ed3f8c3",
+    "0x000000000000000000000000050ebd2cf92af9e0078986a5ae88e07fca8ad067"
+   ]
+  ],
+  "block": 24105554
+ },
+ {
+  "network": "eip155:998",
+  "asset": "0x2b3370ee501b4a559b57d449569354196457d8ab",
+  "symbol": "USDC",
+  "outcome": "node: HTTP Error 404: Not Found"
+ },
+ {
+  "network": "eip155:999",
+  "asset": "0xb88339cb7199b77e23db6e890353e22632ba630f",
+  "symbol": "USDC",
+  "outcome": "measured",
+  "base": 16,
+  "nonces": 3,
+  "implementation": [
+   [
+    "0x7050c9e0f4ca769c69bd3a8ef740bc37934f8e2c036e5a723fd8ee048ed3f8c3",
+    "0x000000000000000000000000003f73f58ca78880da3642c5cb71d7459b3fe4f8"
+   ]
+  ],
+  "block": 55100167,
+  "asked": false
+ }
+]

@@ -2,6 +2,7 @@
 import contextlib
 import copy
 import io
+import itertools
 import json
 import os
 import sqlite3
@@ -45,6 +46,16 @@ class Decisions(unittest.TestCase):
         self.assertEqual((r["evaluated_at"] - r["status"][0]["status_as_of"], r["status_max_age"]), (300, 300))
         self.assertFalse({"total", "uses"} & set(r))        # what was spent in all is not shown
 
+    def test_every_pair_of_defects(self):
+        """SPEC 32.33 (e): up to three hops, each sound or wrong in one of five ways, and the window of the payment."""
+        hops = {"ok": ("a" * 64, 95), "old": ("a" * 64, 10), "no_snapshot": (None, 95), "no_time": ("a" * 64, None), "later": ("a" * 64, 200), "old_no_snapshot": (None, 10)}
+        for names in (c for k in (1, 2, 3) for c in itertools.product(hops, repeat=k)):
+            for until in (None, 50, 500):
+                want = "stale" if "old" in names else "allowed" if set(names) == {"ok"} and until != 50 else "unresolved"
+                got = ad.judge({"decision": "pay", "executable_until": until, "evaluated_at": 100, "status_max_age": 30,
+                                "status": [{"artifact": str(i), "status_snapshot_sha256": hops[x][0], "status_as_of": hops[x][1]} for i, x in enumerate(names)]})
+                self.assertEqual(got[0], want, (names, until))
+
     def test_a_pay_its_own_record_does_not_support(self):
         """The rows written by a guard that says "pay" whatever it saw (300 s, 301 s, a status later than the decision, no stamp, no snapshot):
         the reader computes the age again."""
@@ -56,6 +67,9 @@ class Decisions(unittest.TestCase):
                              ({"status_snapshot_sha256": None}, ("unresolved", "status_snapshot_missing"))):
             out, good = ad.check([signed(dict(r, status=[dict(h, **change)]))], KEY)
             self.assertEqual(((out[0]["verdict"], out[0]["reason"]), good), (want, want[0] == "allowed"), change)
+            seen = dict(h, **change)        # SPEC 32.33 (d): the age and the snapshot apart from the verdict, also where one of the two is missing
+            age = None if seen["status_as_of"] is None else NOW - seen["status_as_of"]
+            self.assertEqual(out[0]["status"], [{"artifact": h["artifact"], "age": age, "snapshot_named": seen["status_snapshot_sha256"] is not None}], change)
 
     def test_a_record_taken_away_or_changed(self):
         lines = self.records([G.listed(value=1), G.listed(NOW - 400), G.listed()])
@@ -149,7 +163,7 @@ class Decisions(unittest.TestCase):
             for as_of, want in ((NOW - 300, "allowed"), (NOW - 301, "stale"), (None, "unresolved")):
                 out = ad.check([signed(dict(r, gap_loss=v, status=[dict(r["status"][0], status_as_of=as_of)]))], KEY)[0][0]
                 self.assertEqual((out["verdict"], out["gap_loss"]), (want, v))
-        for v in ("", "rule:", "rule: x", "rule:x ", "rule:a\nb", "rule:" + "x" * 296, "Rule:x", "none", None, 1, [], {}):
+        for v in ("", "rule:", "rule: x", "rule:x ", "rule:a\nb", "rule:" + "x" * 296, "Rule:x", "rules:x", "rule x", "none", None, 1, [], {}):
             self.assertRaises(ValueError, ad.read, dict(r, gap_loss=v))
         old = dict({k: v for k, v in r.items() if k != "gap_loss"}, format="apc-guard-decision/1")
         self.assertEqual(ad.check([signed(old)], KEY)[0][0]["gap_loss"], "not_in_format_1")
@@ -194,6 +208,8 @@ class Decisions(unittest.TestCase):
                       dict(pay, status=[dict(h, status_as_of=True)]), dict(pay, status=[dict(h, status_snapshot_sha256="x")]), dict(pay, status=[dict(h, status_snapshot_sha256=1)])):
             self.assertRaises(ValueError, ad.read, wrong)
         self.assertEqual(ad.judge(ad.read(dict(pay, status=[h, dict(h, artifact="closed_payment", status_as_of=NOW - 302)]))), ("stale", "status_too_old"))      # each hop
+        two = ad.check([signed(dict(pay, status=[h, dict(h, artifact="closed_payment", status_as_of=NOW - 302, status_snapshot_sha256=None)]))], KEY)[0][0]["status"]
+        self.assertEqual([(x["artifact"], x["age"], x["snapshot_named"]) for x in two], [(h["artifact"], NOW - h["status_as_of"], True), ("closed_payment", 302, False)])
         # a record that another key signed is never the guard's: alone, and between two that are
         one = ad.check([signed(pay, OTHER)], KEY)
         self.assertEqual((one[0][0]["verdict"], one[0][0]["reason"], one[1]), ("not_the_guard_s", "failed:signed_by_another_key", False))
@@ -297,6 +313,7 @@ class Decisions(unittest.TestCase):
                 rc, out = run(g.main, "g", f("d%d" % i, doc), "--user-key", user, "--status-key", key, "--state", db, "--sign", seed, *(["--new-state"] if i == 0 else []))
                 self.assertEqual(rc, want)
                 self.assertNotIn(SEED.hex(), out)
+                self.assertEqual(json.loads(out)["report"]["gap_loss"], "not_stated")       # never `no_rule_found` unless the guard was told so
                 lines += out
             self.assertEqual(run(ad.main, "d", KEY, f("r", lines))[0], 0)
             for v, want in (("rule:PSD2 Art. 73", 0), ("rule:", 64), ("", 64)):        # SPEC 32.33 (b)

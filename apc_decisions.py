@@ -9,6 +9,8 @@ signature is not that key's, `a_record_is_missing_or_changed_before_this_one` wh
 record holds and none between the first and the last is missing (`n` of the first line says where the file starts). Exit 1: one does
 not. `record_sha256` names each record: one that you, or somebody the guard cannot rewrite, noted earlier is given back as --head, and must be
 among the records shown (exit 1 and a line on standard error when it is not): a list cut before it, or signed again, is seen. Exit 64: usage or a file outside the grammar.
+`status` gives, apart from the verdict, the age in seconds of each status the record names (null when the source gave no time) and
+whether its snapshot is named: an age beside a snapshot that is not named is the age of nothing that can be looked up.
 A record is the guard's word, fixed when it was made: it does not prove that the check was run well, nor that earlier or later
 records exist. `gap_loss` is what the record states on who bears the loss of a revocation after the status shown, or that
 it states nothing: it changes no verdict. The bundle and the status token are named by their hashes: whoever holds them can compare; apc_guard.py run again
@@ -63,6 +65,10 @@ def judge(r):
     """The age is computed again from the record: a "pay" on a status that is stale, or that cannot be dated or named, is not relied on."""
     if r["decision"] == "stop":
         return "refused", r["reason"]
+    # a hop shown stale is stale whatever the others lack (SPEC 32.33 (e))
+    if any(h["status_snapshot_sha256"] is not None and h["status_as_of"] is not None
+           and r["evaluated_at"] - h["status_as_of"] > r["status_max_age"] for h in r["status"]):
+        return "stale", "status_too_old"
     if r["executable_until"] is not None and r["executable_until"] < r["evaluated_at"]:
         return "unresolved", "payment_window_closed_before_the_decision"
     for h in r["status"]:
@@ -70,9 +76,8 @@ def judge(r):
             return "unresolved", "status_snapshot_missing"
         if h["status_as_of"] is None:
             return "unresolved", "status_time_missing"
-        age = r["evaluated_at"] - h["status_as_of"]
-        if not 0 <= age <= r["status_max_age"]:
-            return ("unresolved", "status_later_than_the_decision") if age < 0 else ("stale", "status_too_old")
+        if h["status_as_of"] > r["evaluated_at"]:
+            return "unresolved", "status_later_than_the_decision"
     return "allowed", None
 
 
@@ -91,6 +96,8 @@ def check(lines, key):
         last = (r["n"] + 1, hashlib.sha256(apc_report.canonical(signed)).hexdigest())
         good = good and verdict in ("allowed", "refused")
         out.append({"n": r["n"], "verdict": verdict, "reason": why, "bundle_sha256": r["bundle_sha256"], "status_named": bool(r["status"]),
+                    "status": [{"artifact": h["artifact"], "age": None if h["status_as_of"] is None else r["evaluated_at"] - h["status_as_of"],
+                                "snapshot_named": h["status_snapshot_sha256"] is not None} for h in r["status"]],
                     "gap_loss": r.get("gap_loss", "not_in_format_1"), "record_sha256": last[1]})
     return out, good
 

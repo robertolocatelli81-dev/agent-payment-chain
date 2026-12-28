@@ -260,6 +260,21 @@ class Spend(unittest.TestCase):
             change.update({"payment.budget": {"max": 19}})
             self.assertEqual(self.cli("solana", more=["--budget-unit", "minor"]), (1, "mandate_exceeded"))
             self.assertEqual(self.cli("solana"), (2, "not_established"))
+            # SPEC 32.33 (e): the payments shown are over by themselves, so the one left out does not hide the breach
+            tx = docs[2]["settlement"]["transaction"]
+            for how, want in (({"payment.budget": {"max": 16}}, "budget"), ({"payment.agent_recurrence": {"max_occurrences": 1}}, "max_occurrences"),
+                              ({"payment.agent_recurrence": {"frequency": "DAILY"}}, "too_soon_for_the_frequency"),
+                              ({"without": ("payment.agent_recurrence",)}, "used_more_than_once")):
+                change.clear()
+                change.update(how)
+                r = sp.spend(copy.deepcopy(docs[:2]), key, sts, "minor")
+                self.assertEqual((r["verdict"], r["reason"], r["also"], r["total"], r["payments"]),
+                                 ("mandate_exceeded", want, "payments_not_shown:" + tx, 17, 2))
+            change.clear()
+            change.update({"payment.budget": {"max": 17}})      # exactly the limit is not over: what is missing stays the answer
+            self.assertEqual(self.ask(docs[:2], key, sts), "payments_not_shown:" + tx)
+            change.update({"payment.agent_recurrence": {"frequency": "SOMETIMES"}})
+            self.assertEqual(self.ask(docs[:2], key, sts), "payments_not_shown:" + tx)
         finally:
             sp.apc_guard._hop = hop
 
@@ -386,6 +401,49 @@ class Terms(unittest.TestCase):
         self.assertTrue(self.ask(d[:2], at(d[:1])).startswith("a_payment_is_not_in_the_statement_within_the_mandate:"))
         for change in (-10 ** 7 - 1, -10 ** 7 + 1):
             self.assertTrue(self.ask(d[:1], self.said([(d[0], T.NOW, change)])).startswith("the_statement_moves_another_amount:"))
+
+    def test_what_comes_back_is_told_and_not_subtracted(self):
+        o = self.opened()
+        d = [self.pay(o, 5000), self.pay(o, 4000), self.pay(o, 2000)]
+        back = [("0xback", T.NOW + 5, 3 * 10 ** 7), ("0xbefore", 1, 7)]
+        r = self.ask(d, self.said([(x, T.NOW + i) for i, x in enumerate(d)] + back, start=1), whole=True)
+        self.assertEqual((r["verdict"], r["reason"], r["total"], "also" in r), ("mandate_exceeded", "budget", 11000, False))
+        self.assertEqual([(x["transaction"], x["time"], x["units"]) for x in r["received"]], [("0xback", T.NOW + 5, 3 * 10 ** 7)])
+        r = self.ask(d[:1], self.said([(d[0], T.NOW)] + back[:1]), whole=True)
+        self.assertEqual((r["verdict"], r["total"], len(r["received"])), ("mandate_respected", 5000, 1))
+        late = self.said([(x, T.NOW + i) for i, x in enumerate(d)] + [("0xlate", T.NOW + 4000, -5)], end=T.NOW + 5000)
+        r = self.ask(d, late, whole=True)
+        self.assertEqual((r["verdict"], r["also"]), ("mandate_exceeded", "the_account_paid_after_the_mandate:0xlate"))
+        self.assertEqual(self.ask(d[:1], self.said([(d[0], T.NOW), ("0xlate", T.NOW + 4000, -5)], end=T.NOW + 5000)),
+                         "the_account_paid_after_the_mandate:0xlate")
+
+    def test_received_at_the_edges(self):
+        """From the first second of the mandate, not before; after `exp` too, up to the end of the statements; in time order; each token."""
+        o = self.opened()
+        d = [self.pay(o, 5000)]
+        back = [("0xz", T.NOW, 1), ("0xb", T.NOW - 1, 2), ("0xa", T.NOW + 3601, 3), ("0xc", T.NOW + 7, 4)]
+        r = self.ask(d, self.said([(d[0], T.NOW)] + back, start=T.NOW - 5, end=T.NOW + 5000) + self.said([("0xother", T.NOW + 8, 5)], asset=SECOND, start=0), whole=True)
+        self.assertEqual((r["verdict"], r["total"]), ("mandate_respected", 5000))
+        self.assertEqual([(x["transaction"], x["time"], x["asset"], x["units"]) for x in r["received"]],
+                         [("0xz", T.NOW, T.USDC.lower(), 1), ("0xc", T.NOW + 7, T.USDC.lower(), 4), ("0xother", T.NOW + 8, SECOND, 5), ("0xa", T.NOW + 3601, T.USDC.lower(), 3)])
+
+    def test_two_defects_at_once(self):
+        """Each defect alone was tried; TruceHQ asked for two (x402 issue 3500). Shown over the limit and something else wrong."""
+        o = self.opened()
+        d = [self.pay(o, 5000), self.pay(o, 4000), self.pay(o, 2000)]
+        rows, end = [(x, T.NOW + i) for i, x in enumerate(d)], T.NOW + 5000
+        hidden, late = ("0xhidden", T.NOW + 9, -5), ("0xlate", T.NOW + 4000, -5)
+        for more, also in (([], None), ([hidden], "payments_not_shown:0xhidden"), ([late], "the_account_paid_after_the_mandate:0xlate"),
+                           ([hidden, late], "payments_not_shown:0xhidden")):
+            for docs, over in ((d, True), (d[:2], False)):
+                with self.subTest(also=also, over=over):
+                    r = self.ask(docs, self.said(rows[:len(docs)] + more, end=end), whole=True)
+                    self.assertEqual((r["verdict"], r.get("also") if over else r.get("reason")),
+                                     ("mandate_exceeded", also) if over else ("not_established", also) if also else ("mandate_respected", None))
+        # sources in conflict, or one source: no verdict on the total, and a reason of its own
+        good, less = self.said(rows, end=end), self.said(rows[:2], end=end)
+        self.assertTrue(self.ask(d, [good[0], less[1]]).startswith("the_nodes_disagree:"))
+        self.assertTrue(self.ask(d, good[:1]).startswith("needs_the_statements_of_two_nodes:"))
 
     def test_uses_and_their_spacing(self):
         o = self.opened([RANGE, budget(100), self.only])
@@ -630,6 +688,18 @@ class Statement(unittest.TestCase):
             node = EvmNode(logs, cap=cap)
             self.assertEqual(self.evm(node), whole, cap)
         self.assertEqual(self.evm(EvmNode(logs, cap=199)), "block range too large")
+
+    def test_evm_no_block_is_left_out(self):
+        """A movement in every block, the first and the last of the range too, and a range that ends where a request starts: none is lost
+        at any cap; and the first request is as wide as the range, not the 200 blocks of 0.24.0 (SPEC 32.32 (e))."""
+        o, m = ("0x" + c * 40 for c in "12")
+        logs = [(n, "0xq%d" % n, o, m, 1) for n in range(50, 3501)]
+        for end, count in ((T0 + 7000, 3451), (T0 + 6900, 3401)):          # blocks 50 to 3500, and 50 to 3450: 3401 is 17 times 200 and one
+            for cap in (10 ** 9, 2000, 400, 200):
+                node = EvmNode(logs, cap=cap)
+                got = self.evm(node, end)
+                self.assertEqual((got[0] - got[1], len(got[2])), (count, count), (end, cap, str(got)[:60]))
+                self.assertEqual(node.asked[0], count, (end, cap))
 
     def test_without_to_an_evm_statement_ends_before_the_node_s_final_block(self):
         """the command of the README carries no TO: two minutes ago is past what an EVM node holds final (minutes behind)"""

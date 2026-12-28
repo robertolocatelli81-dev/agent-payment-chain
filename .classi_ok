@@ -18,8 +18,8 @@ C115 tests/test_negatives.py:129 evm_reason restituisce solo motivo e «replay»
 C115 tests/test_permit2.py:561 lo stato e' l'elenco «refused», asserito uguale a c nella riga prima
 C20 tests/test_platforms_20261124.py:237 testo di una docstring; il figlio nasce con os.fork, non con exec: vedi tools/fuzz_bundles.py
 C115 tests/test_window_20261121.py:797 verdetto ed elenco «refused» sono asseriti nella tupla subito prima
-C115 tests/test_decisions.py:212 la decisione «stop» e' asserita due righe prima
-C115 tests/test_decisions.py:211 _shown restituisce solo il testo del motivo: non esiste un verdetto da asserire
+C115 tests/test_decisions.py:228 la decisione «stop» e' asserita due righe prima
+C115 tests/test_decisions.py:227 _shown restituisce solo il testo del motivo: non esiste un verdetto da asserire
 C9 tools/fuzz_bundles.py:114 blob_kind classifica una stringa: «non e' base64» e' la risposta, non un dato perso
 C53 tools/fuzz_bundles.py:78 load legge i casi da alterare, non giudica: NaN deve arrivare a apc_verify, che lo rifiuta (strict_json)
 C20 tools/fuzz_bundles.py:3 figlio di os.fork senza exec: i moduli importati prima dal padre sono memoria del caso, voluta; il valore puo' solo eccedere

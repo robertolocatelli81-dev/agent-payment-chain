@@ -14,6 +14,10 @@ The rules and the measurements behind each entry are in `SPEC.md`; each entry na
 - Changed: `apc_guard.py --sign` writes `apc-guard-decision/2`, with `gap_loss`: who bears the loss of a revocation after the status shown
   (`--gap-loss rule:NAME` or `no_rule_found`; `not_stated` without it). `apc_decisions.py` prints it beside the verdict and still reads the
   records of 0.24.0; the reader of 0.24.0 refuses the new ones (exit 64).
+- New: `apc_decisions.py` prints, for each status a record names, its `age` and whether its snapshot is named, apart from the verdict.
+- Fixed: `apc_spend.py` says `mandate_exceeded` (exit 1) when the payments shown are over the mandate by themselves, also with another payment
+  not shown, named in `also`; until 0.24.0 the missing one hid the breach (`not_established`, exit 2). Pointed out by TruceHQ (x402 issue 3500).
+- New: `apc_spend.py` gives the figures with `mandate_exceeded` too, and `received`, what came into the account: told, not subtracted.
 - New: `apc_decisions.py` prints `record_sha256`, and `--head SHA256` fails a list that no longer holds a record known from elsewhere.
 
 ## 0.24.0 (2026-12-28; SPEC 32.31)

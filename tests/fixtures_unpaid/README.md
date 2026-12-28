@@ -12,4 +12,7 @@ python3 apc_unpaid.py tests/fixtures_unpaid/paid.json --proof tests/fixtures_unp
 
 The first: `expired_unsettled`, exit 0. The second: `used_or_cancelled`, exit 1.
 
+`nonce_slots_measured.json` is what `tools/measure_nonce_slot.py` wrote on 2026-12-28 for the 85 tokens of `apc_assets.py`, from public
+nodes: the rows of `apc_nonce_slots.py`, and the four tokens that have none, each with its reason. A test compares the two.
+
 What this does not show: that the two blocks are final, which is the word of the three nodes; that nothing else was paid for the same thing.

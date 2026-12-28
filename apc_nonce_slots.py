@@ -1,5 +1,5 @@
 """Where each token keeps the state of its EIP-3009 nonces (SPEC 32.32 (b)): {(network, asset): (base slot of the mapping, slot of the
-proxy's pointer, implementation the measure was made on)}. Written from the output of tools/measure_nonce_slot.py, run on 2026-12-28: 81
+proxy's pointer, implementation the measure was made on)}. Written from the output of tools/measure_nonce_slot.py, run on 2026-12-28 (tests/fixtures_unpaid/nonce_slots_measured.json): 81
 of the 85 tokens of apc_assets.py, 36 by used nonces and by asking the token, 4 by used nonces only, 41 by asking only. A token that is not
 here gets no answer."""
 EIP1967 = 0x360894a13ba1a3210667c828492db98dca3e2076cc3735a920a3ca505d382bbc

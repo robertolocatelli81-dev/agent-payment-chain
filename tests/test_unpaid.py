@@ -131,6 +131,9 @@ class Built(unittest.TestCase):
             p = copy.deepcopy(NEVER)
             p["accepted"]["extra"]["name"] = "Euro"
             self.assertEqual(outcome(p, NEVER_PROOF), "signed_under_a_domain_that_is_not_the_token_s")
+            p = copy.deepcopy(NEVER)
+            p["accepted"]["extra"]["version"] = "1"
+            self.assertEqual(outcome(p, NEVER_PROOF), "signed_under_a_domain_that_is_not_the_token_s")
 
     def test_closed(self):
         bad = [None, [], 1, dict(NEVER_PROOF, x=1), dict(NEVER_PROOF, format="apc-nonce-proof/2")]
@@ -151,6 +154,18 @@ class Table(unittest.TestCase):
         for k, (base, pointer, implementation) in ns.SLOTS.items():
             self.assertTrue(0 <= base < 400 and pointer >> 128 and 0 < implementation < 1 << 160, k)
 
+    def test_the_table_is_the_measure(self):
+        """Every row is the row measured (tests/fixtures_unpaid/nonce_slots_measured.json), and the counts of the docstring are counted:
+        a base one off reads zero, which is what an unpaid authorization reads."""
+        rows = load("nonce_slots_measured")
+        got = [r for r in rows if r["outcome"] == "measured"]
+        self.assertEqual([len(r["implementation"]) for r in got], [1] * len(got))       # one pointer set, never two
+        self.assertEqual(ns.SLOTS, {(r["network"], r["asset"]): (r["base"], int(r["implementation"][0][0], 16), int(r["implementation"][0][1], 16)) for r in got})
+        both, logged, asked = (sum(bool(r["nonces"]) == a and r["asked"] == b for r in got) for a, b in ((True, True), (True, False), (False, True)))
+        self.assertEqual((len(got), len(rows), both, logged, asked), (81, 85, 36, 4, 41))
+        self.assertIn("%d\nof the %d tokens of apc_assets.py, %d by used nonces and by asking the token, %d by used nonces only, %d by asking only" % (len(got), len(rows), both, logged, asked), ns.__doc__)
+        self.assertEqual((ns.ZOS, ns.EIP1967), (int.from_bytes(ab.keccak256(b"org.zeppelinos.proxy.implementation"), "big"), int.from_bytes(ab.keccak256(b"eip1967.proxy.implementation"), "big") - 1))
+
 
 class Cli(unittest.TestCase):
     def run_it(self, *a):
@@ -166,6 +181,13 @@ class Cli(unittest.TestCase):
         self.assertEqual(self.run_it(*ok[:-1], final(NEVER_PROOF).upper().replace("0X", "0x"))[0], 0)
         self.assertEqual(self.run_it(f("paid"), "--proof", f("paid_proof"), "--final-block", final(PAID_PROOF))[0], 1)
         self.assertEqual(self.run_it(*ok[:-1], final(PAID_PROOF))[0], 2)
+        with tempfile.TemporaryDirectory() as d:        # `open` is exit 2, never the 0 of a payment that can no longer be made
+            early = built(time=UNTIL - 1)
+            with open(os.path.join(d, "p.json"), "w", encoding="utf-8", newline="\n") as fh:
+                json.dump(early, fh)
+            rc, out, _ = self.run_it(ok[0], "--proof", fh.name, "--final-block", final(early))
+            self.assertEqual((rc, json.loads(out)["outcome"]), (2, "open"))
+        self.assertEqual(self.run_it(*ok, "--proof", ok[2])[0], 64)
         for bad in (ok[:-1] + ["0x11"], ok[:-1] + ["latest"], ok[:-1] + [""], ok[:3], ok + ["--final-block", ok[-1]], ok[:3] + ["--final", ok[-1]],
                     ok[:1] + ["--proof", f("absent"), "--final-block", ok[-1]], [f("never_paid_proof")] + ok[1:]):
             rc, out, _ = self.run_it(*bad)
@@ -216,10 +238,51 @@ class Ask(unittest.TestCase):
         with self.assertRaisesRegex(SystemExit, "does not hold"):
             self.go(dict(NEVER_PROOF, nonce=NEVER_PROOF["account"]))
 
+    def test_a_node_that_answers_something_else(self):
+        """null for the block, a block without its number, one storage proof of two, no proof: exit 64, nothing printed, no traceback."""
+        h = dict(NEVER_PROOF["block_header"], hash=final(NEVER_PROOF))
+        for block, got in ((None, {}), ({"hash": "0x"}, {}), (h, None), (h, {}), (h, {"accountProof": NEVER_PROOF["account"], "storageProof": [{"proof": NEVER_PROOF["nonce"]}]})):
+            rpc = lambda url, method, params, block=block, got=got: hex(int(KEY[0].split(":")[1])) if method == "eth_chainId" else got if method == "eth_getProof" else block  # noqa: E731
+            out, err = io.StringIO(), io.StringIO()
+            with mock.patch.object(np.apc_statement, "rpc", rpc), contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+                rc = np.main(["apc_nonce_proof.py", "a", os.path.join(D, "never_paid.json"), "b"])
+            self.assertEqual((rc, out.getvalue(), "did not answer" in err.getvalue()), (64, "", True), (block, got))
+
+    def late(self, lag=(), chain=None):
+        """A node made here: no proof at its final block, so the proof is taken at the latest; those in `lag` do not hold it final yet."""
+        h, n = NEVER_PROOF["block_header"], int(NEVER_PROOF["block_header"]["number"], 16)
+
+        def rpc(url, method, params):
+            if method == "eth_chainId":
+                return hex(chain or int(KEY[0].split(":")[1]))
+            if method == "eth_getProof":
+                if params[2] != hex(n):
+                    raise SystemExit("no proof so far back")
+                return {"accountProof": NEVER_PROOF["account"], "storageProof": [{"proof": NEVER_PROOF["nonce"]}, {"proof": NEVER_PROOF["implementation"]}]}
+            behind = params[0] == "finalized" and (url in lag or not self.latest)
+            self.latest = self.latest or params[0] == "latest"
+            return dict(h, hash="0x" if behind else final(NEVER_PROOF), number=hex(n - 5 if behind else n))
+        self.latest, clock = False, [0]
+        out = io.StringIO()
+        with mock.patch.object(np.apc_statement, "rpc", rpc), mock.patch.object(np.time, "time", lambda: clock[0]), \
+                mock.patch.object(np.time, "sleep", lambda s: clock.__setitem__(0, clock[0] + s)), contextlib.redirect_stdout(out), contextlib.redirect_stderr(io.StringIO()):
+            return np.main(["apc_nonce_proof.py", "a", os.path.join(D, "never_paid.json"), "b"]), out.getvalue()
+
+    def test_every_node_named_must_hold_the_block_final(self):
+        self.assertEqual(self.late()[0], 0)
+        for lag in ("a", "b"):          # the node that gave the proof too
+            with self.assertRaisesRegex(SystemExit, "not final yet"):
+                self.late(lag=(lag,))
+        with self.assertRaisesRegex(SystemExit, "another network"):
+            self.late(chain=1)
+        with mock.patch.object(ns, "SLOTS", {}), self.assertRaisesRegex(SystemExit, "not measured"):
+            self.late()
+
     def test_usage(self):
-        for a in ([], ["a", "p"], ["a", "p", "a"]):
-            with contextlib.redirect_stderr(io.StringIO()):
-                self.assertEqual(np.main(["x"] + a), 64)
+        pay = os.path.join(D, "never_paid.json")
+        for a in ([], ["a", "p"], ["a", "p", "a"], ["a", pay], ["a", pay, "a"], ["a", pay, "b", "b"]):
+            with contextlib.redirect_stderr(io.StringIO()), mock.patch.object(np.apc_statement, "rpc", side_effect=AssertionError("asked")):
+                self.assertEqual(np.main(["x"] + a), 64, a)
 
 
 class Denim(unittest.TestCase):
@@ -228,6 +291,8 @@ class Denim(unittest.TestCase):
         self.assertEqual(ab.header_hash(dict(h, timestampMs="0x1")), ab.header_hash(h))
         with self.assertRaisesRegex(ab.BlockRefusal, "unknown_block_member:timestampMS"):
             ab.header_hash(dict(h, timestampMS="0x1"))
+        with self.assertRaisesRegex(ab.BlockRefusal, "unknown_block_member:blockTimestampMs"):      # of a transaction or a log, not of a block
+            ab.header_hash(dict(h, blockTimestampMs="0x1"))
 
 
 if __name__ == "__main__":

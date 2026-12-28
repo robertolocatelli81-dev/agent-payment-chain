@@ -34,6 +34,14 @@ def ask(url, payment, tag):
 
 
 def main(argv):
+    try:
+        return _main(argv)
+    except (KeyError, TypeError, IndexError) as e:      # a node that answers null, or leaves a member out: no traceback, nothing written
+        print("apc_nonce_proof: a node did not answer what was asked: %r" % e, file=sys.stderr)
+        return 64
+
+
+def _main(argv):
     if len(argv) == 2 and argv[1] in ("-h", "--help"):
         print(__doc__)
         return 0

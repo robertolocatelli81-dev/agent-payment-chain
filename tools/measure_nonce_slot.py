@@ -3,7 +3,7 @@ mapping(address => mapping(bytes32 => ...)), read back from nonces the token its
 
   APC_SIGLIB=... python3 tools/measure_nonce_slot.py RPC.json OUT.json [KNOWN.json]
 
-RPC.json: {network: [endpoint, ...]}, yours. A row is `measured` when, at one base slot only, every used nonce found reads
+RPC.json: {network: [endpoint, ...]}, yours. A row is `measured` when, at one base slot only of those tried (0 to 399, ten at a time, up to the first ten with an answer), every used nonce found reads
 non-zero and the same nonce with its last bit turned reads zero (the control). Where no used nonce is found the token is asked:
 `authorizationState` in an eth_call whose state holds 1 at the slot of one base answers 1 at that base only, and 0 with nothing
 set (the control). Where both ways answer they must agree. KNOWN.json: {"network asset": [[payer, nonce], ...]}, payments known to be executed, for a token whose log is too far
