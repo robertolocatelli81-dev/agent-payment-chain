@@ -1,0 +1,424 @@
+#!/usr/bin/env node
+/* apc_read.mjs: a second reader, in JavaScript, of the records apc_guard.py --sign makes (SPEC 32.44). Offline, Node alone, no package.
+
+  node js/apc_read.mjs decisions PUBLIC_KEY RECORDS.jsonl [--head SHA256] [--ml-dsa-key FILE] [--risk FILE --risk-key KEY [--risk-ml-dsa-key FILE]]
+  node js/apc_read.mjs check KEY HEAD.json RECORD.json PROOF.json [--ml-dsa-key FILE]
+  node js/apc_read.mjs grown KEY OLD_HEAD.json HEAD.json PROOF.json [--ml-dsa-key FILE]
+
+`decisions` is apc_decisions.py; `check` and `grown` are those of apc_log.py: the same arguments, the same lines on standard output, byte for byte, and
+the same exit codes (0 every record holds, or shown; 1 one does not, or not shown; 64 usage, or a file outside the grammar). What the answers mean, and
+what they do not show, is written in those two programs. The words on standard error are this program's own.
+It signs nothing and reads no payment: a bundle is verified by apc_verify.py, in Python only.
+Node 20 or later; for --ml-dsa-key one whose `node -p process.versions.openssl` says 3.5 or later, and exit 64 with an older one. */
+import crypto from "node:crypto";
+import fs from "node:fs";
+import { pathToFileURL } from "node:url";
+
+const MAX_DEPTH = 64, MAX_BYTES = 64 * 2 ** 20, MAX_DIGITS = 4300;
+const RECORD = "apc-guard-decision/2", OLD = "apc-guard-decision/1", RISK = "apc-risk-acceptance/1", HEAD = "apc-decision-head/1", PROOF = "apc-decision-proof/1";
+const PAY_DOES_NOT_SHOW = "that the payment was within the mandate's total: only what this guard allowed is counted";
+
+export class Bad extends Error {}
+const need = (ok, why) => { if (!ok) throw new Bad(why); };
+
+// ---------------------------------------------------------------- JSON: an object is a Map, a whole number a number or a bigint, any other number FLOAT
+const FLOAT = Symbol("a number that is not whole");
+const ESCAPES = { '"': '"', "\\": "\\", "/": "/", b: "\b", f: "\f", n: "\n", r: "\r", t: "\t" };
+
+/** SPEC 1 and 29.1: one JSON text, or Bad. Not JSON.parse, which keeps the last of two members with one name and rounds a long number in silence. */
+export function strictJson(text) {
+  let i = 0;
+  const space = () => { while (i < text.length && " \t\n\r".includes(text[i])) i++; };
+  const string = () => {
+    let out = "";
+    for (i++; ;) {
+      need(i < text.length, "not JSON: a string without its end");
+      const c = text[i++];
+      if (c === '"') { need(out.isWellFormed(), "a string holds an unpaired UTF-16 surrogate"); return out; }
+      need(c >= " ", "not JSON: a control character in a string");
+      if (c !== "\\") { out += c; continue; }
+      const e = text[i++];
+      if (e === "u") {
+        const hex = text.slice(i, i + 4);
+        need(/^[0-9a-fA-F]{4}$/.test(hex), "not JSON: an escape");
+        out += String.fromCharCode(parseInt(hex, 16));
+        i += 4;
+      } else {
+        need(e !== undefined && Object.hasOwn(ESCAPES, e), "not JSON: an escape");
+        out += ESCAPES[e];
+      }
+    }
+  };
+  const number = /-?(?:0|[1-9][0-9]*)(\.[0-9]+)?([eE][-+]?[0-9]+)?/y;
+  const value = (depth) => {
+    space();
+    const c = text[i];
+    if (c === '"') return string();
+    if (c === "{" || c === "[") {
+      need(depth < MAX_DEPTH, `JSON nested deeper than ${MAX_DEPTH}`);
+      const end = c === "{" ? "}" : "]", out = c === "{" ? new Map() : [];
+      i++;
+      space();
+      if (text[i] === end) { i++; return out; }
+      for (; ;) {
+        if (c === "{") {
+          space();
+          need(text[i] === '"', "not JSON: a member name");
+          const k = string();
+          need(!out.has(k), "a member name twice");
+          space();
+          need(text[i++] === ":", "not JSON: a colon");
+          out.set(k, value(depth + 1));
+        } else out.push(value(depth + 1));
+        space();
+        const next = text[i++];
+        if (next === end) return out;
+        need(next === ",", "not JSON: a comma");
+      }
+    }
+    for (const [word, v] of [["true", true], ["false", false], ["null", null]]) if (text.startsWith(word, i)) { i += word.length; return v; }
+    number.lastIndex = i;
+    const m = number.exec(text);
+    need(m, "not JSON: a value");
+    i = number.lastIndex;
+    if (m[1] !== undefined || m[2] !== undefined) { need(Number.isFinite(Number(m[0])), "a number outside the double range"); return FLOAT; }
+    need(m[0].replace("-", "").length <= MAX_DIGITS, `an integer of more than ${MAX_DIGITS} digits`);
+    const n = Number(m[0]);
+    return Number.isSafeInteger(n) ? n : BigInt(m[0]);          // -0 is written 0 by String and by JSON
+  };
+  const out = value(0);
+  space();
+  need(i === text.length, "not JSON: more after the value");
+  return out;
+}
+
+/** The value as JSON, members in order. ascii: as Python's json.dumps writes it. */
+function write(v, comma, colon, ascii) {
+  if (v instanceof Map) return "{" + [...v.keys()].sort().map((k) => write(k, comma, colon, ascii) + colon + write(v.get(k), comma, colon, ascii)).join(comma) + "}";
+  if (Array.isArray(v)) return "[" + v.map((x) => write(x, comma, colon, ascii)).join(comma) + "]";
+  if (typeof v !== "string") return String(v);
+  const s = JSON.stringify(v);
+  return ascii ? s.replace(/[\x7f-\uffff]/g, (c) => "\\u" + c.charCodeAt(0).toString(16).padStart(4, "0")) : s;
+}
+
+/** RFC 8785 for what a record holds (apc_report.canonical), in bytes. */
+export function canonical(v) {
+  const look = (x) => {
+    if (x instanceof Map) for (const [k, y] of x) { need(/^[\x00-\x7f]*$/.test(k), "a member name that is not ASCII"); look(y); }
+    else if (Array.isArray(x)) x.forEach(look);
+    else need(x !== FLOAT && typeof x !== "bigint", "a number that is not whole, or beyond 2^53");
+  };
+  look(v);
+  return Buffer.from(write(v, ",", ":", false), "utf8");
+}
+
+// ---------------------------------------------------------------- signatures
+const sha256 = (...parts) => { const h = crypto.createHash("sha256"); for (const x of parts) h.update(x); return h.digest(); };
+const hex = (n) => new RegExp(`^[0-9a-f]{${n}}$`);
+const HEX32 = hex(64);
+const isHash = (v) => typeof v === "string" && HEX32.test(v);
+const whole = (v) => typeof v === "number" || typeof v === "bigint";
+
+const P = 2n ** 255n - 19n, L = 2n ** 252n + 27742317777372353535851937790883648493n;
+const mod = (x) => ((x % P) + P) % P;
+const pow = (b, e) => { let r = 1n; for (b = mod(b); e; e >>= 1n) { if (e & 1n) r = r * b % P; b = b * b % P; } return r; };
+const D = mod(-121665n * pow(121666n, P - 2n)), ROOT = pow(2n, (P - 1n) / 4n);
+
+/** RFC 8032 5.1.3, or null. */
+function point(bytes) {
+  const n = BigInt("0x" + Buffer.from(bytes).reverse().toString("hex")), sign = n >> 255n, y = n & (2n ** 255n - 1n);
+  if (y >= P) return null;
+  const u = mod(y * y - 1n), v = mod(D * y * y + 1n);
+  let x = u * pow(v, 3n) * pow(u * pow(v, 7n), (P - 5n) / 8n) % P;
+  if (mod(v * x * x) !== u) { if (mod(v * x * x) !== mod(-u)) return null; x = x * ROOT % P; }
+  if (x === 0n && sign) return null;
+  if ((x & 1n) !== sign) x = P - x;
+  return [x, y, 1n, x * y % P];
+}
+
+function add([x1, y1, z1, t1], [x2, y2, z2, t2]) {
+  const a = mod((y1 - x1) * (y2 - x2)), b = mod((y1 + x1) * (y2 + x2)), c = mod(2n * D * t1 * t2), d = mod(2n * z1 * z2);
+  const e = b - a, f = d - c, g = d + c, h = b + a;
+  return [mod(e * f), mod(g * h), mod(f * g), mod(e * h)];
+}
+
+function vanishes(k, p) {       // [k]p is the neutral point
+  let r = [0n, 1n, 1n, 0n];
+  for (; k; k >>= 1n) { if (k & 1n) r = add(r, p); p = add(p, p); }
+  return r[0] === 0n && r[1] === r[2];
+}
+
+const goodKeys = new Map();
+/** RFC 8032 5.1.7, with a key in the subgroup of order L and an R not of small order (SPEC 32.29 (a)): under a key of small order anyone signs. */
+export function ed25519(key, message, signature) {
+  const name = key.toString("hex");
+  if (!goodKeys.has(name)) { const a = point(key); goodKeys.set(name, a !== null && !vanishes(8n, a) && vanishes(L, a)); }
+  const r = point(signature.subarray(0, 32));
+  if (!goodKeys.get(name) || r === null || vanishes(8n, r)) return false;
+  return crypto.verify(null, message, crypto.createPublicKey({ key: Buffer.concat([Buffer.from("302a300506032b6570032100", "hex"), key]), format: "der", type: "spki" }), signature);
+}
+
+function mlDsa65(key, message, signature) {
+  let k;
+  try {
+    k = crypto.createPublicKey({ key: Buffer.concat([Buffer.from("308207b2300b0609608648016503040312038207a100", "hex"), key]), format: "der", type: "spki" });
+  } catch { throw new Bad("ML-DSA-65 needs a Node with OpenSSL 3.5 or later (node -p process.versions.openssl)"); }
+  return crypto.verify(null, message, k, signature);
+}
+
+const closed = (v, members) => v instanceof Map && v.size === members.length && members.every((k) => v.has(k));
+const ONE = ["apc_signed_report", "report", "public_key", "key_id", "signature"], THREE = [...ONE, ...["key_sha256", "signature"].map((k) => "ml_dsa_65_" + k)];
+
+/** apc_report.verify_two: [what is said of the Ed25519 signature, what is known of the ML-DSA-65 one]. */
+export function verifyTwo(signed, key, mlKey) {
+  const version = signed instanceof Map ? signed.get("apc_signed_report") : null;
+  need(version === 1 || version === 3, "not a signed report of version 1 or 3");
+  need(closed(signed, version === 1 ? ONE : THREE), "not a signed report (closed members)");
+  const is = (k, n) => typeof signed.get(k) === "string" && hex(n).test(signed.get(k)), bytes = (k) => Buffer.from(signed.get(k), "hex");
+  need(is("public_key", 64) && is("signature", 128) && (version === 1 || is("key_id", 16) && is("ml_dsa_65_key_sha256", 64) && is("ml_dsa_65_signature", 6618)),
+    "a key or a signature: not its bytes in lowercase hex");
+  const message = (domain, body) => Buffer.concat([Buffer.from(domain), canonical(body)]), pub = bytes("public_key");
+  const both = version === 1 ? null : message("apc-report-v3\n", new Map(["report", "public_key", "ml_dsa_65_key_sha256"].map((k) => [k, signed.get(k)])));
+  const held = signed.get("key_id") !== sha256(pub).toString("hex").slice(0, 16) ? "failed:key_id_not_the_key" : key !== signed.get("public_key") ? "failed:signed_by_another_key"
+    : ed25519(pub, both ?? message("apc-report-v1\n", signed.get("report")), bytes("signature")) ? "verified" : "failed:signature_invalid";
+  if (version === 1) return [held, "absent"];
+  if (mlKey === null) return [held, "key_not_given"];
+  if (sha256(mlKey).toString("hex") !== signed.get("ml_dsa_65_key_sha256")) return [held, "failed:signed_by_another_key"];
+  return [held, mlDsa65(mlKey, both, bytes("ml_dsa_65_signature")) ? "verified" : "failed:signature_invalid"];
+}
+
+// ---------------------------------------------------------------- the decisions (apc_decisions.py)
+const FACTS = ["format", "n", "previous_sha256", "decision", "bundle_sha256", "evaluated_at", "mandate_sha256", "status", "status_max_age"];
+const MORE = { pay: ["amount", "currency", "executable_until"], stop: ["reason"] };
+const nullOr = (test) => (v) => v === null || test(v);
+const filled = (v) => typeof v === "string" && v !== "";
+/** 1 to 300 characters, all of them printable (Python's str.isprintable), no space at the ends of what follows the first `start`. */
+const words = (v, start = 0) => typeof v === "string" && v.length > start && [...v].length <= 300 && !/[\p{C}\p{Zl}\p{Zp}]|(?! )\p{Zs}/u.test(v)
+  && !v.slice(start).startsWith(" ") && !v.endsWith(" ");
+
+function readRecord(r) {
+  const d = r instanceof Map ? r.get("decision") : null, f = d === "pay" || d === "stop" ? r.get("format") : null;
+  need((f === OLD || f === RECORD) && closed(r, [...FACTS, ...(f === OLD ? [] : ["gap_loss"]), ...MORE[d]]), "not " + RECORD);
+  const g = (k) => r.get(k);
+  need(["n", "evaluated_at", "status_max_age"].every((k) => whole(g(k))) && g("n") >= 1 && g("status_max_age") >= 0 && g("evaluated_at") >= 0
+    && isHash(g("bundle_sha256")) && [g("previous_sha256"), g("mandate_sha256")].every(nullOr(isHash)) && (g("n") === 1) === (g("previous_sha256") === null) && Array.isArray(g("status"))
+    && (d === "stop" ? filled(g("reason")) : whole(g("amount")) && g("amount") >= 1 && filled(g("currency")) && g("mandate_sha256") !== null && nullOr(whole)(g("executable_until"))), "not " + RECORD);
+  if (f === RECORD) need(["not_stated", "no_rule_found"].includes(g("gap_loss")) || words(g("gap_loss"), 5) && g("gap_loss").startsWith("rule:"), "gap_loss");
+  for (const h of g("status")) need(closed(h, ["artifact", "status_as_of", "status_snapshot_sha256"]) && filled(h.get("artifact")) && nullOr(whole)(h.get("status_as_of"))
+    && nullOr(isHash)(h.get("status_snapshot_sha256")), `not ${RECORD}: status`);
+  need(new Set(g("status").map((h) => h.get("artifact"))).size === g("status").length, `not ${RECORD}: status names a hop twice`);
+  return r;
+}
+
+function judge(r) {
+  if (r.get("decision") === "stop") return ["refused", r.get("reason")];
+  const at = r.get("evaluated_at"), hops = r.get("status").map((h) => [h.get("status_snapshot_sha256"), h.get("status_as_of")]), until = r.get("executable_until");
+  if (hops.some(([shot, t]) => shot !== null && t !== null && at - t > r.get("status_max_age"))) return ["stale", "status_too_old"];
+  if (until !== null && until < at) return ["unresolved", "payment_window_closed_before_the_decision"];
+  for (const [shot, t] of hops) {
+    if (shot === null) return ["unresolved", "status_snapshot_missing"];
+    if (t === null) return ["unresolved", "status_time_missing"];
+    if (t > at) return ["unresolved", "status_later_than_the_decision"];
+  }
+  return ["allowed", null];
+}
+
+const map = (o) => new Map(Object.entries(o));
+
+function decisions(docs, key, risks, mlKey) {
+  const out = [];
+  let good = true, last = null;
+  for (const signed of docs) {
+    let [held, ml] = verifyTwo(signed, key, mlKey);
+    if (held === "verified" && mlKey !== null && ml !== "verified") held = "ml_dsa_65:" + ml;
+    const r = readRecord(signed.get("report")), guards = held === "verified", name = sha256(canonical(signed)).toString("hex");
+    let [verdict, reason] = guards ? judge(r) : ["not_the_guard_s", held];
+    if (last !== null && guards && (r.get("n") !== last[0] || r.get("previous_sha256") !== last[1])) [verdict, reason] = ["a_record_is_missing_or_changed_before_this_one", null];
+    last = [r.get("n") + 1, name];
+    good &&= verdict === "allowed" || verdict === "refused";
+    out.push(map({
+      n: r.get("n"), verdict, reason, bundle_sha256: r.get("bundle_sha256"), status_named: r.get("status").length > 0,
+      status: r.get("status").map((h) => map({ artifact: h.get("artifact"), age: h.get("status_as_of") === null ? null : r.get("evaluated_at") - h.get("status_as_of"),
+        snapshot_named: h.get("status_snapshot_sha256") !== null })),
+      gap_loss: r.get("gap_loss") ?? "not_in_format_1", record_sha256: last[1], ml_dsa_65: ml, ...(r.get("decision") === "pay" ? { pay_does_not_show: PAY_DOES_NOT_SHOW } : {}),
+      ...(risks === undefined ? {} : beside(last[1], r.get("evaluated_at"), guards, risks)),
+    }));
+  }
+  return [out, good];
+}
+
+// ---------------------------------------------------------------- the risk records (apc_risk.py)
+const WHO = ["organisation", "role"];
+const SHAPE = { format: null, bearer: WHO, authority: ["act", "act_sha256"], decision: ["risk", "payments", "accepted_at", "conditions"],
+  limits: ["suspend", "restrict", "approve_beyond"], review: ["review", "disputes", "close"], loss: null };
+
+function readRisk(r) {
+  need(closed(r, Object.keys(SHAPE)) && Object.entries(SHAPE).every(([k, members]) => members === null || closed(r.get(k), members)), "not " + RISK);
+  const who = [r.get("bearer"), ...r.get("limits").values(), ...r.get("review").values()], d = r.get("decision"), a = r.get("authority"), loss = r.get("loss"), paid = d.get("payments");
+  need(r.get("format") === RISK && who.every((w) => closed(w, WHO) && WHO.every((k) => words(w.get(k)))) && words(a.get("act")) && nullOr(isHash)(a.get("act_sha256")) && words(d.get("risk"))
+    && Array.isArray(paid) && paid.length > 0 && paid.every(isHash) && new Set(paid).size === paid.length && whole(d.get("accepted_at")) && d.get("accepted_at") >= 0
+    && Array.isArray(d.get("conditions")) && d.get("conditions").every((x) => words(x))
+    && (loss === "not_established" || ["rule:", "contract:"].some((k) => words(loss, k.length) && loss.startsWith(k))), "not " + RISK);
+  return r;
+}
+
+function riskRecords(path, key, mlKey) {
+  const good = [], bad = [];
+  let lines;
+  try { lines = linesOf(file(path)); } catch (e) { return [good, ["the file: " + reason(e)]]; }
+  lines.forEach((line, n) => {
+    try {
+      const signed = strictJson(line), [held, ml] = verifyTwo(signed, key, mlKey);
+      good.push([readRisk(signed.get("report")), held === "verified" && (mlKey === null || ml === "verified"), sha256(canonical(signed)).toString("hex")]);
+    } catch (e) { bad.push(`line ${n + 1}: ${reason(e)}`); }
+  });
+  return [good, bad];
+}
+
+function beside(record, at, guards, given) {
+  const no = (why) => ({ risk_acceptance: map({ state: "not_established", reason: why }), loss_allocation: "not_established" });
+  if (given === null) return no("no_risk_record_given");
+  if (!guards) return no("the_decision_is_not_the_guard_s");
+  const here = given[0].filter(([r]) => r.get("decision").get("payments").includes(record)), mine = here.filter((x) => x[1]);
+  if (mine.length > 1) return no("more_than_one_risk_record");
+  if (mine.length === 0) return no(here.length ? "not_signed_by_that_key" : given[1].length ? "a_risk_record_cannot_be_read" : "no_risk_record_names_this_decision");
+  const [r, , name] = mine[0];
+  if (r.get("decision").get("accepted_at") < at) return no("accepted_before_the_decision");
+  return { risk_acceptance: new Map([["state", "accepted"], ["risk_record_sha256", name], ...[...r].filter(([k]) => k !== "format" && k !== "loss")]), loss_allocation: r.get("loss") };
+}
+
+// ---------------------------------------------------------------- one decision among all of them (apc_log.py, RFC 9162 2.1)
+const node = (left, right) => sha256(Buffer.from([1]), left, right);
+
+/** Steps 4 of 2.1.3.2 and 4 to 6 of 2.1.4.2; null when the path is not as long as the tree is deep. */
+function walk(fn, sn, path, start, both) {
+  let fr = start, sr = start;
+  for (const p of path) {
+    if (sn === 0n) return null;
+    if (fn & 1n || fn === sn) {
+      if (both) fr = node(p, fr);
+      sr = node(p, sr);
+      while (!(fn & 1n) && fn) { fn >>= 1n; sn >>= 1n; }
+    } else sr = node(sr, p);
+    fn >>= 1n; sn >>= 1n;
+  }
+  return sn === 0n ? [fr, sr] : null;
+}
+
+const hashes = (...xs) => xs.every((x) => x.length === 32);
+
+export function includes(index, size, leaf, path, top) {
+  if (!hashes(leaf, top, ...path)) return false;
+  const got = index >= 0n && index < size ? walk(index, size - 1n, path, leaf, false) : null;
+  return got !== null && got[1].equals(top);
+}
+
+export function extends_(oldSize, size, path, oldTop, top) {
+  if (!(oldSize > 0n && oldSize <= size)) return false;
+  if (oldSize === size) return path.length === 0 && oldTop.equals(top);
+  if (!hashes(oldTop, top, ...path)) return false;
+  if ((oldSize & (oldSize - 1n)) === 0n) path = [oldTop, ...path];
+  let fn = oldSize - 1n, sn = size - 1n;
+  while (fn & 1n) { fn >>= 1n; sn >>= 1n; }
+  const got = path.length ? walk(fn, sn, path.slice(1), path[0], true) : null;
+  return got !== null && got[0].equals(oldTop) && got[1].equals(top);
+}
+
+function readHead(signed, key, mlKey) {
+  const [held, ml] = verifyTwo(signed, key, mlKey), h = signed.get("report");
+  need(closed(h, ["format", "size", "root_sha256", "at"]) && h.get("format") === HEAD && whole(h.get("size")) && whole(h.get("at")) && h.get("size") >= 1 && h.get("at") >= 0
+    && isHash(h.get("root_sha256")), "not " + HEAD);
+  const why = held !== "verified" ? held : mlKey !== null && ml !== "verified" ? "ml_dsa_65:" + ml : null;
+  return why === null ? [h.get("size"), Buffer.from(h.get("root_sha256"), "hex"), null] : [null, null, why];
+}
+
+function readProof(p) {
+  const kind = p instanceof Map ? p.get("kind") : null, member = kind === "inclusion" ? "leaf_index" : "old_size";
+  need((kind === "inclusion" || kind === "consistency") && closed(p, ["format", "kind", member, "size", "path"]) && p.get("format") === PROOF
+    && [member, "size"].every((k) => whole(p.get(k)) && p.get(k) >= 0) && Array.isArray(p.get("path")) && p.get("path").length <= 64 && p.get("path").every(isHash), "not " + PROOF);
+  return [kind, BigInt(p.get(member)), BigInt(p.get("size")), p.get("path").map((x) => Buffer.from(x, "hex"))];
+}
+
+function check(key, head, record, proof, mlKey) {
+  const [size, top, no] = readHead(head, key, mlKey), [kind, index, of, path] = readProof(proof), [d] = decisions([record], key, undefined, mlKey)[0];
+  const why = no !== null ? "head:" + no : d.get("verdict") === "not_the_guard_s" ? "record:" + d.get("reason")
+    : kind !== "inclusion" || index !== BigInt(d.get("n") - 1) || of !== BigInt(size) ? "the_proof_is_of_another_place"
+      : !includes(index, of, sha256(Buffer.from([0]), canonical(record)), path, top) ? "the_path_does_not_give_the_root" : null;
+  return map({ verdict: why === null ? "in_the_log" : "not_shown", reason: why, size, decision: d });
+}
+
+function grown(key, old, head, proof, mlKey) {
+  const [oldSize, oldTop, oldNo] = readHead(old, key, mlKey), [size, top, no] = readHead(head, key, mlKey), [kind, ofOld, of, path] = readProof(proof);
+  const why = oldNo !== null ? "old_head:" + oldNo : no !== null ? "head:" + no
+    : kind !== "consistency" || ofOld !== BigInt(oldSize) || of !== BigInt(size) ? "the_proof_is_of_another_place"
+      : !extends_(ofOld, of, path, oldTop, top) ? "the_first_list_is_not_the_start_of_the_second" : null;
+  return map({ verdict: why === null ? "grown" : "not_shown", reason: why, old_size: oldSize, size });
+}
+
+// ---------------------------------------------------------------- files and the command line
+/** The text of a regular file of at most MAX_BYTES (a FIFO would block, /dev/zero would never end). */
+function file(path) {
+  const fd = fs.openSync(path, fs.constants.O_RDONLY | (fs.constants.O_NONBLOCK ?? 0));
+  try {
+    need(fs.fstatSync(fd).isFile(), "not a regular file");
+    const parts = [];
+    for (let total = 0; ;) {
+      const b = Buffer.alloc(1 << 16), n = fs.readSync(fd, b, 0, b.length, null);
+      if (n === 0) break;
+      need((total += n) <= MAX_BYTES, `larger than ${MAX_BYTES} bytes`);
+      parts.push(b.subarray(0, n));
+    }
+    return new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(Buffer.concat(parts));
+  } finally { fs.closeSync(fd); }
+}
+
+const linesOf = (text) => (text.endsWith("\n") ? text.slice(0, -1) : text).split("\n");
+
+function readMlKey(path) {
+  const line = file(path).replace(/^[\t-\r\x1c-\x20]+|[\t-\r\x1c-\x20]+$/g, "");
+  need(hex(3904).test(line), "the ML-DSA-65 key: not one line of 1952 bytes in lowercase hex");
+  return Buffer.from(line, "hex");
+}
+
+/** What the file or the arguments are wrong in; anything else is a defect of this program and is thrown. */
+export function reason(e) {
+  if (e instanceof Bad || typeof e.syscall === "string" || e.code === "ERR_ENCODING_INVALID_ENCODED_DATA" || e.code === "ERR_INVALID_ARG_VALUE") return e.message;
+  throw e;
+}
+
+const USAGE = "usage: node js/apc_read.mjs decisions|check|grown (--help)";
+const OPTIONS = { decisions: ["--head", "--risk", "--risk-key", "--ml-dsa-key", "--risk-ml-dsa-key"], check: ["--ml-dsa-key"], grown: ["--ml-dsa-key"] };
+
+export function run([cmd, ...args]) {
+  need(Object.hasOwn(OPTIONS, cmd ?? ""), USAGE);
+  const fixed = cmd === "decisions" ? 2 : 4, a = args.slice(0, fixed), rest = args.slice(fixed), opts = new Map();
+  need(a.length === fixed && rest.length % 2 === 0, USAGE);
+  for (let i = 0; i < rest.length; i += 2) { need(OPTIONS[cmd].includes(rest[i]) && !opts.has(rest[i]) && rest[i + 1] !== "", USAGE); opts.set(rest[i], rest[i + 1]); }
+  need(opts.has("--risk") === opts.has("--risk-key") && (opts.has("--risk") || !opts.has("--risk-ml-dsa-key")), USAGE);
+  need([a[0], opts.get("--head"), opts.get("--risk-key")].every((x) => x === undefined || HEX32.test(x)), "a key or a hash: not 64 lowercase hex digits");
+  const mlKey = opts.has("--ml-dsa-key") ? readMlKey(opts.get("--ml-dsa-key")) : null;
+  if (cmd !== "decisions") {
+    const out = (cmd === "check" ? check : grown)(a[0], ...a.slice(1).map((x) => strictJson(file(x))), mlKey);
+    console.log(write(out, ",", ":", true));
+    return out.get("verdict") === "not_shown" || !["allowed", "refused", undefined].includes(out.get("decision")?.get("verdict")) ? 1 : 0;
+  }
+  const text = file(a[1]);
+  const riskKey = opts.has("--risk-ml-dsa-key") ? readMlKey(opts.get("--risk-ml-dsa-key")) : null;
+  const risks = opts.has("--risk") ? riskRecords(opts.get("--risk"), opts.get("--risk-key"), riskKey) : null;
+  const [out, good] = decisions(linesOf(text).map(strictJson), a[0], risks, mlKey);
+  for (const why of risks?.[1] ?? []) console.error(`apc_read: --risk: ${why}; no verdict depends on it`);
+  for (const x of out) console.log(write(x, ", ", ": ", true));
+  if (opts.has("--head") && !out.some((x) => x.get("verdict") !== "not_the_guard_s" && x.get("record_sha256") === opts.get("--head"))) {
+    console.error("apc_read: the record named by --head is not among those shown");
+    return 1;
+  }
+  return good ? 0 : 1;
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(fs.realpathSync(process.argv[1])).href) {
+  const argv = process.argv.slice(2);
+  if (argv.length === 1 && ["-h", "--help"].includes(argv[0])) console.log(fs.readFileSync(new URL(import.meta.url), "utf8").split("*/")[0].replace(/^.*\n\/\* /, ""));
+  else {
+    try { process.exitCode = run(argv); } catch (e) { console.error("apc_read: nothing decided: " + reason(e)); process.exitCode = 64; }
+  }
+}
