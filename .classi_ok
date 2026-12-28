@@ -2,7 +2,7 @@ C9 apc_klobos.py:200 il nullo e' il valore scritto nella SPEC 32.41 (d) per «il
 C9 apc_registry.py:715 None vuol dire riga senza checksum leggibile: parse_nmea la conta in «other», mai come valida
 C13 apc_registry.py:164 la grammatica chiusa UTC_T precede (0 o 6 decimali, cifre 0-9): 3.9 e 3.14 leggono le stesse stringhe
 C112 apc_registry.py:1401 ramo non Windows, dove 0600 vale; su Windows create_private del nucleo mette la lista di accesso (SPEC 32.29 (e))
-C112 apc_guard.py:286 ramo non Windows, dove 0600 vale; su Windows create_private del nucleo mette la lista di accesso (SPEC 32.29 (e))
+C112 apc_guard.py:287 ramo non Windows, dove 0600 vale; su Windows create_private del nucleo mette la lista di accesso (SPEC 32.29 (e))
 C111 apc_registry.py:1403 os.fdopen su un descrittore appena aperto con modo costante; se fallisce il programma finisce e il sistema lo chiude
 C3 sources/l1proof_20261024/fetch_l1proof.py:134 copia fissata di sources/ (SHA256SUMS): non si modifica; json.dump scrive ASCII
 C115 tests/test_coverage_census.py:52 il record del censimento non ha un verdetto: lo stato e' «built», nella stessa riga o nel filtro
@@ -33,7 +33,7 @@ C112 tools/fuzz_bundles.py:376 ramo di os.fork, che su Windows non esiste; nessu
 C112 tools/fuzz_bundles.py:377 ramo di os.fork, che su Windows non esiste; nessun dato privato
 C155 tools/fuzz_bundles.py:777 RecursionError del generatore di casi, non di un lettore: il caso si salta e si conta
 C41 README.md:122 storia datata: la voce di una versione passata dice la versione del nucleo di allora
-C41 README.md:301 storia datata: la voce di una versione passata dice la versione del nucleo di allora
+C41 README.md:302 storia datata: la voce di una versione passata dice la versione del nucleo di allora
 C41 SPEC.md:3699 storia datata: l'emendamento dice la versione del nucleo di allora, o quella dentro il pacchetto AP2 v1.14.0
 C41 SPEC.md:3701 storia datata: l'emendamento dice la versione del nucleo di allora, o quella dentro il pacchetto AP2 v1.14.0
 C41 SPEC.md:3807 storia datata: l'emendamento dice la versione del nucleo di allora, o quella dentro il pacchetto AP2 v1.14.0

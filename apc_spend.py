@@ -25,6 +25,7 @@ import apc_assets  # noqa: E402
 import apc_guard  # noqa: E402
 import apc_mandate  # noqa: E402
 import apc_verify  # noqa: E402
+import apc_v1  # noqa: E402
 
 FORMAT = "apc-spend-statement/1"
 KEYS = {"format", "source", "network", "asset", "account", "from_time", "to_time", "accounts"}
@@ -90,9 +91,9 @@ def _hides_an_instrument(mod, member, name):
 
 def _usable(doc, user_key, status_key, status_max_age):
     """One payment as its own bundle proves it under its mandate, or Open with the reason why it cannot be used (SPEC 32.34 (b))."""
-    if not isinstance(doc, dict) or doc.get("bundle_version") not in ("apc-0.1", "apc-0.2", "apc-0.3", "apc-0.5") or "mandate" not in doc:
+    if not isinstance(doc, dict) or doc.get("bundle_version") not in ("apc-0.1", "apc-0.2", "apc-0.3", "apc-0.5", "apc-0.13") or "mandate" not in doc:
         raise Open("not_a_payment_with_a_mandate")
-    rep = apc_verify.verify_bundle(doc)
+    rep, doc = apc_verify.verify_bundle(doc), apc_v1.read(doc)              # SPEC 32.42 (c)
     c, m = rep["checks"], rep.get("mandate") or {}
     if rep["failed"]:
         raise Open("check_failed:" + ",".join("%s=%s" % (k, c[k]) for k in rep["failed"]))
@@ -169,7 +170,7 @@ def spend(docs, user_key, statements, budget_unit=None, status_key=None, status_
             unusable.append(str(e))
             rows.append(_row("cannot_be_used", tx if isinstance(tx, str) else None, reasons=[str(e)]))
             if isinstance(tx, str):
-                tx = tx if doc.get("bundle_version") == "apc-0.5" else tx.lower()
+                tx = tx.lower() if tx[:2] in ("0x", "0X") else tx        # base58 has no 0
                 refused.setdefault(tx, rows[-1])
                 doubted.setdefault(tx, []).append(str(e))
             continue

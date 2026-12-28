@@ -2,7 +2,7 @@
 
 The rules and the measurements behind each entry are in `SPEC.md`; each entry names its section.
 
-## 0.26.0 (unreleased; SPEC 32.34 to 32.41)
+## 0.26.0 (unreleased; SPEC 32.34 to 32.42)
 
 - Changed: `apc_spend.py` with nodes that disagree. Only the debits that every node reports alike are counted; when those alone are over the
   mandate the answer is `mandate_exceeded` (exit 1) with `also`: `the_nodes_disagree`. It was always `not_established`. When the total is over only
@@ -42,6 +42,9 @@ The rules and the measurements behind each entry are in `SPEC.md`; each entry na
   consistency proofs (RFC 9162), and their check.
 - New: `apc_klobos.py`, the mandate of Phi Klobos (x402-foundation/wg-identity issue 63, version 0.1): the payment tied to the signed mandate by the EIP-3009 nonce, its limits and its
   revocation, three answers. Checked on the four public payments of its author.
+- Fixed, in every release that reads x402 version 1 (apc-0.13): `apc_report.py policy` compared the cap of `max_amount` with the amount asked, not with the amount paid, which version 1 lets be
+  higher. A payment of 12.50 for something priced 0.01 met a policy with a cap of 0.01. The same for a Solana wallet program that pays more than the amount.
+- x402 version 1 (apc-0.13): Solana, 11 more EVM networks, and the bundle is taken by `apc_guard.py` and `apc_spend.py` too.
 
 ## 0.25.0 (2026-12-28; SPEC 32.32, 32.33)
 

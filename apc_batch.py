@@ -31,6 +31,7 @@ import apc_siglib  # noqa: E402
 apc_siglib.guard("apc_batch", __name__ == "__main__")  # SPEC 32.11 (c), 32.12 (f): without the library one line, exit 64 (1 would read as a failure)
 import apc_payid  # noqa: E402
 import apc_verify as av  # noqa: E402
+import apc_v1  # noqa: E402
 
 
 def _key(doc):
@@ -85,9 +86,6 @@ def _key(doc):
             import apc_permit2
             return (r["network"], apc_permit2.PERMIT2, w["auth"]["from"], str(w["auth"]["nonce"])), {"resource_url": url}
         return (r["network"], r["asset"], w["auth"]["from"], "0x" + w["auth"]["nonce"].hex()), {"resource_url": url}
-    if doc["bundle_version"] == "apc-0.13":            # SPEC 0.13: x402 v1, read as the apc-0.3 bundle it maps to
-        import apc_v1
-        doc = apc_v1.to_v2(doc)[0]
     pp = av.parse_payload(doc["payment_payload"])
     acc, au = pp["accepted"], pp["auth"]
     return (acc["network"], acc["asset"], au["from"], au["nonce"]), pp
@@ -112,6 +110,7 @@ def check_set(docs):
         except av.Refusal as e:
             refused.append({"bundle": name, "reason": str(e)})
             continue
+        doc = apc_v1.read(doc)              # SPEC 32.42 (c): x402 v1, read as the bundle it maps to
         try:
             k, pp = _key(doc)
         except av.Refusal as e:

@@ -156,6 +156,20 @@
       "why": "the x402 v1 objects read by apc_v1.py (SPEC 21; unchanged since read, SPEC 32.26); copy in sources/x402_specs_20261223 (sha256 4484cd85...b7b6)"
     },
     {
+      "id": "x402-v1-networks-evm",
+      "kind": "github-commit",
+      "ref": "x402-foundation/x402@main:typescript/packages/mechanisms/evm/src/constants.ts",
+      "pinned": "4f674517cee0bd3c4ef9c7be2b09f16b3efaaa7f",
+      "why": "the network names of x402 v1 on EVM read by apc_v1.py (SPEC 32.42 (a))"
+    },
+    {
+      "id": "x402-v1-networks-svm",
+      "kind": "github-commit",
+      "ref": "x402-foundation/x402@main:typescript/packages/mechanisms/svm/src/constants.ts",
+      "pinned": "5f1a2acc815aec8b20eb104bf49be1335abce650",
+      "why": "the network names of x402 v1 on Solana read by apc_v1.py (SPEC 32.42 (b))"
+    },
+    {
       "id": "x402-transport-a2a",
       "kind": "github-commit",
       "ref": "x402-foundation/x402@main:specs/transports-v2/a2a.md",

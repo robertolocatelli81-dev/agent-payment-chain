@@ -308,10 +308,12 @@ def apply_policy(policy, doc, report):
     """P1 network, P2 asset, P3 amount at most max_amount[asset], P4 payTo, P5 resource host: 'verified',
     'failed:<reason>', or 'not_evaluated:absent:no_rule' when the policy has no such rule."""
     from urllib.parse import urlsplit
-    if isinstance(doc, dict) and doc.get("bundle_version") == "apc-0.13":    # x402 v1: the bundle it maps to (SPEC 21)
-        import apc_v1
-        doc = apc_v1.to_v2(doc)[0]
-    acc = doc["payment_payload"]["accepted"]
+    import apc_v1
+    doc = apc_v1.read(doc)              # x402 v1: the bundle it maps to (SPEC 21)
+    acc, signed = doc["payment_payload"]["accepted"], doc["payment_payload"]["payload"]
+    signed = signed.get("authorization") if isinstance(signed, dict) else None
+    # SPEC 32.42 (d): what is paid, where it can be more than what is asked
+    paid = report.get("transfer_amount") or (signed["value"] if doc["bundle_version"] in ("apc-0.1", "apc-0.2", "apc-0.3") else acc["amount"])
     net = acc["network"]
     out = {}
 
@@ -328,7 +330,7 @@ def apply_policy(policy, doc, report):
         caps = {_norm(net, k): int(v) for k, v in policy["max_amount"].items()}
         cap = caps.get(_norm(net, acc["asset"]))
         out["P3"] = ("failed:asset_without_a_cap" if cap is None else
-                     "verified" if int(acc["amount"]) <= cap else "failed:amount_above_cap")
+                     "verified" if int(paid) <= cap else "failed:amount_above_cap")
     out["P4"] = listed("pay_to", acc["payTo"], "recipient_not_allowed")
     url = (doc["payment_payload"].get("resource") or {}).get("url")
     if "hosts" not in policy:

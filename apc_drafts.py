@@ -181,9 +181,8 @@ def p3827(doc, rep, trust):
 
 
 def run(doc, rep, trust=None):
-    if doc.get("bundle_version") == "apc-0.13":               # x402 v1: the profiles read the apc-0.3 bundle it maps to
-        import apc_v1
-        doc = apc_v1.to_v2(doc)[0]
+    import apc_v1
+    doc = apc_v1.read(doc)              # x402 v1: the profiles read the bundle it maps to
     if doc.get("bundle_version") == "apc-0.15":               # auth-capture: these three PRs amend scheme exact
         return {pid: {"source": SOURCES[pid], "checks": {}, "verdict": "draft_not_applicable"}
                 for pid in (P3910, P3925, P3827)}

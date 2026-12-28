@@ -204,7 +204,8 @@ def _balances_disagree(pre, post, tx, inner, transfers, pay_to, dest):
     return dest in pre and pre[dest][3] not in (None, pay_to)
 
 
-def verify(doc, http_keys=None, signer_trust=None):
+def verify(doc, http_keys=None, signer_trust=None, exact=False):
+    """exact: the transfer is the amount also through a wallet program, the rule of x402 version 1 (SPEC 32.42 (b))."""
     _obj(doc, "bundle", ("bundle_version", "payment_payload"), ("payment_required", "settlement", "chain_tx",
                                                                  "provenance", "exchange", "exchange_mcp",
                                                                  "exchange_a2a", "mandate"))
@@ -295,9 +296,9 @@ def verify(doc, http_keys=None, signer_trust=None):
     unknown_top = sorted({keys[ix["program"]] for ix in ixs} - KNOWN_TOP)
     # SPEC 32.35: only a program outside these can be a wallet that wraps the transfer (SVM 3.2); without one the amount is exact (3.1)
     wrapped = bool(set(unknown_top) - {sol.ATA_PROGRAM})
-    if len(match) == 1 and match[0]["amount"] > acc["amount"] and not wrapped:
+    if len(match) == 1 and match[0]["amount"] > acc["amount"] and (exact or not wrapped):
         res["S2"] = "failed:the_transfer_is_more_than_the_amount"
-        notes.append("S2: the transfer pays %d, not the %d required (SVM 1.4: equal without a wallet program)" % (match[0]["amount"], acc["amount"]))
+        notes.append("S2: the transfer pays %d, not the %d required (%s)" % (match[0]["amount"], acc["amount"], "x402 v1 6.2: exactly equal" if exact else "SVM 1.4: equal without a wallet program"))
     elif len(match) == 1:
         res["S2"] = "verified"
         if match[0]["amount"] > acc["amount"]:
@@ -541,7 +542,7 @@ def verify(doc, http_keys=None, signer_trust=None):
     if pn:
         notes.append(pn)
     return {"verdict": verdict, "checks": res, "failed": failed, "not_evaluated": open_, "absent": absent,
-            "notes": notes, "payer": payer, "fee_payer": keys[0], "transaction_id": tx_id, "block_bound": False,
+            "notes": notes, "payer": payer, "transfer_amount": str(match[0]["amount"]) if len(match) == 1 else None, "fee_payer": keys[0], "transaction_id": tx_id, "block_bound": False,
             "provenance": pv, "exchange": xm, **({"offer_receipt": orm} if orm is not None else {}),
             **({"builder_code": bcm} if bcm is not None else {}), **tm,
             **({"mandate": mandate_rep} if mandate_rep is not None else {})}

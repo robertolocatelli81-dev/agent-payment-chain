@@ -36,6 +36,7 @@ apc_siglib.guard("apc_guard", __name__ == "__main__")  # SPEC 32.12 (f): without
 import apc_mandate  # noqa: E402
 import apc_svm  # noqa: E402
 import apc_verify  # noqa: E402
+import apc_v1  # noqa: E402
 from nucleo.files import create_private  # noqa: E402  (omega-nucleo-comune, NOTICE; apc_verify puts this folder on sys.path)
 
 PERIOD = {"ON_DEMAND": None, "DAILY": ("days", 1), "WEEKLY": ("days", 7), "BIWEEKLY": ("days", 14), "MONTHLY": ("months", 1),
@@ -149,10 +150,10 @@ def decide(doc, user_key, db, now, budget_unit=None, status_key=None, status_max
     ident, seen = None, []
     facts = lambda: {"bundle_sha256": bundle, "evaluated_at": now, "mandate_sha256": ident, "status": seen, "status_max_age": status_max_age, "gap_loss": gap}  # noqa: E731
     try:
-        if not isinstance(doc, dict) or doc.get("bundle_version") not in ("apc-0.1", "apc-0.2", "apc-0.5") or "mandate" not in doc \
+        if not isinstance(doc, dict) or doc.get("bundle_version") not in ("apc-0.1", "apc-0.2", "apc-0.5", "apc-0.13") or "mandate" not in doc \
                 or {"settlement", "chain_tx"} & set(doc):
             raise Stop("not_an_unsent_payment_with_a_mandate")
-        rep = apc_verify.verify_bundle(doc)
+        rep, doc = apc_verify.verify_bundle(doc), apc_v1.read(doc)          # SPEC 32.42 (c)
         c, m = rep["checks"], rep.get("mandate") or {}
         if rep["failed"]:
             raise Stop("check_failed:" + ",".join("%s=%s" % (k, c[k]) for k in rep["failed"]))

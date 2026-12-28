@@ -95,7 +95,7 @@ class Spec(unittest.TestCase):
         self.assertTrue(run(d)["checks"]["K2"].startswith("failed"))
 
     def test_refusals(self):
-        for mut, want in ((lambda d: d["payment_payload"].__setitem__("network", "ethereum"), "unsupported"),
+        for mut, want in ((lambda d: d["payment_payload"].__setitem__("network", "base-goerli"), "unsupported"),
                           (lambda d: d["payment_payload"].__setitem__("network", "base"), "refused"),
                           (lambda d: d["payment_required"]["accepts"].append(copy.deepcopy(d["payment_required"]["accepts"][0])),
                            "refused"),

@@ -2021,8 +2021,10 @@ def evidence(version, out):
     """SPEC 30.1: (evidence_level, facilitator_reply, notes). The level is the highest of 30.2 whose checks, and those of
     every level below, count (`none` for chain_failed); facilitator_reply reads the facilitator checks of the row,
     whatever the verdict. A version without a row is a KeyError: an internal error (SPEC 29.3), never a level."""
-    sig, fac, chain, bb, can = EVIDENCE_RULES[version]
     res = out["checks"]
+    if version == "apc-0.13" and "S1" in res:       # SPEC 32.42 (b): x402 v1 on Solana
+        version = "apc-0.5"
+    sig, fac, chain, bb, can = EVIDENCE_RULES[version]
     c = _Counter(version, res)
     if all(res.get(k) == NO_SETTLEMENT for k in fac):
         reply = "absent"
