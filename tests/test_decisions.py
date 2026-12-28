@@ -351,7 +351,10 @@ class Revocation(unittest.TestCase):
         paid, nodes = [doc["paid_0"], doc["paid_3"]], [doc["node1"], doc["node2"]]
         tx = paid[1]["settlement"]["transaction"]
         for docs, sts, want in ((paid, nodes, "mandate_status_invalid:" + tx), (paid[:1], nodes, "payments_not_shown:" + tx)):
-            self.assertEqual(sp.spend(copy.deepcopy(docs), user, sts, "minor", status, asked=[s["source"] for s in sts]), {"verdict": "not_established", "reason": want})
+            r = sp.spend(copy.deepcopy(docs), user, sts, "minor", status, asked=[s["source"] for s in sts])
+            self.assertEqual((r["verdict"], r["reason"], r["total"]), ("not_established", want, 5))
+            self.assertEqual({x["transaction"]: x["state"] for x in r["by_payment"]}[tx] if len(docs) == 1 else [x["state"] for x in r["by_payment"] if x["reasons"] == [want]][0],
+                             "not_shown" if len(docs) == 1 else "cannot_be_used")
 
 
 if __name__ == "__main__":

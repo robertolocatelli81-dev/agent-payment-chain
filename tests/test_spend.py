@@ -298,7 +298,7 @@ class Spend(unittest.TestCase):
             change.clear()
             change.update({"without": ("payment.budget", "payment.amount_range", "payment.agent_recurrence")})
             r = spend(copy.deepcopy(docs), key, sts, "minor")
-            self.assertEqual((r["verdict"], r["also"]), ("mandate_exceeded", "mandate_without_an_amount_limit"))      # three uses of a mandate for one
+            self.assertEqual((r["verdict"], r["also"]), ("mandate_exceeded", ["mandate_without_an_amount_limit"]))      # three uses of a mandate for one
             change.clear()
             change.update({"payment.budget": {"max": 19}})
             self.assertEqual(self.cli("solana", more=["--budget-unit", "minor"]), (1, "mandate_exceeded"))
@@ -311,7 +311,7 @@ class Spend(unittest.TestCase):
                 change.clear()
                 change.update(how)
                 r = spend(copy.deepcopy(docs[:2]), key, sts, "minor")
-                self.assertEqual((r["verdict"], r["reason"], r["also"], r["total"], r["payments"]),
+                self.assertEqual((r["verdict"], r["reason"], r["also"][-1], r["total"], r["payments"]),
                                  ("mandate_exceeded", want, "payments_not_shown:" + tx, 17, 2))
             change.clear()
             change.update({"payment.budget": {"max": 17}})      # exactly the limit is not over: what is missing stays the answer
@@ -387,8 +387,13 @@ class OverTheTotal(unittest.TestCase):
                 for order in (shown, shown[::-1]):
                     r = self.ask(order, nodes)
                     missing = "payments_not_shown:" + ",".join(sorted(tx[i] for i in left))
-                    self.assertEqual((r["verdict"], r["reason"], r.get("also"), r.get("total")),
-                                     (verdict, "budget", missing if left else None, total) if total else (verdict, missing, None, None))
+                    self.assertEqual((r["verdict"], r["reason"], r["also"]), (verdict, "budget", [missing] if left else []) if total else (verdict, missing, []))
+                    sofar, rows = 0, []                     # SPEC 32.37: one row for each, the payment sent against a "stop" (1) too
+                    for i, cents in enumerate((8, 5, 2)):
+                        sofar += cents * (i in shown)
+                        rows.append((tx[i], "counted", ["budget"] * (sofar > 10), [], sofar) if i in shown else (tx[i], "not_shown", [], ["payments_not_shown"], None))
+                    self.assertEqual([tuple(x[k] for k in ("transaction", "state", "over", "reasons", "total_so_far")) for x in r["by_payment"]], rows)
+                    self.assertEqual((r["total"], [(x["paid"], x["received"], x["net"]) for x in r["by_token"]]), (sofar, [(sofar * 10 ** 4, 0, sofar * 10 ** 4)]))
 
     def test_one_node_without_a_debit(self):
         """The nodes agreed on that day: here a debit is taken by hand out of what the second one said."""
@@ -397,7 +402,8 @@ class OverTheTotal(unittest.TestCase):
             a = two["accounts"][0]
             a["closing"] -= a["movements"].pop(i)["change"]
             r = self.ask((0, 1, 2), ("node1", two))
-            self.assertEqual((r["verdict"], r.get("total"), r.get("also", r["reason"]).split(":")[0]), ("mandate_exceeded" if total else "not_established", total, "the_nodes_disagree"))
+            self.assertEqual((r["verdict"], ([r["reason"]] + r["also"])[1 if total else 0].split(":")[0]), ("mandate_exceeded" if total else "not_established", "the_nodes_disagree"))
+            self.assertEqual((r["total"], [x["state"] for x in r["by_payment"]].count("not_counted")), ((7, 10, 13)[i], 1))
 
     def test_the_guard_s_records_and_what_its_pay_does_not_show(self):
         import apc_decisions as ad
@@ -496,13 +502,14 @@ class Terms(unittest.TestCase):
         d = [self.pay(o, 5000), self.pay(o, 4000), self.pay(o, 2000)]
         back = [("0xback", T.NOW + 5, 3 * 10 ** 7), ("0xbefore", 1, 7)]
         r = self.ask(d, self.said([(x, T.NOW + i) for i, x in enumerate(d)] + back, start=1), whole=True)
-        self.assertEqual((r["verdict"], r["reason"], r["total"], "also" in r), ("mandate_exceeded", "budget", 11000, False))
+        self.assertEqual((r["verdict"], r["reason"], r["total"], r["also"]), ("mandate_exceeded", "budget", 11000, []))
+        self.assertEqual([(x["paid"], x["received"], x["net"]) for x in r["by_token"]], [(11 * 10 ** 7, 3 * 10 ** 7, 8 * 10 ** 7), (0, 0, 0)])   # gross and net: 80 net under a cap of 100 is still over
         self.assertEqual([(x["transaction"], x["time"], x["units"]) for x in r["received"]], [("0xback", T.NOW + 5, 3 * 10 ** 7)])
         r = self.ask(d[:1], self.said([(d[0], T.NOW)] + back[:1]), whole=True)
         self.assertEqual((r["verdict"], r["total"], len(r["received"])), ("mandate_respected", 5000, 1))
         late = self.said([(x, T.NOW + i) for i, x in enumerate(d)] + [("0xlate", T.NOW + 4000, -5)], end=T.NOW + 5000)
         r = self.ask(d, late, whole=True)
-        self.assertEqual((r["verdict"], r["also"]), ("mandate_exceeded", "the_account_paid_after_the_mandate:0xlate"))
+        self.assertEqual((r["verdict"], r["also"]), ("mandate_exceeded", ["the_account_paid_after_the_mandate:0xlate"]))
         self.assertEqual(self.ask(d[:1], self.said([(d[0], T.NOW), ("0xlate", T.NOW + 4000, -5)], end=T.NOW + 5000)),
                          "the_account_paid_after_the_mandate:0xlate")
 
@@ -522,13 +529,13 @@ class Terms(unittest.TestCase):
         d = [self.pay(o, 5000), self.pay(o, 4000), self.pay(o, 2000)]
         rows, end = [(x, T.NOW + i) for i, x in enumerate(d)], T.NOW + 5000
         hidden, late = ("0xhidden", T.NOW + 9, -5), ("0xlate", T.NOW + 4000, -5)
-        for more, also in (([], None), ([hidden], "payments_not_shown:0xhidden"), ([late], "the_account_paid_after_the_mandate:0xlate"),
-                           ([hidden, late], "payments_not_shown:0xhidden")):
+        for more, also in (([], []), ([hidden], ["payments_not_shown:0xhidden"]), ([late], ["the_account_paid_after_the_mandate:0xlate"]),
+                           ([hidden, late], ["payments_not_shown:0xhidden", "the_account_paid_after_the_mandate:0xlate"])):
             for docs, over in ((d, True), (d[:2], False)):
                 with self.subTest(also=also, over=over):
                     r = self.ask(docs, self.said(rows[:len(docs)] + more, end=end), whole=True)
-                    self.assertEqual((r["verdict"], r.get("also") if over else r.get("reason")),
-                                     ("mandate_exceeded", also) if over else ("not_established", also) if also else ("mandate_respected", None))
+                    self.assertEqual((r["verdict"], r["also"] if over else [r.get("reason")] + r["also"]),
+                                     ("mandate_exceeded", also) if over else ("not_established", also) if also else ("mandate_respected", [None]))
         # sources in conflict, or one source: no verdict on the total, and a reason of its own
         good, less = self.said(rows, end=end), self.said(rows[:2], end=end)
         self.assertTrue(self.ask(d, [good[0], less[1]]).startswith("the_nodes_disagree:"))
@@ -555,15 +562,15 @@ class Terms(unittest.TestCase):
                             self.said(full) + [dict(self.said(f(i))[0], source="c")]):      # two against one is no majority
                     r = self.ask(d, sts, whole=True)
                     if left > 10000:
-                        self.assertEqual((r["verdict"], r["reason"], r["also"], r["total"], r["payments"], r["not_counted"]),
-                                         ("mandate_exceeded", "budget", "the_nodes_disagree:" + T.USDC.lower(), left, 3, [tx[i]]), (how, i))
+                        self.assertEqual((r["verdict"], r["reason"], r["also"][:1], r["total"], r["payments"], r["not_counted"]),
+                                         ("mandate_exceeded", "budget", ["the_nodes_disagree:" + T.USDC.lower()], left, 3, [tx[i]]), (how, i))
                     else:
                         self.assertEqual((r["verdict"], r["reason"]), ("not_established", "the_nodes_disagree:" + T.USDC.lower()), (how, i))
         invented = [("0x%064x" % 77, T.NOW + 5, -9 * 10 ** 7)]                                   # a debit one node alone tells, shown or not
         self.assertEqual(self.ask(d[:2], [self.said(full[:2])[0], self.said(full[:2] + invented)[1]]), "the_nodes_disagree:" + T.USDC.lower())
         longer = [self.said(full[:3])[0], self.said(full[:3], end=T.NOW + 3601)[1]]                # only the end of the reading differs
         r = self.ask(d[:3], longer, whole=True)
-        self.assertEqual((r["verdict"], r["also"], r["total"], "not_counted" in r), ("mandate_exceeded", "the_nodes_disagree:" + T.USDC.lower(), 11000, False))
+        self.assertEqual((r["verdict"], r["also"], r["total"], r["not_counted"]), ("mandate_exceeded", ["the_nodes_disagree:" + T.USDC.lower()], 11000, []))
         self.assertEqual(self.ask(d[:2], [self.said(full[:2])[0], self.said(full[:2], end=T.NOW + 3601)[1]]), "the_nodes_disagree:" + T.USDC.lower())
 
     def test_the_nodes_asked_are_declared(self):
@@ -592,11 +599,106 @@ class Terms(unittest.TestCase):
         self.assertEqual(r["statements"][0][2], hashlib.sha256(json.dumps(three[0], sort_keys=True, separators=(",", ":")).encode()).hexdigest())
         d.append(self.pay(o, 4000))                                                                  # 110 of 100: a silent node hides no breach
         over = self.said(full + [(d[2], T.NOW + 2)])
-        for asked, also in (("ab", None), ("abc", "a_node_asked_gives_no_statement:c:" + T.USDC.lower()), ((), "the_nodes_asked_are_not_declared")):
+        for asked, also in (("ab", []), ("abc", ["a_node_asked_gives_no_statement:c:" + x for x in (T.USDC.lower(), SECOND)]), ((), ["the_nodes_asked_are_not_declared"])):
             r = ask(over + second[:2], asked)
-            self.assertEqual((r["verdict"], r.get("also"), r["does_not_show"]), ("mandate_exceeded", also, [sp.DOES_NOT_SHOW[0]]))
+            self.assertEqual((r["verdict"], r["also"], r["does_not_show"]), ("mandate_exceeded", also, [sp.DOES_NOT_SHOW[0]]))
         r = spend(copy.deepcopy(d), T.USER.jwk, self.said(full) + second[:2], "major")               # a payment in the bundles that no node knows
         self.assertEqual(no(r), "no_node_reports_a_payment_shown:" + d[2]["settlement"]["transaction"])
+
+    def test_a_mandate_that_names_two_accounts(self):
+        """SPEC 32.37 (c): one mandate, one total, the statements of every account it names."""
+        first, second = self.payer, T.addr(T.PAYER + 1).lower()
+        two = [self.inst, dict(self.inst, id="EIP155:8453:0X" + second[2:].upper())]                 # the same account in another spelling
+
+        def opened(allowed, cap=100, **kw):
+            return self.opened([RANGE, budget(cap), again(), {"type": "payment.allowed_payment_instruments", "allowed": allowed}], **kw)
+
+        def round_of(o):
+            a = self.pay(o, 5000)
+            T.PAYER = self.key + 1
+            b = self.pay(o, 4000, inst=two[1])
+            T.PAYER = self.key
+            return [a, b]
+
+        def sts(d, more=(), into=()):
+            return self.said([(d[0], T.NOW)] + list(more)) + self.said([(d[1], T.NOW + 1)] + list(into), account=second) + self.said(asset=SECOND) + self.said(asset=SECOND, account=second)
+        d = round_of(opened(two))
+        r = self.ask(d, sts(d), whole=True)
+        self.assertEqual((r["verdict"], r["total"], r["accounts"], r["network"]), ("mandate_respected", 9000, sorted("%s:%s" % (NET, w) for w in (first, second)), NET))
+        self.assertEqual([(x["account"], x["amount"], x["total_so_far"]) for x in r["by_payment"]], [(first, 5000, 5000), (second, 4000, 9000)])
+        self.assertEqual({(x["account"], x["asset"]): x["net"] for x in r["by_token"]}, {(first, T.USDC): 5 * 10 ** 7, (second, T.USDC): 4 * 10 ** 7, (first, SECOND): 0, (second, SECOND): 0})
+        for gone in range(4):                                                                        # any one of the four pairs left out, or one of its two nodes
+            s = sts(d)
+            p = "%s:%s:%s" % (NET, s[2 * gone]["account"], s[2 * gone]["asset"])
+            self.assertEqual(self.ask(d, s[:2 * gone] + s[2 * gone + 2:]), "needs_the_statements_of_two_nodes:" + p)
+            self.assertEqual(self.ask(d, s[:2 * gone] + s[2 * gone + 1:]), "needs_the_statements_of_two_nodes:" + p)
+        self.assertEqual(self.ask(d[:1], sts(d)), "payments_not_shown:" + d[1]["settlement"]["transaction"])      # what the other account paid counts too
+        e = round_of(opened(two, 80))
+        r = self.ask(e, sts(e), whole=True)                                                          # 50 and 40, each within 80
+        self.assertEqual((r["verdict"], r["reason"], [x["over"] for x in r["by_payment"]]), ("mandate_exceeded", "budget", [[], ["budget"]]))
+        inner = [("0xinner", T.NOW + 5, -7)], [("0xinner", T.NOW + 5, 7)]                            # from one of the two to the other
+        self.assertEqual(self.ask(d, sts(d, *inner)), "payments_not_shown:0xinner")
+        both = sts(d, into=[(d[0]["settlement"]["transaction"], T.NOW, -5)])                          # one transaction that takes from both
+        self.assertEqual(self.ask(d, both), "one_transaction_pays_from_two_accounts:" + d[0]["settlement"]["transaction"])
+        far = dict(self.inst, id="eip155:84532:" + first)                                            # the other account is on another network
+        usdc, x = "0x036cbd53842c5426634e7929541ec2318f3dcf7e", self.pay(opened([self.inst, far]))
+        here = self.said([(x, T.NOW)]) + self.said(asset=SECOND)
+        there = [dict(s, network="eip155:84532") for s in self.said(asset=usdc)]
+        r = self.ask([x], here + there, whole=True)
+        self.assertEqual((r["verdict"], r["network"], len(r["by_token"])), ("mandate_respected", None, 3))
+        self.assertEqual(self.ask([x], here), "needs_the_statements_of_two_nodes:eip155:84532:%s:%s" % (first, usdc))
+        with mock.patch.dict(sp.apc_assets.ASSETS, {("eip155:84532", T.USDC): ("USDC", 6)}):          # one address, the same token address, two networks
+            came = [dict(s, network="eip155:84532") for s in self.said([("0xback", T.NOW + 1, 7)])]
+            r = self.ask([x], here + there + came, whole=True)
+            self.assertEqual({(y["network"], y["asset"]): y["received"] for y in r["by_token"] if y["received"]}, {("eip155:84532", T.USDC): 7})
+        x = self.pay(opened([self.inst, dict(far, id="eip155:999999999:" + first)]))                 # no token of the currency is known there: not silence
+        self.assertEqual(self.ask([x], self.said([(x, T.NOW)])), "no_token_of_the_currency_known_on:eip155:999999999")
+        with mock.patch.dict(sp.apc_assets.ASSETS, {("eip155:999999999", "0x" + "ee" * 20): ("EURC", 6)}):       # nor one of another currency
+            self.assertEqual(self.ask([x], self.said([(x, T.NOW)])), "no_token_of_the_currency_known_on:eip155:999999999")
+
+    def test_which_time_counts(self):
+        """Asked by XFuel-Lab (SPEC 32.37 (b)): signed at T.NOW, before the end of the mandate, settled at its last second, or one second after it."""
+        o, exp = self.opened(), T.NOW + 3600
+        d = [self.pay(o), self.pay(o)]
+        tx = d[1]["settlement"]["transaction"]
+        for when, want, state in ((exp, None, "counted"), (exp + 1, "a_payment_settled_after_the_mandate:" + tx, "not_counted")):
+            r = self.ask(d, self.said([(d[0], T.NOW + 5), (d[1], when)], end=exp + 9), whole=True)
+            self.assertEqual((r["verdict"], r.get("reason"), r["also"]), ("mandate_respected" if want is None else "not_established", want, []))
+            self.assertEqual([(x["signed_at"], x["settled_at"], x["state"]) for x in r["by_payment"]], [(T.NOW, T.NOW + 5, "counted"), (T.NOW, when, state)])
+        real = sp.apc_verify.verify_bundle                 # what the agent wrote as the time of signing decides nothing
+
+        def signed(at):
+            def f(doc):
+                rep = real(doc)
+                rep["mandate"]["closed_hop"]["iat"] = at
+                return rep
+            with mock.patch.object(sp.apc_verify, "verify_bundle", f):
+                r = self.ask(d, self.said([(d[0], T.NOW + 5), (d[1], exp)]), whole=True)
+            return [x.pop("signed_at") for x in r["by_payment"]], r
+        (a, first), (b, later), (c, none) = signed(1), signed(exp + 10 ** 6), signed("1")
+        self.assertEqual((a, b, c), ([1, 1], [exp + 10 ** 6] * 2, [None, None]))
+        self.assertTrue(first == later == none)
+
+    def test_every_reason_and_what_cannot_be_used(self):
+        """SPEC 32.37 (e), (f): one that cannot be used does not hide the rest, wherever it is given, and never lets the answer pass."""
+        o = self.opened()
+        d, bad, other = [self.pay(o, 5000), self.pay(o, 4000), self.pay(o, 2000)], self.pay(o, 6000), self.pay(self.opened([RANGE, budget(50), again(), self.only]))
+        rows = [(x, T.NOW + i) for i, x in enumerate(d)]
+        why = "check_failed:MP3=failed:amount_out_of_range"
+        for docs in ([bad] + d, d + [bad], d[:1] + [bad] + d[1:]):
+            r = self.ask(docs, self.said(rows + [("0xhidden", T.NOW + 9, -5)]), whole=True)
+            self.assertEqual((r["verdict"], r["reason"], r["also"], r["total"]), ("not_established", why, ["budget", "payments_not_shown:0xhidden"], 11000))
+            self.assertEqual([x["state"] for x in r["by_payment"]], ["counted"] * 3 + ["not_shown", "cannot_be_used"])
+            self.assertEqual((r["by_payment"][-1]["transaction"], r["by_payment"][-1]["reasons"]), (bad["settlement"]["transaction"], [why]))
+        r = self.ask([bad, other, bad], self.said(rows), whole=True)
+        self.assertEqual((r["verdict"], r["reason"], r["also"][:1]), ("not_established", why, ["payments_not_shown:" + ",".join(sorted(x["settlement"]["transaction"] for x in d))]))
+        r = self.ask([None, bad, bad] + d, self.said(rows), whole=True)                              # each reason once, what cannot be used before the limits
+        self.assertEqual((r["verdict"], r["reason"], r["also"]), ("not_established", "not_a_payment_with_a_mandate", [why, "budget"]))
+        r = self.ask([bad, None], self.said(rows), whole=True)                                       # nothing usable at all
+        self.assertEqual((r["verdict"], r["reason"], r["also"], "total" in r), ("not_established", why, ["not_a_payment_with_a_mandate"], False))
+        self.assertEqual([x["transaction"] for x in r["by_payment"]], [None, bad["settlement"]["transaction"]])
+        r = self.ask(d[:2], self.said(rows[:2]) + [dict(self.said(rows[:2])[0], account="0x" + "77" * 20)], whole=True)
+        self.assertEqual((r["verdict"], r["reason"], r["also"], r["total"]), ("not_established", "a_statement_is_of_another_account_or_token", [], 9000))
 
     def test_an_unrelated_debit_in_the_window(self):
         """Asked by XFuel-Lab (x402 issue 3500): the payment is tied to its transaction by (authorizer, nonce); of the other debit nothing
@@ -609,7 +711,12 @@ class Terms(unittest.TestCase):
         self.assertEqual(self.ask(d[:2], self.said(rows[:2] + [(x, T.NOW + 9)])), "payments_not_shown:" + x["settlement"]["transaction"])
         self.assertEqual(self.ask(d[:2] + [x], self.said(rows[:2] + [(x, T.NOW + 9)])), "two_mandates")
         r = self.ask(d, self.said(rows + [noise]), whole=True)
-        self.assertEqual((r["verdict"], r["total"], r["also"]), ("mandate_exceeded", 11000, "payments_not_shown:0xnoise"))
+        self.assertEqual((r["verdict"], r["total"], r["also"]), ("mandate_exceeded", 11000, ["payments_not_shown:0xnoise"]))
+        tx = d[0]["settlement"]["transaction"]
+        self.assertEqual(self.ask(d[:1], self.said([(d[0], T.NOW, 0)])), "no_node_reports_a_payment_shown:" + tx)       # listed, and nothing moved
+        r = self.ask(d[:1], self.said([(d[0], T.NOW)], end=T.NOW + 4000) + self.said([(tx, T.NOW + 3601, -5)], asset=SECOND, start=0, end=T.NOW + 4000), whole=True)     # two times for one transaction
+        self.assertEqual((r["verdict"], r["reason"]), ("not_established", "the_account_paid_after_the_mandate:" + tx))
+        self.assertEqual([(x["asset"], x["state"]) for x in r["by_payment"]], [(T.USDC, "counted"), (SECOND, "after_the_mandate")])
         more = self.said([(d[0], T.NOW, -5 * 10 ** 7 - 1)])                                        # one more unit in the payment's own transaction
         self.assertEqual(self.ask(d[:1], more), "the_statement_moves_another_amount:" + d[0]["settlement"]["transaction"])
 
@@ -663,7 +770,7 @@ class Terms(unittest.TestCase):
         plain = dict(T.INSTRUMENT, payee_address=T.PAYEE)
         other = dict(self.inst, id="%s:0x%s" % (NET, "77" * 20))
         for allowed, reason in (([self.inst, plain], "the_mandate_does_not_name_one_account"), ([plain], "the_mandate_does_not_name_one_account"),
-                                ([self.inst, other], "the_mandate_does_not_name_one_account"),
+                                ([self.inst, other], "needs_the_statements_of_two_nodes:%s:%s:%s" % (NET, "0x" + "77" * 20, T.USDC)),      # SPEC 32.37 (c)
                                 ([self.inst, {"...": T.digest(T.disc(other))}], "the_mandate_can_name_an_account_not_shown")):
             o = self.opened([RANGE, budget(100), again(), {"type": "payment.allowed_payment_instruments", "allowed": allowed}])
             x = self.pay(o, inst=allowed[0])
@@ -675,7 +782,7 @@ class Terms(unittest.TestCase):
         x = self.pay(o, inst=plain)
         T.PAYER = self.key + 1
         y = self.pay(o, inst=plain)
-        self.assertEqual(self.ask([x, y], self.said([(x, T.NOW), (y, T.NOW + 1)])), "two_accounts")
+        self.assertEqual(self.ask([x, y], self.said([(x, T.NOW), (y, T.NOW + 1)])), "the_mandate_does_not_name_one_account")
         T.PAYER = self.key
         for cons, reason, kw in (([self.only], "mandate_without_an_amount_limit", {}), ([RANGE, self.only], "mandate_respected", {}),
                                  ([again(), self.only], "check_failed:MP3=failed:recurrence_without_amount_range_or_budget", {}),

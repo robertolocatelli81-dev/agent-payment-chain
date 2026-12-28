@@ -2898,7 +2898,7 @@ transaction as executed; MP4a not evaluated (a throwaway mint, not USDC); MP6 no
   `risk_data`, 9 on a pre-set payee and 0 disagree; 744 apc not_evaluated and 0 SDK errors outside the comparison (33.14:
   until 2026-11-03 "0 disagreements on 13 549 pairs"). apc-0.10 keeps M1 of section 9; apc-0.12, apc-0.15 and apc-0.16 refuse the member.
 
-## 32. SPEC 0.21 (draft, 2026-11-01, local; apc_verify 0.21.0, 0.21.1 by Amendment 32.10, 0.21.2 by Amendment 32.11, 0.21.3 by Amendment 32.12, 0.21.4 by Amendment 32.13, 0.21.5 by Amendment 32.14, 0.21.6 by Amendment 32.15, 0.21.7 by Amendment 32.16, 0.21.8 by Amendment 32.17, 0.21.9 by Amendment 32.18, 0.21.10 by Amendment 32.19, 0.21.11 by Amendment 32.20, and 0.21.12 by Amendment 32.21, 0.21.13 by Amendment 32.22, 0.21.14 by Amendment 32.23, 0.22.0 by Amendment 32.24, 0.22.0 by Amendment 32.25, 0.22.0 by Amendment 32.26, 0.22.0 by Amendment 32.27, 0.22.0 by Amendment 32.28, 0.22.1 by Amendment 32.29, 0.23.0 by Amendment 32.30, 0.24.0 by Amendment 32.31, 0.25.0 by Amendment 32.32, 0.25.0 by Amendment 32.33, 0.26.0 by Amendment 32.34, 0.26.0 by Amendment 32.35, 0.26.0 by Amendment 32.36, apc_msca.py, apc_siglib.py; bundle versions apc-0.2 and apc-0.3, apc-0.13 read as v2; 32.2 in every bundle version this file reads) — a 65-byte signature of a payer with code: USDC's (v,r,s) path, and the ERC-1271 of Circle_SingleOwnerMSCA 1.0.0 proven from state
+## 32. SPEC 0.21 (draft, 2026-11-01, local; apc_verify 0.21.0, 0.21.1 by Amendment 32.10, 0.21.2 by Amendment 32.11, 0.21.3 by Amendment 32.12, 0.21.4 by Amendment 32.13, 0.21.5 by Amendment 32.14, 0.21.6 by Amendment 32.15, 0.21.7 by Amendment 32.16, 0.21.8 by Amendment 32.17, 0.21.9 by Amendment 32.18, 0.21.10 by Amendment 32.19, 0.21.11 by Amendment 32.20, and 0.21.12 by Amendment 32.21, 0.21.13 by Amendment 32.22, 0.21.14 by Amendment 32.23, 0.22.0 by Amendment 32.24, 0.22.0 by Amendment 32.25, 0.22.0 by Amendment 32.26, 0.22.0 by Amendment 32.27, 0.22.0 by Amendment 32.28, 0.22.1 by Amendment 32.29, 0.23.0 by Amendment 32.30, 0.24.0 by Amendment 32.31, 0.25.0 by Amendment 32.32, 0.25.0 by Amendment 32.33, 0.26.0 by Amendment 32.34, 0.26.0 by Amendment 32.35, 0.26.0 by Amendment 32.36, 0.26.0 by Amendment 32.37, apc_msca.py, apc_siglib.py; bundle versions apc-0.2 and apc-0.3, apc-0.13 read as v2; 32.2 in every bundle version this file reads) — a 65-byte signature of a payer with code: USDC's (v,r,s) path, and the ERC-1271 of Circle_SingleOwnerMSCA 1.0.0 proven from state
 
 **Sources, read 2026-11-01.** Circle stablecoin-evm fc85788 (sources/circle_stablecoin-evm_fc85788): `EIP3009.sol` 84-104
 (`transferWithAuthorization(…, uint8 v, bytes32 r, bytes32 s)` forwards `abi.encodePacked(r, s, v)` to the `bytes` form),
@@ -5173,3 +5173,43 @@ for a transaction the nodes do hold, outside the mandate's time or bringing mone
 "that no other node was asked, and answered otherwise: `nodes_asked` is the word of who asked"; "a payment left out here that none of these nodes reports".
 No file closes the first: a list of nodes signed or dated before would still be written by who asks. The second would need a node
 that reports it. Who must not take somebody's word asks the nodes, of his own choice.
+
+### 32.37 Amendment 0.26.0 (2026-12-28; sections 32.30 (f), 32.33 (e), 32.34): one row for each payment, two accounts, every reason
+
+Asked by XFuel-Lab, TruceHQ and AcidJinx76 in x402 issue 3500 and in the x402 identity group. It adds to the answer of `apc_spend.py`; where it
+differs from 32.34, this section holds.
+(a) `by_payment`, one row for each payment shown and for each other debit the statements hold from the start of the mandate on. Its members are always
+the same: `transaction`, `network`, `account`, `asset`, `units` (of the token), `amount` (of the mandate's currency, in its smallest unit),
+`signed_at`, `settled_at`, `state`, `over`, `reasons`, `total_so_far`; one that is not known is null.
+
+| `state` | when | `over` | `reasons` | `total_so_far` |
+|---|---|---|---|---|
+| `counted` | a payment counted by 32.34 (a) | the limits this payment is past, with those counted before it: `used_more_than_once`, `max_occurrences`, `too_soon_for_the_frequency`, `budget` | its status not shown valid then; `budget_unit_ambiguous` | the total with it |
+| `not_counted` | a payment shown, usable, not counted | empty | why | null |
+| `cannot_be_used` | a payment shown that is not proven by its own bundle, or does not go with the first one that is | empty | why | null |
+| `not_shown` | a debit inside the mandate's time, all statements agree, no payment shown | empty | `payments_not_shown` | null |
+| `after_the_mandate` | the same, after `exp` | empty | `the_account_paid_after_the_mandate` | null |
+| `not_agreed` | a debit that at least one statement holds, not all alike or from fewer than two sources, no payment shown | empty | `the_nodes_disagree` or `needs_the_statements_of_two_nodes` | null |
+
+An empty `over` says that no limit is proven past, not that none is: a payment not shown could come before it. The rows are in the order of `settled_at`,
+then of the transaction; those without a time come last. The total is that of the last row counted, and a limit is past in the answer exactly when it is in a row.
+(b) Which time counts. A payment can be authorized before a mandate ends, or is stopped, and settled after. What counts is `settled_at`, the time of
+its block as the statements agree on it: for the start and the end of the mandate, for its status, for the spacing of the uses. `signed_at` is the `iat` the agent
+wrote in the closed mandate: its own word, shown beside, compared with nothing. A payment shown that settled after `exp` is
+`a_payment_settled_after_the_mandate`, a gap, whenever it was signed (up to 0.25.0 `a_payment_is_not_in_the_statement_within_the_mandate`).
+(c) A mandate that names more than one account. Each entry of `payment.allowed_payment_instruments` that is an account (32.30 (f)) is read: for each account,
+and each token of the currency known on its network, the statements of two nodes. The total, the uses and their spacing are those of all of them together: the
+mandate is one. `the_mandate_does_not_name_one_account` stays for an entry that is not an account. An account on a network where this verifier knows
+no token of the currency is the gap `no_token_of_the_currency_known_on`, with the network. What moves from one account of the mandate to the other is a
+debit like any other. One transaction that takes from two of them is `one_transaction_pays_from_two_accounts`. With more than one account, a reason that names
+a token names it as `NETWORK:ACCOUNT:TOKEN`. `two_accounts` is no longer an answer. `accounts` lists them; `network` is null when they are on more than one.
+(d) Gross and net. `total` is gross: what the counted payments moved out. `by_token` gives, for each account and token, `paid` (the counted payments), `received`
+(what came in from the start of the mandate on) and `net`, their difference, in the token's units. What came in is listed with its
+transaction in `received`, and it is never taken off the total that is compared with the limits: a statement does not say who sent it, nor why.
+(e) `also` is a list, always there, of every other reason: first what cannot be used, then the limits past, then the gaps in the order of 32.34 (b),
+each once. `a_payment_settled_after_the_mandate` stands after `a_payment_is_not_in_the_statement_within_the_mandate`, `one_transaction_pays_from_two_accounts` after
+`one_transaction_pays_in_two_tokens`, `no_token_of_the_currency_known_on` before `a_statement_starts_after_the_mandate`. Up to 0.25.0 it was one string, or absent.
+(f) What cannot be used no longer ends the reading. The verdict is `not_established` as in 32.34 (b), its name is the `reason`, and the rest is read all the same, for the
+rows and `also`; a limit past by the counted payments is then in `also`, so it is not hidden. Of payments that do not go together (two mandates, two currencies, one given twice) the first given
+stays and the later ones cannot be used. A statement that cannot be used is left out of the reading. The figures are given with every verdict when at least one payment can be used: with
+`not_established` they are what was counted, not what was spent.

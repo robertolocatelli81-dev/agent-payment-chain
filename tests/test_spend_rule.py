@@ -1,4 +1,4 @@
-"""SPEC 32.34 (a) to (c) and 32.36: apc_spend.py against a second reading of the same tables, written here from the SPEC and sharing nothing with the
+"""SPEC 32.34 (a) to (c), 32.36 and 32.37: apc_spend.py against a second reading of the same tables, written here from the SPEC and sharing nothing with the
 program, on generated cases. APC_SPEND_CASES sets how many (1500 unless given); the seed is fixed, so a failure can be run again."""
 import contextlib
 import copy
@@ -19,80 +19,103 @@ AMOUNTS = (100, 200, 300, 400, 500, 700)        # cents; a token unit is 10**-6,
 
 
 def reading(c):
-    """The tables of SPEC 32.34, one transaction and one token at a time. -> (verdict, reason, also, figures)"""
+    """The tables of SPEC 32.34, 32.36 and 32.37, one transaction and one token of one account at a time.
+    -> (verdict, reason, also, figures, rows); a row is (transaction, account, token, units, cents, settled_at, state, over, reasons, total_so_far)."""
     def inside(t):
         return t >= START and (c["exp"] is None or t <= c["exp"])
 
-    first, tokens, ghosts, unseen, late, lost, two, other, counted, received = [], [], set(), set(), set(), set(), set(), set(), {}, []
-    if c["hides"]:
-        first.append("the_mandate_can_name_an_account_not_shown")
-    if any(s["from"] > START for s in c["statements"]):
-        first.append("a_statement_starts_after_the_mandate")
-    said = {a: [s for s in c["statements"] if s["asset"] == a] for a in (ONE, TWO)}
+    named = c["accounts"]
+    places = [(w, a) for w in sorted(named) for a in (ONE, TWO)]
+    said = {p: [s for s in c["statements"] if (s["account"], s["asset"]) == p] for p in places}
 
-    def word(a, tx):
-        """what the statements of token a, together, say of tx: 'few', 'none', 'dispute' or the (time, change) they agree on"""
-        if len({s["source"] for s in said[a]}) < 2:
-            return "few"
-        told = [s["rows"].get(tx) for s in said[a]]
-        return "none" if not any(told) else "dispute" if any(x != told[0] for x in told) else told[0]
-    for a in (ONE, TWO):
-        if len({s["source"] for s in said[a]}) < 2:
-            tokens.append("needs_the_statements_of_two_nodes:" + a)
-        elif any((s["from"], s["to"], s["opening"], s["split"], list(s["rows"].items())) !=
-                 (said[a][0]["from"], said[a][0]["to"], said[a][0]["opening"], said[a][0]["split"], list(said[a][0]["rows"].items())) for s in said[a]):
-            tokens.append("the_nodes_disagree:" + a)
-        for tx in {tx for s in said[a] for tx in s["rows"]}:
-            w, mine = word(a, tx), c["shown"].get(tx, (None,))[0] == a
-            if isinstance(w, str):
-                continue
-            if w[1] > 0 and w[0] >= START:
-                received.append((w[0], tx, a, w[1]))
-            if w[1] < 0 and inside(w[0]) and tx not in c["shown"]:
-                unseen.add(tx)
-            if w[1] < 0 and inside(w[0]) and tx in c["shown"] and not mine:
-                two.add(tx)
-            if w[1] < 0 and c["exp"] is not None and w[0] > c["exp"] and not mine:
-                late.add(tx)
-    for tx, (a, cents) in c["shown"].items():
-        w = word(a, tx)
-        if w in ("few", "dispute"):
-            continue
-        elif w == "none":
-            ghosts.add(tx)
-        elif w[1] > 0 or not inside(w[0]):
-            lost.add(tx)
+    def name(p):
+        return p[1] if len(named) == 1 else "%s:%s:%s" % (S.NET, *p)
+
+    def few(p):
+        return len({s["source"] for s in said[p]}) < 2
+
+    def differ(p):
+        same = [(s["from"], s["to"], s["opening"], s["split"], list(s["rows"].items())) for s in said[p]]
+        return any(x != same[0] for x in same)
+    why = {p: "needs_the_statements_of_two_nodes:" + name(p) if few(p) else "the_nodes_disagree:" + name(p) if differ(p) else None for p in places}
+
+    def word(p, tx):
+        """what the statements of a token of an account, together, say of tx: 'none', 'unsure' or the (time, change) they agree on"""
+        told = [s["rows"].get(tx) for s in said[p]]
+        return "unsure" if few(p) or any(x != told[0] for x in told) else told[0] or "none"
+    rows, received, lists = [], [], {k: set() for k in ("unseen", "ghosts", "lost", "after", "late", "tokens", "accounts", "other")}
+    for p in places:
+        for tx in sorted({tx for s in said[p] for tx in s["rows"]}):
+            w, mine = word(p, tx), c["shown"].get(tx, ((None, None), 0))[0] == p
+            if w == "unsure":
+                if not mine and any(tx in s["rows"] and s["rows"][tx][1] < 0 and s["rows"][tx][0] >= START for s in said[p]):
+                    rows.append((tx, *p, None, None, None, "not_agreed", [], [why[p]], None))
+            elif w[1] > 0 and w[0] >= START:
+                received.append((w[0], tx, *p, w[1]))
+            elif w[1] < 0 and not mine and inside(w[0]):
+                if tx not in c["shown"]:
+                    lists["unseen"].add(tx)
+                    rows.append((tx, *p, -w[1], None, w[0], "not_shown", [], ["payments_not_shown"], None))
+                else:
+                    lists["tokens" if c["shown"][tx][0][0] == p[0] else "accounts"].add(tx)
+            elif w[1] < 0 and not mine and w[0] >= START:
+                lists["late"].add(tx)
+                rows.append((tx, *p, -w[1], None, w[0], "after_the_mandate", [], ["the_account_paid_after_the_mandate"], None))
+    counted, left = [], []
+    for tx, (p, cents) in c["shown"].items():
+        w = word(p, tx)
+        if w == "none" or (w == "unsure" and not few(p) and not any(tx in s["rows"] for s in said[p])):
+            kind, reason = "ghosts", "no_node_reports_a_payment_shown"
+        elif w == "unsure":
+            kind, reason = None, why[p]
+        elif w[1] > 0 or w[0] < START:
+            kind, reason = "lost", "a_payment_is_not_in_the_statement_within_the_mandate"
+        elif not inside(w[0]):
+            kind, reason = "after", "a_payment_settled_after_the_mandate"
         elif -w[1] != cents * 10 ** 4:
-            other.add(tx)
+            kind, reason = "other", "the_statement_moves_another_amount"
         else:
-            counted[tx] = (w[0], cents)
-    total, times = sum(x[1] for x in counted.values()), sorted(x[0] for x in counted.values())
+            counted.append((w[0], tx, p, cents))
+            continue
+        lists[kind or "lost"] |= {tx} if kind else set()
+        left.append(tx)
+        rows.append((tx, *p, cents * 10 ** 4, cents, w[0] if isinstance(w, tuple) else None, "not_counted", [], [reason], None))
+    counted.sort()
     low, high = {"minor": (c["cap"], c["cap"]), "major": (c["cap"] * 100,) * 2, None: (c["cap"], c["cap"] * 100)}[c["unit"]]
-    over = []
-    if c["again"] is None:
-        over += ["used_more_than_once"] * (len(times) > 1)
-    else:
-        over += ["max_occurrences"] * (c["again"][1] is not None and len(times) > c["again"][1])
-        over += ["too_soon_for_the_frequency"] * (c["again"][0] == "DAILY" and any(b - a < DAY for a, b in zip(times, times[1:])))
-    over += ["budget"] * (total > high)
-    gaps = first + tokens + [name + ":" + ",".join(sorted(txs)) for name, txs in (
-        ("payments_not_shown", unseen), ("no_node_reports_a_payment_shown", ghosts), ("a_payment_is_not_in_the_statement_within_the_mandate", lost), ("the_account_paid_after_the_mandate", late),
-        ("one_transaction_pays_in_two_tokens", two), ("the_statement_moves_another_amount", other)) if txs] + \
-        ["mandate_status_too_old:" + tx for tx in sorted(counted, key=lambda t: (counted[t][0], t)) if tx in c["old"]] + \
-        ["recurrence_frequency_unknown"] * (c["again"] is not None and c["again"][0] == "SOMETIMES") + \
-        ["budget_unit_ambiguous"] * (low < total <= high)
+    past, stale = set(), []
+    for i, (t, tx, p, cents) in enumerate(counted):
+        total = sum(x[3] for x in counted[:i + 1])
+        over = {"used_more_than_once": c["again"] is None and i > 0, "max_occurrences": c["again"] is not None and c["again"][1] is not None and i + 1 > c["again"][1],
+                "too_soon_for_the_frequency": c["again"] is not None and c["again"][0] == "DAILY" and i > 0 and t - counted[i - 1][0] < DAY, "budget": total > high}
+        over = [k for k in over if over[k]]
+        past |= set(over)
+        stale += ["mandate_status_too_old:" + tx] * (tx in c["old"])
+        rows.append((tx, *p, cents * 10 ** 4, cents, t, "counted", over, ["mandate_status_too_old"] * (tx in c["old"]) + ["budget_unit_ambiguous"] * (low < total <= high), total))
+    total = sum(x[3] for x in counted)
+    over = [k for k in ("used_more_than_once", "max_occurrences", "too_soon_for_the_frequency", "budget") if k in past]
+    gaps = ["the_mandate_can_name_an_account_not_shown"] * c["hides"] + ["a_statement_starts_after_the_mandate"] * any(s["from"] > START for s in c["statements"]) + \
+        [why[p] for p in places if why[p]] + [k + ":" + ",".join(sorted(lists[x])) for k, x in (
+            ("payments_not_shown", "unseen"), ("no_node_reports_a_payment_shown", "ghosts"), ("a_payment_is_not_in_the_statement_within_the_mandate", "lost"),
+            ("a_payment_settled_after_the_mandate", "after"), ("the_account_paid_after_the_mandate", "late"), ("one_transaction_pays_in_two_tokens", "tokens"),
+            ("one_transaction_pays_from_two_accounts", "accounts"), ("the_statement_moves_another_amount", "other")) if lists[x]] + stale + \
+        ["recurrence_frequency_unknown"] * (c["again"] is not None and c["again"][0] == "SOMETIMES") + ["budget_unit_ambiguous"] * (low < total <= high)
+    sources = {s["source"] for s in c["statements"]}
     if not c["asked"]:
         gaps.append("the_nodes_asked_are_not_declared")
     else:
-        gaps += ["a_statement_of_a_node_not_declared:" + n for n in sorted({s["source"] for s in c["statements"]}) if n not in c["asked"]]
-        gaps += ["a_node_asked_gives_no_statement:%s:%s" % (n, a) for a in (ONE, TWO) for n in sorted(c["asked"]) if n not in [s["source"] for s in said[a]]]
-    figures = {"nodes_asked": sorted(c["asked"]), "payments": len(times), "total": total, "not_counted": sorted(set(c["shown"]) - set(counted)), "received": sorted(received),
+        gaps += ["a_statement_of_a_node_not_declared:" + n for n in sorted(sources) if n not in c["asked"]]
+        gaps += ["a_node_asked_gives_no_statement:%s:%s" % (n, name(p)) for p in places for n in sorted(c["asked"]) if n not in {s["source"] for s in said[p]}]
+    paid = {p: sum(x[3] for x in counted if x[2] == p) * 10 ** 4 for p in places}
+    came = {p: sum(x[4] for x in received if x[2:4] == p) for p in places}
+    figures = {"nodes_asked": sorted(c["asked"]), "payments": len(counted), "total": total, "not_counted": sorted(left), "received": sorted(received),
+               "by_token": [(*p, paid[p], came[p], paid[p] - came[p]) for p in places],
                "as_of": min(s["to"] for s in c["statements"]) if c["statements"] else None}
+    rows.sort(key=lambda r: (r[5] is None, r[5] or 0, r[0], r[2], r[1]))
     if over:
-        return "mandate_exceeded", over[0], gaps[0] if gaps else None, figures
+        return "mandate_exceeded", over[0], over[1:] + gaps, figures, rows
     if gaps:
-        return "not_established", gaps[0], None, None
-    return "mandate_respected", None, None, dict(figures, final=c["exp"] is not None and figures["as_of"] > c["exp"])
+        return "not_established", gaps[0], gaps[1:], figures, rows
+    return "mandate_respected", None, [], dict(figures, final=c["exp"] is not None and figures["as_of"] > c["exp"]), rows
 
 
 class Rule(unittest.TestCase):
@@ -117,7 +140,8 @@ class Rule(unittest.TestCase):
 
     @contextlib.contextmanager
     def terms_of(self, c):
-        cons = [S.RANGE, {"type": "payment.budget", "currency": "USD", "max": c["cap"]}, self.terms.only]
+        cons = [S.RANGE, {"type": "payment.budget", "currency": "USD", "max": c["cap"]},
+                dict(self.terms.only, allowed=[dict(self.terms.inst, id="%s:%s" % (S.NET, w)) for w in c["accounts"]])]
         if c["again"] is not None:
             cons.append(S.again(*c["again"]))
 
@@ -137,18 +161,18 @@ class Rule(unittest.TestCase):
     def statement(self, s):
         moves = [{"transaction": tx, "time": t, "change": v} for tx, (t, v) in s["rows"].items()]
         parts = [moves[:s["split"]], moves[s["split"]:]] if s["split"] else [moves]
-        return {"format": "apc-spend-statement/1", "source": s["source"], "network": S.NET, "asset": s["asset"], "account": self.terms.payer,
+        return {"format": "apc-spend-statement/1", "source": s["source"], "network": S.NET, "asset": s["asset"], "account": s["account"],
                 "from_time": s["from"], "to_time": s["to"], "accounts": [
-                    {"address": "%s-%d" % (self.terms.payer, i), "opening": s["opening"], "closing": s["opening"] + sum(m["change"] for m in p), "movements": p}
+                    {"address": "%s-%d" % (s["account"], i), "opening": s["opening"], "closing": s["opening"] + sum(m["change"] for m in p), "movements": p}
                     for i, p in enumerate(parts)]}
 
-    def run_program(self, c):
-        docs = []
-        for tx, (asset, _) in c["shown"].items():
-            d = self.docs[tx]
-            if asset != d["payment_payload"]["accepted"]["asset"].lower():        # the member `mandate` stays the same object: its reading is kept
-                d = dict(d, payment_payload=dict(d["payment_payload"], accepted=dict(d["payment_payload"]["accepted"], asset=asset)))
-            docs.append(d)
+    def run_program(self, c, more=()):
+        docs = list(more)
+        for tx, ((who, asset), _) in c["shown"].items():
+            d = self.docs[tx]                       # the member `mandate` stays the same object: its reading is kept
+            pp = d["payment_payload"]
+            auth = dict(pp["payload"]["authorization"], **{"from": who})
+            docs.append(dict(d, payment_payload=dict(pp, accepted=dict(pp["accepted"], asset=asset), payload=dict(pp["payload"], authorization=auth))))
         with self.terms_of(c):
             return sp.spend(docs, T.USER.jwk, [self.statement(s) for s in c["statements"]], c["unit"], asked=c["asked"])
 
@@ -161,15 +185,16 @@ class Rule(unittest.TestCase):
         def when(outside=False):
             return r.choice(edge) if outside else r.choice((START, end, r.randint(START, end), START + DAY * r.randint(0, 3), START + DAY * r.randint(1, 2) - 1)) \
                 if end > START + DAY else r.choice((START, end, r.randint(START, end)))
-        ledger, shown = {ONE: {}, TWO: {}}, {}
+        accounts = [self.terms.payer] + ["0x" + "ab" * 20] * (r.random() < 0.3)
+        ledger, shown = {(w, a): {} for w in sorted(accounts) for a in (ONE, TWO)}, {}
         for tx in r.sample(sorted(self.docs), r.randint(1, 5)):
-            a = r.choice((ONE, ONE, ONE, TWO))
+            a = (r.choice(accounts), r.choice((ONE, ONE, ONE, TWO)))
             t = min(when(r.random() < 0.04), end + 1)
             ledger[a][tx] = (t, -self.cents[tx] * 10 ** 4)
             if r.random() < 0.88 or not shown:
                 shown[tx] = (a, self.cents[tx])
         for i in range(r.choice((0, 0, 0, 1, 2))):
-            ledger[r.choice((ONE, TWO))]["0x%064x" % (10 ** 6 + i)] = (when(r.random() < 0.6), r.choice((-5, 5, 7 * 10 ** 6)))
+            ledger[r.choice(sorted(ledger))]["0x%064x" % (10 ** 6 + i)] = (when(r.random() < 0.6), r.choice((-5, 5, 7 * 10 ** 6)))
         spent = [self.cents[tx] for tx in shown]
         near = sum(r.sample(spent, r.randint(max(1, len(spent) - 1), len(spent))))
         unit = r.choice(("minor", "minor", "major", None))
@@ -178,11 +203,11 @@ class Rule(unittest.TestCase):
         again = r.choice((None, ("ON_DEMAND", None), ("ON_DEMAND", None), ("ON_DEMAND", None), ("ON_DEMAND", max(1, n + r.choice((-1, 0, 1)))), ("DAILY", None)))
         nodes, frm, to = r.choice((2, 2, 3)), r.choice((START, START - 1, START - 50)), r.choice((end, end + 1, end + 60))
         sts = []
-        for a in (ONE, TWO):
+        for a in ledger:
             rows = {tx: x for tx, x in sorted(ledger[a].items(), key=lambda y: y[1][0]) if frm <= x[0] <= to}
             split = r.randint(0, len(rows))
-            sts += [{"source": "n%d" % i, "asset": a, "from": frm, "to": to, "opening": 10 ** 12, "split": split, "rows": dict(rows)} for i in range(nodes)]
-        return {"exp": exp, "cap": max(cap, 0), "unit": unit, "again": again, "shown": shown, "statements": sts, "asked": ["n%d" % i for i in range(nodes)], "hides": False, "old": set()}
+            sts += [{"source": "n%d" % i, "account": a[0], "asset": a[1], "from": frm, "to": to, "opening": 10 ** 12, "split": split, "rows": dict(rows)} for i in range(nodes)]
+        return {"exp": exp, "cap": max(cap, 0), "unit": unit, "again": again, "shown": shown, "accounts": accounts, "statements": sts, "asked": ["n%d" % i for i in range(nodes)], "hides": False, "old": set()}
 
     def lie(self, r, s):
         """One change to what one node says (now and then none)."""
@@ -215,13 +240,14 @@ class Rule(unittest.TestCase):
 
     def check(self, c):
         got = self.run_program(c)
-        verdict, reason, also, figures = reading(c)
-        self.assertEqual((got["verdict"], got.get("reason"), got.get("also")), (verdict, reason, also), (got, c))
-        if figures is not None:
-            mine = {k: got.get(k) for k in figures}
-            mine["not_counted"] = got.get("not_counted", [])
-            mine["received"] = [(x["time"], x["transaction"], x["asset"], x["units"]) for x in got["received"]]
-            self.assertEqual(mine, figures, c)
+        verdict, reason, also, figures, rows = reading(c)
+        self.assertEqual((got["verdict"], got.get("reason"), got["also"]), (verdict, reason, also), (got, c))
+        mine = {k: got.get(k) for k in figures}
+        mine["received"] = [(x["time"], x["transaction"], x["account"], x["asset"], x["units"]) for x in got["received"]]
+        mine["by_token"] = [tuple(x[k] for k in ("account", "asset", "paid", "received", "net")) for x in got["by_token"]]
+        self.assertEqual(mine, figures, c)
+        self.assertEqual([tuple(x[k] for k in ("transaction", "account", "asset", "units", "amount", "settled_at", "state", "over", "reasons", "total_so_far"))
+                          for x in got["by_payment"]], rows, c)
         return got
 
     def test_the_program_and_the_tables(self):
@@ -233,7 +259,7 @@ class Rule(unittest.TestCase):
                 self.lie(r, s)
                 if r.random() < 0.15:
                     for x in c["statements"]:
-                        if x["asset"] == s["asset"]:
+                        if (x["account"], x["asset"]) == (s["account"], s["asset"]):
                             x.update({k: copy.deepcopy(v) for k, v in s.items() if k != "source"})
             if r.random() < 0.06:
                 c["statements"].pop(r.randrange(len(c["statements"])))
@@ -241,7 +267,8 @@ class Rule(unittest.TestCase):
                 r.choice(c["statements"])["source"] = "n0"
             if r.random() < 0.05:
                 tx = r.choice(sorted(c["shown"]))
-                c["shown"][tx] = (TWO if c["shown"][tx][0] == ONE else ONE, c["shown"][tx][1])      # the bundle names the other token
+                p, cents = c["shown"][tx]                                       # the bundle names the other token, or the other account
+                c["shown"][tx] = (r.choice([x for x in ((w, a) for w in c["accounts"] for a in (ONE, TWO)) if x != p]), cents)
             if r.random() < 0.1:                                                    # no declaration, a node that is silent, one that is not declared
                 c["asked"] = r.choice(([], c["asked"] + ["n9"], c["asked"][:-1]))
             c["hides"] = r.random() < 0.03
@@ -249,25 +276,30 @@ class Rule(unittest.TestCase):
             if c["again"] is not None and r.random() < 0.04:
                 c["again"] = ("SOMETIMES", c["again"][1])
             got = self.check(c)
-            k = (got["verdict"], (got.get("reason") or "").split(":")[0], (got.get("also") or "").split(":")[0])
-            seen[k] = seen.get(k, 0) + 1
-        # the bench reaches every verdict, every breach alone and with a dispute, and every gap: not a pass on nothing
-        for k in [("mandate_respected", "", "")] + [("mandate_exceeded", w, g) for w in ("budget", "used_more_than_once", "max_occurrences", "too_soon_for_the_frequency")
-                                                    for g in ("", "the_nodes_disagree")] + [("not_established", w, "") for w in (
-                "the_nodes_disagree", "payments_not_shown", "no_node_reports_a_payment_shown", "the_nodes_asked_are_not_declared", "a_statement_of_a_node_not_declared",
+            names = {(got["verdict"], x.split(":")[0]) for x in [got.get("reason") or ""] + got["also"]}
+            for k in names | {(got["verdict"], got.get("reason"), "disputed" if (got["verdict"], "the_nodes_disagree") in names else "alone" if not got["also"] else "more")} | {
+                    ("row", x["state"]) for x in got["by_payment"]}:
+                seen[k] = seen.get(k, 0) + 1
+        # the bench reaches every verdict, every breach alone and with a dispute, every gap and every state of a row but the one of a bundle not read here
+        gaps = ("the_nodes_disagree", "payments_not_shown", "no_node_reports_a_payment_shown", "the_nodes_asked_are_not_declared", "a_statement_of_a_node_not_declared",
                 "a_node_asked_gives_no_statement", "needs_the_statements_of_two_nodes", "the_account_paid_after_the_mandate", "a_statement_starts_after_the_mandate",
-                "a_payment_is_not_in_the_statement_within_the_mandate", "the_statement_moves_another_amount", "budget_unit_ambiguous", "mandate_status_too_old",
-                "the_mandate_can_name_an_account_not_shown", "recurrence_frequency_unknown")]:
-            self.assertGreater(seen.get(k, 0), 0, (k, seen))
+                "a_payment_is_not_in_the_statement_within_the_mandate", "a_payment_settled_after_the_mandate", "the_statement_moves_another_amount", "budget_unit_ambiguous",
+                "one_transaction_pays_in_two_tokens", "one_transaction_pays_from_two_accounts", "mandate_status_too_old", "the_mandate_can_name_an_account_not_shown",
+                "recurrence_frequency_unknown")
+        for k in [("mandate_respected", "")] + [("mandate_exceeded", w, g) for w in ("budget", "used_more_than_once", "max_occurrences", "too_soon_for_the_frequency")
+                                                for g in ("alone", "disputed")] + [(v, g) for g in gaps for v in ("mandate_exceeded", "not_established")] + [
+                ("row", x) for x in ("counted", "not_counted", "not_shown", "after_the_mandate", "not_agreed")]:
+            self.assertGreater(seen.get(k, 0), 0, k)
         if os.environ.get("APC_SPEND_CASES"):
-            print(json.dumps({" / ".join(k): v for k, v in sorted(seen.items())}, indent=1))
+            print(json.dumps({" / ".join(x or "" for x in k): v for k, v in sorted(seen.items(), key=str)}, indent=1))
 
     def test_what_one_node_can_do_and_what_leaving_out_can_do(self):
         """SPEC 32.34 (c), said of the program alone, without the second reading."""
         r, seen = random.Random(3501), {}
         for _ in range(CASES):
             c = self.honest(r)
-            true = self.run_program(c)["verdict"]
+            whole = self.run_program(c)
+            true = whole["verdict"]
             shuffled = dict(c, shown=dict(r.sample(sorted(c["shown"].items()), len(c["shown"]))), statements=r.sample(c["statements"], len(c["statements"])))
             self.assertEqual(self.run_program(shuffled), self.run_program(c))
             bad, who = copy.deepcopy(c), r.choice(sorted({s["source"] for s in c["statements"]}))
@@ -291,6 +323,20 @@ class Rule(unittest.TestCase):
                 self.assertNotEqual(fewer, "mandate_respected")                  # every node asked is named: none can fall silent (SPEC 32.36)
             silent = [s for s in bad["statements"] if s["source"] != who]
             self.assertNotEqual(self.run_program(dict(bad, statements=silent))["verdict"], "mandate_respected")      # the one that answered otherwise, left out
+            rows, given = whole["by_payment"], [x for x in whole["by_payment"] if x["state"] in ("counted", "not_counted", "cannot_be_used")]     # SPEC 32.37
+            done = [x for x in rows if x["state"] == "counted"]
+            self.assertEqual(sorted(x["transaction"] for x in given), sorted(c["shown"]))
+            self.assertEqual((len(done), done[-1]["total_so_far"] if done else 0), (whole["payments"], whole["total"]))
+            self.assertEqual({w for x in rows for w in x["over"]}, {w for w in [whole.get("reason")] + whole["also"] if w in sp.LIMITS})
+            dry = copy.deepcopy(c)                                               # what comes in changes no verdict, no total and no reason
+            for s in dry["statements"]:
+                s["rows"] = {tx: x for tx, x in s["rows"].items() if x[1] < 0}
+                s["split"] = 0
+            less = self.run_program(dry)
+            self.assertEqual([less.get(k) for k in ("verdict", "reason", "also", "total", "by_payment")], [whole.get(k) for k in ("verdict", "reason", "also", "total", "by_payment")])
+            junk = self.run_program(c, more=[{"bundle_version": "apc-0.1"}])     # what cannot be used never passes, and hides no limit that is past
+            self.assertEqual((junk["verdict"], junk["reason"], junk["total"]), ("not_established", "not_a_payment_with_a_mandate", whole["total"]))
+            self.assertEqual(junk["also"], [x for x in [whole.get("reason")] + whole["also"] if x])
             seen[true, got] = seen.get((true, got), 0) + 1
         for k in (("mandate_exceeded", "mandate_exceeded"), ("mandate_exceeded", "not_established"), ("mandate_respected", "not_established")):
             self.assertGreater(seen.get(k, 0), 0, seen)

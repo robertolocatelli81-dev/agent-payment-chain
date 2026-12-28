@@ -2,7 +2,7 @@
 
 The rules and the measurements behind each entry are in `SPEC.md`; each entry names its section.
 
-## 0.26.0 (unreleased; SPEC 32.34 to 32.36)
+## 0.26.0 (unreleased; SPEC 32.34 to 32.37)
 
 - Changed: `apc_spend.py` with nodes that disagree. Only the debits that every node reports alike are counted; when those alone are over the
   mandate the answer is `mandate_exceeded` (exit 1) with `also`: `the_nodes_disagree`. It was always `not_established`. When the total is over only
@@ -24,6 +24,13 @@ The rules and the measurements behind each entry are in `SPEC.md`; each entry na
   statement, the answer is never `mandate_respected`: the statement of a node that disagrees could be left out in silence. A breach is still said.
 - New: `does_not_show` in the answer, what it cannot say; `nodes_asked`; `statements`, the SHA-256 of each statement the answer rests on.
 - Changed, the reason only: a payment shown that no node reports is `no_node_reports_a_payment_shown`.
+- New: `by_payment`, one row for each payment with its state, the limits it is past, the total so far, and the time it was signed beside the time it settled
+  (the second one counts). A debit that nobody shows, or that the nodes tell differently, has its row too. Asked by XFuel-Lab and AcidJinx76.
+- New: a mandate that names more than one account is read on all of them, as one total; the statements of each are needed. It was refused.
+- New: `by_token`, what was paid, what came in and the net, for each account and token. The limits are compared with what was paid, never with the net.
+- Changed, look at your readers: `also` in the answer of `apc_spend.py` is a list, always there, of every other reason (it was one string, or absent); the figures are given
+  with `not_established` too; each entry of `received` names its network and account; `network` is null when a mandate's accounts are on more than one.
+- Changed, the reason only: a payment shown that settled after the mandate is `a_payment_settled_after_the_mandate`; `two_accounts` is gone.
 
 ## 0.25.0 (2026-12-28; SPEC 32.32, 32.33)
 
