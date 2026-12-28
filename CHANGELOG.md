@@ -2,7 +2,7 @@
 
 The rules and the measurements behind each entry are in `SPEC.md`; each entry names its section.
 
-## 0.26.0 (unreleased; SPEC 32.34 to 32.40)
+## 0.26.0 (unreleased; SPEC 32.34 to 32.41)
 
 - Changed: `apc_spend.py` with nodes that disagree. Only the debits that every node reports alike are counted; when those alone are over the
   mandate the answer is `mandate_exceeded` (exit 1) with `also`: `the_nodes_disagree`. It was always `not_established`. When the total is over only
@@ -40,6 +40,8 @@ The rules and the measurements behind each entry are in `SPEC.md`; each entry na
   asks for it, and `apc_report.py ml-dsa-key` prints the public key. Records with one signature are written and read as before.
 - New: `apc_log.py`, one decision of the guard shown to belong to the whole list without showing the others: a signed head over the Merkle tree of the records, inclusion and
   consistency proofs (RFC 9162), and their check.
+- New: `apc_klobos.py`, the mandate of Phi Klobos (x402-foundation/wg-identity issue 63, version 0.1): the payment tied to the signed mandate by the EIP-3009 nonce, its limits and its
+  revocation, three answers. Checked on the four public payments of its author.
 
 ## 0.25.0 (2026-12-28; SPEC 32.32, 32.33)
 

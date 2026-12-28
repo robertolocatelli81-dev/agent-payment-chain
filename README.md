@@ -5,7 +5,7 @@ and what the verdict rests on is said level by level below ("What exit 0 stands 
 AP2 mandate as an ap2-evidence-pack), the payment
 (x402 schemes: EIP-3009, Permit2, ERC-7710, auth-capture, Solana, XRPL, Stellar), the acceptance record, and the links
 between them (amount, asset, payee, time windows, hashes), against the chain data carried in the bundle (headers,
-transactions, receipts, inclusion proofs, state proofs). The specification is `SPEC.md` (0.21, amended up to 32.40); the verifier is
+transactions, receipts, inclusion proofs, state proofs). The specification is `SPEC.md` (0.21, amended up to 32.41); the verifier is
 `apc_verify.py` (0.26.0) with its modules `apc_*.py`; the tools that built and measured it are in `tools/`; the tests in
 `tests/`. Code identifiers and docstrings are in English.
 
@@ -128,7 +128,7 @@ own code imports is now hashed and run from those bytes (on 0.21.13 and 0.21.14 
 by name from the folder, unhashed), and a pack whose Ed25519 producer signature is under a key of mixed order, or has
 an R of small order, is MP1 `failed:ap2_pack_not_valid` (SPEC 32.28).
 
-## 0.26.0, SPEC 32.34 to 32.40
+## 0.26.0, SPEC 32.34 to 32.41
 
 `apc_spend.py` counts a payment only when every node asked reports its debit alike. When those alone are over the mandate the answer is
 `mandate_exceeded`, also when something is missing or in dispute (`also` names it: `the_nodes_disagree`, `payments_not_shown`, a status too old, ...);
@@ -143,6 +143,7 @@ A stop issued after the status list a payment shows, and before its block, is no
 prints it beside the decision and changes no verdict with it. It is the word of who signs it; it asks for organisations and roles, never for a person's name.
 The guard's decisions and those records can have a second signature, ML-DSA-65, for a reader who opens them when Ed25519 no longer holds (`--sign-ml-dsa`, `--ml-dsa`; read with `--ml-dsa-key`). It needs `cryptography`.
 `apc_log.py` shows one decision to belong to the guard's whole list without showing the others: a signed head, an inclusion proof, and a consistency proof between two heads (RFC 9162).
+`apc_klobos.py` reads a second form of mandate, Phi Klobos 0.1 (x402-foundation/wg-identity issue 63): is the payment tied to it, inside its limits, and not revoked when it was made.
 AP2 does not give the unit of a budget: `--budget-unit minor` or `major` is the reader's, and without it a total between the two readings is `budget_unit_ambiguous`.
 
 A guard's `pay` counts only the payments that guard allowed. It does not show that the payment was within the mandate's total: one

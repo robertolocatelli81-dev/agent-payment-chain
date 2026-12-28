@@ -78,7 +78,16 @@ def make(out, btime, restriction_max, tsa, label, exp=None, batch=False):
     r = T.restriction(o, narrow, exp=exp)      # R's exp not later than O's (section 11.4 of ap2-evidence-pack)
     pack = T.pack([("open_payment", o), ("closed_payment", hop), ("restriction", r)],
                   {"open_payment": T.USER.jwk, "closed_payment": T.AGENT.jwk, "restriction": T.USER.jwk}, tsa)
-    pp = T.payload(chain, cents * 10000, to=addr(payee))
+    doc = settled(T.payload(chain, cents * 10000, to=addr(payee)), payer, settler, btime, batch)
+    doc["mandate"] = {"profile": am.PROFILE, "pack": pack, "chain": chain}
+    path = os.path.join(out, label + ".json")
+    with open(path, "w", encoding="utf-8", newline="\n") as fh:
+        json.dump(doc, fh, indent=1, sort_keys=True)
+    return path
+
+
+def settled(pp, payer, settler, btime, batch=False):
+    """The payment payload signed again by the key `payer` and settled in a block at `btime`: an apc-0.3 bundle without a mandate."""
     # re-sign the authorization with the payer key drawn above (T.payload signs with anvil key 0)
     au = pp["payload"]["authorization"]
     au["from"] = addr(payer)
@@ -128,11 +137,8 @@ def make(out, btime, restriction_max, tsa, label, exp=None, batch=False):
     doc = {"bundle_version": "apc-0.3", "payment_payload": pp,
            "settlement": {"success": True, "transaction": tx["hash"], "network": "eip155:8453", "payer": au["from"]},
            "chain_tx": {"network": "eip155:8453", "tx": tx, "log_authorization_used": la, "log_transfer": lt},
-           "inclusion": inc, "mandate": {"profile": am.PROFILE, "pack": pack, "chain": chain}}
-    path = os.path.join(out, label + ".json")
-    with open(path, "w", encoding="utf-8", newline="\n") as fh:
-        json.dump(doc, fh, indent=1, sort_keys=True)
-    return path
+           "inclusion": inc}
+    return doc
 
 
 def main(out):
