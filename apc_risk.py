@@ -1,6 +1,6 @@
 """apc_risk.py: who accepted a risk that a guard's decision left, in a record apart from the decision (SPEC 32.38). Offline.
 
-  python3 apc_risk.py SEED_FILE FIELDS.json >> RISKS.jsonl
+  python3 apc_risk.py SEED_FILE FIELDS.json [--ml-dsa SEED_FILE] >> RISKS.jsonl
 
 It prints the fields as one record signed by the Ed25519 seed of who accepts. FIELDS.json, closed at every level:
 
@@ -15,6 +15,7 @@ It prints the fields as one record signed by the Ed25519 seed of who accepts. FI
 Organisations and roles, never the name of a person. `apc_decisions.py --risk RISKS.jsonl --risk-key PUBLIC_KEY` prints it beside the decision it
 names, and never changes what it says of the decision: a risk accepted makes no payment `allowed`, and `allowed` does not say that a risk was
 accepted. The record is the word of who signs it: nothing here checks the act, the conditions, the rule or the contract.
+--ml-dsa: a second signature, ML-DSA-65, beside the first (SPEC 32.39).
 Exit 0: signed. Exit 64: usage, or a file outside the grammar; nothing printed."""
 import hashlib
 import json
@@ -60,7 +61,7 @@ def read(r):
     return r
 
 
-def records(path, key):
+def records(path, key, ml_key=None):
     """[(the record's payments, signed by `key`, the record, its SHA-256)], and the lines that could not be read. It never raises for what the file holds."""
     good, bad = [], []
     try:
@@ -70,10 +71,8 @@ def records(path, key):
     for n, line in enumerate(lines, 1):
         try:
             signed = apc_verify.strict_json(line)
-            held = apc_report.verify(signed, key)
-            if signed["apc_signed_report"] != 1:
-                raise ValueError("not a signed report of version 1")
-            good.append((read(signed["report"]), held == "verified", hashlib.sha256(apc_report.canonical(signed)).hexdigest()))
+            held, ml = apc_report.verify_two(signed, key, ml_key)
+            good.append((read(signed["report"]), held == "verified" and (ml_key is None or ml == "verified"), hashlib.sha256(apc_report.canonical(signed)).hexdigest()))
         except (ValueError, apc_verify.Refusal, apc_report.Bad) as e:
             bad.append("line %d: %s" % (n, e))
     return good, bad
@@ -104,12 +103,12 @@ def main(argv):
         print(__doc__)
         return 0
     try:
-        if len(argv) != 3:
-            raise ValueError("usage: apc_risk.py SEED_FILE FIELDS.json")
+        if len(argv) != 3 and not (len(argv) == 5 and argv[3] == "--ml-dsa"):
+            raise ValueError("usage: apc_risk.py SEED_FILE FIELDS.json [--ml-dsa SEED_FILE]")
         fields = apc_verify.strict_json(apc_verify.read_bundle_bytes(argv[2]).decode("utf-8"))
         if not isinstance(fields, dict) or "format" in fields:
             raise ValueError("the fields are an object without `format`")
-        text = apc_report.canonical(apc_report.sign(read(dict(fields, format=FORMAT)), apc_report.read_seed(argv[1])))
+        text = apc_report.canonical(apc_report.sign_two(read(dict(fields, format=FORMAT)), apc_report.read_seed(argv[1]), apc_report.read_seed(argv[4]) if len(argv) == 5 else None))
     except (OSError, ValueError, apc_verify.Refusal, apc_report.Bad) as e:
         print("apc_risk: nothing signed: %s" % e, file=sys.stderr)
         return 64

@@ -129,7 +129,7 @@ class Decisions(unittest.TestCase):
         ad.read(dict(pay, amount=1, evaluated_at=0, status=[h, dict(h, artifact="closed_payment")]))
         two = rep.sign(pay, SEED, "2026-12-28T00:00:00Z")          # a report of version 2 is another document
         self.assertEqual(rep.verify(two, KEY), "verified")
-        self.assertRaises(ValueError, ad.check, [json.dumps(two)], KEY)
+        self.assertRaises(rep.Bad, ad.check, [json.dumps(two)], KEY)
 
     def test_a_head_known_from_elsewhere(self):
         """SPEC 32.33 (c): a refusal cut from the end, or a list signed again without it, is seen by who noted a hash before."""

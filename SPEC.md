@@ -2898,7 +2898,7 @@ transaction as executed; MP4a not evaluated (a throwaway mint, not USDC); MP6 no
   `risk_data`, 9 on a pre-set payee and 0 disagree; 744 apc not_evaluated and 0 SDK errors outside the comparison (33.14:
   until 2026-11-03 "0 disagreements on 13 549 pairs"). apc-0.10 keeps M1 of section 9; apc-0.12, apc-0.15 and apc-0.16 refuse the member.
 
-## 32. SPEC 0.21 (draft, 2026-11-01, local; apc_verify 0.21.0, 0.21.1 by Amendment 32.10, 0.21.2 by Amendment 32.11, 0.21.3 by Amendment 32.12, 0.21.4 by Amendment 32.13, 0.21.5 by Amendment 32.14, 0.21.6 by Amendment 32.15, 0.21.7 by Amendment 32.16, 0.21.8 by Amendment 32.17, 0.21.9 by Amendment 32.18, 0.21.10 by Amendment 32.19, 0.21.11 by Amendment 32.20, and 0.21.12 by Amendment 32.21, 0.21.13 by Amendment 32.22, 0.21.14 by Amendment 32.23, 0.22.0 by Amendment 32.24, 0.22.0 by Amendment 32.25, 0.22.0 by Amendment 32.26, 0.22.0 by Amendment 32.27, 0.22.0 by Amendment 32.28, 0.22.1 by Amendment 32.29, 0.23.0 by Amendment 32.30, 0.24.0 by Amendment 32.31, 0.25.0 by Amendment 32.32, 0.25.0 by Amendment 32.33, 0.26.0 by Amendment 32.34, 0.26.0 by Amendment 32.35, 0.26.0 by Amendment 32.36, 0.26.0 by Amendment 32.37, 0.26.0 by Amendment 32.38, apc_msca.py, apc_siglib.py; bundle versions apc-0.2 and apc-0.3, apc-0.13 read as v2; 32.2 in every bundle version this file reads) — a 65-byte signature of a payer with code: USDC's (v,r,s) path, and the ERC-1271 of Circle_SingleOwnerMSCA 1.0.0 proven from state
+## 32. SPEC 0.21 (draft, 2026-11-01, local; apc_verify 0.21.0, 0.21.1 by Amendment 32.10, 0.21.2 by Amendment 32.11, 0.21.3 by Amendment 32.12, 0.21.4 by Amendment 32.13, 0.21.5 by Amendment 32.14, 0.21.6 by Amendment 32.15, 0.21.7 by Amendment 32.16, 0.21.8 by Amendment 32.17, 0.21.9 by Amendment 32.18, 0.21.10 by Amendment 32.19, 0.21.11 by Amendment 32.20, and 0.21.12 by Amendment 32.21, 0.21.13 by Amendment 32.22, 0.21.14 by Amendment 32.23, 0.22.0 by Amendment 32.24, 0.22.0 by Amendment 32.25, 0.22.0 by Amendment 32.26, 0.22.0 by Amendment 32.27, 0.22.0 by Amendment 32.28, 0.22.1 by Amendment 32.29, 0.23.0 by Amendment 32.30, 0.24.0 by Amendment 32.31, 0.25.0 by Amendment 32.32, 0.25.0 by Amendment 32.33, 0.26.0 by Amendment 32.34, 0.26.0 by Amendment 32.35, 0.26.0 by Amendment 32.36, 0.26.0 by Amendment 32.37, 0.26.0 by Amendment 32.38, 0.26.0 by Amendment 32.39, apc_msca.py, apc_siglib.py; bundle versions apc-0.2 and apc-0.3, apc-0.13 read as v2; 32.2 in every bundle version this file reads) — a 65-byte signature of a payer with code: USDC's (v,r,s) path, and the ERC-1271 of Circle_SingleOwnerMSCA 1.0.0 proven from state
 
 **Sources, read 2026-11-01.** Circle stablecoin-evm fc85788 (sources/circle_stablecoin-evm_fc85788): `EIP3009.sol` 84-104
 (`transferWithAuthorization(…, uint8 v, bytes32 r, bytes32 s)` forwards `abi.encodePacked(r, s, v)` to the `bytes` form),
@@ -5265,3 +5265,29 @@ acceptance, and none of them becomes an accepted exception by itself.
 (d) What it does not show. The record is the word of who holds KEY: that the act exists, that it gives that power, that the conditions were met, that the rule or contract
 says so, are not checked; the reader takes KEY from the organisation. `accepted_at` is its own word too. `gap_loss` of the guard's record (32.33 (b)) stays beside it: that is the word of who runs the guard, not of who bears the risk. An acceptance signed under the guard's own key
 shows no separate decision; nothing refuses it.
+
+### 32.39 Amendment 0.26.0 (2026-12-28; sections 8, 32.31, 32.38): ML-DSA-65 beside Ed25519
+
+A record of a decision, or of a risk accepted, may be read years after it was made. Who can one day forge Ed25519 could then write one. A second signature, ML-DSA-65
+(FIPS 204), can stand beside the first; it is optional, and it replaces nothing.
+(a) The signed report of version 3, closed: `apc_signed_report` 3, `report`, `public_key`, `key_id`, `signature` (Ed25519, as version 1), `ml_dsa_65_key_sha256` (SHA-256 of the
+1952 bytes of the ML-DSA-65 public key) and `ml_dsa_65_signature` (3309 bytes, in hex). Both signatures are over the same bytes: "apc-report-v3\n" followed by the canonical JSON
+(RFC 8785) of `report`, `public_key` and `ml_dsa_65_key_sha256`. ML-DSA is the pure one of FIPS 204, with an empty context. So each signature names both keys, and neither is one
+of version 1: a record of version 3 with the second signature taken away is a record of no version. The key itself is not in the record: the reader must have it from the signer.
+(b) `apc_guard.py --sign SEED_FILE --sign-ml-dsa SEED_FILE` and `apc_risk.py SEED_FILE FIELDS.json --ml-dsa SEED_FILE` sign so. A seed is 32 bytes in hex; the same one for both is refused.
+`apc_report.py ml-dsa-key SEED_FILE` prints the public key, one line of hex, to be given to the readers. The records of versions 1 and 3 can follow each other in one file, linked as before.
+(c) `apc_decisions.py --ml-dsa-key FILE`, and `--risk-ml-dsa-key FILE` for the risk records. Each answer has `ml_dsa_65`:
+
+| record | key given | `ml_dsa_65` | what follows |
+|---|---|---|---|
+| version 1 | no | `absent` | nothing: read as before |
+| version 1 | yes | `absent` | `not_the_guard_s`, reason `ml_dsa_65:absent` |
+| version 3 | no | `key_not_given` | the Ed25519 signature alone is judged |
+| version 3 | yes, of another key | `failed:signed_by_another_key` | `not_the_guard_s`, reason `ml_dsa_65:failed:signed_by_another_key` |
+| version 3 | yes, the signature fails | `failed:signature_invalid` | `not_the_guard_s`, reason `ml_dsa_65:failed:signature_invalid` |
+| version 3 | yes, it holds | `verified` | nothing |
+
+The Ed25519 signature is always judged, and its reason comes first. A risk record that does not hold under a key given is `not_signed_by_that_key`. With a key given, a signature by it to verify and no ML-DSA here (it is run by the `cryptography`
+package, as in 10.2) `apc_decisions.py` decides nothing and exits 64: it never answers as if that key had not been given; a risk record is then `a_risk_record_cannot_be_read`.
+(d) Limits. Without the ML-DSA key a record of version 3 is worth its Ed25519 signature and no more. The second signature protects the record, not the time it was made nor the payment, whose
+own signatures (secp256k1, Ed25519) are those of its chain. `apc_report.py verify` reads versions 1 and 2 as before and refuses 3.

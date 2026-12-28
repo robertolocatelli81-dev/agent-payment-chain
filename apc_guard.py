@@ -2,7 +2,7 @@
 payment and its AP2 mandate; then what only the payer's side can know: the time now, and what the mandate has already spent.
 
   python3 apc_guard.py BUNDLE.json --user-key JWK.json --state FILE [--new-state] [--budget-unit major|minor]
-                       [--status-key JWK.json] [--status-max-age SECONDS] [--sign SEED_FILE]
+                       [--status-key JWK.json] [--status-max-age SECONDS] [--sign SEED_FILE [--sign-ml-dsa SEED_FILE]]
                        [--gap-loss no_rule_found|rule:NAME]
 
 BUNDLE: a bundle with `mandate` and no settlement (apc-0.1 or apc-0.2 with an EIP-3009 authorization, or apc-0.5 on Solana).
@@ -13,6 +13,7 @@ forget what was spent).
 this key and at most --status-max-age seconds old (300 unless given).
 --sign: print the decision, "stop" too, as a record signed by this Ed25519 seed, numbered and holding the hash of the one before
 (SPEC 32.31); apc_decisions.py checks them. The decision and its record are stored together or not at all.
+--sign-ml-dsa: a second signature, ML-DSA-65, by another seed (SPEC 32.39; the package cryptography).
 --gap-loss: who bears the loss when the mandate is revoked after the status shown and before the payment: the law or scheme rule that says
 it, by name, or `no_rule_found` if you looked and found none. It is written beside the decision and never changes it; without the option it
 is `not_stated` (SPEC 32.33).
@@ -245,7 +246,7 @@ def _shown(reason):
     return reason
 
 
-def sign_next(db, seed, out):
+def sign_next(db, seed, out, ml_seed=None):
     """The decision as the next signed record of this state file (SPEC 32.31): its number and the SHA-256 of the one before.
     Inside the caller's transaction when one is open (decide's `record`), otherwise in its own."""
     import apc_report
@@ -256,7 +257,7 @@ def sign_next(db, seed, out):
         n, last = db.execute("SELECT n, record FROM decisions ORDER BY n DESC LIMIT 1").fetchone() or (0, None)
         # what was spent in all stays with the payer: the record is made to be shown
         record = dict({k: _shown(v) if k == "reason" else v for k, v in out.items() if k not in ("total", "uses")}, format=RECORD, n=n + 1, previous_sha256=None if last is None else hashlib.sha256(last.encode("utf-8")).hexdigest())
-        text = apc_report.canonical(apc_report.sign(record, seed)).decode("utf-8")
+        text = apc_report.canonical(apc_report.sign_two(record, seed, ml_seed)).decode("utf-8")
         db.execute("INSERT INTO decisions VALUES (?, ?)", (n + 1, text))
         if own:
             db.execute("COMMIT")
@@ -306,6 +307,7 @@ def main(argv):
     p.add_argument("--status-key")
     p.add_argument("--status-max-age", type=seconds, default=STATUS_MAX_AGE)
     p.add_argument("--sign")
+    p.add_argument("--sign-ml-dsa")
     p.add_argument("--gap-loss", type=gap_loss, default="not_stated")
     opts = [a.split("=", 1)[0] for a in argv[1:] if a.startswith("--")]
     try:
@@ -321,16 +323,20 @@ def main(argv):
             raise ValueError("--user-key: not a P-256 public key in JWK form")
         if a.status_key is not None and not apc_mandate._p256(status):
             raise ValueError("--status-key: not a P-256 public key in JWK form")
+        if a.sign_ml_dsa is not None and a.sign is None:
+            raise ValueError("--sign-ml-dsa: only beside --sign")
         if a.sign is not None:
             import apc_report
             try:
-                seed = apc_report.read_seed(a.sign)
+                seed, ml_seed = apc_report.read_seed(a.sign), None if a.sign_ml_dsa is None else apc_report.read_seed(a.sign_ml_dsa)
+                if ml_seed is not None:
+                    apc_report.sign_two({}, seed, ml_seed)      # what cannot be signed is said before anything is decided
             except apc_report.Bad as e:
                 raise ValueError("--sign: %s" % e)
         with contextlib.closing(open_state(a.state, a.new_state)) as db:
             lines = []
             out = decide(doc, key, db, int(time.time()), a.budget_unit, status, a.status_max_age,
-                         None if a.sign is None else lambda o: lines.append(sign_next(db, seed, o)), a.gap_loss)
+                         None if a.sign is None else lambda o: lines.append(sign_next(db, seed, o, ml_seed)), a.gap_loss)
             more = {"pay_does_not_show": PAY_DOES_NOT_SHOW} if out["decision"] == "pay" else {}
             text = json.dumps(dict(out, **more), sort_keys=True) if a.sign is None else lines[0]
     except (OSError, ValueError, sqlite3.Error, apc_verify.Refusal) as e:

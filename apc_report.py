@@ -6,6 +6,8 @@
   python3 apc_report.py verify SIGNED.json [PUBLIC_KEY] [--keys KEYS.json]
                                                           -> exit 0 when the signature holds (and is by that key,
                                                              valid at signed_at in KEYS, SPEC 0.14)
+  python3 apc_report.py ml-dsa-key SEED_FILE              -> the ML-DSA-65 public key of a seed, one line of hex, for
+                                                             the readers of records with two signatures (SPEC 32.39)
   python3 apc_report.py sarif BUNDLE.json [...]           -> a SARIF 2.1.0 log of the failed and not evaluated checks
   python3 apc_report.py policy POLICY.json BUNDLE.json [--payment-required FILE]
                                                           -> the report with the policy checks P1-P5 (and the
@@ -157,6 +159,79 @@ def verify(signed, want_key=None, keys=None):
     return "verified"
 
 
+DOMAIN3 = b"apc-report-v3\n"         # SPEC 32.39: {public_key, ml_dsa_65_key_sha256, report}, signed twice
+ML_HEX = re.compile(r"[0-9a-f]{3904}\Z")
+THREE = {"apc_signed_report", "report", "public_key", "key_id", "signature", "ml_dsa_65_signature"} | {"ml_dsa_65_key_sha256"}
+
+
+def _ml_dsa(seed):
+    from nucleo.mldsa import mldsa_private_class
+    cls = mldsa_private_class(65)
+    if cls is None:
+        raise Bad("ML-DSA-65 needs the package cryptography, built with it")
+    return cls.from_seed_bytes(seed)
+
+
+def ml_dsa_public(seed):
+    return _ml_dsa(seed).public_key().public_bytes_raw()
+
+
+def read_ml_dsa_key(path):
+    """The reader's ML-DSA-65 key: a file of one line, 1952 bytes in hex."""
+    import apc_verify as av
+    try:
+        line = av.read_bundle_bytes(path).decode("ascii").strip()
+    except (UnicodeDecodeError, av.Refusal) as e:
+        raise Bad("the ML-DSA-65 key: %s" % e)
+    if not ML_HEX.match(line):
+        raise Bad("the ML-DSA-65 key: not one line of 1952 bytes in lowercase hex")
+    return bytes.fromhex(line)
+
+
+def _both(signed):
+    return DOMAIN3 + canonical({k: signed[k] for k in ("report", "public_key", "ml_dsa_65_key_sha256")})
+
+
+def sign_two(report, seed, ml_seed):
+    """Version 3: Ed25519 and ML-DSA-65 over the same bytes, which name both keys; version 1 without `ml_seed`."""
+    if ml_seed is None:
+        return sign(report, seed)
+    if seed == ml_seed:
+        raise Bad("one seed for both signatures")
+    ml, pub = _ml_dsa(ml_seed), sol.ed25519_public(seed)
+    out = {"apc_signed_report": 3, "report": report, "public_key": pub.hex(), "key_id": hashlib.sha256(pub).hexdigest()[:16],
+           "ml_dsa_65_key_sha256": hashlib.sha256(ml.public_key().public_bytes_raw()).hexdigest()}
+    msg = _both(out)
+    return dict(out, signature=sol.ed25519_sign(seed, msg).hex(), ml_dsa_65_signature=ml.sign(msg).hex())
+
+
+def verify_two(signed, key, ml_key=None):
+    """(what `verify` says of the Ed25519 signature, what is known of the ML-DSA-65 one) of a report of version 1 or 3; Bad for anything else."""
+    v = signed.get("apc_signed_report") if isinstance(signed, dict) else None
+    if type(v) is not int or v not in (1, 3):
+        raise Bad("not a signed report of version 1 or 3")
+    if v == 1:
+        return verify(signed, key), "absent"
+    if set(signed) != THREE:
+        raise Bad("not a signed report (closed members)")
+    if not all(isinstance(signed[k], str) and re.fullmatch("[0-9a-f]{%d}" % n, signed[k])
+               for k, n in (("public_key", 64), ("key_id", 16), ("signature", 128), ("ml_dsa_65_key_sha256", 64), ("ml_dsa_65_signature", 6618))):
+        raise Bad("a key or a signature: not its bytes in lowercase hex")
+    pub, msg = bytes.fromhex(signed["public_key"]), _both(signed)
+    held = "failed:key_id_not_the_key" if signed["key_id"] != hashlib.sha256(pub).hexdigest()[:16] else "failed:signed_by_another_key" if key != signed["public_key"] else \
+        "verified" if sol.ed25519_verify(pub, msg, bytes.fromhex(signed["signature"])) else "failed:signature_invalid"
+    if ml_key is None:
+        return held, "key_not_given"
+    if hashlib.sha256(ml_key).hexdigest() != signed["ml_dsa_65_key_sha256"]:
+        return held, "failed:signed_by_another_key"
+    import apc_http
+    try:
+        good = apc_http._verify_sig("ml-dsa-65", ml_key, msg, bytes.fromhex(signed["ml_dsa_65_signature"]))
+    except apc_http.NoLibrary:
+        raise Bad("ML-DSA-65 needs the package cryptography, built with it")
+    return held, "verified" if good else "failed:signature_invalid"
+
+
 def sarif(items):
     """items: [(bundle path, report)] -> a SARIF 2.1.0 log (OASIS SARIF v2.1.0): one result per failed check (error)
     and per not evaluated check (warning); absent artifacts are not results."""
@@ -289,7 +364,7 @@ def _load(path):
 
 # SPEC 32.29 (b): command -> (its one option, the fewest and the most arguments)
 COMMANDS = {"sign": ("--signed-at", 2, 2), "verify": ("--keys", 1, 2), "policy": ("--payment-required", 2, 2),
-            "sarif": (None, 1, None), "merkle": (None, 1, None)}
+            "ml-dsa-key": (None, 1, 1), "sarif": (None, 1, None), "merkle": (None, 1, None)}
 
 
 def _usage(argv):
@@ -323,6 +398,9 @@ def main(argv):
     try:
         if cmd == "sign":
             out = sign(_load(args[1]), read_seed(args[0]), value)
+        elif cmd == "ml-dsa-key":
+            print(ml_dsa_public(read_seed(args[0])).hex())
+            return 0
         elif cmd == "verify":
             keys = None if value is None else parse_keys(_load(value))
             r = verify(_load(args[0]), args[1] if len(args) == 2 else None, keys)
