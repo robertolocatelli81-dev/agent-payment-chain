@@ -33,6 +33,8 @@ KEYS = {"format", "source", "network", "asset", "account", "from_time", "to_time
 # SPEC 32.36 (c): said in the answer itself; the second is of `mandate_respected` alone, a breach holds without the payment left out
 DOES_NOT_SHOW = ("that no other node was asked, and answered otherwise: `nodes_asked` is the word of who asked",
                  "a payment left out here that none of these nodes reports")
+STOP_NOT_SHOWN = ("a stop issued after the status list shown and not after the payment's block: `status` gives the age of that list in each row",
+                  "a stop of the mandate: a row with an empty `status` is of a payment that names no status list")     # SPEC 32.37 (g)
 
 
 class Open(Exception):
@@ -129,7 +131,7 @@ def _account(instrument):
     return (kind.lower() + ":" + ref, who.lower() if kind.lower() == "eip155" else who)
 
 
-ROW = ("transaction", "network", "account", "asset", "units", "amount", "signed_at", "settled_at", "state", "over", "reasons", "total_so_far")
+ROW = ("transaction", "network", "account", "asset", "units", "amount", "signed_at", "settled_at", "state", "over", "reasons", "total_so_far", "status")
 LIMITS = ("used_more_than_once", "max_occurrences", "too_soon_for_the_frequency", "budget")
 
 
@@ -137,8 +139,16 @@ def _row(state, tx=None, place=(None, None, None), over=(), reasons=(), **known)
     return dict(dict.fromkeys(ROW), state=state, transaction=tx, network=place[0], account=place[1], asset=place[2], over=list(over), reasons=list(reasons), **known)
 
 
+def _status(u, t, key, max_age):
+    """What each hop that names a status list showed of it, and how old that was at the payment's block (SPEC 32.37 (g))."""
+    (mod, member, names), seen = u["status"], []
+    for n in names:         # one at a time: the first one that does not hold would end the reading
+        apc_guard.status_unknown(mod, member, (n,), t, key, max_age, seen)
+    return [{"artifact": s["artifact"], "status_as_of": s["status_as_of"], "age": None if s["status_as_of"] is None else t - s["status_as_of"]} for s in seen]
+
+
 def spend(docs, user_key, statements, budget_unit=None, status_key=None, status_max_age=apc_guard.STATUS_MAX_AGE, asked=()):
-    unusable, gaps, rows, uses = [], [], [], {}     # what cannot be used, and what is missing or in dispute: SPEC 32.34 (b)
+    unusable, gaps, rows, uses, refused, doubted = [], [], [], {}, {}, {}     # what cannot be used, and what is missing or in dispute: SPEC 32.34 (b)
 
     def answer(verdict, reason, also, **more):
         rows.sort(key=lambda r: (r["settled_at"] is None, r["settled_at"] or 0, r["transaction"] or "", r["asset"] or "", r["account"] or ""))
@@ -158,6 +168,10 @@ def spend(docs, user_key, statements, budget_unit=None, status_key=None, status_
             tx = (doc.get("settlement") or {}).get("transaction") if isinstance(doc, dict) and isinstance(doc.get("settlement"), dict) else None
             unusable.append(str(e))
             rows.append(_row("cannot_be_used", tx if isinstance(tx, str) else None, reasons=[str(e)]))
+            if isinstance(tx, str):
+                tx = tx if doc.get("bundle_version") == "apc-0.5" else tx.lower()
+                refused.setdefault(tx, rows[-1])
+                doubted.setdefault(tx, []).append(str(e))
             continue
         head = head or u
         uses[key] = u
@@ -206,12 +220,18 @@ def spend(docs, user_key, statements, budget_unit=None, status_key=None, status_
             told, key = [m.get(tx) for _, m, _ in got], (p[0], tx)
             mine = key in uses and uses[key]["place"] == p
             if few or any(x != told[0] for x in told):      # one node's word, or two that differ: nothing to count (SPEC 32.34 (a))
-                if not mine and any(x and x[1] < 0 and x[0] >= start for x in told):
+                if not mine and tx not in refused and any(x and x[1] < 0 and x[0] >= start for x in told):
                     rows.append(_row("not_agreed", tx, p, reasons=[doubt[p]]))
                 continue
             t, change = agreed[p, tx] = told[0]
             if change > 0 and t >= start:
                 received.append({"transaction": tx, "time": t, "network": p[0], "account": p[1], "asset": p[2], "units": change})
+            elif change < 0 and t >= start and key not in uses and tx in refused:      # shown, so not `payments_not_shown`: its row says what it moved
+                here = dict(network=p[0], account=p[1], asset=p[2], units=-change, settled_at=t)
+                if refused[tx]["settled_at"] is None:
+                    refused[tx].update(here)
+                else:
+                    rows.append(dict(refused[tx], **here))
             elif change < 0 and t >= start and not mine:
                 after = exp is not None and t > exp
                 if after:
@@ -269,8 +289,10 @@ def spend(docs, user_key, statements, budget_unit=None, status_key=None, status_
         if stale:
             gaps.append("%s:%s" % (stale, tx))
             why.insert(0, stale)
+        why += [x for x in doubted.get(tx, ()) if x != "a_payment_is_given_twice"]      # another bundle of it shows, for one, a stop
         last = why
-        rows.append(_row("counted", tx, u["place"], [x for x in LIMITS if x in over], why, units=units, amount=u["amount"], signed_at=u["signed_at"], settled_at=t, total_so_far=total))
+        rows.append(_row("counted", tx, u["place"], [x for x in LIMITS if x in over], why, units=units, amount=u["amount"], signed_at=u["signed_at"], settled_at=t, total_so_far=total,
+                         status=_status(u, t, status_key, status_max_age)))
     if any(r["frequency"] not in apc_guard.PERIOD for r in cons["agent_recurrence"]):
         gaps.append("recurrence_frequency_unknown")
     gaps += [why for b, why in budgets if b is None] + ["budget_unit_ambiguous"] * ("budget_unit_ambiguous" in last)
@@ -291,11 +313,12 @@ def spend(docs, user_key, statements, budget_unit=None, status_key=None, status_
             "statements": sorted([d["source"], d["asset"], hashlib.sha256(json.dumps(d, sort_keys=True, separators=(",", ":")).encode("utf-8")).hexdigest()] for d in used)}
     if unusable:
         return answer("not_established", unusable[0], unusable[1:] + breaches + gaps, **told)
+    stop = [s for s, there in zip(STOP_NOT_SHOWN, (True, False)) if any(r["state"] == "counted" and bool(r["status"]) is there for r in rows)]
     if breaches:
-        return answer("mandate_exceeded", breaches[0], breaches[1:] + gaps, does_not_show=[DOES_NOT_SHOW[0]], **told)
+        return answer("mandate_exceeded", breaches[0], breaches[1:] + gaps, does_not_show=[DOES_NOT_SHOW[0]] + stop, **told)
     if gaps:
         return answer("not_established", gaps[0], gaps[1:], **told)
-    return answer("mandate_respected", None, [], does_not_show=list(DOES_NOT_SHOW), final=exp is not None and as_of > exp, **told)
+    return answer("mandate_respected", None, [], does_not_show=list(DOES_NOT_SHOW) + stop, final=exp is not None and as_of > exp, **told)
 
 
 def main(argv):

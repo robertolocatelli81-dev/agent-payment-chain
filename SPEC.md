@@ -5180,13 +5180,13 @@ Asked by XFuel-Lab, TruceHQ and AcidJinx76 in x402 issue 3500 and in the x402 id
 differs from 32.34, this section holds.
 (a) `by_payment`, one row for each payment shown and for each other debit the statements hold from the start of the mandate on. Its members are always
 the same: `transaction`, `network`, `account`, `asset`, `units` (of the token), `amount` (of the mandate's currency, in its smallest unit),
-`signed_at`, `settled_at`, `state`, `over`, `reasons`, `total_so_far`; one that is not known is null.
+`signed_at`, `settled_at`, `state`, `over`, `reasons`, `total_so_far`, `status` (g); one that is not known is null.
 
 | `state` | when | `over` | `reasons` | `total_so_far` |
 |---|---|---|---|---|
-| `counted` | a payment counted by 32.34 (a) | the limits this payment is past, with those counted before it: `used_more_than_once`, `max_occurrences`, `too_soon_for_the_frequency`, `budget` | its status not shown valid then; `budget_unit_ambiguous` | the total with it |
+| `counted` | a payment counted by 32.34 (a) | the limits this payment is past, with those counted before it: `used_more_than_once`, `max_occurrences`, `too_soon_for_the_frequency`, `budget` | its status not shown valid then; `budget_unit_ambiguous`; what makes another bundle of the same transaction one that cannot be used, but `a_payment_is_given_twice` | the total with it |
 | `not_counted` | a payment shown, usable, not counted | empty | why | null |
-| `cannot_be_used` | a payment shown that is not proven by its own bundle, or does not go with the first one that is | empty | why | null |
+| `cannot_be_used` | a payment shown that is not proven by its own bundle, or does not go with the first one that is; where the statements agree on a debit with its transaction, what that debit moved and when (it is shown: it is not `payments_not_shown`) | empty | why | null |
 | `not_shown` | a debit inside the mandate's time, all statements agree, no payment shown | empty | `payments_not_shown` | null |
 | `after_the_mandate` | the same, after `exp` | empty | `the_account_paid_after_the_mandate` | null |
 | `not_agreed` | a debit that at least one statement holds, not all alike or from fewer than two sources, no payment shown | empty | `the_nodes_disagree` or `needs_the_statements_of_two_nodes` | null |
@@ -5213,6 +5213,19 @@ each once. `a_payment_settled_after_the_mandate` stands after `a_payment_is_not_
 rows and `also`; a limit past by the counted payments is then in `also`, so it is not hidden. Of payments that do not go together (two mandates, two currencies, one given twice) the first given
 stays and the later ones cannot be used. A statement that cannot be used is left out of the reading. The figures are given with every verdict when at least one payment can be used: with
 `not_established` they are what was counted, not what was spent.
+(g) A stop between the status list shown and the block. The user stops a mandate at one second; the bundle holds a list issued before it, `valid`, at most
+`status_max_age` older than the payment's block; the payment settles after the stop. Nothing given shows the stop, and the answer can be `mandate_respected`. So each row has one member more, `status`:
+one entry for each hop of a counted payment that names a status list, with `artifact`, `status_as_of` (the list's `iat`, null when its token does not hold) and `age`, the seconds from it to
+`settled_at`; empty when no hop names one; null in a row that is not counted. And `does_not_show` has more sentences than those of 32.36 (c), with `mandate_respected` and `mandate_exceeded`:
+
+| the counted payments | sentence |
+|---|---|
+| one or more has an entry in `status` | "a stop issued after the status list shown and not after the payment's block: `status` gives the age of that list in each row" |
+| one or more has an empty `status` | "a stop of the mandate: a row with an empty `status` is of a payment that names no status list" |
+
+A smaller `--status-max-age` makes that time shorter, never nothing. Two bundles of one transaction can hold two lists. The one that shows the stop wins, in whatever order they are given: the
+verdict is `not_established`, the `reason` or `also` names it, and the row of the payment, if the other bundle has it counted, holds that reason too. It is not a breach: a status list
+says what the status is when it is issued, not since when, so a stop seen in a list issued after the block may have come after the payment.
 
 ### 32.38 Amendment 0.26.0 (2026-12-28; sections 32.31, 32.33): who accepted a risk, in a record of its own
 

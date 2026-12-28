@@ -30,6 +30,8 @@ The rules and the measurements behind each entry are in `SPEC.md`; each entry na
 - New: `by_token`, what was paid, what came in and the net, for each account and token. The limits are compared with what was paid, never with the net.
 - Changed, look at your readers: `also` in the answer of `apc_spend.py` is a list, always there, of every other reason (it was one string, or absent); the figures are given
   with `not_established` too; each entry of `received` names its network and account; `network` is null when a mandate's accounts are on more than one.
+- New: `status` in each row, the age at the payment's block of the status list its bundle shows, and in `does_not_show` that a stop issued after that list is not seen, or that
+  no list is named. With 0.25.0 a payment settled ten seconds after a stop, shown with the list from before it, is `mandate_respected` and nothing says so.
 - Changed, the reason only: a payment shown that settled after the mandate is `a_payment_settled_after_the_mandate`; `two_accounts` is gone.
 - New: `apc_risk.py` signs who accepted the risk a decision left, in a record apart from the decision: bearer, authority, decision, limits, review, and who bears a loss. `apc_decisions.py --risk FILE --risk-key KEY`
   prints it beside the decision it names, in `risk_acceptance` and `loss_allocation`, `not_established` without one. No verdict and no exit code changes with it.

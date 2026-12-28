@@ -138,6 +138,7 @@ not named is not seen, and `does_not_show`, in the answer, says so.
 The answer has a row for each payment (`by_payment`): the limits it is past, the total so far, when it was signed and when it settled. The time that
 counts is the second, its block's. A mandate may name more than one account: the statements of each are needed. What came in is listed (`received`, `by_token`) and
 never taken off the total that is compared with the limits.
+A stop issued after the status list a payment shows, and before its block, is not seen: `status` gives the age of that list in each row, and `does_not_show` says it.
 `apc_risk.py` signs who accepted the risk that a decision of the guard left, under which act and conditions, who may stop it, who reviews it and who bears a loss; `apc_decisions.py --risk`
 prints it beside the decision and changes no verdict with it. It is the word of who signs it; it asks for organisations and roles, never for a person's name.
 AP2 does not give the unit of a budget: `--budget-unit minor` or `major` is the reader's, and without it a total between the two readings is `budget_unit_ambiguous`.

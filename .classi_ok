@@ -32,7 +32,7 @@ C112 tools/fuzz_bundles.py:376 ramo di os.fork, che su Windows non esiste; nessu
 C112 tools/fuzz_bundles.py:377 ramo di os.fork, che su Windows non esiste; nessun dato privato
 C155 tools/fuzz_bundles.py:777 RecursionError del generatore di casi, non di un lettore: il caso si salta e si conta
 C41 README.md:122 storia datata: la voce di una versione passata dice la versione del nucleo di allora
-C41 README.md:297 storia datata: la voce di una versione passata dice la versione del nucleo di allora
+C41 README.md:298 storia datata: la voce di una versione passata dice la versione del nucleo di allora
 C41 SPEC.md:3699 storia datata: l'emendamento dice la versione del nucleo di allora, o quella dentro il pacchetto AP2 v1.14.0
 C41 SPEC.md:3701 storia datata: l'emendamento dice la versione del nucleo di allora, o quella dentro il pacchetto AP2 v1.14.0
 C41 SPEC.md:3807 storia datata: l'emendamento dice la versione del nucleo di allora, o quella dentro il pacchetto AP2 v1.14.0

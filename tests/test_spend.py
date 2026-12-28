@@ -4,9 +4,11 @@ here by test keys: no chain saw it."""
 import contextlib
 import copy
 import hashlib
+import itertools
 import io
 import json
 import os
+import random
 import shutil
 import tempfile
 import unittest
@@ -177,6 +179,14 @@ class Spend(unittest.TestCase):
         self.assertEqual(self.ask(docs, key, [early[0], sts[1]]).split(":")[0], "the_nodes_disagree")
         just = [dict(s, to_time=s["to_time"] + 1) for s in early]                                  # by hand: one second more
         self.assertTrue(spend(docs, key, just, "minor")["final"])
+
+    def test_the_row_of_one_that_cannot_be_used_on_solana(self):
+        """base58: upper and lower case are two transactions."""
+        docs, key, sts = self.all["solana"]
+        docs = [{k: v for k, v in docs[0].items() if k != "mandate"}] + docs[1:]
+        r = spend(copy.deepcopy(docs), key, sts, "minor")
+        self.assertEqual((r["verdict"], r["reason"], r["also"]), ("not_established", "not_a_payment_with_a_mandate", []))
+        self.assertEqual([x["settled_at"] is None for x in r["by_payment"]], [False] * 3)
 
     def test_a_payment_inside_another_call(self):
         """SPEC 32.34 (d): one transaction, the payment and an unrelated debit of 1 unit beside it, in a block made for the test. The verifier finds
@@ -594,14 +604,14 @@ class Terms(unittest.TestCase):
         self.assertEqual(no(ask(three[:2] + second[:2], ())), "the_nodes_asked_are_not_declared")
         self.assertEqual(no(ask(three[:2] + second[:2], "a")), "a_statement_of_a_node_not_declared:b")
         r = ask(three[:2] + second[:2], "ab")                                                        # c not named: nothing can see it, and the answer says so
-        self.assertEqual((r["verdict"], r["nodes_asked"], r["does_not_show"]), ("mandate_respected", ["a", "b"], list(sp.DOES_NOT_SHOW)))
+        self.assertEqual((r["verdict"], r["nodes_asked"], r["does_not_show"]), ("mandate_respected", ["a", "b"], list(sp.DOES_NOT_SHOW) + [sp.STOP_NOT_SHOWN[1]]))
         self.assertEqual([x[:2] for x in r["statements"]], [["a", T.USDC], ["a", SECOND], ["b", T.USDC], ["b", SECOND]])
         self.assertEqual(r["statements"][0][2], hashlib.sha256(json.dumps(three[0], sort_keys=True, separators=(",", ":")).encode()).hexdigest())
         d.append(self.pay(o, 4000))                                                                  # 110 of 100: a silent node hides no breach
         over = self.said(full + [(d[2], T.NOW + 2)])
         for asked, also in (("ab", []), ("abc", ["a_node_asked_gives_no_statement:c:" + x for x in (T.USDC.lower(), SECOND)]), ((), ["the_nodes_asked_are_not_declared"])):
             r = ask(over + second[:2], asked)
-            self.assertEqual((r["verdict"], r["also"], r["does_not_show"]), ("mandate_exceeded", also, [sp.DOES_NOT_SHOW[0]]))
+            self.assertEqual((r["verdict"], r["also"], r["does_not_show"]), ("mandate_exceeded", also, [sp.DOES_NOT_SHOW[0], sp.STOP_NOT_SHOWN[1]]))
         r = spend(copy.deepcopy(d), T.USER.jwk, self.said(full) + second[:2], "major")               # a payment in the bundles that no node knows
         self.assertEqual(no(r), "no_node_reports_a_payment_shown:" + d[2]["settlement"]["transaction"])
 
@@ -699,6 +709,128 @@ class Terms(unittest.TestCase):
         self.assertEqual([x["transaction"] for x in r["by_payment"]], [None, bad["settlement"]["transaction"]])
         r = self.ask(d[:2], self.said(rows[:2]) + [dict(self.said(rows[:2])[0], account="0x" + "77" * 20)], whole=True)
         self.assertEqual((r["verdict"], r["reason"], r["also"], r["total"]), ("not_established", "a_statement_is_of_another_account_or_token", [], 9000))
+
+    def stopped(self):
+        """One mandate that names a status list, one payment, and its bundle with the list of any second and value."""
+        o, made = G.names_a_list(T.open_content([RANGE, budget(100), again(), self.only])), {}
+        d = self.pay(o)
+
+        def seal(iat, value, **kw):
+            k = iat, value, str(kw)
+            if k not in made:
+                pack = G.sealed_pack(o, d["mandate"]["chain"].split("~~")[1], T.NOW + iat, value, **kw)
+                made[k] = dict(d, mandate=dict(d["mandate"], pack=pack))
+            return made[k]
+
+        def ask(lists, block, max_age=300, key=T.OTHER.jwk, more=()):
+            return spend(copy.deepcopy([seal(*x[:2], **(x[2] if len(x) > 2 else {})) for x in lists]), T.USER.jwk, self.said([(d, T.NOW + block), *more]) + self.said(asset=SECOND), "major", key, max_age)
+        return ask, d["settlement"]["transaction"]
+
+    def test_a_stop_between_the_list_and_the_block(self):
+        """SPEC 32.37 (g): the list at 0, the stop at 5, the block at 15. Not seen with the list from before it, and the answer says so."""
+        ask, tx = self.stopped()
+        stop = "mandate_status_invalid:" + tx
+        r = ask([(0, 0)], 15)
+        self.assertEqual((r["verdict"], r["does_not_show"]), ("mandate_respected", [*sp.DOES_NOT_SHOW, sp.STOP_NOT_SHOWN[0]]))
+        self.assertEqual(r["by_payment"][0]["status"], [{"artifact": "open_payment", "status_as_of": T.NOW, "age": 15}])
+        r = ask([(5, 1)], 15)
+        self.assertEqual((r["verdict"], r["reason"], r["by_payment"][0]["status"]), ("not_established", stop, None))
+        for lists in ([(0, 0), (5, 1)], [(5, 1), (0, 0)], [(0, 0), (0, 0), (5, 1)]):                 # the one that shows the stop wins, and the payment's own row has it
+            r = ask(lists, 15)
+            self.assertEqual((r["verdict"], stop in [r["reason"]] + r["also"]), ("not_established", True))
+            self.assertEqual([x["reasons"] for x in r["by_payment"] if x["state"] == "counted"], [[stop]])
+        r = ask([(0, 0)], 15, max_age=14)
+        self.assertEqual((r["verdict"], r["reason"], r["by_payment"][0]["status"][0]["age"]), ("not_established", "mandate_status_too_old:" + tx, 15))
+        r = ask([(0, 0)], 15, key=None)                                                              # nobody's word on the list: no age
+        self.assertEqual((r["verdict"], r["reason"], r["by_payment"][0]["status"]),
+                         ("not_established", "mandate_status_key_not_given:" + tx, [{"artifact": "open_payment", "status_as_of": None, "age": None}]))
+        r = ask([(0, 0)], 15, more=[("0xhidden", T.NOW + 20, -5)])
+        self.assertEqual([x["status"] is None for x in r["by_payment"]], [False, True])
+        r = ask([(0, 0, {"exp": T.NOW + 500})], 600, max_age=9999)                                   # the list had ended at the block: it says nothing then, not even its age
+        self.assertEqual((r["verdict"], r["by_payment"][0]["status"]), ("not_established", [{"artifact": "open_payment", "status_as_of": None, "age": None}]))
+        r = ask([(0, 0), (5, 1), (6, 1, {"signer": T.AGENT})], 15)      # two more bundles, each wrong in its way
+        self.assertEqual([x["reasons"] for x in r["by_payment"] if x["state"] == "counted"], [[stop, "mandate_status_not_signed_by_the_status_key:" + tx]])
+        o = G.names_a_list(T.open_content([RANGE, budget(30), again(), self.only]))                  # past the limit, with a debit nobody shows: it has no list to speak of
+        d = [self.pay(o, 2000), self.pay(o, 2000)]
+        for x in d:
+            x["mandate"]["pack"] = G.sealed_pack(o, x["mandate"]["chain"].split("~~")[1], T.NOW)
+        r = spend(d, T.USER.jwk, self.said([(d[0], T.NOW + 1), (d[1], T.NOW + 2), ("0xhidden", T.NOW + 3, -5)]) + self.said(asset=SECOND), "major", T.OTHER.jwk)
+        self.assertEqual((r["verdict"], r["does_not_show"]), ("mandate_exceeded", [sp.DOES_NOT_SHOW[0], sp.STOP_NOT_SHOWN[0]]))
+
+        def hop(mod, member, names, at, key, max_age, seen):                                         # both hops can name a list, and the first one not hold
+            seen.append({"artifact": names[0], "status_as_of": {"open": None, "closed": 7}[names[0]], "status_snapshot_sha256": None})
+            return "wrong"
+        with mock.patch.object(sp.apc_guard, "status_unknown", hop):
+            self.assertEqual([x["age"] for x in sp._status({"status": (None, None, ("open", "closed"))}, 10, None, 300)], [None, 3])
+
+    def test_every_order_of_list_stop_and_block(self):
+        """Generated: a list is issued valid before the stop and invalid from it on; one or two bundles of the payment. The rule is written again here."""
+        r, (ask, tx), seen = random.Random(32), self.stopped(), {}
+        for _ in range(int(os.environ.get("APC_STOP_CASES") or 200)):
+            block, stop = r.choice((0, 15, 299, 300, 301, 600)), r.choice((1, 5, 15, 16, 300, 301, 9999))
+            lists = [(x, int(x >= stop)) for x in r.choices((0, 1, 5, 15, 16, 300, 301), k=r.choice((1, 1, 2)))]
+            got = ask(lists, block)
+            if any(v for _, v in lists):
+                want = "mandate_status_invalid:" + tx
+            elif len(lists) > 1:
+                want = "a_payment_is_given_twice"
+            elif lists[0][0] > block:
+                want = "mandate_status_later_than_the_payment:" + tx
+            elif block - lists[0][0] > 300:
+                want = "mandate_status_too_old:" + tx
+            else:
+                want = None
+                self.assertIn(sp.STOP_NOT_SHOWN[0], got["does_not_show"])
+                self.assertEqual([x["age"] for x in got["by_payment"][0]["status"]], [block - lists[0][0]])
+            self.assertEqual((got["verdict"], got.get("reason")), ("not_established" if want else "mandate_respected", want), (lists, stop, block))
+            k = (want or "").split(":")[0], stop <= block, len(lists)
+            seen[k] = seen.get(k, 0) + 1
+        for k in (("", True, 1), ("", False, 1), ("mandate_status_invalid", True, 2), ("mandate_status_invalid", False, 1), ("a_payment_is_given_twice", True, 2),
+                  ("mandate_status_too_old", True, 1), ("mandate_status_later_than_the_payment", False, 1)):
+            self.assertGreater(seen.get(k, 0), 0, (k, seen))
+
+    def test_the_row_of_a_payment_that_cannot_be_used(self):
+        """SPEC 32.37 (a): shown, so never `payments_not_shown`; the statements say what it moved, by its transaction as each network writes it."""
+        o, seen = self.opened(), ("transaction", "state", "reasons", "units", "settled_at")
+        good, junk = self.pay(o), {"bundle_version": "apc-0.1", "settlement": {"transaction": "0xABcd"}}
+        why = "not_a_payment_with_a_mandate"
+        rows = [(good, T.NOW), ("0xabCD", T.NOW + 1, -9)]
+        r = self.ask([good, junk, dict(junk, settlement={"transaction": "0xabCD"})], self.said(rows), whole=True)      # the first of two on one transaction has it
+        self.assertEqual([tuple(x[k] for k in seen) for x in r["by_payment"]][1:], [("0xABcd", "cannot_be_used", [why], 9, T.NOW + 1), ("0xabCD", "cannot_be_used", [why], None, None)])
+        self.assertEqual(r["also"], [])
+        r = self.ask([good, junk], self.said([rows[0], ("0xabcd", T.NOW - 1, -9)], start=T.NOW - 5), whole=True)          # before the mandate: not of it
+        self.assertEqual([x["settled_at"] for x in r["by_payment"]], [T.NOW, None])
+        r = self.ask([good, good], self.said(rows[:1]) + self.said([(good, T.NOW, -7)], asset=SECOND), whole=True)        # given twice, and good the first time
+        self.assertEqual((r["reason"], r["also"]), ("a_payment_is_given_twice", ["one_transaction_pays_in_two_tokens:" + good["settlement"]["transaction"]]))
+        self.assertEqual([(x["state"], x["settled_at"]) for x in r["by_payment"]], [("counted", T.NOW), ("cannot_be_used", None)])
+
+    def test_a_payment_inside_another_call_beside_the_others(self):
+        """Neither respected nor exceeded, alone and with others: the limit the others are past is named after it, never in its place."""
+        o, real, inside = self.opened([RANGE, budget(80), again(), self.only]), sp.apc_verify.verify_bundle, []
+
+        def f(doc):
+            rep = real(doc)
+            if doc["settlement"]["transaction"] in inside:
+                rep["checks"]["C1"] = "not_applicable:indirect_call"
+            return rep
+        d = [self.pay(o, x) for x in (5000, 4000, 1000)]                                             # 50, 40 and 10 of 80: the first two are past it
+        rows = [(x, T.NOW + i) for i, x in enumerate(d)]
+        with mock.patch.object(sp.apc_verify, "verify_bundle", f):
+            for i, also, total in ((2, ["budget"], 9000), (0, [], 5000), (1, [], 6000)):
+                inside[:] = [d[i]["settlement"]["transaction"]]
+                want = "payment_inside_another_call:" + inside[0]
+                for docs in itertools.permutations(d):
+                    r = self.ask(docs, self.said(rows), whole=True)
+                    self.assertEqual((r["verdict"], r["reason"], r["also"], r["total"]), ("not_established", want, also, total))
+                    self.assertEqual([(x["transaction"], x["state"], x["units"], x["settled_at"]) for x in r["by_payment"]],
+                                     [(y["settlement"]["transaction"], "cannot_be_used" if k == i else "counted", (5, 4, 1)[k] * 10 ** 7, T.NOW + k) for k, y in enumerate(d)])
+                r = self.ask([d[i]], self.said(rows), whole=True)
+                self.assertEqual((r["verdict"], r["reason"], "total" in r), ("not_established", want, False))
+            r = self.ask(d, self.said(rows) + self.said([(d[1], T.NOW + 1, -7)], asset=SECOND), whole=True)       # it moves two tokens: a row for each
+            self.assertEqual([(x["asset"], x["state"], x["units"]) for x in r["by_payment"]][1:3], [(T.USDC, "cannot_be_used", 4 * 10 ** 7), (SECOND, "cannot_be_used", 7)])
+            r = self.ask(d, [self.said(rows)[0], self.said(rows[:1] + rows[2:])[1]], whole=True)     # the nodes differ on it: the row stays one, with no time
+            self.assertEqual([(x["state"], x["settled_at"]) for x in r["by_payment"]], [("counted", T.NOW), ("counted", T.NOW + 2), ("cannot_be_used", None)])
+            self.assertEqual((r["reason"], r["also"]), (want, ["the_nodes_disagree:" + T.USDC.lower()]))
 
     def test_an_unrelated_debit_in_the_window(self):
         """Asked by XFuel-Lab (x402 issue 3500): the payment is tied to its transaction by (authorizer, nonce); of the other debit nothing
