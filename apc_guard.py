@@ -3,6 +3,7 @@ payment and its AP2 mandate; then what only the payer's side can know: the time 
 
   python3 apc_guard.py BUNDLE.json --user-key JWK.json --state FILE [--new-state] [--budget-unit major|minor]
                        [--status-key JWK.json] [--status-max-age SECONDS] [--sign SEED_FILE]
+                       [--gap-loss no_rule_found|rule:NAME]
 
 BUNDLE: a bundle with `mandate` and no settlement (apc-0.1 or apc-0.2 with an EIP-3009 authorization, or apc-0.5 on Solana).
 --user-key: the P-256 public key (JWK) that must have signed the open mandate: without it an agent could sign its own.
@@ -12,6 +13,9 @@ forget what was spent).
 this key and at most --status-max-age seconds old (300 unless given).
 --sign: print the decision, "stop" too, as a record signed by this Ed25519 seed, numbered and holding the hash of the one before
 (SPEC 32.31); apc_decisions.py checks them. The decision and its record are stored together or not at all.
+--gap-loss: who bears the loss when the mandate is revoked after the status shown and before the payment: the law or scheme rule that says
+it, by name, or `no_rule_found` if you looked and found none. It is written beside the decision and never changes it; without the option it
+is `not_stated` (SPEC 32.33).
 Exit 0: approved AND recorded, send it. Exit 1: do not send. Exit 64: usage or a failure, nothing decided and nothing stored.
 Every "stop" is recorded there too. Moving the file away stops every payment. An approved payment counts even if it is never sent. It binds only a payer that asks before sending."""
 import calendar
@@ -39,7 +43,15 @@ NEEDS_STATE = ("not_evaluated:budget_needs_past_spend", "not_evaluated:budget_un
 
 
 STATUS_MAX_AGE = 300        # seconds
-RECORD = "apc-guard-decision/1"
+RECORD = "apc-guard-decision/2"
+
+
+def gap_loss(text):
+    """SPEC 32.33 (b), for the option and for a record: one of the two words, or a rule by its name."""
+    if text in ("not_stated", "no_rule_found") or (isinstance(text, str) and 5 < len(text) <= 300 and text.startswith("rule:")
+                                                   and text.isprintable() and text[5:] == text[5:].strip()):
+        return text
+    raise ValueError(text)
 
 
 def seconds(text):
@@ -127,12 +139,12 @@ def _rollback(db):
         db.execute("ROLLBACK")
 
 
-def decide(doc, user_key, db, now, budget_unit=None, status_key=None, status_max_age=STATUS_MAX_AGE, record=None):
+def decide(doc, user_key, db, now, budget_unit=None, status_key=None, status_max_age=STATUS_MAX_AGE, record=None, gap="not_stated"):
     """{"decision": "pay" | "stop", ...}; "pay" is returned only after the payment is in `db` (an open sqlite3 connection).
     `record`, when given, is called with the decision inside the transaction that stores it: both are stored, or neither (SPEC 32.31 (b))."""
     bundle = hashlib.sha256(json.dumps(doc, sort_keys=True, separators=(",", ":")).encode("utf-8")).hexdigest()
     ident, seen = None, []
-    facts = lambda: {"bundle_sha256": bundle, "evaluated_at": now, "mandate_sha256": ident, "status": seen, "status_max_age": status_max_age}  # noqa: E731
+    facts = lambda: {"bundle_sha256": bundle, "evaluated_at": now, "mandate_sha256": ident, "status": seen, "status_max_age": status_max_age, "gap_loss": gap}  # noqa: E731
     try:
         if not isinstance(doc, dict) or doc.get("bundle_version") not in ("apc-0.1", "apc-0.2", "apc-0.5") or "mandate" not in doc \
                 or {"settlement", "chain_tx"} & set(doc):
@@ -292,6 +304,7 @@ def main(argv):
     p.add_argument("--status-key")
     p.add_argument("--status-max-age", type=seconds, default=STATUS_MAX_AGE)
     p.add_argument("--sign")
+    p.add_argument("--gap-loss", type=gap_loss, default="not_stated")
     opts = [a.split("=", 1)[0] for a in argv[1:] if a.startswith("--")]
     try:
         a = p.parse_args(argv[1:])
@@ -315,7 +328,7 @@ def main(argv):
         with contextlib.closing(open_state(a.state, a.new_state)) as db:
             lines = []
             out = decide(doc, key, db, int(time.time()), a.budget_unit, status, a.status_max_age,
-                         None if a.sign is None else lambda o: lines.append(sign_next(db, seed, o)))
+                         None if a.sign is None else lambda o: lines.append(sign_next(db, seed, o)), a.gap_loss)
             text = json.dumps(out, sort_keys=True) if a.sign is None else lines[0]
     except (OSError, ValueError, sqlite3.Error, apc_verify.Refusal) as e:
         print("apc_guard: nothing decided, do not send: %s" % e, file=sys.stderr)

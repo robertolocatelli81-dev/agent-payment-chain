@@ -5,8 +5,8 @@ and what the verdict rests on is said level by level below ("What exit 0 stands 
 AP2 mandate as an ap2-evidence-pack), the payment
 (x402 schemes: EIP-3009, Permit2, ERC-7710, auth-capture, Solana, XRPL, Stellar), the acceptance record, and the links
 between them (amount, asset, payee, time windows, hashes), against the chain data carried in the bundle (headers,
-transactions, receipts, inclusion proofs, state proofs). The specification is `SPEC.md` (0.21, amended up to 32.31); the verifier is
-`apc_verify.py` (0.24.0) with its modules `apc_*.py`; the tools that built and measured it are in `tools/`; the tests in
+transactions, receipts, inclusion proofs, state proofs). The specification is `SPEC.md` (0.21, amended up to 32.33); the verifier is
+`apc_verify.py` (0.25.0) with its modules `apc_*.py`; the tools that built and measured it are in `tools/`; the tests in
 `tests/`. Code identifiers and docstrings are in English.
 
 The first commit of this repository (37a506f, 2026-11-02) was built from the author's working tree by a publication
@@ -128,7 +128,24 @@ own code imports is now hashed and run from those bytes (on 0.21.13 and 0.21.14 
 by name from the folder, unhashed), and a pack whose Ed25519 producer signature is under a key of mixed order, or has
 an R of small order, is MP1 `failed:ap2_pack_not_valid` (SPEC 32.28).
 
-## 0.24.0, SPEC 32.31 (dated 2026-12-28; released when the tag v0.24.0 has its GitHub release)
+## 0.25.0, SPEC 32.32 and 32.33 (released 2026-12-28)
+
+A signed payment that was never paid leaves nothing on the chain. `apc_unpaid.py` proves it from the token's own state: never executed, and
+no longer executable (`expired_unsettled`, exit 0); still `open`; or `used_or_cancelled`.
+
+```
+python3 apc_nonce_proof.py RPC_URL PAYMENT.json OTHER_RPC_URL > PROOF.json     # prints the hash of the final block; on Base it can wait some twenty minutes
+python3 apc_unpaid.py PAYMENT.json --proof PROOF.json --final-block HASH       # offline
+```
+
+[`tests/fixtures_unpaid/`](tests/fixtures_unpaid/README.md) holds one of each on Base Sepolia, a test network. The final block is the word of the
+nodes you ask; a token whose storage was not measured, or whose code was replaced, gets no answer (SPEC 32.32).
+
+The guard's signed decisions say who bears the loss of a revocation that comes after the last status list (`--gap-loss rule:NAME` or
+`no_rule_found`), and `apc_decisions.py` calls `stale` a status older than the record's own bound. `--head SHA256`, a record's hash noted
+earlier, shows that a list was cut before it or signed again.
+
+## 0.24.0, SPEC 32.31 (released 2026-12-28)
 
 `apc_guard.py --sign SEED_FILE` signs each decision, "stop" too; each record holds the hash of the one before, and `apc_decisions.py` checks
 them. A payment that can no longer execute is stopped (0.23.0 approved it).

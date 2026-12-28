@@ -1,0 +1,31 @@
+{
+ "accepted": {
+  "amount": "50000",
+  "asset": "0x808456652fdb597867f38412077A9182bf77359F",
+  "extra": {
+   "name": "EURC",
+   "version": "2"
+  },
+  "maxTimeoutSeconds": 600,
+  "network": "eip155:84532",
+  "payTo": "0x9342f4C2d47DC2f7f8a7a2722cf5f2FDE85852Da",
+  "scheme": "exact"
+ },
+ "payload": {
+  "authorization": {
+   "from": "0xC7c73A9C63DF2FE7F3A1e5F22ca330fbbB46369e",
+   "nonce": "0x1540a4a32c75402061cfb03799d3dab5fb6eecc79dc769bfb02efdd712b12776",
+   "to": "0x9342f4C2d47DC2f7f8a7a2722cf5f2FDE85852Da",
+   "validAfter": "0",
+   "validBefore": "1798436827",
+   "value": "50000"
+  },
+  "signature": "0x49f8fe1568ba21dbeb4501fb01309fe1850999d170e9097008ef4b11ae79730c354b796c46c95f5d8d8979eeb0e2ddde6914a03f5fa56780cf54cca12264a13d1c"
+ },
+ "resource": {
+  "description": "Weather data",
+  "mimeType": "application/json",
+  "url": "https://api.example.com/weather"
+ },
+ "x402Version": 2
+}

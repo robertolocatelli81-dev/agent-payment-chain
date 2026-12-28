@@ -523,10 +523,10 @@ class SolanaNode:
 
 class EvmNode:
     """A block every 2 s from T0; logs: (block, transaction, from, to, value); the account starts with 1000."""
-    def __init__(self, logs, head=5000, final=4000, drop=lambda x: False):
-        self.logs, self.head, self.final, self.drop = logs, head, final, drop
+    def __init__(self, logs, head=5000, final=4000, drop=lambda x: False, cap=10 ** 9):
+        self.logs, self.head, self.final, self.drop, self.cap, self.asked = logs, head, final, drop, cap, []
 
-    def __call__(self, url, method, params):
+    def __call__(self, url, method, params, tries=8):
         if method == "eth_chainId":
             return hex(84532)
         if method == "eth_blockNumber":
@@ -535,6 +535,10 @@ class EvmNode:
             n = self.final if params[0] == "finalized" else int(params[0], 16)
             return {"number": hex(n), "timestamp": hex(T0 + 2 * n)}
         if method == "eth_getLogs":
+            span = int(params[0]["toBlock"], 16) - int(params[0]["fromBlock"], 16) + 1
+            self.asked.append(span)
+            if span > self.cap:
+                raise SystemExit("block range too large")
             lo, hi, tp = int(params[0]["fromBlock"], 16), int(params[0]["toBlock"], 16), params[0]["topics"]
             out = []
             for i, x in enumerate(self.logs):
@@ -614,6 +618,18 @@ class Statement(unittest.TestCase):
             self.assertEqual(self.evm(EvmNode(logs + [(400, "0xmix", o, m, 10), (400, "0xmix", x, o, back)])),
                              "0xmix moves the token into the account and out of it: not a statement")
         self.assertEqual(self.evm(EvmNode(logs + [(400, "0xself", o, o, 10)])), whole)
+
+    def test_evm_range_as_wide_as_the_node_takes(self):
+        """Every block is asked, at any cap a node may have; under 200 blocks no statement is made (SPEC 32.32)."""
+        o, m = ("0x" + c * 40 for c in "12")
+        logs = [(n, "0xp%d" % n, o, m, 1) for n in range(1, 3000, 199)]
+        whole = self.evm(EvmNode(logs))
+        self.assertEqual(whole[1], whole[0] - len(whole[2]))
+        self.assertGreater(len(whole[2]), 9)
+        for cap in (200, 399, 400, 1999, 2000, 9999):
+            node = EvmNode(logs, cap=cap)
+            self.assertEqual(self.evm(node), whole, cap)
+        self.assertEqual(self.evm(EvmNode(logs, cap=199)), "block range too large")
 
     def test_without_to_an_evm_statement_ends_before_the_node_s_final_block(self):
         """the command of the README carries no TO: two minutes ago is past what an EVM node holds final (minutes behind)"""

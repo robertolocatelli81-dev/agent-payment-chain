@@ -18,9 +18,9 @@ TOKENS = ("TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA", "TokenzQdBNbLqP5VEhdkAS
 TRANSFER = "0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef"
 
 
-def rpc(url, method, params):
+def rpc(url, method, params, tries=8):
     body = json.dumps({"jsonrpc": "2.0", "id": 1, "method": method, "params": params}).encode()
-    for n in range(8):
+    for n in range(tries):
         try:
             with urllib.request.urlopen(urllib.request.Request(url, body, {"Content-Type": "application/json", "User-Agent": "rpc-client"}), timeout=30) as f:
                 r = json.load(f)
@@ -135,10 +135,18 @@ def evm(url, network, asset, owner, start, end):
     if b >= head:
         raise SystemExit("TO is not yet in a block this node holds final")
     topic, logs = "0x" + owner[2:].lower().rjust(64, "0"), {}
-    for lo in range(a, b + 1, 200):
-        for topics in ([TRANSFER, topic], [TRANSFER, None, topic]):
-            for x in rpc(url, "eth_getLogs", [{"address": asset, "fromBlock": hex(lo), "toBlock": hex(min(b, lo + 199)), "topics": topics}]):
-                logs[int(x["blockNumber"], 16), int(x["logIndex"], 16)] = x
+    lo, size = a, 10000                                 # Base makes a block every 200 ms: 200 blocks are 40 seconds. Nodes cap the range each at its own size
+    while lo <= b:
+        try:
+            got = [x for topics in ([TRANSFER, topic], [TRANSFER, None, topic]) for x in rpc(url, "eth_getLogs", [
+                {"address": asset, "fromBlock": hex(lo), "toBlock": hex(min(b, lo + size - 1)), "topics": topics}], 8 if size == 200 else 2)]
+        except SystemExit:
+            if size == 200:
+                raise
+            size = max(size // 5, 200)
+            continue
+        logs.update({(int(x["blockNumber"], 16), int(x["logIndex"], 16)): x for x in got})
+        lo += size
     balance = lambda n: int(rpc(url, "eth_call", [{"to": asset, "data": "0x70a08231" + topic[2:]}, hex(n)]), 16)
     net, times, ways = {}, {}, {}
     for (n, _), x in sorted(logs.items()):

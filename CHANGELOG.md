@@ -2,6 +2,20 @@
 
 The rules and the measurements behind each entry are in `SPEC.md`; each entry names its section.
 
+## 0.25.0 (2026-12-28; SPEC 32.32, 32.33)
+
+- New: `apc_unpaid.py` says of a signed x402 payment (`exact`, EIP-3009) whether it is `expired_unsettled` (never executed, and it no longer can
+  be), `open` or `used_or_cancelled`, from a Merkle proof of the token's own state, offline; `apc_nonce_proof.py` asks a node for the proof.
+- New: `tests/fixtures_unpaid`, an authorization signed on 2026-12-28 and never sent, and one paid, on Base Sepolia, a test network.
+- Changed: `apc_statement.py` asks an EVM node for its log in wider ranges, as wide as the node takes (it was 200 blocks, 40 seconds of Base).
+- Fixed: `apc_block.py` takes a block as Base returns it since its Denim upgrade, with `timestampMs` (refused as an unknown member until 0.24.0).
+- Changed: `apc_decisions.py` gives `stale` to a "pay" whose status was older than the record's own bound (it was `unresolved`, the word of
+  evidence that is missing); the reason, `status_too_old`, and the exit are the same.
+- Changed: `apc_guard.py --sign` writes `apc-guard-decision/2`, with `gap_loss`: who bears the loss of a revocation after the status shown
+  (`--gap-loss rule:NAME` or `no_rule_found`; `not_stated` without it). `apc_decisions.py` prints it beside the verdict and still reads the
+  records of 0.24.0; the reader of 0.24.0 refuses the new ones (exit 64).
+- New: `apc_decisions.py` prints `record_sha256`, and `--head SHA256` fails a list that no longer holds a record known from elsewhere.
+
 ## 0.24.0 (2026-12-28; SPEC 32.31)
 
 - New: `apc_guard.py --sign` prints each decision, "stop" too, as a signed record that holds the hash of the one before;

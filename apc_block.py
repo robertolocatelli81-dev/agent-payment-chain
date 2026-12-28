@@ -60,8 +60,9 @@ HEADER_SIZES = {"parentHash": 32, "sha3Uncles": 32, "miner": 20, "stateRoot": 32
                 "parentBeaconBlockRoot": 32, "requestsHash": 32}
 HEADER_QTY = ("difficulty", "number", "gasLimit", "gasUsed", "timestamp", "baseFeePerGas", "blobGasUsed",
               "excessBlobGas")
-# Reply members that are not header fields but are allowed in an eth_getBlockByNumber reply (closed list).
-BLOCK_EXTRA = ("hash", "size", "uncles", "transactions", "withdrawals", "totalDifficulty")
+# Reply members that are not header fields but are allowed in an eth_getBlockByNumber reply (closed list). timestampMs: Base since
+# its Denim upgrade (docs.base.org/upgrades/denim/200ms-blocks, read 2026-12-28); the header hash does not cover it, and nothing reads it.
+BLOCK_EXTRA = ("hash", "size", "uncles", "transactions", "withdrawals", "totalDifficulty", "timestampMs")
 RECEIPT_TYPES = (0x00, 0x01, 0x02, 0x03, 0x04, 0x7E)
 
 

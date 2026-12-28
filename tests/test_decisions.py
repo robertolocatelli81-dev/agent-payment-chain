@@ -50,7 +50,7 @@ class Decisions(unittest.TestCase):
         the reader computes the age again."""
         r = json.loads(self.records([G.listed(NOW - 300)])[0])["report"]
         h = r["status"][0]
-        for change, want in (({}, ("allowed", None)), ({"status_as_of": NOW - 301}, ("unresolved", "status_too_old")),
+        for change, want in (({}, ("allowed", None)), ({"status_as_of": NOW - 301}, ("stale", "status_too_old")),
                              ({"status_as_of": NOW + 1}, ("unresolved", "status_later_than_the_decision")),
                              ({"status_as_of": NOW}, ("allowed", None)), ({"status_as_of": None}, ("unresolved", "status_time_missing")),
                              ({"status_snapshot_sha256": None}, ("unresolved", "status_snapshot_missing"))):
@@ -117,6 +117,50 @@ class Decisions(unittest.TestCase):
         self.assertEqual(rep.verify(two, KEY), "verified")
         self.assertRaises(ValueError, ad.check, [json.dumps(two)], KEY)
 
+    def test_a_head_known_from_elsewhere(self):
+        """SPEC 32.33 (c): a refusal cut from the end, or a list signed again without it, is seen by who noted a hash before."""
+        lines = self.records([G.listed(), G.listed(value=1), G.listed()])
+        sha = [x["record_sha256"] for x in ad.check(lines, KEY)[0]]
+        self.assertEqual(json.loads(lines[1])["report"]["previous_sha256"], sha[0])
+        again = json.loads(lines[2])["report"]
+        again = signed(dict(again, n=2, previous_sha256=sha[0]))
+        with tempfile.TemporaryDirectory() as t:
+            def run(shown, *a):
+                with open(os.path.join(t, "r"), "w", encoding="utf-8", newline="\n") as fh:
+                    fh.write("\n".join(shown))
+                err = io.StringIO()
+                with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(err):
+                    return ad.main(["d", KEY, fh.name, *a]), "--head is not among" in err.getvalue()
+            for shown in (lines[:1], [lines[0], again]):        # both hold by themselves
+                self.assertEqual(run(shown), (0, False))
+                self.assertEqual(run(shown, "--head", sha[1]), (1, True))
+            for h in sha:                                       # and the list may have grown since
+                self.assertEqual(run(lines, "--head", h), (0, False))
+            other = signed(json.loads(lines[1])["report"], OTHER)
+            self.assertEqual(run([other], "--head", ad.hashlib.sha256(other.encode()).hexdigest()), (1, True))
+            for a in (("--head",), ("--head", ""), ("--head", sha[0].upper()), ("--head", sha[0], "x"), ("--hea", sha[0]), (sha[0],)):
+                self.assertEqual(run(lines, *a), (64, False), a)
+
+    def test_who_bears_the_loss_of_the_gap(self):
+        """SPEC 32.33 (b): beside the verdict, never inside it; a record of 0.24.0 has no such entry, and is read as before."""
+        r = json.loads(self.records([G.listed(NOW - 300)])[0])["report"]
+        self.assertEqual(r["gap_loss"], "not_stated")
+        for v in ("not_stated", "no_rule_found", "rule:PSD2 Art. 73", "rule:x", "rule:" + "x" * 295):
+            for as_of, want in ((NOW - 300, "allowed"), (NOW - 301, "stale"), (None, "unresolved")):
+                out = ad.check([signed(dict(r, gap_loss=v, status=[dict(r["status"][0], status_as_of=as_of)]))], KEY)[0][0]
+                self.assertEqual((out["verdict"], out["gap_loss"]), (want, v))
+        for v in ("", "rule:", "rule: x", "rule:x ", "rule:a\nb", "rule:" + "x" * 296, "Rule:x", "none", None, 1, [], {}):
+            self.assertRaises(ValueError, ad.read, dict(r, gap_loss=v))
+        old = dict({k: v for k, v in r.items() if k != "gap_loss"}, format="apc-guard-decision/1")
+        self.assertEqual(ad.check([signed(old)], KEY)[0][0]["gap_loss"], "not_in_format_1")
+        self.assertRaises(ValueError, ad.read, dict(r, format="apc-guard-decision/1"))
+        self.assertRaises(ValueError, ad.read, dict(old, format="apc-guard-decision/2"))
+        self.assertRaises(ValueError, ad.read, dict(r, format="apc-guard-decision/3"))
+        db = G.state()
+        for doc in (G.listed(), G.listed(value=1)):         # the guard writes it, and decides the same
+            self.assertEqual([g.decide(copy.deepcopy(doc), T.USER.jwk, G.state(), NOW, status_key=T.OTHER.jwk, gap=v)["gap_loss"] for v in ("no_rule_found", "rule:x")], ["no_rule_found", "rule:x"])
+        db.close()
+
     def test_a_payment_that_can_no_longer_execute(self):
         """The guard stops it; a "pay" whose own record says the window had closed is not relied on."""
         doc = G.pay(G.opened([G.RANGE]))
@@ -137,7 +181,7 @@ class Decisions(unittest.TestCase):
         db.execute("CREATE TABLE decisions (n INTEGER PRIMARY KEY, record TEXT NOT NULL)")
         pay = json.loads(g.sign_next(db, SEED, g.decide(copy.deepcopy(doc), T.USER.jwk, db, NOW, status_key=T.OTHER.jwk, status_max_age=301)))["report"]
         token = doc["mandate"]["pack"]["status_snapshots"][0]["token"]
-        self.assertEqual((pay["format"], pay["bundle_sha256"], pay["status_max_age"], pay["status"]), ("apc-guard-decision/1", sha(doc), 301, [
+        self.assertEqual((pay["format"], pay["bundle_sha256"], pay["status_max_age"], pay["status"]), ("apc-guard-decision/2", sha(doc), 301, [
             {"artifact": "open_payment", "status_as_of": NOW - 10, "status_snapshot_sha256": ad.hashlib.sha256(token.encode("ascii")).hexdigest()}]))
         stop = g.decide(copy.deepcopy(bad), T.USER.jwk, db, NOW, status_key=T.OTHER.jwk)
         self.assertEqual((stop["bundle_sha256"], stop["status"][0]["status_as_of"], db.execute("SELECT bundle_sha256 FROM stops").fetchall()), (sha(bad), NOW - 10, [(sha(bad),)]))
@@ -149,7 +193,7 @@ class Decisions(unittest.TestCase):
         for wrong in (dict(pay, n=0, previous_sha256="0" * 64), dict(pay, mandate_sha256=None), dict(pay, status=[dict(h, artifact=1)]), dict(pay, status=[dict(h, status_as_of="1")]),
                       dict(pay, status=[dict(h, status_as_of=True)]), dict(pay, status=[dict(h, status_snapshot_sha256="x")]), dict(pay, status=[dict(h, status_snapshot_sha256=1)])):
             self.assertRaises(ValueError, ad.read, wrong)
-        self.assertEqual(ad.judge(ad.read(dict(pay, status=[h, dict(h, artifact="closed_payment", status_as_of=NOW - 302)]))), ("unresolved", "status_too_old"))      # each hop
+        self.assertEqual(ad.judge(ad.read(dict(pay, status=[h, dict(h, artifact="closed_payment", status_as_of=NOW - 302)]))), ("stale", "status_too_old"))      # each hop
         # a record that another key signed is never the guard's: alone, and between two that are
         one = ad.check([signed(pay, OTHER)], KEY)
         self.assertEqual((one[0][0]["verdict"], one[0][0]["reason"], one[1]), ("not_the_guard_s", "failed:signed_by_another_key", False))
@@ -255,6 +299,9 @@ class Decisions(unittest.TestCase):
                 self.assertNotIn(SEED.hex(), out)
                 lines += out
             self.assertEqual(run(ad.main, "d", KEY, f("r", lines))[0], 0)
+            for v, want in (("rule:PSD2 Art. 73", 0), ("rule:", 64), ("", 64)):        # SPEC 32.33 (b)
+                rc, out = run(g.main, "g", f("d0", G.listed()), "--user-key", user, "--status-key", key, "--state", db, "--sign", seed, "--gap-loss", v)
+                self.assertEqual((rc, out and json.loads(out)["report"]["gap_loss"]), (want, v if want == 0 else ""))
             self.assertEqual(run(ad.main, "d", KEY, f("r", lines.replace('"n":2', '"n":3')))[0], 1)
             for a in ((KEY,), ("x", f("r1", lines)), (KEY, f("r2", "")), (KEY, f("r3", "{}")), (KEY, os.path.join(t, "none")), (KEY, f("r4", lines), "more")):
                 self.assertEqual(run(ad.main, "d", *a)[0], 64, a)

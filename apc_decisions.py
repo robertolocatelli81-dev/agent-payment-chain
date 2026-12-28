@@ -1,14 +1,17 @@
 """apc_decisions.py: the signed decisions of apc_guard.py --sign, read by someone who was not there (SPEC 32.31). Offline.
 
-  python3 apc_decisions.py PUBLIC_KEY RECORDS.jsonl
+  python3 apc_decisions.py PUBLIC_KEY RECORDS.jsonl [--head SHA256]
 
 PUBLIC_KEY: the guard's Ed25519 key, 64 hex digits. RECORDS: one record per line, as printed. Each line of the answer is one record:
-`allowed`, `refused`, or `unresolved` with its reason when the record itself does not support its "pay"; `not_the_guard_s` when the
+`allowed`, `refused`, `stale` when the status behind a "pay" was older than the record's own bound, `unresolved` with its reason when the
+record does not support its "pay" in another way (a time or a snapshot is missing); `not_the_guard_s` when the
 signature is not that key's, `a_record_is_missing_or_changed_before_this_one` when it does not follow the line before. Exit 0: every
 record holds and none between the first and the last is missing (`n` of the first line says where the file starts). Exit 1: one does
-not. Exit 64: usage or a file outside the grammar.
+not. `record_sha256` names each record: one that you, or somebody the guard cannot rewrite, noted earlier is given back as --head, and must be
+among the records shown (exit 1 and a line on standard error when it is not): a list cut before it, or signed again, is seen. Exit 64: usage or a file outside the grammar.
 A record is the guard's word, fixed when it was made: it does not prove that the check was run well, nor that earlier or later
-records exist. The bundle and the status token are named by their hashes: whoever holds them can compare; apc_guard.py run again
+records exist. `gap_loss` is what the record states on who bears the loss of a revocation after the status shown, or that
+it states nothing: it changes no verdict. The bundle and the status token are named by their hashes: whoever holds them can compare; apc_guard.py run again
 answers for the time of the new run, not for the time of the record."""
 import hashlib
 import json
@@ -20,7 +23,8 @@ import apc_guard  # noqa: E402
 import apc_report  # noqa: E402
 import apc_verify  # noqa: E402
 
-FACTS = {"format", "n", "previous_sha256", "decision", "bundle_sha256", "evaluated_at", "mandate_sha256", "status", "status_max_age"}
+FACTS = {"format", "n", "previous_sha256", "decision", "bundle_sha256", "evaluated_at", "mandate_sha256", "status", "status_max_age", "gap_loss"}
+OLD = "apc-guard-decision/1"        # 0.24.0: the same without gap_loss
 MORE = {"pay": {"amount", "currency", "executable_until"}, "stop": {"reason"}}
 HOP = {"artifact", "status_as_of", "status_snapshot_sha256"}
 
@@ -36,7 +40,7 @@ def _hash(v):
 def read(r):
     """The record, closed at every level, or ValueError."""
     d = r.get("decision") if isinstance(r, dict) else None
-    if d not in ("pay", "stop") or set(r) != FACTS | MORE[d] or r["format"] != apc_guard.RECORD \
+    if d not in ("pay", "stop") or r.get("format") not in (OLD, apc_guard.RECORD) or set(r) != (FACTS - {"gap_loss"} if r["format"] == OLD else FACTS) | MORE[d] \
             or not all(_whole(r[k]) for k in ("n", "evaluated_at", "status_max_age")) or r["n"] < 1 or r["status_max_age"] < 0 or r["evaluated_at"] < 0 \
             or not _hash(r["bundle_sha256"]) or not all(r[k] is None or _hash(r[k]) for k in ("previous_sha256", "mandate_sha256")) \
             or (r["n"] == 1) != (r["previous_sha256"] is None) or not isinstance(r["status"], list) \
@@ -44,6 +48,8 @@ def read(r):
             or (d == "pay" and (not _whole(r["amount"]) or r["amount"] < 1 or not isinstance(r["currency"], str) or not r["currency"]
                                 or r["mandate_sha256"] is None or not (r["executable_until"] is None or _whole(r["executable_until"])))):
         raise ValueError("not %s" % apc_guard.RECORD)
+    if r["format"] != OLD:
+        apc_guard.gap_loss(r["gap_loss"])
     for h in r["status"]:
         if not isinstance(h, dict) or set(h) != HOP or not isinstance(h["artifact"], str) or not h["artifact"] or not (h["status_as_of"] is None or _whole(h["status_as_of"])) \
                 or not (h["status_snapshot_sha256"] is None or _hash(h["status_snapshot_sha256"])):
@@ -66,7 +72,7 @@ def judge(r):
             return "unresolved", "status_time_missing"
         age = r["evaluated_at"] - h["status_as_of"]
         if not 0 <= age <= r["status_max_age"]:
-            return "unresolved", "status_later_than_the_decision" if age < 0 else "status_too_old"
+            return ("unresolved", "status_later_than_the_decision") if age < 0 else ("stale", "status_too_old")
     return "allowed", None
 
 
@@ -84,7 +90,8 @@ def check(lines, key):
             verdict, why = "a_record_is_missing_or_changed_before_this_one", None
         last = (r["n"] + 1, hashlib.sha256(apc_report.canonical(signed)).hexdigest())
         good = good and verdict in ("allowed", "refused")
-        out.append({"n": r["n"], "verdict": verdict, "reason": why, "bundle_sha256": r["bundle_sha256"], "status_named": bool(r["status"])})
+        out.append({"n": r["n"], "verdict": verdict, "reason": why, "bundle_sha256": r["bundle_sha256"], "status_named": bool(r["status"]),
+                    "gap_loss": r.get("gap_loss", "not_in_format_1"), "record_sha256": last[1]})
     return out, good
 
 
@@ -93,8 +100,9 @@ def main(argv):
         print(__doc__)
         return 0
     try:
-        if len(argv) != 3 or not apc_report.HEX32.match(argv[1]):
-            raise ValueError("usage: apc_decisions.py PUBLIC_KEY RECORDS.jsonl")
+        head = argv[4] if len(argv) == 5 and argv[3] == "--head" else None
+        if len(argv) != (3 if head is None else 5) or not all(apc_report.HEX32.match(x) for x in (argv[1], head or argv[1])) or head == "":
+            raise ValueError("usage: apc_decisions.py PUBLIC_KEY RECORDS.jsonl [--head SHA256]")
         text = apc_verify.read_bundle_bytes(argv[2]).decode("utf-8")
         lines = text[:-1].split("\n") if text.endswith("\n") else text.split("\n")     # not splitlines(): U+2028, U+0085, FF and others end no line here; the CR of CRLF is JSON white space
         if not text:
@@ -105,6 +113,9 @@ def main(argv):
         return 64
     for x in out:
         print(json.dumps(x, sort_keys=True))
+    if head is not None and head not in [x["record_sha256"] for x in out if x["verdict"] != "not_the_guard_s"]:
+        print("apc_decisions: the record named by --head is not among those shown", file=sys.stderr)
+        return 1
     return 0 if good else 1
 
 

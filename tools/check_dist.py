@@ -46,9 +46,9 @@ def main(cmd):
             r = run("verify", altered)
         expect("altered " + where[-1], (r.returncode, json.loads(r.stdout)["verdict"] if r.stdout else r.stderr), (1, "chain_failed"))
     # every command is its own program: its usage names it (mcp takes no argument, the others need one)
-    for c in ("verify", "batch", "registry", "report", "ap2", "block", "mcp", "guard", "spend", "statement", "decisions"):
+    for c in ("verify", "batch", "registry", "report", "ap2", "block", "mcp", "guard", "spend", "statement", "decisions", "unpaid", "nonce-proof"):
         r = run(*([c, "x"] if c == "mcp" else [c]))
-        expect("usage of " + c, (r.returncode, "apc_%s" % c in r.stdout + r.stderr), (64, True))
+        expect("usage of " + c, (r.returncode, "apc_%s" % c.replace("-", "_") in r.stdout + r.stderr), (64, True))
     # a bundle of the XRP Ledger reaches its decoder (the file of sources/ it reads is in the package)
     with tempfile.TemporaryDirectory() as t:
         xrp = os.path.join(t, "xrp.json")
