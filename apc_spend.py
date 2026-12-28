@@ -34,6 +34,7 @@ KEYS = {"format", "source", "network", "asset", "account", "from_time", "to_time
 # SPEC 32.36 (c): said in the answer itself; the second is of `mandate_respected` alone, a breach holds without the payment left out
 DOES_NOT_SHOW = ("that no other node was asked, and answered otherwise: `nodes_asked` is the word of who asked",
                  "a payment left out here that none of these nodes reports")
+NOT_DELIVERED = "what was asked for and what was delivered: only the payments are read"     # SPEC 32.45 (b)
 STOP_NOT_SHOWN = ("a stop issued after the status list shown and not after the payment's block: `status` gives the age of that list in each row",
                   "a stop of the mandate: a row with an empty `status` is of a payment that names no status list")     # SPEC 32.37 (g)
 
@@ -316,10 +317,10 @@ def spend(docs, user_key, statements, budget_unit=None, status_key=None, status_
         return answer("not_established", unusable[0], unusable[1:] + breaches + gaps, **told)
     stop = [s for s, there in zip(STOP_NOT_SHOWN, (True, False)) if any(r["state"] == "counted" and bool(r["status"]) is there for r in rows)]
     if breaches:
-        return answer("mandate_exceeded", breaches[0], breaches[1:] + gaps, does_not_show=[DOES_NOT_SHOW[0]] + stop, **told)
+        return answer("mandate_exceeded", breaches[0], breaches[1:] + gaps, does_not_show=[DOES_NOT_SHOW[0], NOT_DELIVERED] + stop, **told)
     if gaps:
         return answer("not_established", gaps[0], gaps[1:], **told)
-    return answer("mandate_respected", None, [], does_not_show=list(DOES_NOT_SHOW) + stop, final=exp is not None and as_of > exp, **told)
+    return answer("mandate_respected", None, [], does_not_show=[*DOES_NOT_SHOW, NOT_DELIVERED] + stop, final=exp is not None and as_of > exp, **told)
 
 
 def main(argv):

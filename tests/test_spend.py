@@ -604,14 +604,14 @@ class Terms(unittest.TestCase):
         self.assertEqual(no(ask(three[:2] + second[:2], ())), "the_nodes_asked_are_not_declared")
         self.assertEqual(no(ask(three[:2] + second[:2], "a")), "a_statement_of_a_node_not_declared:b")
         r = ask(three[:2] + second[:2], "ab")                                                        # c not named: nothing can see it, and the answer says so
-        self.assertEqual((r["verdict"], r["nodes_asked"], r["does_not_show"]), ("mandate_respected", ["a", "b"], list(sp.DOES_NOT_SHOW) + [sp.STOP_NOT_SHOWN[1]]))
+        self.assertEqual((r["verdict"], r["nodes_asked"], r["does_not_show"]), ("mandate_respected", ["a", "b"], [*sp.DOES_NOT_SHOW, sp.NOT_DELIVERED, sp.STOP_NOT_SHOWN[1]]))
         self.assertEqual([x[:2] for x in r["statements"]], [["a", T.USDC], ["a", SECOND], ["b", T.USDC], ["b", SECOND]])
         self.assertEqual(r["statements"][0][2], hashlib.sha256(json.dumps(three[0], sort_keys=True, separators=(",", ":")).encode()).hexdigest())
         d.append(self.pay(o, 4000))                                                                  # 110 of 100: a silent node hides no breach
         over = self.said(full + [(d[2], T.NOW + 2)])
         for asked, also in (("ab", []), ("abc", ["a_node_asked_gives_no_statement:c:" + x for x in (T.USDC.lower(), SECOND)]), ((), ["the_nodes_asked_are_not_declared"])):
             r = ask(over + second[:2], asked)
-            self.assertEqual((r["verdict"], r["also"], r["does_not_show"]), ("mandate_exceeded", also, [sp.DOES_NOT_SHOW[0], sp.STOP_NOT_SHOWN[1]]))
+            self.assertEqual((r["verdict"], r["also"], r["does_not_show"]), ("mandate_exceeded", also, [sp.DOES_NOT_SHOW[0], sp.NOT_DELIVERED, sp.STOP_NOT_SHOWN[1]]))
         r = spend(copy.deepcopy(d), T.USER.jwk, self.said(full) + second[:2], "major")               # a payment in the bundles that no node knows
         self.assertEqual(no(r), "no_node_reports_a_payment_shown:" + d[2]["settlement"]["transaction"])
 
@@ -731,7 +731,7 @@ class Terms(unittest.TestCase):
         ask, tx = self.stopped()
         stop = "mandate_status_invalid:" + tx
         r = ask([(0, 0)], 15)
-        self.assertEqual((r["verdict"], r["does_not_show"]), ("mandate_respected", [*sp.DOES_NOT_SHOW, sp.STOP_NOT_SHOWN[0]]))
+        self.assertEqual((r["verdict"], r["does_not_show"]), ("mandate_respected", [*sp.DOES_NOT_SHOW, sp.NOT_DELIVERED, sp.STOP_NOT_SHOWN[0]]))
         self.assertEqual(r["by_payment"][0]["status"], [{"artifact": "open_payment", "status_as_of": T.NOW, "age": 15}])
         r = ask([(5, 1)], 15)
         self.assertEqual((r["verdict"], r["reason"], r["by_payment"][0]["status"]), ("not_established", stop, None))
@@ -755,7 +755,7 @@ class Terms(unittest.TestCase):
         for x in d:
             x["mandate"]["pack"] = G.sealed_pack(o, x["mandate"]["chain"].split("~~")[1], T.NOW)
         r = spend(d, T.USER.jwk, self.said([(d[0], T.NOW + 1), (d[1], T.NOW + 2), ("0xhidden", T.NOW + 3, -5)]) + self.said(asset=SECOND), "major", T.OTHER.jwk)
-        self.assertEqual((r["verdict"], r["does_not_show"]), ("mandate_exceeded", [sp.DOES_NOT_SHOW[0], sp.STOP_NOT_SHOWN[0]]))
+        self.assertEqual((r["verdict"], r["does_not_show"]), ("mandate_exceeded", [sp.DOES_NOT_SHOW[0], sp.NOT_DELIVERED, sp.STOP_NOT_SHOWN[0]]))
 
         def hop(mod, member, names, at, key, max_age, seen):                                         # both hops can name a list, and the first one not hold
             seen.append({"artifact": names[0], "status_as_of": {"open": None, "closed": 7}[names[0]], "status_snapshot_sha256": None})
