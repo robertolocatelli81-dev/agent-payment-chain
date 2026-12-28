@@ -14,10 +14,12 @@ signature: ask the nodes yourself, a file from whoever pays is that party's word
 import json
 import sys
 
-import apc_assets
-import apc_guard
-import apc_mandate
-import apc_verify
+import apc_siglib
+apc_siglib.guard("apc_spend", __name__ == "__main__")  # SPEC 32.12 (f): without the signature library one line, exit 64, no traceback
+import apc_assets  # noqa: E402
+import apc_guard  # noqa: E402
+import apc_mandate  # noqa: E402
+import apc_verify  # noqa: E402
 
 FORMAT = "apc-spend-statement/1"
 KEYS = {"format", "source", "network", "asset", "account", "from_time", "to_time", "accounts"}

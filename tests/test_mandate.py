@@ -178,8 +178,8 @@ def addr(priv):
     return "0x" + av.keccak256(x.to_bytes(32, "big") + y.to_bytes(32, "big"))[-20:].hex()
 
 
-def payload(chain, value, to=PAYEE, nonce=None, asset=USDC, domain=("USD Coin", "2"), chain_id=8453):
-    au = {"from": addr(PAYER), "to": to, "value": str(value), "validAfter": "0", "validBefore": str(NOW + 3600),
+def payload(chain, value, to=PAYEE, nonce=None, asset=USDC, domain=("USD Coin", "2"), chain_id=8453, before=None):
+    au = {"from": addr(PAYER), "to": to, "value": str(value), "validAfter": "0", "validBefore": str(before or NOW + 3600),
           "nonce": nonce or "0x" + av.keccak256(chain.encode("ascii")).hex()}
     msg = dict(au, value=int(au["value"]), validAfter=0, validBefore=int(au["validBefore"]))
     dg = av.signing_digest({"name": domain[0], "version": domain[1], "chainId": chain_id, "verifyingContract": asset},

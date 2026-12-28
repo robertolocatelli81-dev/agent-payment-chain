@@ -6,6 +6,14 @@ The rules and the measurements behind each entry are in `SPEC.md`; each entry na
 
 - New: `apc_guard.py --sign` prints each decision, "stop" too, as a signed record that holds the hash of the one before;
   `apc_decisions.py` checks the records and computes the age of the mandate's status again.
+- Changed: the status of the mandate is asked before the user's key and the terms left open, so a "stop" can give another reason than
+  in 0.23.0 (a revoked mandate: `mandate_status_invalid`, where 0.23.0 said `check_open:MP2=not_evaluated:mandate_status_invalid,...`).
+  No decision changes side, but one: a payment that can no longer execute (its `executable_until` is past)
+  is stopped, `payment_can_no_longer_execute`; 0.23.0 approved it and counted it as a use of the mandate.
+- Changed: without `--sign` the line printed holds more members: `bundle_sha256`, `evaluated_at`, `status` and `status_max_age`, and
+  with "stop" `mandate_sha256` too. A state file of 0.23.0 gets a table `decisions` the first time 0.24.0 opens it; 0.23.0 still reads it.
+- Fixed: `apc_guard.py` and `apc_spend.py` without the signature library end with one line and exit 64 (a traceback and exit 1 in 0.23.0).
+  A seed file that is not a regular file, or longer than 256 bytes, is refused (`apc_report.py sign` waited on a FIFO).
 
 ## 0.23.0 (2026-12-28; SPEC 32.30)
 

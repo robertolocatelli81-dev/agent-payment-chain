@@ -4,6 +4,9 @@ import copy
 import io
 import json
 import os
+import sqlite3
+import subprocess
+import sys
 import tempfile
 import unittest
 from unittest import mock
@@ -29,7 +32,8 @@ class Decisions(unittest.TestCase):
         return [g.sign_next(db, SEED, g.decide(copy.deepcopy(d), T.USER.jwk, db, now, status_key=T.OTHER.jwk)) for d in docs]
 
     def test_the_four_rows_and_a_revocation(self):
-        """ITU-T FG-TIDA use case 92: 300 s exactly, 301 s, no snapshot; then a revoked mandate and one that names no list."""
+        """ITU-T FG-TIDA use case 92: 300 s exactly, 301 s, no snapshot (the row without a stamp is in the next test, as tests/test_guard.py
+        has it from the guard); then a revoked mandate and one that names no list."""
         lines = self.records([G.listed(NOW - 300), G.listed(NOW - 301), G.listed(sealed=False), G.listed(value=1), G.pay(G.opened([G.RANGE]))])
         out, good = ad.check(lines, KEY)
         self.assertTrue(good)
@@ -41,7 +45,8 @@ class Decisions(unittest.TestCase):
         self.assertFalse({"total", "uses"} & set(r))        # what was spent in all is not shown
 
     def test_a_pay_its_own_record_does_not_support(self):
-        """The same four rows written by a guard that says "pay" whatever it saw: the reader computes the age again."""
+        """The rows written by a guard that says "pay" whatever it saw (300 s, 301 s, a status later than the decision, no stamp, no snapshot):
+        the reader computes the age again."""
         r = json.loads(self.records([G.listed(NOW - 300)])[0])["report"]
         h = r["status"][0]
         for change, want in (({}, ("allowed", None)), ({"status_as_of": NOW - 301}, ("unresolved", "status_too_old")),
@@ -94,8 +99,7 @@ class Decisions(unittest.TestCase):
                 self.assertRaises(ValueError, ad.read, {x: v for x, v in good.items() if x != k})
                 for v in (None, True, 1.5, -1, "", "x", [], {}, [1]):
                     if v == good[k] or (k in ("mandate_sha256", "executable_until") and v is None) or (k, v) in (
-                            ("status", []), ("reason", "x"), ("currency", ""), ("currency", "x")) or (
-                            v == -1 and k in ("evaluated_at", "amount", "executable_until")):
+                            ("status", []), ("reason", "x"), ("currency", "x"), ("executable_until", -1)):
                         continue
                     if k == "previous_sha256" and v is None:
                         continue
@@ -104,6 +108,131 @@ class Decisions(unittest.TestCase):
             self.assertRaises(ValueError, ad.read, dict(good, status=[dict(pay["status"][0], extra=1)]))
         for bad in (None, 1, "x", [], {}):
             self.assertRaises(ValueError, ad.read, bad)
+        h = pay["status"][0]
+        for bad in (dict(pay, amount=0), dict(pay, evaluated_at=-1), dict(pay, status=[h, h]), dict(pay, status=[dict(h, artifact="")])):
+            self.assertRaises(ValueError, ad.read, bad)
+        ad.read(dict(pay, amount=1, evaluated_at=0, status=[h, dict(h, artifact="closed_payment")]))
+        two = rep.sign(pay, SEED, "2026-12-28T00:00:00Z")          # a report of version 2 is another document
+        self.assertEqual(rep.verify(two, KEY), "verified")
+        self.assertRaises(ValueError, ad.check, [json.dumps(two)], KEY)
+
+    def test_a_payment_that_can_no_longer_execute(self):
+        """The guard stops it; a "pay" whose own record says the window had closed is not relied on."""
+        doc = G.pay(G.opened([G.RANGE]))
+        until = int(doc["payment_payload"]["payload"]["authorization"]["validBefore"]) - 1
+        self.assertEqual([G.ask(doc, now=at) for at in (until, until + 1)], ["pay", "payment_can_no_longer_execute"])
+        r = json.loads(self.records([doc], until)[0])["report"]
+        self.assertEqual((r["executable_until"], r["evaluated_at"]), (until, until))
+        for change, want in (({}, "allowed"), ({"executable_until": until - 1}, "unresolved"), ({"executable_until": None}, "allowed")):
+            out, good = ad.check([signed(dict(r, **change))], KEY)
+            self.assertEqual((out[0]["verdict"], good), (want, want == "allowed"), change)
+        self.assertEqual(ad.judge(dict(r, executable_until=until - 1)), ("unresolved", "payment_window_closed_before_the_decision"))
+
+    def test_each_fact_of_a_record(self):
+        """What a record says is what the guard saw: the hashes, the age allowed, the time of a status that was not `valid`."""
+        def sha(doc):
+            return ad.hashlib.sha256(json.dumps(doc, sort_keys=True, separators=(",", ":")).encode("utf-8")).hexdigest()
+        doc, bad, db = G.listed(NOW - 10), G.listed(NOW - 10, value=1), G.state()
+        db.execute("CREATE TABLE decisions (n INTEGER PRIMARY KEY, record TEXT NOT NULL)")
+        pay = json.loads(g.sign_next(db, SEED, g.decide(copy.deepcopy(doc), T.USER.jwk, db, NOW, status_key=T.OTHER.jwk, status_max_age=301)))["report"]
+        token = doc["mandate"]["pack"]["status_snapshots"][0]["token"]
+        self.assertEqual((pay["format"], pay["bundle_sha256"], pay["status_max_age"], pay["status"]), ("apc-guard-decision/1", sha(doc), 301, [
+            {"artifact": "open_payment", "status_as_of": NOW - 10, "status_snapshot_sha256": ad.hashlib.sha256(token.encode("ascii")).hexdigest()}]))
+        stop = g.decide(copy.deepcopy(bad), T.USER.jwk, db, NOW, status_key=T.OTHER.jwk)
+        self.assertEqual((stop["bundle_sha256"], stop["status"][0]["status_as_of"], db.execute("SELECT bundle_sha256 FROM stops").fetchall()), (sha(bad), NOW - 10, [(sha(bad),)]))
+        for top, want in (({"status": {"another": {}}}, "mandate_status_mechanism_not_supported"), ({"status": {"status_list": {"idx": -1, "uri": "u"}}}, "mandate_status_claim_malformed"),
+                          ({"status": "x"}, "mandate_status_claim_malformed")):
+            out = g.decide(G.pay(T.issue(T.open_content([G.RANGE]), top=top)), T.USER.jwk, G.state(), NOW, status_key=T.OTHER.jwk)
+            self.assertEqual((out["decision"], out["reason"], out["status"]), ("stop", want, []), top)
+        h = pay["status"][0]
+        for wrong in (dict(pay, n=0, previous_sha256="0" * 64), dict(pay, mandate_sha256=None), dict(pay, status=[dict(h, artifact=1)]), dict(pay, status=[dict(h, status_as_of="1")]),
+                      dict(pay, status=[dict(h, status_as_of=True)]), dict(pay, status=[dict(h, status_snapshot_sha256="x")]), dict(pay, status=[dict(h, status_snapshot_sha256=1)])):
+            self.assertRaises(ValueError, ad.read, wrong)
+        self.assertEqual(ad.judge(ad.read(dict(pay, status=[h, dict(h, artifact="closed_payment", status_as_of=NOW - 302)]))), ("unresolved", "status_too_old"))      # each hop
+        # a record that another key signed is never the guard's: alone, and between two that are
+        one = ad.check([signed(pay, OTHER)], KEY)
+        self.assertEqual((one[0][0]["verdict"], one[0][0]["reason"], one[1]), ("not_the_guard_s", "failed:signed_by_another_key", False))
+        lines = self.records([G.listed(), G.listed(value=1), G.listed()])
+        out, good = ad.check([lines[0], signed(json.loads(lines[1])["report"], OTHER), lines[2]], KEY)
+        self.assertEqual(([x["verdict"] for x in out], good), (["allowed", "not_the_guard_s", "a_record_is_missing_or_changed_before_this_one"], False))
+        self.assertEqual(ad.check([lines[0], signed(json.loads(lines[2])["report"], OTHER)], KEY)[0][1]["verdict"], "not_the_guard_s")       # said first
+        # of a check that failed a record shows the name, not what it found: here the address that the altered signature recovers
+        doc = G.listed()
+        sig = doc["payment_payload"]["payload"]["signature"]
+        doc["payment_payload"]["payload"]["signature"] = sig[:-6] + ("00001b" if not sig.endswith("00001b") else "00011b")
+        out = g.decide(doc, T.USER.jwk, db, NOW, status_key=T.OTHER.jwk)
+        shown = json.loads(g.sign_next(db, SEED, out))["report"]["reason"]
+        self.assertEqual(out["decision"], "stop")
+        self.assertRegex(out["reason"], "recovers_0x[0-9a-f]{40}")
+        self.assertEqual((shown, db.execute("SELECT reason FROM stops ORDER BY rowid DESC LIMIT 1").fetchone()[0]), ("check_failed:K3,L2.sig", out["reason"]))
+        self.assertEqual([g._shown(x) for x in ("check_open:MP5=not_evaluated:a,b=c,MP7=x", "constraint_open:(undisclosed)=not_evaluated:undisclosed_terms", "mandate_status_too_old", "check_failed:", "check_failed:K3=failed:a=0x1")],
+                         ["check_open:MP5,b,MP7", "constraint_open:(undisclosed)", "mandate_status_too_old", "check_failed:", "check_failed:K3"])
+        g._rollback(db)         # nothing open: nothing to undo, and no error that would hide the first one
+
+    def test_a_decision_and_its_record_are_stored_together(self):
+        """SPEC 32.31 (b): the record cannot be written (a full disk) -> exit 64, nothing stored, and the same payment can be asked again."""
+        with tempfile.TemporaryDirectory() as t:
+            def f(name, v):
+                p = os.path.join(t, name)
+                with open(p, "w", encoding="utf-8") as fh:
+                    fh.write(v if isinstance(v, str) else json.dumps(v))
+                return p
+
+            def run(doc, db, *more, fail=False):
+                out = io.StringIO()
+                with contextlib.ExitStack() as st:
+                    st.enter_context(mock.patch.object(g.time, "time", return_value=NOW))
+                    st.enter_context(contextlib.redirect_stdout(out))
+                    st.enter_context(contextlib.redirect_stderr(io.StringIO()))
+                    if fail:
+                        st.enter_context(mock.patch.object(rep, "sign", side_effect=sqlite3.OperationalError("database or disk is full")))
+                    return g.main(["g", doc, "--user-key", f("u", T.USER.jwk), "--status-key", f("k", T.OTHER.jwk), "--state", db, "--sign", f("seed", SEED.hex()), *more]), out.getvalue()
+
+            def rows(db):
+                with contextlib.closing(sqlite3.connect(db)) as c:
+                    return tuple(c.execute("SELECT count(*) FROM %s" % x).fetchone()[0] for x in ("uses", "stops", "decisions"))
+            for name, doc, rc, after in (("pay", G.listed(), 0, (1, 0, 1)), ("stop", G.listed(value=1), 1, (0, 1, 1))):
+                db, d = os.path.join(t, name), f(name + ".json", doc)
+                self.assertEqual(run(d, db, "--new-state", fail=True), (64, ""))
+                self.assertEqual(rows(db), (0, 0, 0))
+                got, out = run(d, db)
+                self.assertEqual((got, rows(db), json.loads(out)["report"]["n"]), (rc, after, 1))
+                with contextlib.closing(sqlite3.connect(db)) as c:        # the state file keeps what was printed, in its canonical form
+                    self.assertEqual(json.loads(c.execute("SELECT record FROM decisions").fetchone()[0]), json.loads(out))
+
+    def test_the_lines_of_the_file_and_the_seed(self):
+        lines = self.records([G.listed(), G.listed(value=1)])
+        with tempfile.TemporaryDirectory() as t:
+            def run(main, *a):
+                with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+                    return main(list(a))
+
+            def f(text):
+                p = os.path.join(t, "r")
+                with open(p, "wb") as fh:
+                    fh.write(text.encode("utf-8"))
+                return p
+            for sep, want in (("\n", 0), ("\r\n", 0), ("\u2028", 64), ("\u0085", 64), ("\x0c", 64), ("\r", 64), ("\n\n", 64)):
+                self.assertEqual(run(ad.main, "d", KEY, f(lines[0] + sep + lines[1] + (sep if want == 0 else ""))), want, repr(sep))
+            self.assertEqual(run(ad.main, "d", KEY, f(lines[0] + "\n" + lines[1])), 0)
+            self.assertEqual(run(ad.main, "d", KEY, f(lines[0] + "\n\n")), 64)
+            self.assertEqual(run(ad.main, "d", KEY, f(json.dumps(dict(json.loads(lines[0]), more=1)))), 64)        # a report of version 1 with a member too many
+            if hasattr(os, "mkfifo"):       # a seed that is not a regular file is refused, not waited for
+                os.mkfifo(os.path.join(t, "fifo"))
+                self.assertRaises(rep.Bad, rep.read_seed, os.path.join(t, "fifo"))
+            if os.name != "nt":             # there a folder cannot be opened at all: OSError, exit 64 the same
+                self.assertRaises(rep.Bad, rep.read_seed, t)
+            long = os.path.join(t, "long")          # what lies beyond the bound is not ignored
+            with open(long, "w", encoding="ascii") as fh:
+                fh.write(SEED.hex() + "\n" + " " * 200)
+            self.assertRaises(rep.Bad, rep.read_seed, long)
+            with open(long, "w", encoding="ascii") as fh:
+                fh.write(SEED.hex() + "\n" + " " * 191)
+            self.assertEqual(rep.read_seed(long), SEED)
+            for prog in ("apc_decisions", "apc_guard", "apc_spend"):        # SPEC 32.12 (f): without the signature library, one line and exit 64
+                p = subprocess.run([sys.executable, os.path.join(os.path.dirname(os.path.abspath(ad.__file__)), prog + ".py"), KEY, f(lines[0])],
+                                   capture_output=True, text=True, encoding="utf-8", env=dict(os.environ, APC_SIGLIB=os.path.join(t, "absent")))
+                self.assertEqual((p.returncode, p.stdout, "Traceback" in p.stderr, p.stderr.startswith(prog + ": ")), (64, "", False, True), prog)
 
     def test_the_command_lines(self):
         with tempfile.TemporaryDirectory() as t:

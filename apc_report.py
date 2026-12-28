@@ -20,6 +20,7 @@ import hashlib
 import json
 import os
 import re
+import stat
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -57,10 +58,14 @@ def canonical(v):
 
 def read_seed(path):
     """SPEC 32.17: read in bytes up to a bound, and no message repeats a byte of it (a decoding error named one)."""
-    with open(path, "rb") as fh:
+    fd = os.open(path, os.O_RDONLY | getattr(os, "O_NONBLOCK", 0))      # a FIFO would block (apc_guard.py --sign reads it before it decides)
+    if not stat.S_ISREG(os.fstat(fd).st_mode):
+        os.close(fd)
+        raise Bad("the seed file is not a regular file")
+    with os.fdopen(fd, "rb") as fh:
         raw = apc_siglib.read_bounded(fh, 256)
     try:
-        line = raw.decode("ascii").strip().lower()
+        line = raw.decode("ascii").strip().lower() if len(raw) <= 256 else ""       # what lies beyond the bound was never read
     except UnicodeDecodeError:
         line = ""
     if not HEX32.match(line):

@@ -4950,18 +4950,35 @@ the fix with and without the variable; on this commit with the fix, tools/run_or
 ### 32.31 Amendment 0.24.0 (draft, 2026-12-28; section 32.30 (c)): the guard's decisions as signed records
 
 `apc_guard.py --sign SEED_FILE` prints its decision, "pay" or "stop", as a signed report of version 1 (SPEC 0.6: Ed25519 over the canonical
-JSON) whose content is `apc-guard-decision/1`, closed at every level: `n`, `previous_sha256`, `decision`, `bundle_sha256` (as in the state
-file, 32.30 (c)), `evaluated_at`, `mandate_sha256` (null when the decision came before it was read), `status_max_age`, `status`; with
-"stop" the `reason`; with "pay" `amount`, `currency` and `executable_until`. `status` has one entry for each hop that names a Token Status List:
-`artifact`, `status_as_of` (the token's own `iat`, null when no valid token was read) and `status_snapshot_sha256` (of the token's
-characters, null when none was in the pack). What was spent in all under the mandate is not in the record.
-(a) The records of one state file are numbered from 1, and each holds the SHA-256 of the signed record before it. One that is taken
-away or written again is seen as soon as a later one is shown. The last ones left out are not seen.
-(b) A run that ends with exit 64 decided nothing and leaves no record. An approval is stored before its record is made: a crash
-between the two leaves an approval without a record, and "pay" was not printed.
-(c) `apc_decisions.py PUBLIC_KEY RECORDS.jsonl` reads them: `refused` for a "stop"; for a "pay" the age `evaluated_at` - `status_as_of` is
-computed again: `allowed` from 0 to `status_max_age`, otherwise `unresolved` (`status_too_old`, `status_later_than_the_decision`,
-`status_time_missing`, `status_snapshot_missing`). `status_named` is false when the mandate names no list. Exit 0 when every record
-is signed by that key, follows the one before and is not `unresolved`; 1 when one is not; 64 for a file outside the grammar.
-(d) Limits. A record is the guard's word: it says what it decided and on what, not that the check was run well. Who holds the bundle can
-run the guard again on it. Nothing here says who bears a loss when a mandate is revoked after `status_as_of` and before the payment.
+JSON) whose content is closed at every level: `format` (`apc-guard-decision/1`), `n`, `previous_sha256`, `decision`, `bundle_sha256` (as in
+the state file, 32.30 (c)), `evaluated_at` (Unix seconds, as every time here), `mandate_sha256` (null when the decision came before the
+mandate was read), `status_max_age`, `status`; with "stop" the `reason` (of the checks that failed or stayed open the names, not what each found: a signature
+that recovers another address would name it; the state file keeps the whole reason); with "pay" `amount` (an integer of at least 1, as the closed
+mandate's `payment_amount` states it), `currency` and `executable_until`. `status` has one entry for each hop that names a Token Status List
+and was read: with "pay" every such hop, with "stop" those up to the one that gave the reason, none when the reason came before the mandate
+was read. An entry holds `artifact`, `status_as_of` (the `iat` of the token once it is checked, whatever state it gives; null otherwise) and
+`status_snapshot_sha256` (of the token's characters, null when none was in the pack). What was spent in all under the mandate is not in the record.
+(a) The records of one state file are numbered from 1, and each holds the SHA-256 of the canonical JSON (RFC 8785) of the signed record
+before it. The printed line is that record in ASCII: the same bytes when the record holds no character outside ASCII. One that is taken
+away or written again between two that are shown is seen. Those left out before the first one shown or after the last are not: `n` of the
+first says where the list starts. The state file keeps every record in its canonical form (table `decisions`), whether or not its line was read.
+(b) A run that ends with exit 64 decided nothing and stored no decision: an approval or a stop and its record are written in one
+transaction (a disk that fills between the two, measured 2026-12-28 under a limit on the file's size: exit 64, no approval, and the same
+payment approved by the next run). A crash after the transaction and before the line is printed leaves the approval and its record in the
+state file, and "pay" was not printed.
+A payment whose last time to execute (32.30 (c)) is past is stopped, `payment_can_no_longer_execute`: 0.23.0 approved it and counted it as a use of the mandate.
+(c) `apc_decisions.py PUBLIC_KEY RECORDS.jsonl` reads them, one record on each line; a line ends with LF or CRLF, and a report of version 2
+is not a record. Each answer holds `n`, `verdict`, `reason`, `bundle_sha256` and `status_named`. The verdict is `refused` for a "stop"; for a
+"pay" the age `evaluated_at` - `status_as_of` is computed again: `allowed` from 0 to `status_max_age`, otherwise `unresolved`
+(`status_too_old`, `status_later_than_the_decision`, `status_time_missing`, `status_snapshot_missing`), and so is a "pay" whose
+`executable_until` is before `evaluated_at` (`payment_window_closed_before_the_decision`); `not_the_guard_s` when the signature
+is not that key's; `a_record_is_missing_or_changed_before_this_one` when a signed record does not follow the line before it. `status_named`
+is false when the record names no list: with "pay", the mandate names none. Exit 0 when every record is signed by that key, follows the one
+before and is `allowed` or `refused`; 1 when one is not; 64 for a file outside the grammar, or when the signature library is absent.
+(d) Limits. A record is the guard's word: it says what it decided and on what, not that the check was run well. Who holds the bundle and
+the status token can compare their hashes with the record; the guard run again on the bundle answers for the time of that run
+(`mandate_status_too_old` 301 seconds later, `mandate_expired` after the mandate's end), not for `evaluated_at`. A decision taken without
+`--sign` leaves no record and no gap in the numbers. The records of one state file follow each other whatever the mandate: to show that none
+is missing between two of them is to show those between, with the amounts and the times of the other mandates; a payer that will show its
+records keeps one state file for each mandate, and always the same one (a second file would forget what was spent). Nothing here says who
+bears a loss when a mandate is revoked after `status_as_of` and before the payment.

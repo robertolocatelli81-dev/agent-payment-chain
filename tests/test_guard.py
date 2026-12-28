@@ -45,11 +45,11 @@ def closed(cents):
     return T.closed_content(cents, payment_instrument=INST)
 
 
-def pay(o, cents=1250, user=T.USER, **kw):
+def pay(o, cents=1250, user=T.USER, before=None, **kw):
     """One more payment under the open mandate `o` (as issued)."""
     hop, chain = T.present(o, closed(cents), **kw)
     p = T.pack([("open_payment", o), ("closed_payment", hop)], {"open_payment": user.jwk, "closed_payment": T.AGENT.jwk}, None)
-    return {"bundle_version": "apc-0.1", "payment_payload": T.payload(chain, cents * 10000),
+    return {"bundle_version": "apc-0.1", "payment_payload": T.payload(chain, cents * 10000, before=before),
             "mandate": {"profile": am.PROFILE, "pack": p, "chain": chain}}
 
 
@@ -97,8 +97,8 @@ class Guard(unittest.TestCase):
         self.assertEqual(ask(pay(o, 5001)), "check_failed:MP3=failed:amount_out_of_range")
         d = pay(o)
         self.assertEqual(ask(d, key=T.OTHER.jwk), "open_mandate_not_signed_by_the_user_key")
-        self.assertEqual(ask(d, now=NOW + 3600), "pay")
-        self.assertEqual(ask(d, now=NOW + 3601), "mandate_expired")
+        self.assertEqual([ask(d, now=NOW + t) for t in (3599, 3600, 3601)], ["pay", "payment_can_no_longer_execute", "mandate_expired"])
+        self.assertEqual(ask(pay(o, before=NOW + 3601), now=NOW + 3600), "pay")        # the mandate's last second
         self.assertEqual(ask(pay(opened([RANGE], nbf=NOW + 10))), "mandate_not_yet_valid")
         self.assertEqual(ask(pay(opened([RANGE], exp=NOW + 3598))), "payment_can_execute_after_the_mandate_expires")
         self.assertEqual(ask(pay(opened([RANGE], exp=NOW + 3599))), "pay")
@@ -230,7 +230,7 @@ class Guard(unittest.TestCase):
         o, db = opened([RANGE, budget(5000), again(n=2)]), state()
         self.assertEqual([ask(pay(o, 10), db) for _ in range(3)], ["pay", "pay", "max_occurrences_reached"])
         o, db = opened([RANGE, budget(5000), again("DAILY")], exp=NOW + 10 ** 6), state()
-        self.assertEqual([ask(pay(o, 10), db, now=NOW + t) for t in (0, 86399, 86400)], ["pay", "too_soon_for_the_frequency", "pay"])
+        self.assertEqual([ask(pay(o, 10, before=NOW + t + 3600), db, now=NOW + t) for t in (0, 86399, 86400)], ["pay", "too_soon_for_the_frequency", "pay"])
         jan31 = 1801396800      # 2027-01-31T12:00:00Z
         for f, t in (("ON_DEMAND", 0), ("WEEKLY", 7 * 86400), ("BIWEEKLY", 14 * 86400), ("MONTHLY", 28 * 86400),
                      ("QUARTERLY", 89 * 86400), ("ANNUALLY", 365 * 86400)):

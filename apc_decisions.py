@@ -3,17 +3,22 @@
   python3 apc_decisions.py PUBLIC_KEY RECORDS.jsonl
 
 PUBLIC_KEY: the guard's Ed25519 key, 64 hex digits. RECORDS: one record per line, as printed. Each line of the answer is one record:
-`allowed`, `refused`, or `unresolved` with its reason when the record itself does not support its "pay". Exit 0: every record holds and
-none between the first and the last is missing. Exit 1: one does not. Exit 64: usage or a file outside the grammar.
-A record is the guard's word, fixed when it was made: it does not prove that the check was run well, nor that later
-records exist. The status token is named by its hash: whoever holds the bundle can check it again with apc_guard.py."""
+`allowed`, `refused`, or `unresolved` with its reason when the record itself does not support its "pay"; `not_the_guard_s` when the
+signature is not that key's, `a_record_is_missing_or_changed_before_this_one` when it does not follow the line before. Exit 0: every
+record holds and none between the first and the last is missing (`n` of the first line says where the file starts). Exit 1: one does
+not. Exit 64: usage or a file outside the grammar.
+A record is the guard's word, fixed when it was made: it does not prove that the check was run well, nor that earlier or later
+records exist. The bundle and the status token are named by their hashes: whoever holds them can compare; apc_guard.py run again
+answers for the time of the new run, not for the time of the record."""
 import hashlib
 import json
 import sys
 
-import apc_guard
-import apc_report
-import apc_verify
+import apc_siglib
+apc_siglib.guard("apc_decisions", __name__ == "__main__")  # SPEC 32.12 (f): without the signature library one line, exit 64, no traceback
+import apc_guard  # noqa: E402
+import apc_report  # noqa: E402
+import apc_verify  # noqa: E402
 
 FACTS = {"format", "n", "previous_sha256", "decision", "bundle_sha256", "evaluated_at", "mandate_sha256", "status", "status_max_age"}
 MORE = {"pay": {"amount", "currency", "executable_until"}, "stop": {"reason"}}
@@ -32,17 +37,19 @@ def read(r):
     """The record, closed at every level, or ValueError."""
     d = r.get("decision") if isinstance(r, dict) else None
     if d not in ("pay", "stop") or set(r) != FACTS | MORE[d] or r["format"] != apc_guard.RECORD \
-            or not all(_whole(r[k]) for k in ("n", "evaluated_at", "status_max_age")) or r["n"] < 1 or r["status_max_age"] < 0 \
+            or not all(_whole(r[k]) for k in ("n", "evaluated_at", "status_max_age")) or r["n"] < 1 or r["status_max_age"] < 0 or r["evaluated_at"] < 0 \
             or not _hash(r["bundle_sha256"]) or not all(r[k] is None or _hash(r[k]) for k in ("previous_sha256", "mandate_sha256")) \
             or (r["n"] == 1) != (r["previous_sha256"] is None) or not isinstance(r["status"], list) \
             or (d == "stop" and (not isinstance(r["reason"], str) or not r["reason"])) \
-            or (d == "pay" and (not all(_whole(r[k]) for k in ("amount",)) or not isinstance(r["currency"], str)
+            or (d == "pay" and (not _whole(r["amount"]) or r["amount"] < 1 or not isinstance(r["currency"], str) or not r["currency"]
                                 or r["mandate_sha256"] is None or not (r["executable_until"] is None or _whole(r["executable_until"])))):
         raise ValueError("not %s" % apc_guard.RECORD)
     for h in r["status"]:
-        if not isinstance(h, dict) or set(h) != HOP or not isinstance(h["artifact"], str) or not (h["status_as_of"] is None or _whole(h["status_as_of"])) \
+        if not isinstance(h, dict) or set(h) != HOP or not isinstance(h["artifact"], str) or not h["artifact"] or not (h["status_as_of"] is None or _whole(h["status_as_of"])) \
                 or not (h["status_snapshot_sha256"] is None or _hash(h["status_snapshot_sha256"])):
             raise ValueError("not %s: status" % apc_guard.RECORD)
+    if len({h["artifact"] for h in r["status"]}) != len(r["status"]):
+        raise ValueError("not %s: status names a hop twice" % apc_guard.RECORD)
     return r
 
 
@@ -50,6 +57,8 @@ def judge(r):
     """The age is computed again from the record: a "pay" on a status that is stale, or that cannot be dated or named, is not relied on."""
     if r["decision"] == "stop":
         return "refused", r["reason"]
+    if r["executable_until"] is not None and r["executable_until"] < r["evaluated_at"]:
+        return "unresolved", "payment_window_closed_before_the_decision"
     for h in r["status"]:
         if h["status_snapshot_sha256"] is None:
             return "unresolved", "status_snapshot_missing"
@@ -66,6 +75,8 @@ def check(lines, key):
     out, good, last = [], True, None
     for line in lines:
         signed = apc_verify.strict_json(line)
+        if isinstance(signed, dict) and signed.get("apc_signed_report") != 1:
+            raise ValueError("not a signed report of version 1")
         held = apc_report.verify(signed, key)
         r = read(signed["report"])
         verdict, why = judge(r) if held == "verified" else ("not_the_guard_s", held)
@@ -84,8 +95,9 @@ def main(argv):
     try:
         if len(argv) != 3 or not apc_report.HEX32.match(argv[1]):
             raise ValueError("usage: apc_decisions.py PUBLIC_KEY RECORDS.jsonl")
-        lines = apc_verify.read_bundle_bytes(argv[2]).decode("utf-8").splitlines()
-        if not lines:
+        text = apc_verify.read_bundle_bytes(argv[2]).decode("utf-8")
+        lines = text[:-1].split("\n") if text.endswith("\n") else text.split("\n")     # not splitlines(): U+2028, U+0085, FF and others end no line here; the CR of CRLF is JSON white space
+        if not text:
             raise ValueError("no record")
         out, good = check(lines, argv[1])
     except (OSError, ValueError, apc_verify.Refusal, apc_report.Bad) as e:

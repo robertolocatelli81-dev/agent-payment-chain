@@ -1,7 +1,7 @@
 C9 apc_registry.py:715 None vuol dire riga senza checksum leggibile: parse_nmea la conta in «other», mai come valida
 C13 apc_registry.py:164 la grammatica chiusa UTC_T precede (0 o 6 decimali, cifre 0-9): 3.9 e 3.14 leggono le stesse stringhe
 C112 apc_registry.py:1401 ramo non Windows, dove 0600 vale; su Windows create_private del nucleo mette la lista di accesso (SPEC 32.29 (e))
-C112 apc_guard.py:199 ramo non Windows, dove 0600 vale; su Windows create_private del nucleo mette la lista di accesso (SPEC 32.29 (e))
+C112 apc_guard.py:271 ramo non Windows, dove 0600 vale; su Windows create_private del nucleo mette la lista di accesso (SPEC 32.29 (e))
 C111 apc_registry.py:1403 os.fdopen su un descrittore appena aperto con modo costante; se fallisce il programma finisce e il sistema lo chiude
 C3 sources/l1proof_20261024/fetch_l1proof.py:134 copia fissata di sources/ (SHA256SUMS): non si modifica; json.dump scrive ASCII
 C115 tests/test_coverage_census.py:52 il record del censimento non ha un verdetto: lo stato e' «built», nella stessa riga o nel filtro
@@ -18,6 +18,8 @@ C115 tests/test_negatives.py:129 evm_reason restituisce solo motivo e «replay»
 C115 tests/test_permit2.py:561 lo stato e' l'elenco «refused», asserito uguale a c nella riga prima
 C20 tests/test_platforms_20261124.py:237 testo di una docstring; il figlio nasce con os.fork, non con exec: vedi tools/fuzz_bundles.py
 C115 tests/test_window_20261121.py:797 verdetto ed elenco «refused» sono asseriti nella tupla subito prima
+C115 tests/test_decisions.py:166 la decisione «stop» e' asserita due righe prima
+C115 tests/test_decisions.py:167 _shown restituisce solo il testo del motivo: non esiste un verdetto da asserire
 C9 tools/fuzz_bundles.py:114 blob_kind classifica una stringa: «non e' base64» e' la risposta, non un dato perso
 C53 tools/fuzz_bundles.py:78 load legge i casi da alterare, non giudica: NaN deve arrivare a apc_verify, che lo rifiuta (strict_json)
 C20 tools/fuzz_bundles.py:3 figlio di os.fork senza exec: i moduli importati prima dal padre sono memoria del caso, voluta; il valore puo' solo eccedere

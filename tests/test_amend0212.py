@@ -17,6 +17,7 @@ import hashlib
 import importlib.util
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -552,7 +553,20 @@ class OtherProgramsWithoutTheLibrary(unittest.TestCase):
     as modules a SiglibError with the same sentence. On bee5c17 every one ended with a traceback, exit 1."""
 
     PROGRAMS = (("apc_block.py", [], 64), ("apc_ap2.py", [], 64), ("apc_batch.py", [FIX], 0), ("apc_report.py", ["sarif", FIX], 0),
-                ("apc_mcp.py", [], 0))      # (program, arguments, the exit WITH the library: usage, a verdict, done, or stdin at end)
+                ("apc_mcp.py", [], 0), ("apc_guard.py", [], 64), ("apc_spend.py", [], 64), ("apc_decisions.py", [], 64))      # (program, arguments, the exit WITH the library: usage, a verdict, done, or stdin at end)
+
+    def test_every_command_that_loads_the_library_is_listed(self):
+        """The list above is written by hand: apc_guard and apc_spend, added after it, were not in it and ended with a
+        traceback, exit 1, which apc_spend reads as `mandate_exceeded`. Every program of the package that loads the library."""
+        with open(os.path.join(ROOT, "pypi_package", "__main__.py"), encoding="utf-8") as fh:
+            programs = sorted(set(re.findall(r'"(apc_[a-z0-9_]+\.py)"', fh.read())))
+        self.assertGreaterEqual(len(programs), 10)
+        listed = {p for p, _, _ in self.PROGRAMS} | {"apc_verify.py"}      # apc_verify: SignatureLibraryIsTheHashedBytes
+        for prog in programs:
+            with open(os.path.join(ROOT, prog), encoding="utf-8") as fh:
+                src = fh.read()
+            if re.search(r"^(import apc_verify|from apc_verify import|apc_siglib\.(guard|load)\()", src, re.M):
+                self.assertIn(prog, listed, prog)
 
     def run_program(self, prog, args, e, redir=None):
         cmd = [sys.executable, "-B", os.path.join(ROOT, prog)] + args

@@ -11,7 +11,8 @@ forget what was spent).
 --status-key: whose Token Status Lists say if the mandate is revoked. A mandate that names one needs its token in the pack, signed by
 this key and at most --status-max-age seconds old (300 unless given).
 --sign: print the decision, "stop" too, as a record signed by this Ed25519 seed, numbered and holding the hash of the one before
-(SPEC 32.31); apc_decisions.py checks them. Exit 0: approved AND recorded, send it. Exit 1: do not send. Exit 64: usage, nothing decided.
+(SPEC 32.31); apc_decisions.py checks them. The decision and its record are stored together or not at all.
+Exit 0: approved AND recorded, send it. Exit 1: do not send. Exit 64: usage or a failure, nothing decided and nothing stored.
 Every "stop" is recorded there too. Moving the file away stops every payment. An approved payment counts even if it is never sent. It binds only a payer that asks before sending."""
 import calendar
 import contextlib
@@ -24,9 +25,11 @@ import sqlite3
 import sys
 import time
 
-import apc_mandate
-import apc_svm
-import apc_verify
+import apc_siglib
+apc_siglib.guard("apc_guard", __name__ == "__main__")  # SPEC 32.12 (f): without the signature library one line, exit 64, no traceback
+import apc_mandate  # noqa: E402
+import apc_svm  # noqa: E402
+import apc_verify  # noqa: E402
 from nucleo.files import create_private  # noqa: E402  (omega-nucleo-comune, NOTICE; apc_verify puts this folder on sys.path)
 
 PERIOD = {"ON_DEMAND": None, "DAILY": ("days", 1), "WEEKLY": ("days", 7), "BIWEEKLY": ("days", 14), "MONTHLY": ("months", 1),
@@ -119,8 +122,14 @@ def _window(doc):
     return int(pay["authorization"]["validBefore"]) - 1          # EIP-3009: block.timestamp < validBefore
 
 
-def decide(doc, user_key, db, now, budget_unit=None, status_key=None, status_max_age=STATUS_MAX_AGE):
-    """{"decision": "pay" | "stop", ...}; "pay" is returned only after the payment is in `db` (an open sqlite3 connection)."""
+def _rollback(db):
+    if db.in_transaction:           # a full disk or an I/O error has already rolled back: a second ROLLBACK would hide the cause
+        db.execute("ROLLBACK")
+
+
+def decide(doc, user_key, db, now, budget_unit=None, status_key=None, status_max_age=STATUS_MAX_AGE, record=None):
+    """{"decision": "pay" | "stop", ...}; "pay" is returned only after the payment is in `db` (an open sqlite3 connection).
+    `record`, when given, is called with the decision inside the transaction that stores it: both are stored, or neither (SPEC 32.31 (b))."""
     bundle = hashlib.sha256(json.dumps(doc, sort_keys=True, separators=(",", ":")).encode("utf-8")).hexdigest()
     ident, seen = None, []
     facts = lambda: {"bundle_sha256": bundle, "evaluated_at": now, "mandate_sha256": ident, "status": seen, "status_max_age": status_max_age}  # noqa: E731
@@ -146,6 +155,8 @@ def decide(doc, user_key, db, now, budget_unit=None, status_key=None, status_max
         for at, r in m["constraints"]:
             if r != "verified" and r not in NEEDS_STATE:
                 raise Stop("constraint_open:%s=%s" % (at, r))
+        if ident is None:                               # closed by construction: no payment under a mandate that was not read
+            raise Stop("mandate_not_read")
         cc, _, use = _hop(mod, doc["mandate"], m["closed"])
         if not apc_mandate._jwk_eq(okey, user_key):
             raise Stop("open_mandate_not_signed_by_the_user_key")
@@ -155,6 +166,8 @@ def decide(doc, user_key, db, now, budget_unit=None, status_key=None, status_max
         if nbf is not None and now < nbf:
             raise Stop("mandate_not_yet_valid")
         last = _window(doc)
+        if last is not None and now > last:              # an approval of it would only use the mandate up
+            raise Stop("payment_can_no_longer_execute")
         if exp is not None and (last is None or last > exp):
             raise Stop("payment_can_execute_after_the_mandate_expires")
         if "payment_amount" not in oc and not any(x["type"] in ("payment.amount_range", "payment.budget") for x in oc["constraints"]):
@@ -186,30 +199,56 @@ def decide(doc, user_key, db, now, budget_unit=None, status_key=None, status_max
                 if total > limit:
                     raise Stop("budget_exceeded" if budget_unit or total > units[-1] else "budget_unit_ambiguous")
             db.execute("INSERT INTO uses VALUES (?, ?, ?, ?, ?, ?)", (use, ident, str(amount), currency, now, last))
+            out = {"decision": "pay", **facts(), "amount": amount, "currency": currency, "total": total,
+                   "uses": len(past) + 1, "executable_until": last}
+            if record is not None:
+                record(out)
             db.execute("COMMIT")
         except BaseException:
-            db.execute("ROLLBACK")
+            _rollback(db)
             raise
-        return {"decision": "pay", **facts(), "amount": amount, "currency": currency, "total": total,
-                "uses": len(past) + 1, "executable_until": last}
+        return out
     except Stop as e:
-        db.execute("INSERT INTO stops VALUES (?, ?, ?)", (now, str(e), bundle))
-        return {"decision": "stop", "reason": str(e), **facts()}
+        out = {"decision": "stop", "reason": str(e), **facts()}
+        db.execute("BEGIN IMMEDIATE")
+        try:
+            db.execute("INSERT INTO stops VALUES (?, ?, ?)", (now, str(e), bundle))
+            if record is not None:
+                record(out)
+            db.execute("COMMIT")
+        except BaseException:
+            _rollback(db)
+            raise
+        return out
+
+
+def _shown(reason):
+    """A reason as a record shows it: of the checks that failed or stayed open the names, not what each found (a signature that
+    recovers another address names that address). The state file keeps the whole reason."""
+    head, colon, rest = reason.partition(":")
+    if head in ("check_failed", "check_open", "constraint_open"):
+        return head + colon + ",".join(re.findall(r"(?:^|,)([^=,]+)=", rest))
+    return reason
 
 
 def sign_next(db, seed, out):
-    """The decision as the next signed record of this state file (SPEC 32.31): its number and the SHA-256 of the one before."""
-    import apc_report       # needs the signature library, which the guard alone does not
-    db.execute("BEGIN IMMEDIATE")
+    """The decision as the next signed record of this state file (SPEC 32.31): its number and the SHA-256 of the one before.
+    Inside the caller's transaction when one is open (decide's `record`), otherwise in its own."""
+    import apc_report
+    own = not db.in_transaction
+    if own:
+        db.execute("BEGIN IMMEDIATE")
     try:
         n, last = db.execute("SELECT n, record FROM decisions ORDER BY n DESC LIMIT 1").fetchone() or (0, None)
         # what was spent in all stays with the payer: the record is made to be shown
-        record = dict({k: v for k, v in out.items() if k not in ("total", "uses")}, format=RECORD, n=n + 1, previous_sha256=None if last is None else hashlib.sha256(last.encode("utf-8")).hexdigest())
+        record = dict({k: _shown(v) if k == "reason" else v for k, v in out.items() if k not in ("total", "uses")}, format=RECORD, n=n + 1, previous_sha256=None if last is None else hashlib.sha256(last.encode("utf-8")).hexdigest())
         text = apc_report.canonical(apc_report.sign(record, seed)).decode("utf-8")
         db.execute("INSERT INTO decisions VALUES (?, ?)", (n + 1, text))
-        db.execute("COMMIT")
+        if own:
+            db.execute("COMMIT")
     except BaseException as e:
-        db.execute("ROLLBACK")
+        if own:
+            _rollback(db)
         if isinstance(e, apc_report.Bad):
             raise ValueError("the decision cannot be written as a record: %s" % e)
         raise
@@ -274,8 +313,10 @@ def main(argv):
             except apc_report.Bad as e:
                 raise ValueError("--sign: %s" % e)
         with contextlib.closing(open_state(a.state, a.new_state)) as db:
-            out = decide(doc, key, db, int(time.time()), a.budget_unit, status, a.status_max_age)
-            text = json.dumps(out, sort_keys=True) if a.sign is None else sign_next(db, seed, out)
+            lines = []
+            out = decide(doc, key, db, int(time.time()), a.budget_unit, status, a.status_max_age,
+                         None if a.sign is None else lambda o: lines.append(sign_next(db, seed, o)))
+            text = json.dumps(out, sort_keys=True) if a.sign is None else lines[0]
     except (OSError, ValueError, sqlite3.Error, apc_verify.Refusal) as e:
         print("apc_guard: nothing decided, do not send: %s" % e, file=sys.stderr)
         return 64
