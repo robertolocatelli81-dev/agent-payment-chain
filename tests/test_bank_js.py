@@ -1,6 +1,7 @@
 """SPEC 32.49 (k): js/apc_bank.mjs gives the line and the exit code of apc_bank.py. Skips without Node 20 or later.
 Synthetic test data. Invented; no real person, account or card."""
 import contextlib
+import copy
 import functools
 import io
 import json
@@ -56,14 +57,14 @@ class Same(unittest.TestCase):
         self.asked.append(a + [self.file(m) for m in mandates])
 
     def same(self, unread=False):
-        """The answers of Python, after a comparison of each with that of JavaScript. unread: JavaScript may say that it does not read a mandate, never where Python exits 0."""
+        """The answers of Python, after a comparison of each with that of JavaScript. unread: JavaScript may say that it does not read a mandate; where Python exits 0, only with "any"."""
         r = subprocess.run([NODE, BATCH], input=json.dumps([["bank", a, B.NOW] for a in self.asked]), capture_output=True, text=True, encoding="utf-8", timeout=600)
         self.assertEqual(r.returncode, 0, r.stderr[-2000:])
         theirs, ours, differ = json.loads(r.stdout), [], []
         self.assertEqual(len(theirs), len(self.asked))
         for a, js in zip(self.asked, theirs):
             ours.append(python(a))
-            if ours[-1] != js and not (unread and js == [64, ""] and ours[-1][0]):
+            if ours[-1] != js and not (unread and js == [64, ""] and (ours[-1][0] or unread == "any")):
                 sent = []
                 for p in a:
                     if os.path.exists(p) and "--user-key" not in a[a.index(p) - 1]:
@@ -146,6 +147,50 @@ class Same(unittest.TestCase):
         ours = self.same(unread=True)
         self.assertGreater(len(ours), 500)
 
+    def test_a_mandate_changed_anywhere_and_signed_again(self):
+        """Every member of the closed mandate, of the open one and of the proof between them: the same answer, or JavaScript decides nothing."""
+        budget, again = {"type": "payment.budget", "currency": "EUR", "max": 30}, {"type": "payment.agent_recurrence", "frequency": "ON_DEMAND", "max_occurrences": 2}
+        payees = {"type": "payment.allowed_payees", "allowed": [{"id": "m", "name": "n"}]}
+        inst = {"id": "payto://iban/" + B.PAYER, "type": "bank_account", "payee_address": "payto://iban/" + B.PAYEE}
+        opened = T.open_content([RANGE, budget, again], exp=T.NOW + 86400, nbf=T.NOW)
+        closed = T.closed_content(payment_amount={"amount": 1250, "currency": "EUR"}, payment_instrument=inst)
+
+        def every(v, path=()):
+            for k in list(v) if isinstance(v, dict) else range(len(v)):
+                yield path + (k,)
+                if isinstance(v[k], (dict, list)):
+                    yield from every(v[k], path + (k,))
+
+        def ask(o, c, mode="sd_hash"):
+            try:
+                o = T.issue(o)
+                hop, chain = T.present(o, c, mode=mode)
+                pack = T.pack([("open_payment", o), ("closed_payment", hop)], {"open_payment": T.USER.jwk, "closed_payment": T.AGENT.jwk})
+            except (T.AP2.Ap2EvidenceError, TypeError, AttributeError, KeyError):
+                return
+            m = {"profile": B.am.PROFILE, "pack": pack, "chain": chain}
+            b = B.body(m)
+            self.say([m], responses=[(b, B.sign(b).encode())], more=self.BOTH + ["--budget-unit", "major"])
+        for mode in ("sd_hash", "issuer_jwt_hash", "both", "sd_hash_wrong", "issuer_jwt_hash_wrong", "none"):
+            ask(opened, closed, mode)
+        ask(dict(opened, constraints=[RANGE, payees]), closed)
+        for doc, side in ((closed, 0), (opened, 1)):
+            for path in every(doc):
+                for v in (None, 0, -1, 1, True, "", "x", [], {}, "DROP", "ADD"):
+                    d = copy.deepcopy(doc)
+                    at = functools.reduce(lambda x, k: x[k], path[:-1], d)
+                    if v == "ADD" and isinstance(at, dict):
+                        at["%sx" % path[-1]] = 1
+                    elif v == "DROP":
+                        del at[path[-1]]
+                    else:
+                        at[path[-1]] = v
+                    ask(*((opened, d) if side == 0 else (d, closed)))
+        self.assertGreater(len(self.asked), 300)
+        ours = self.same(unread="any")
+        self.assertEqual(ours[0][0], 2)                # the control: read by both, a budget without the other payments
+        self.assertEqual({rc for rc, _ in ours}, {1, 2, 64})
+
     def test_a_statement_changed_anywhere(self):
         """Bytes put in, taken out and moved: the same code of refusal, or the same reading."""
         m, r = B.mandate(), random.Random(2750)
@@ -213,9 +258,12 @@ class Same(unittest.TestCase):
     def test_usage(self):
         m, f = self.file(B.mandate()), self.file(b"x")
         u = ["--user-key", self.user]
+        b, one = B.body(B.mandate()), ["--bank-key", self.bank, *BANK_ARGS]
         self.asked = [[], u, [m], u + u + [m], u + ["--bank-iss", "", m], u + ["--statement", f, "--statement", f, m], u + ["--state", f, m], u + ["--budget-unit", "cents", m], u + ["--budget-unit"], u + [f], u + ["none"], u + [m, m], u + ["--bank-key", self.user, m], ["--user-key", self.bank, m],
                       ["--user-key", self.proc, m], u + ["--response", f, m], u + ["--receipt-key", self.bank, m], u + ["--statement", "none", m], u + [self.dir]]
         self.assertEqual({rc for rc, _ in self.same()}, {64})
+        self.asked = [u + one[:i] + one[i + 2:] + ["--response", self.file(b), self.file(B.sign(b).encode()), m] for i in (0, 2, 4)]       # each of the three left out alone
+        self.assertEqual({json.loads(line)["reason"] for _, line in self.same()}, {"refused:response_1:the_key_of_the_bank_is_not_given"})
 
     def test_a_mandate_it_does_not_read_is_never_decided(self):
         """Where Python reads more, JavaScript says nothing: exit 64, no line. Where the mandate is not sound, neither decides."""

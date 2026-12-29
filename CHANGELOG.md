@@ -8,6 +8,7 @@ The rules and the measurements behind each entry are in `SPEC.md`; each entry na
   UK 4.0.1, a signed AP2 receipt. Each answer says who signed what it rests on. A statement carries no signature: it is never exit 0. A receipt has no
   amount: a card payment is not established by it.
 - New: `js/apc_bank.mjs`, a second reader of the same documents in JavaScript, with the same line and exit code. In this repository, not in the PyPI package.
+- Both bank readers decide nothing (exit 64) on a mandate with a member outside its AP2 type.
 - New: `apc_vi.py`, the Verifiable Intent v0.1 chain of card mandates: what the user authorised and what the agent asked for. It never says that a card was charged.
 
 ## 0.26.0 (2026-12-30; SPEC 32.34 to 32.48)

@@ -442,6 +442,8 @@ def read_mandate(member, user_key):
     gaps = sorted({"term:" + r.split(":", 1)[1] for r in out if r.startswith("not_evaluated") and r not in apc_guard.NEEDS_STATE})
     if amount is None or amount[0] < 0 or amount[1] not in apc_mandate.ISO4217_EXPONENT or res["MP6"] == "failed:malformed":
         raise ValueError("an amount or a time of a mandate cannot be read")
+    if any("malformed" in r or "_schema:" in r for r in out):
+        raise ValueError("a member of a mandate is malformed")      # nothing can be said to break a term that cannot be read
     if res["MP5"] not in ("verified", "not_evaluated:absent:no_restriction"):
         gaps.append("outside_a_restriction_or_not_shown_within")
     if res["MP6"] == "not_evaluated:undisclosed_terms":

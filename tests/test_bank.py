@@ -486,6 +486,12 @@ class Bank(unittest.TestCase):
             with self.assertRaises(ValueError) as c:
                 ab.read_mandate(m, T.USER.jwk)
             self.assertIn(str(c.exception), ("an amount or a time of a mandate cannot be read", "a mandate does not verify: failed:chain_hop_not_in_pack"))
+        again = {"type": "payment.agent_recurrence", "frequency": "ON_DEMAND"}
+        for m in (mandate(cons=[dict(again, frequency="SOON")]), mandate(cons=[{"type": "payment.budget", "currency": "EUR"}]), mandate(open_kw={"iat": "x"}), mandate(payee={"id": 1, "name": "n"})):
+            with self.assertRaises(ValueError) as c:
+                ab.read_mandate(m, T.USER.jwk)
+            self.assertEqual(str(c.exception), "a member of a mandate is malformed")
+        self.assertTrue(ab.read_mandate(mandate(cons=[again]), T.USER.jwk)["broken"])       # well formed, and against AP2's rule: no amount range beside it
         zero = mandate(0)
         self.assertEqual(ab.read_mandate(zero, T.USER.jwk)["amount"], 0)
         self.assertIsNone(ab.read_mandate(mandate(instrument={"id": ""}), T.USER.jwk)["payer"])

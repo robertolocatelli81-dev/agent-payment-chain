@@ -358,7 +358,7 @@ function readMandate(member, userKey) {
   need(![open, close].some((x) => x.whole.has("status") || x.content.has("status")), ONLY_PYTHON);
   const amt = cc.get("payment_amount"), pi = cc.get("payment_instrument"), cons = oc.get("constraints");
   need(amt instanceof Map && amt.size === 2 && isWhole(amt.get("amount")) && amt.get("amount") >= 0 && EXPONENT.has(amt.get("currency")), "an amount or a time of a mandate cannot be read");
-  need(isText(cc.get("transaction_id")) && isMerchant(cc.get("payee")) && isInstrument(pi) && Array.isArray(cons) && !["pisp", "execution_date", "risk_data"].some((k) => oc.has(k) || cc.has(k)), ONLY_PYTHON);
+  need(isText(cc.get("transaction_id")) && isMerchant(cc.get("payee")) && isInstrument(pi) && Array.isArray(cons) && [oc, cc].every((x) => !x.has("iat") || isWhole(x.get("iat"))) && !["pisp", "execution_date", "risk_data"].some((k) => oc.has(k) || cc.has(k)), ONLY_PYTHON);
   const value = BigInt(amt.get("amount")), currency = amt.get("currency"), types = cons.map((c) => c instanceof Map ? c.get("type") : null);
   let broken = false;
   for (const k of ["payee", "payment_amount", "payment_instrument"]) if (oc.has(k)) { need(k === "payee" ? isMerchant(oc.get(k)) : k !== "payment_instrument" || isInstrument(oc.get(k)), ONLY_PYTHON); broken ||= !same(oc.get(k), cc.get(k)); }
@@ -378,7 +378,7 @@ function readMandate(member, userKey) {
       need(only(c, ["type", "currency", "max"]) && EXPONENT.has(c.get("currency")) && isWhole(max) && max >= 0, ONLY_PYTHON);
       broken ||= c.get("currency") !== currency || value > readings(c).at(-1);
     } else if (type === "payment.agent_recurrence") {
-      need(only(c, ["type", "frequency", "max_occurrences"]) && isText(c.get("frequency")) && (!c.has("max_occurrences") || typeof c.get("max_occurrences") === "number" && c.get("max_occurrences") > 0), ONLY_PYTHON);
+      need(only(c, ["type", "frequency", "max_occurrences"]) && ["ON_DEMAND", "DAILY", "WEEKLY", "BIWEEKLY", "MONTHLY", "QUARTERLY", "ANNUALLY"].includes(c.get("frequency")) && (!c.has("max_occurrences") || typeof c.get("max_occurrences") === "number" && c.get("max_occurrences") > 0), ONLY_PYTHON);
       broken ||= !types.includes("payment.amount_range") || !types.includes("payment.budget");
     } else throw new Bad(ONLY_PYTHON);
   }
