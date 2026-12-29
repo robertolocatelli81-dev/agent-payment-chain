@@ -5,8 +5,8 @@ and what the verdict rests on is said level by level below ("What exit 0 stands 
 AP2 mandate as an ap2-evidence-pack), the payment
 (x402 schemes: EIP-3009, Permit2, ERC-7710, auth-capture, Solana, XRPL, Stellar, Hedera), the acceptance record, and the links
 between them (amount, asset, payee, time windows, hashes), against the chain data carried in the bundle (headers,
-transactions, receipts, inclusion proofs, state proofs). The specification is `SPEC.md` (0.21, amended up to 32.48); the verifier is
-`apc_verify.py` (0.26.0) with its modules `apc_*.py`; the tools that built and measured it are in `tools/`; the tests in
+transactions, receipts, inclusion proofs, state proofs). The specification is `SPEC.md` (0.21, amended up to 32.49); the verifier is
+`apc_verify.py` (0.26.1) with its modules `apc_*.py`; the tools that built and measured it are in `tools/`; the tests in
 `tests/`. Code identifiers and docstrings are in English.
 
 The first commit of this repository (37a506f, 2026-11-02) was built from the author's working tree by a publication
@@ -128,7 +128,14 @@ own code imports is now hashed and run from those bytes (on 0.21.13 and 0.21.14 
 by name from the folder, unhashed), and a pack whose Ed25519 producer signature is under a key of mixed order, or has
 an R of small order, is MP1 `failed:ap2_pack_not_valid` (SPEC 32.28).
 
-## 0.26.0, SPEC 32.34 to 32.48 (dated 2026-12-29; released when the tag v0.26.0 has its GitHub release)
+## 0.26.1, SPEC 32.49, security (dated 2026-12-30; released when the tag v0.26.1 has its GitHub release)
+
+Use this version. Up to 0.26.0 whoever wrote a bundle could make a payment `chain_verified` in the name of somebody who had not signed it: for any EVM address, through `payer_wallet` and a key of their own
+(Coinbase Smart Wallet, passkeys included); on Solana, for an account that signed nothing, or with an amount, payee or token that the signed message does not hold; on Hedera (0.26.0 only), through `payer_keys`. No funds move with it: what is false is the
+verifier's answer. All five are now `not_evaluated`, and the bundle `chain_incomplete`, exit 2. What this costs: a payment from a Coinbase Smart Wallet, or made inside a program's call or through a lookup table on Solana, is no longer `chain_verified` even when it is real;
+a Hedera payment is, with the keys you asked a node for (`--payer-keys FILE`, in `apc_verify.py`, `apc_guard.py`, `apc_spend.py`). If you kept answers of an earlier version, run those bundles again.
+
+## 0.26.0, SPEC 32.34 to 32.48 (released 2026-12-29)
 
 `apc_spend.py` counts a payment only when every node asked reports its debit alike. When those alone are over the mandate the answer is
 `mandate_exceeded`, also when something is missing or in dispute (`also` names it: `the_nodes_disagree`, `payments_not_shown`, a status too old, ...);
@@ -152,7 +159,7 @@ Names, descriptions, conditions and notes are printed as quoted text and decide 
 `js/apc_read.mjs` reads the guard's records, the risk records and the proofs of `apc_log.py` in JavaScript, with Node alone: the same lines and exit codes as the Python programs, on generated records, altered ones and proofs. It reads no payment: that is in Python only. It is in this repository, not in the PyPI package.
 x402 version 1 payments, on EVM and now on Solana, are taken by the guard and by `apc_spend.py` as those of version 2 are. `apc_report.py policy` holds its cap to what is paid: in version 1 it was held to what was asked.
 Hedera: `apc_hedera.py` reads x402 `exact` payments signed as a plain transfer, in HBAR or in a token, and `apc_guard.py`, `apc_spend.py` and `apc_statement.py` work on them. **It has not seen a payment of its own on the network yet**:
-it gave the answers of the x402 reference facilitator on 300 payments made by the Hedera SDK with test keys (2026-12-28; 120 of them are in the tests), and reads public records of mainnet. The key of who pays and the record of the transfer are the word of a mirror node.
+it gave the answers of the x402 reference facilitator on 300 payments made by the Hedera SDK with test keys (2026-12-28; 120 of them are in the tests), and reads public records of mainnet. The record of the transfer is the word of a mirror node; the key of who pays must be yours to give, with `--payer-keys` (0.26.1).
 AP2 does not give the unit of a budget: `--budget-unit minor` or `major` is the reader's, and without it a total between the two readings is `budget_unit_ambiguous`.
 
 A guard's `pay` counts only the payments that guard allowed. It does not show that the payment was within the mandate's total: one

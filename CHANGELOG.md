@@ -2,6 +2,22 @@
 
 The rules and the measurements behind each entry are in `SPEC.md`; each entry names its section.
 
+## 0.26.1 (2026-12-30; SPEC 32.49)
+
+- Security, all versions before this one: a bundle could be `chain_verified` in the name of a payer who had signed nothing of it.
+  `payer_wallet` names the owner of a Coinbase Smart Wallet, and the name was believed: a forger who named their own key signed for any address
+  (an ECDSA key or a passkey). L2.sig is now `not_evaluated:payer_wallet_declared`, never `verified`.
+- Security, all versions before this one, on Solana: a transfer out of an account that is not among the signers was S2 `verified`; and one real
+  signature, over the call of a program or over a transfer through an address lookup table, was good for any amount, or any payee and token, that
+  the bundle declared. S2 is now `not_evaluated` in the three cases: `transfer_authority_did_not_sign`,
+  `transfer_inside_a_program_call_declared`, `transfer_accounts_in_a_declared_table`.
+- Security, 0.26.0 only, on Hedera: the key of the account was the bundle's word. H1 is now `not_evaluated:payer_key_declared` unless the reader
+  gives the key: new option `--payer-keys FILE` in `apc_verify.py`, `apc_guard.py` and `apc_spend.py`.
+- Fixed: `apc_klobos.py` reads L2.sig too, not only K1 to K3.
+- What does not change: `failed` outcomes, a payment signed by the account's own key, and `finality_proven`, which such a bundle did not reach.
+- What it costs: real payments from a Coinbase Smart Wallet are `chain_incomplete`, exit 2 (11 of the 1123 real bundles), and so is, on Solana, one
+  inside a program's call or through a lookup table (none of the 1123).
+
 ## 0.26.0 (2026-12-29; SPEC 32.34 to 32.48)
 
 - Changed: `apc_spend.py` with nodes that disagree. Only the debits that every node reports alike are counted; when those alone are over the

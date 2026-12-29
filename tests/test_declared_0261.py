@@ -114,10 +114,22 @@ class Solana(unittest.TestCase):
         self.assertEqual(said(D.solana(True, chain=False)), ("chain_incomplete", "none", SOLANA))
         self.assertEqual(said(D.solana(False, chain=False))[2], "not_evaluated:transfer_may_be_inside_a_program_call")
 
+    def test_one_signed_message_and_any_payment_the_bundle_likes(self):
+        for docs, want in (([D.told(n) for n in (1000, 1, 10 ** 12)], "transfer_inside_a_program_call_declared"),
+                           ([D.tabled(Key(a), Key(b)) for a, b in ((3, 4), (33, 4), (3, 44))], "transfer_accounts_in_a_declared_table")):
+            self.assertEqual(len({d["payment_payload"]["payload"]["transaction"] for d in docs}), 1)
+            self.assertEqual(len({json.dumps(d["payment_payload"]["accepted"]) for d in docs}), 3)
+            for d in docs:
+                r = av.verify_bundle(d)
+                self.assertEqual((r["failed"], r["not_evaluated"], r["verdict"], r["evidence_level"], r["checks"]["S2"], r["payer"]), ([], ["S2"], "chain_incomplete", "none", "not_evaluated:" + want, Key(2).addr))
+        d["chain_tx"]["meta"]["postTokenBalances"][0]["uiTokenAmount"]["amount"] = "7"          # a failure stays a failure
+        self.assertEqual(av.verify_bundle(d)["verdict"], "chain_failed")
+
     def test_the_control(self):
-        for inner in (False, True):         # the same payments, the authority a signer; what a program moved is said to be the bundle's word
-            r = av.verify_bundle(built(chain=True, inner=inner))
-            self.assertEqual((r["verdict"], r["payer"], sum("what it moved is the bundle's word" in n for n in r["notes"])), ("chain_verified", Key(2).addr, inner))
+        table = [(bytes([7]) * 32, [0], [1])]         # a table that the transfer does not use changes nothing
+        for d in (built(chain=True), built(chain=True, version=0, lookups=table, loaded={"writable": [Key(30).addr], "readonly": [Key(31).addr]})):
+            r = av.verify_bundle(d)
+            self.assertEqual((r["verdict"], r["checks"]["S2"], r["payer"]), ("chain_verified", "verified", Key(2).addr))
 
 
 class Hedera(unittest.TestCase):

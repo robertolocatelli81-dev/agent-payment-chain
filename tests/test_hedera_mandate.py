@@ -27,6 +27,11 @@ def said(docs, start=T.NOW, end=T.NOW + 7200):
 
 
 class Mandate(unittest.TestCase):
+    def setUp(self):
+        by = H.reader(H.built())
+        by.start()
+        self.addCleanup(by.stop)
+
     def test_the_checks(self):
         o = G.opened([G.RANGE, ONLY])
         r = av.verify_bundle(pay(o, 0))
@@ -54,13 +59,22 @@ class Mandate(unittest.TestCase):
         o, db = G.opened([G.RANGE, ONLY]), G.state()
         d = pay(o, 0, chain=False)
         self.assertEqual([ask(d, db), ask(d, db), ask(pay(o, 1, chain=False), db)], ["pay", "already_approved", "mandate_already_used"])
-        for x, want in ((pay(o, 0), "not_an_unsent_payment_with_a_mandate"), (dict(d, payer_keys=[]), None), ({k: v for k, v in d.items() if k != "payer_keys"}, "check_open:H1=not_evaluated:payer_key_not_given"), (pay(o, 0, chain=False, lasts=3600), "pay"),
+        for x, want in ((pay(o, 0), "not_an_unsent_payment_with_a_mandate"), (dict(d, payer_keys=[]), None), ({k: v for k, v in d.items() if k != "payer_keys"}, "pay"), (pay(o, 0, chain=False, lasts=3600), "pay"),
                         (pay(o, 0, chain=False, lasts=3601), "payment_can_execute_after_the_mandate_expires"), (pay(o, 0, chain=False, signed_at=-200), "payment_can_no_longer_execute"), (pay(o, 0, chain=False, memo=""), "check_failed:MP4=failed:memo_count_0")):
             if want is None:
                 with self.assertRaises(av.Refusal):
                     ask(x)
             else:
                 self.assertEqual(ask(x), want)
+
+    def test_without_the_keys_of_the_reader(self):
+        o = G.opened([G.RANGE, ONLY])
+        d = pay(o, 0, chain=False)
+        with H.reader({}):
+            for x, want in ((d, "declared"), ({k: v for k, v in d.items() if k != "payer_keys"}, "not_given")):
+                self.assertEqual(G.ask(x, unit="major"), "check_open:H1=not_evaluated:payer_key_" + want)
+            r = S.spend([pay(o, 0)], T.USER.jwk, said([pay(o, 0)]), "major")
+            self.assertEqual((r["verdict"], r["reason"]), ("not_established", "check_open:H1"))
 
     def test_all_the_payments_of_a_mandate(self):
         o = G.opened([G.RANGE, G.budget(30), G.again(), ONLY])

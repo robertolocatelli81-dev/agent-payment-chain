@@ -312,8 +312,15 @@ def verify(doc, http_keys=None, signer_trust=None, exact=False):
             res["S2"] = "not_evaluated:transfer_authority_did_not_sign"
             notes.append("S2: %s, out of whose account the transfer goes, is not a signer of the transaction: that it agreed is not shown (SPEC 32.49)" % match[0]["authority"])
         elif match[0] not in top:
+            # the signed message says which program is called, not what it moves: amount, mint and payee are chain_tx's
+            res["S2"] = "not_evaluated:transfer_inside_a_program_call_declared"
             notes.append("S2: the transfer is read from the inner instructions that chain_tx declares: the payer signed the call of the program, "
                          "and what it moved is the bundle's word (SPEC 32.49)")
+        elif any(i >= len(keys) for i in match[0]["accounts"][:4]):
+            # the signed message holds the address of the table and an index in it, not the account
+            res["S2"] = "not_evaluated:transfer_accounts_in_a_declared_table"
+            notes.append("S2: the transfer names an account through an address lookup table: the payer signed the place in the table, and which "
+                         "account is there is the word of chain_tx.meta.loadedAddresses (SPEC 32.49)")
     elif match:
         res["S2"] = "failed:more_than_one_matching_transfer"
     elif unknown_top and ct is None:

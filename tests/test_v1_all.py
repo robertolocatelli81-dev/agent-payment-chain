@@ -74,8 +74,9 @@ class Solana(Base):
         """V1 6.2: also through a wallet program, where version 2 tolerates more."""
         for inner in (False, True):
             d = built(chain=True, inner=inner)
-            for asked, two, one in (("1000", "verified", "verified"), ("1001", "failed:no_matching_transfer", "failed:no_matching_transfer"),
-                                    ("999", "verified" if inner else "failed:the_transfer_is_more_than_the_amount", "failed:the_transfer_is_more_than_the_amount")):
+            ok = "not_evaluated:transfer_inside_a_program_call_declared" if inner else "verified"
+            for asked, two, one in (("1000", ok, ok), ("1001", "failed:no_matching_transfer", "failed:no_matching_transfer"),
+                                    ("999", ok if inner else "failed:the_transfer_is_more_than_the_amount", "failed:the_transfer_is_more_than_the_amount")):
                 d["payment_payload"]["accepted"]["amount"] = asked
                 self.assertEqual((verdict(d)["checks"]["S2"], verdict(as_v1(d))["checks"]["S2"]), (two, one), (inner, asked))
         self.assertTrue(any("x402 v1 6.2" in n for n in verdict(as_v1(d))["notes"]))

@@ -12,6 +12,7 @@ import hashlib
 import json
 import os
 import random
+import re
 import subprocess
 import sys
 import tempfile
@@ -129,11 +130,20 @@ def cdj_with(ch, before=b'{"type":"webauthn.get","challenge":"', after=b'","orig
     return c, c.index(b'"challenge":"'), c.index(b'"type":"webauthn.get"')
 
 
+def said(r):
+    """What the rule of section 3 ends in. SPEC 32.49: the owner is what payer_wallet declares, so an outcome `verified` is said in a note and
+    L2.sig is `not_evaluated:payer_wallet_declared`; every other outcome is L2.sig itself."""
+    got = r["checks"]["L2.sig"]
+    if got != "not_evaluated:payer_wallet_declared":
+        return got
+    return re.search(r"L2\.sig: the rule of section 3 ends in (verified \(ERC-1271 [^()]*\)),", "\n".join(r["notes"])).group(1)
+
+
 class RealData(unittest.TestCase):
     def test_real_eip3009_passkey_payment_verifies(self):
         r = run(load(REAL))
-        self.assertEqual((r["verdict"], r["checks"]["L2.sig"]),
-                         ("chain_verified", "verified (ERC-1271 CoinbaseSmartWallet, passkey)"))
+        self.assertEqual((r["verdict"], said(r)),
+                         ("chain_incomplete", "verified (ERC-1271 CoinbaseSmartWallet, passkey)"))
         self.assertIn("WebAuthn origin 'https://keys.coinbase.com' (declared by the client; not checked by the contract, "
                       "WebAuthn.sol 77)", r["notes"])
         d = load(REAL)
@@ -210,11 +220,8 @@ class Generative(unittest.TestCase):
 
     def check(self, d, want, note=None):
         r = run(d)
-        self.assertEqual(r["checks"]["L2.sig"] if "checks" in r else r["verdict"], want, r.get("error"))
-        if want.startswith("verified"):
-            self.assertEqual(r["verdict"], "chain_verified")
-        else:
-            self.assertNotEqual(r["verdict"], "chain_verified")
+        self.assertEqual(said(r) if "checks" in r else r["verdict"], want, r.get("error"))
+        self.assertEqual(r["verdict"], "chain_failed" if want.startswith("failed") else "chain_incomplete")
         if note:
             self.assertTrue(any(note in n for n in r["notes"]), r["notes"])
         return r
@@ -371,24 +378,24 @@ class HostileClientDataJSON(unittest.TestCase):
 
     def test_depth_at_and_past_the_bound(self):
         r = run(self.cdj(b"[" * 63 + b"]" * 63))                 # 64 deep with the outer object: read
-        self.assertEqual(r["checks"]["L2.sig"], self.OK)
+        self.assertEqual(said(r), self.OK)
         self.assertEqual(self.notes_of(r), ["clientDataJSON other members ['x'] (not read by the contract)"])
         r = run(self.cdj(b"[" * 64 + b"]" * 64))                 # 65 deep: not read as JSON, verdict unchanged
-        self.assertEqual((r["verdict"], r["checks"]["L2.sig"]), ("chain_verified", self.OK))
+        self.assertEqual((r["verdict"], said(r)), ("chain_incomplete", self.OK))
         self.assertTrue(self.notes_of(r)[0].startswith(self.NOT), r["notes"])
 
     def test_past_the_parser_is_a_note_not_an_error(self):
         deep = b"[" * 100000 + b"]" * 100000
         r = run(self.cdj(deep))
-        self.assertEqual((r["verdict"], r["checks"]["L2.sig"]), ("chain_verified", self.OK))
+        self.assertEqual((r["verdict"], said(r)), ("chain_incomplete", self.OK))
         self.assertTrue(self.notes_of(r)[0].startswith(self.NOT), r["notes"])
-        with tempfile.TemporaryDirectory() as tmp:               # the command line: exit 0, not 3
+        with tempfile.TemporaryDirectory() as tmp:               # the command line: exit 2, not 3
             f = os.path.join(tmp, "b.json")
             with open(f, "w") as fh:
                 json.dump(self.cdj(deep), fh)
             p = subprocess.run([sys.executable, "-B", os.path.join(ROOT, "apc_verify.py"), f], capture_output=True,
                                text=True, env={k: v for k, v in os.environ.items() if k != "PYTHONPATH"})
-            self.assertEqual((p.returncode, json.loads(p.stdout)["verdict"]), (0, "chain_verified"), p.stderr[-300:])
+            self.assertEqual((p.returncode, json.loads(p.stdout)["verdict"]), (2, "chain_incomplete"), p.stderr[-300:])
         # the signature still decides: the same text with another key's signature fails, never `error`
         c = b'{"type":"webauthn.get","challenge":"' + wa.b64url(challenge_of(load(REAL))) + b'","x":' + deep + b"}"
         r = run(resigned(cdj=c, ci=c.index(b'"challenge"'), ti=1, sign_with=D_TEST + 1))
@@ -397,7 +404,7 @@ class HostileClientDataJSON(unittest.TestCase):
     def test_constants_and_surrogates(self):
         for val in (b"NaN", b"Infinity", b"-Infinity", b'"\\ud800"'):
             r = run(self.cdj(val))
-            self.assertEqual((r["verdict"], r["checks"]["L2.sig"]), ("chain_verified", self.OK), val)
+            self.assertEqual((r["verdict"], said(r)), ("chain_incomplete", self.OK), val)
             self.assertTrue(self.notes_of(r)[0].startswith(self.NOT), (val, r["notes"]))
 
 
@@ -437,7 +444,7 @@ class CompactOwnerSignature(unittest.TestCase):
             e = copy.deepcopy(d)
             e["payment_payload"]["payload"]["signature"] = "0x" + enc_wrapper(idx, r + w(vs)).hex()
             got = run(e)
-            self.assertEqual(got["checks"]["L2.sig"], "verified (ERC-1271 CoinbaseSmartWallet)", p)
+            self.assertEqual(said(got), "verified (ERC-1271 CoinbaseSmartWallet)", p)
             self.assertIn("owner signature in the 64-byte EIP-2098 form", got["notes"])
             e["payment_payload"]["payload"]["signature"] = "0x" + enc_wrapper(idx, r + w(vs ^ (1 << 255))).hex()
             self.assertTrue(run(e)["checks"]["L2.sig"].startswith("failed:"), p)
@@ -465,7 +472,7 @@ class CompactOwnerSignature(unittest.TestCase):
             for form in (w(r) + w(s) + bytes([27 + rec]), w(r) + w(s | rec << 255)):
                 e = copy.deepcopy(d)
                 e["payment_payload"]["payload"]["signature"] = "0x" + enc_wrapper(idx, form).hex()
-                self.assertEqual(run(e)["checks"]["L2.sig"], "verified (ERC-1271 CoinbaseSmartWallet)", (rec, len(form)))
+                self.assertEqual(said(run(e)), "verified (ERC-1271 CoinbaseSmartWallet)", (rec, len(form)))
         self.assertEqual(seen, {0, 1})
 
 

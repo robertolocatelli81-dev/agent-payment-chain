@@ -101,6 +101,31 @@ def solana(top=False, amount=1000, chain=True):
     return d
 
 
+def told(amount):
+    """A transaction that the payer did sign, a call of a program: that the call moved `amount` is what the bundle says. The signed message is the same whatever `amount` is."""
+    d = built(chain=True, inner=True)
+    d["payment_payload"]["accepted"]["amount"] = str(amount)
+    d["chain_tx"]["meta"]["innerInstructions"][0]["instructions"][0]["data"] = sol.b58encode(b"\x0c" + amount.to_bytes(8, "little") + b"\x06")
+    d["chain_tx"]["meta"]["postTokenBalances"][0]["uiTokenAmount"]["amount"] = str(amount)
+    return d
+
+
+def tabled(payee, mint):
+    """A transfer that the payer did sign, whose payee and mint are places in an address lookup table: what is there is what the bundle says. The signed
+    message is the same whoever `payee` and `mint` are."""
+    fp, client, to = SolKey(1), SolKey(2), sol.ata(payee.addr, mint.addr, sol.SPL_TOKEN)
+    keys = [fp.pub, client.pub, bytes([99]) * 32, sol.b58decode(sol.SPL_TOKEN, 32)]
+    m = message((2, 0, 1), keys, [(3, [2, 5, 4, 1], b"\x0c" + (1000).to_bytes(8, "little") + b"\x06")], 0, [(bytes([7]) * 32, [0], [1])])
+    d = built(chain=True, loaded={"writable": [to], "readonly": [mint.addr]})
+    d["payment_payload"]["accepted"].update(payTo=payee.addr, asset=mint.addr)
+    sent = [bytes([2]) + s + client.sign(m) + m for s in (bytes(64), fp.sign(m))]
+    d["payment_payload"]["payload"]["transaction"] = base64.b64encode(sent[0]).decode()
+    d["chain_tx"]["transaction"], d["settlement"]["transaction"] = base64.b64encode(sent[1]).decode(), sol.b58encode(sent[1][1:65])
+    for k in ("preTokenBalances", "postTokenBalances"):
+        d["chain_tx"]["meta"][k][0].update(accountIndex=4, mint=mint.addr)
+    return d
+
+
 def with_mandate(cents=1250, chain="block"):
     """A forged payment under a mandate that the user and the agent did sign: only the signature of the account that pays is false."""
     inst = dict(T.INSTRUMENT, id="eip155:8453:" + VICTIM, payee_address=T.PAYEE)

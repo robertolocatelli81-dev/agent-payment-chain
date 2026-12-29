@@ -45,7 +45,8 @@ def load(rel):
 
 def run(doc, cp=None, drafts=False):
     try:
-        return av.verify_bundle(copy.deepcopy(doc), l1_checkpoint=cp, drafts=drafts)
+        with hedera_built.reader(doc):
+            return av.verify_bundle(copy.deepcopy(doc), l1_checkpoint=cp, drafts=drafts)
     except av.Refusal as e:
         return {"verdict": "refused", "reason": str(e)}
 
@@ -103,7 +104,7 @@ CORPUS = [
      "verified"),
     ("bundles/real_issue1062/issue1062_envelope_reconstructed.json", None, "chain_failed", "none", "failed"),
     ("bundles/real_v02/b001_direct_envelope_reconstructed.json", None, "chain_verified", "settlement_record", "verified"),
-    ("bundles/real_v02_wallet/w_proxy_indirect.json", None, "chain_verified", "settlement_record", "verified"),
+    ("bundles/real_v02_wallet/w_proxy_indirect.json", None, "chain_incomplete", "none", "verified"),         # SPEC 32.49
     ("bundles/real_v03/v001_b001_indirect_envelope_reconstructed.json", None, "chain_verified", "inclusion_proof",
      "verified"),
     ("bundles/real_v03_canonical/v014_b002_direct_envelope_reconstructed.json", None, "chain_verified", "inclusion_proof",
@@ -161,7 +162,7 @@ class Corpus(unittest.TestCase):
 
     def test_every_version(self):
         seen = {load(rel)["bundle_version"] for rel, *_ in CORPUS}
-        self.assertEqual(seen | {"apc-0.13"}, set(av.EVIDENCE_RULES))
+        self.assertEqual(seen | {"apc-0.13", "apc-0.26"}, set(av.EVIDENCE_RULES))
 
     def test_v1_form(self):
         r = run(v1_form(CANON))
@@ -279,7 +280,8 @@ class Ladder(unittest.TestCase):
             r = run(payer_only(d, cp), cp)
             self.assertEqual((r["verdict"], r["evidence_level"], r["facilitator_reply"]),
                              ("chain_incomplete", "signature", "absent"), name)
-            r = av.verify_bundle(copy.deepcopy(payer_only(d, cp)), l1_checkpoint=cp, level="signature")
+            with hedera_built.reader(d):
+                r = av.verify_bundle(copy.deepcopy(payer_only(d, cp)), l1_checkpoint=cp, level="signature")
             self.assertEqual((r["verdict"], r["evidence_level"], r["facilitator_reply"]),
                              ("chain_verified", "signature", "absent"), name)
         self.assertEqual(covered, set(LEVELS) - {"none"})
@@ -287,7 +289,7 @@ class Ladder(unittest.TestCase):
     def test_signature_artifact_taken_out(self):
         # a smart-wallet payer: its ERC-1271 signature needs payer_wallet (SPEC 3); without it, L2.sig not evaluated
         d = load("bundles/real_v02_wallet/w_proxy_indirect.json")
-        self.assertTrue(run(d)["checks"]["L2.sig"].startswith("verified (ERC-1271"))
+        self.assertEqual(run(d)["checks"]["L2.sig"], "not_evaluated:payer_wallet_declared")         # and with it (SPEC 32.49)
         r = run(without(d, "payer_wallet"))
         self.assertEqual((r["verdict"], r["checks"]["L2.sig"], r["evidence_level"]),
                          ("chain_incomplete", "not_evaluated:contract_wallet_needs_payer_wallet", "none"))
@@ -373,7 +375,7 @@ class Qualified(unittest.TestCase):
     WRITTEN = {
         "verified (by L2.sig)": (("apc-0.1", "apc-0.2", "apc-0.3", "apc-0.13"), "K3"),
         "verified (ERC-1271 %s)": (("apc-0.2", "apc-0.3", "apc-0.13"), "L2.sig"),
-        "verified (ERC-1271 %s, passkey)": (("apc-0.2", "apc-0.3", "apc-0.13"), "L2.sig"),
+        "verified (ERC-1271 %s, passkey)": None,                                   # said in a note, never an outcome (SPEC 32.49)
         "verified (v1: value %s exceeds maxAmountRequired %d)": (("apc-0.13",), "K2"),
         "verified (ERC-1271 Kernel 0.3.3 by EIP-7702)": (("apc-0.10",), "L2.sig"),
         "verified (ERC-1271 EIP7702StatelessDeleGator by EIP-7702)": (("apc-0.10",), "L2.sig"),
@@ -395,12 +397,11 @@ class Qualified(unittest.TestCase):
 
     @staticmethod
     def expand(form):
-        names = sorted(set(av.WALLET_IMPL.values()))
-        if form == "verified (ERC-1271 %s)":                 # section 3 wallets and the SPEC 32.5 list (apc_msca)
+        if form == "verified (ERC-1271 %s)":                 # the SPEC 32.5 list (apc_msca); of the section 3 wallets, see 32.49
             import apc_msca
-            return [form % n for n in names] + [form % w[3] for w in apc_msca.WALLETS.values()]
+            return [form % w[3] for w in apc_msca.WALLETS.values()]
         if "ERC-1271 %s" in form:
-            return [form % n for n in names]
+            return [form % n for n in sorted(set(av.WALLET_IMPL.values()))]
         if "%d" in form:
             return [form % ("2000", 1000)]
         return [form]
@@ -427,7 +428,7 @@ class Qualified(unittest.TestCase):
         for x in ("verified (by L2.sig)X", "verified (by L2.sig) ", " verified (by L2.sig)", "verified (by L2.sig))",
                   "Verified (by L2.sig)", "verified (by L2Xsig)", "verified (v1: value 2 exceeds maxAmountRequired 1x)",
                   "verified (v1: value -2 exceeds maxAmountRequired 1)",
-                  "verified (ERC-1271 CoinbaseSmartWallet)\n", "verified (ERC-1271 OtherWallet)"):
+                  "verified (ERC-1271 CoinbaseSmartWallet)", "verified (ERC-1271 CoinbaseSmartWallet, passkey)", "verified (ERC-1271 Circle_SingleOwnerMSCA 1.0.0)\n", "verified (ERC-1271 OtherWallet)"):
             for ver in ("apc-0.1", "apc-0.3", "apc-0.13", "apc-0.10"):
                 for k in ("K3", "K2", "L2.sig"):
                     self.assertFalse(av._Counter(ver, {k: x})(k), (x, ver, k))
@@ -586,7 +587,7 @@ class RequireLevel(unittest.TestCase):
                          (2, "chain_incomplete", {"level": "signature", "met": False}))
         code, r = cli(load("bundles/real_v02_wallet/w_proxy_indirect.json"), "--require-level", "settlement_record")
         self.assertEqual((code, r["verdict"], r["evidence_required"]),
-                         (0, "chain_verified", {"level": "settlement_record", "met": True}))
+                         (2, "chain_incomplete", {"level": "settlement_record", "met": False}))
         code, r = cli(dict(load(CANON), surplus=1), "--require-level", "signature")
         self.assertEqual((code, r["verdict"]), (3, "refused"))
         for m in ("evidence_level", "evidence_required", "facilitator_reply"):
@@ -624,7 +625,7 @@ class ClosedTable(unittest.TestCase):
         m = re.search(r'not in \(("apc-[^)]*)\)', src)
         read |= set(re.findall(r'"(apc-[0-9.]+)"', m.group(1)))
         self.assertEqual(read, set(av.EVIDENCE_RULES))
-        self.assertEqual(len(read), 9)
+        self.assertEqual(len(read), 10)
         self.assertEqual(av.EVIDENCE_LEVELS, tuple(LEVELS))
         self.assertEqual(av.FACILITATOR_REPLY, REPLIES)
 

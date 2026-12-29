@@ -313,7 +313,7 @@ class BuiltChain(unittest.TestCase):
 
     def test_transfer_in_the_cpi_trace(self):
         r = run(built(inner=True, chain=True))
-        self.assertEqual((r["checks"]["S2"], r["verdict"]), ("verified", "chain_verified"))
+        self.assertEqual((r["checks"]["S2"], r["verdict"]), ("not_evaluated:transfer_inside_a_program_call_declared", "chain_incomplete"))      # SPEC 32.49
         self.assertEqual(r["payer"], Key(2).addr)
         d = built(inner=True)
         self.assertEqual(run(d)["checks"]["S2"], "not_evaluated:transfer_may_be_inside_a_program_call")

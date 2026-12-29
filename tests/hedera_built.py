@@ -3,9 +3,12 @@ import base64
 import hashlib
 import os
 import sys
+from unittest import mock
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from tests.svm_built import Key  # noqa: E402
+import apc_hedera  # noqa: E402
+import apc_verify as av  # noqa: E402
 
 NET, USDC, HBAR = "hedera:mainnet", "0.0.456858", "0.0.0"
 FEE, PAYEE, PAYER, START = "0.0.7001", "0.0.7002", "0.0.8001", 1798490000
@@ -72,6 +75,15 @@ def built(amount=1000, asset=USDC, chain=True, memo="", start=(START, 5), moves=
         tid = "%s@%d.%09d" % (FEE, *start)
         doc.update(settlement={"success": True, "transaction": tid, "network": NET, "payer": PAYER}, chain_tx=record(moves, memo, start))
     return doc
+
+
+def reader(d):
+    """The reader asked the network for the keys that `d` names, and got the same (SPEC 32.49: only by the reader's keys is H1 `verified`)."""
+    try:
+        keys = apc_hedera.payer_keys(d["payer_keys"], "payer_keys")
+    except (KeyError, av.Refusal, av.Unsupported):
+        keys = None
+    return mock.patch.object(apc_hedera, "READER_KEYS", [keys])
 
 
 def memo_of(chain):
