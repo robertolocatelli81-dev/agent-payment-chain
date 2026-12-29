@@ -543,11 +543,11 @@ def judge(mandates, statements=(), responses=(), receipts=(), refused=(), budget
             gaps.append("a_receipt_is_of_no_mandate_given")
     held = 0
     for m in sorted(mandates, key=lambda m: m["use"]):
-        t, over, why = tied[m["use"]], {}, []
+        t, over, why = tied[m["use"]], set(), []
 
         def broke(names, evidence):
+            over.update(names)
             for b in names:
-                over[b] = evidence if over.get(b) != SIGNED else SIGNED
                 breach(b, evidence)
         moves = _merge(t["moves"], why)
         clear = [x for x in moves if not x["doubt"]]

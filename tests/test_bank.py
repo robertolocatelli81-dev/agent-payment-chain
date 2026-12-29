@@ -474,6 +474,9 @@ class Bank(unittest.TestCase):
                     self.assertRaises(ValueError, ab.rsa_key, k)
         self.assertRaises(ValueError, ab.rsa_key, dict(BANK, kid=""))
         self.assertRaises(ValueError, ab.rsa_key, dict(BANK, n=T.b64u(b"\x80" + bytes(254) + b"\x02")))
+        least = {"kty": "RSA", "n": T.b64u(b"\x80" + bytes(254) + b"\x01"), "e": "AQAB", "kid": "k"}
+        for k in (least, dict(least, alg="PS256", use="sig", key_ops=["verify"])):
+            self.assertIs(ab.rsa_key(k), k)
 
     def test_edges_of_the_mandate(self):
         for tid, e2e, tied in (("x", "x", True), ("y" * 35, "y" * 35, True), ("z" * 36, "z" * 36, False), ("", "", False)):
@@ -494,6 +497,10 @@ class Bank(unittest.TestCase):
         c = T.open_content([{"type": "payment.amount_range", "currency": "EUR", "max": 5000}])
         c["constraints"].append({"...": T.digest(T.disc({"type": "payment.budget", "currency": "EUR", "max": 1}))})      # a term that nobody shows
         self.assertIn("term:undisclosed_terms", ab.read_mandate(mandate(o=T.issue(c)), T.USER.jwk)["gaps"])
+        shown = {"id": "payto://iban/" + PAYER, "type": "iban", "payee_address": "payto://iban/" + PAYEE}
+        hidden = {"type": "payment.allowed_payment_instruments", "allowed": [shown, {"...": T.digest(T.disc(dict(shown, id="payto://iban/" + ELSE)))}]}      # another account that nobody shows
+        for one, there in ((hidden, True), (dict(hidden, allowed=[shown]), False)):
+            self.assertEqual("the_mandate_can_name_an_account_not_shown" in ab.read_mandate(mandate(o=T.issue(T.open_content([one])), instrument=shown), T.USER.jwk)["gaps"], there)
 
     def test_edges_of_the_comparison(self):
         m, e = self.m, self.e2e
@@ -516,10 +523,17 @@ class Bank(unittest.TestCase):
         self.assertEqual(said(r), ["another_payment_can_still_be_settled"])
         r = ask([m], receipts=[receipt(m), receipt(m, status="Error", error="e", error_description="d")])
         self.assertEqual(said(r)[0], "the_documents_disagree")
+        booked = lambda ref, at: entry(ref).replace("<Dt>%s</Dt>" % DAY, "<DtTm>%s</DtTm>" % iso(at))
         end = T.NOW + 30 * 86400
         for d, want in ((60, "the_clocks_can_differ"), (1, "the_clocks_can_differ"), (0, None)):
             n = mandate(open_kw={"nbf": T.NOW + 60 + d, "exp": end})
             self.assertEqual(ask([n], responses=[body(n)]).get("reason"), want, d)
+        for kw, when_booked, want in (({"nbf": T.NOW + 100, "exp": end}, T.NOW + 100, False), ({"nbf": T.NOW + 100, "exp": end}, T.NOW + 99, True)):
+            n = mandate(open_kw=kw)
+            self.assertEqual("paid_before_the_mandate" in ask([n], [camt([booked(end_to_end(n), when_booked)])])["by_payment"][0]["over"], want)
+        n = mandate(open_kw={"exp": T.NOW + 100})
+        for late in (0, 1):
+            self.assertEqual("the_order_is_not_shown_in_time" in ask([n], [camt([booked(end_to_end(n), T.NOW + 100 + late)])])["by_payment"][0]["reasons"], bool(late))
         back = entry(e, side="CRDT", tx="<RtrInf/>")
         r = ask([m], [camt([back])], [body(m), body(m)])
         self.assertEqual((r["verdict"], r["reason"], r["net"]), ("not_established", "paid_again_after_a_return", 1250))
