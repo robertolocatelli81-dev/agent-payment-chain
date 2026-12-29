@@ -140,7 +140,7 @@ counts is the second, its block's. A mandate may name more than one account: the
 never taken off the total that is compared with the limits.
 A stop issued after the status list a payment shows, and before its block, is not seen: `status` gives the age of that list in each row, and `does_not_show` says it.
 `apc_risk.py` signs who accepted the risk that a decision of the guard left, under which act and conditions, who may stop it, who reviews it and who bears a loss; `apc_decisions.py --risk`
-prints it beside the decision and changes no verdict with it. It is the word of who signs it; it asks for organisations and roles, never for a person's name.
+prints it beside the decision and changes no verdict with it; `timing` says whether it came before or after the decision, or that this is not established, and an RFC 3161 time stamp over the record (`--risk-stamps`) shows the first without the word of who signed. It is the word of who signs it; it asks for organisations and roles, never for a person's name.
 The guard's decisions and those records can have a second signature, ML-DSA-65, for a reader who opens them when Ed25519 no longer holds (`--sign-ml-dsa`, `--ml-dsa`; read with `--ml-dsa-key`). It needs `cryptography`.
 `apc_log.py` shows one decision to belong to the guard's whole list without showing the others: a signed head, an inclusion proof, and a consistency proof between two heads (RFC 9162).
 `apc_klobos.py` reads a second form of mandate, Phi Klobos 0.1 (x402-foundation/wg-identity issue 63): is the payment tied to it, inside its limits, and not revoked when it was made.

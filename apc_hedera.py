@@ -358,7 +358,7 @@ def verify(doc, http_keys=None, signer_trust=None):
     pr = None
     if "payment_required" in doc:
         q = "payment_required"
-        pr, prn = payment_required_obj(doc[q], q, ("x402Version", "resource", "accepts"), ("error", "extensions"))
+        pr, prn = payment_required_obj(doc["payment_required"], q, ("x402Version", "resource", "accepts"), ("error", "extensions"))
         notes += prn
         if _int_json(pr["x402Version"], q + ".x402Version") != 2:
             raise Unsupported("%s.x402Version %r (2 only)" % (q, pr["x402Version"]))

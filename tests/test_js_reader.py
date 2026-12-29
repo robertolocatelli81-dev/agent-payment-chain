@@ -141,7 +141,7 @@ class Js(unittest.TestCase):
             ids = [hashlib.sha256(rep.canonical(json.loads(x))).hexdigest() for x in lines]
             risks = []
             for _ in range(r.randint(0, 2)):
-                risk = K.record([r.choice(ids + [H])], at=r.choice([NOW, NOW, NOW - 1]))
+                risk = K.record([r.choice(ids + [H, "cd" * 32, "cd" * 32])], at=r.choice([NOW, NOW, NOW - 1, NOW + 1, None]))
                 if r.random() < .4:
                     risk = spoil(r, risk)
                 try:
@@ -187,8 +187,9 @@ class Js(unittest.TestCase):
         self.assertEqual({w[0] for w in want}, {0, 1, 64})
         rows = [json.loads(x) for _, out in want for x in out.splitlines()]
         self.assertEqual({x["verdict"] for x in rows}, {"allowed", "refused", "stale", "unresolved", "not_the_guard_s", "a_record_is_missing_or_changed_before_this_one"})
-        self.assertLessEqual({"accepted", "no_risk_record_given", "the_decision_is_not_the_guard_s", "more_than_one_risk_record", "accepted_before_the_decision", "not_signed_by_that_key", "a_risk_record_cannot_be_read",
+        self.assertLessEqual({"accepted", "no_risk_record_given", "the_decision_is_not_the_guard_s", "more_than_one_risk_record", "accepted_before_the_record_it_names", "not_signed_by_that_key", "a_risk_record_cannot_be_read",
                               "no_risk_record_names_this_decision"}, {x["risk_acceptance"].get("reason", x["risk_acceptance"]["state"]) for x in rows})
+        self.assertEqual({tuple(sorted(x["risk_acceptance"]["timing"].items())) for x in rows if "timing" in x["risk_acceptance"]}, {tuple(sorted(t.items())) for t in K.TIMINGS})
 
     def test_generated_proofs(self):
         r = random.Random(9162)

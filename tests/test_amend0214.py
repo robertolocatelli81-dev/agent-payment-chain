@@ -88,7 +88,7 @@ class TheRule(unittest.TestCase):
 
 class EveryReaderUsesTheRule(unittest.TestCase):
     PLACES = {"apc_verify.py": 1, "apc_svm.py": 1, "apc_xlm.py": 1, "apc_xrp.py": 1, "apc_authcap.py": 1,
-              "apc_permit2.py": 1, "apc_v1.py": 1}
+              "apc_permit2.py": 1, "apc_v1.py": 1, "apc_hedera.py": 1}
 
     def test_each_payment_required_goes_to_the_rule(self):
         got, other = {}, []

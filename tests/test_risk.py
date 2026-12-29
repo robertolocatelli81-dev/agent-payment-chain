@@ -2,13 +2,17 @@
 import copy
 import hashlib
 import io
+import base64
 import contextlib
 import itertools
 import json
 import os
 import random
+import shutil
+import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from unittest import mock
 
@@ -22,6 +26,11 @@ SEED, OTHER, NOW = bytes(range(2, 34)), bytes(range(3, 35)), D.NOW
 KEY = rep.sol.ed25519_public(SEED).hex()
 CASES = int(os.environ.get("APC_RISK_CASES") or 250)        # more of them by hand: a signature here is some milliseconds of Python
 NO, APART = "not_established", ("risk_acceptance", "loss_allocation")
+
+
+BY_NAME, BEFORE, AFTER = {"finding": "after_the_decision", "shown_by": "the_record_it_names"}, *({"finding": x + "_the_decision", "shown_by": "accepted_at_only"} for x in ("before", "after"))
+SAME, NO_TIME = ({"finding": NO, "reason": x} for x in ("the_same_second", "no_time_given"))
+TIMINGS = (BY_NAME, BEFORE, AFTER, SAME, NO_TIME)
 
 
 def who(n):
@@ -105,7 +114,7 @@ class Risk(unittest.TestCase):
         rc2, got, err = self.run_it(D.signed(r, SEED) + "\n")
         self.assertEqual((rc2, self.apart(got)[0], err), (rc, base, ""))                      # stale stays stale, refused stays refused
         self.assertEqual(self.apart(got)[1], [("accepted", r["loss"])] * 6 + [("the_decision_is_not_the_guard_s", NO)])
-        want = {"state": "accepted", "risk_record_sha256": self.sha(D.signed(r, SEED)), **{k: v for k, v in r.items() if k not in ("format", "loss")}}
+        want = {"state": "accepted", "risk_record_sha256": self.sha(D.signed(r, SEED)), "timing": BY_NAME, **{k: v for k, v in r.items() if k not in ("format", "loss")}}
         self.assertTrue(all(x["risk_acceptance"] == want for x in got[:6]))
         for loss in ("rule:Directive (EU) 2015/2366, Article 73", "contract:x", NO):
             self.assertEqual(self.run_it(D.signed(record(self.ids[:1], loss=loss), SEED))[1][0]["loss_allocation"], loss)
@@ -123,7 +132,7 @@ class Risk(unittest.TestCase):
                 if n == 3 and sum(map(ord, "".join(names))) % 4:                               # one in four of the 504 of three
                     continue
                 held = [x for x in names if x in ("good", "good_too", "early")]
-                want = "more_than_one_risk_record" if len(held) > 1 else {"early": "accepted_before_the_decision"}.get(held[0], "accepted") if held else \
+                want = "more_than_one_risk_record" if len(held) > 1 else {"early": "accepted_before_the_record_it_names"}.get(held[0], "accepted") if held else \
                     "not_signed_by_that_key" if {"another_key", "changed"} & set(names) else \
                     "a_risk_record_cannot_be_read" if {"not_a_record", "broken", "empty"} & set(names) or not names else "no_risk_record_names_this_decision"
                 rc2, got, err = self.run_it("".join(kinds[x] + "\n" for x in names))
@@ -192,10 +201,34 @@ class Risk(unittest.TestCase):
                     self.assertEqual(x["loss_allocation"] if k[1] == NO else NO, NO)
                     if k[1] == "accepted":
                         self.assertGreaterEqual(x["risk_acceptance"]["decision"]["accepted_at"], json.loads(line)["report"]["evaluated_at"])
+                        self.assertEqual(x["risk_acceptance"]["timing"], BY_NAME)
         for v in ("allowed", "refused", "stale", "unresolved", "a_record_is_missing_or_changed_before_this_one"):
             for state in ("accepted", NO):
                 self.assertGreater(seen.get((v, state), 0), 0, (v, state))
         self.assertNotIn(("not_the_guard_s", "accepted"), seen)
+
+    def test_when_it_was_accepted(self):
+        """32.38 (c). The three cases of FG-TIDA/use-cases 92 (veritaschain, 2026-12-28): one second before, one after, no time; the verdict, the age and gap_loss do not move."""
+        r = dict(json.loads(self.lines[0])["report"], gap_loss="no_rule_found", previous_sha256=None, n=1)
+        r["status"] = [dict(r["status"][0], status_as_of=NOW - 300)]
+        line, bundle = D.signed(r), r["bundle_sha256"]
+        name, (base,) = self.sha(line), ad.check([line], D.KEY)[0]
+        self.assertEqual((base["verdict"], base["status"][0]["age"], base["gap_loss"]), ("allowed", 300, "no_rule_found"))
+        for named in ([bundle], [name], [name, bundle], ["ab" * 32, bundle]):
+            for at, by_bundle in ((NOW - 1, BEFORE), (NOW + 1, AFTER), (None, NO_TIME), (NOW, SAME), (0, BEFORE), (2 ** 60, AFTER)):
+                with mock.patch("time.time", return_value=NOW + 5):                             # when it is read, or received, is not a time of the acceptance
+                    (got,), good = ad.check([line], D.KEY, ([(ar.read(record(named, at)), True, "ef" * 32)], []))
+                self.assertEqual((self.apart([got])[0], good), (self.apart([base])[0], True))
+                if name in named and at is not None and at < NOW:
+                    self.assertEqual((got["risk_acceptance"], got["loss_allocation"]), ({"state": NO, "reason": "accepted_before_the_record_it_names"}, NO))
+                else:
+                    self.assertEqual((got["risk_acceptance"]["state"], got["risk_acceptance"]["timing"]), ("accepted", BY_NAME if name in named else by_bundle), (named, at))
+        # a bundle decided twice: one acceptance, before the second decision and after the first
+        two = D.signed(dict(r, n=2, previous_sha256=name, evaluated_at=NOW + 9))
+        got = ad.check([line, two], D.KEY, ([(record([bundle], NOW + 1), True, "ef" * 32)], []))[0]
+        self.assertEqual([x["risk_acceptance"]["timing"] for x in got], [AFTER, BEFORE])
+        got = ad.check([line], D.KEY, ([(record([bundle], NOW - 1), False, "ef" * 32)], []))[0]
+        self.assertEqual(got[0]["risk_acceptance"], {"state": NO, "reason": "not_signed_by_that_key"})     # no time of a record that is not of that key
 
     def test_the_record_is_closed(self):
         """Every place of the record: a member more, one less, and every value of another kind."""
@@ -205,7 +238,7 @@ class Risk(unittest.TestCase):
         self.assertEqual(len(texts), 17)
         for p in places(good):
             v, wrong = get(good, p), [None, True, 0, 1.0, -1, "", " x", "x ", "x\n", "\u200b", "x" * 301, [], {}, [None], {"organisation": "x"}, "AB" * 32, "ab" * 31]
-            fine = ["x", "x" * 300, "Società di pagamento", "AB" * 32, "ab" * 31] if p in texts else [None] if p[-1:] == ("act_sha256",) else [0] if p[-1:] == ("accepted_at",) else \
+            fine = ["x", "x" * 300, "Società di pagamento", "AB" * 32, "ab" * 31] if p in texts else [None] if p[-1:] == ("act_sha256",) else [0, None] if p[-1:] == ("accepted_at",) else \
                 [[]] if p[-1:] == ("conditions",) else []
             for w in wrong + fine:
                 doc = put(good, p, w)
@@ -242,7 +275,7 @@ class Risk(unittest.TestCase):
                 f.write(doc if isinstance(doc, str) else json.dumps(doc))
         write({k: v for k, v in r.items() if k != "format"})
         rc, line, err = run(seed, fields)
-        self.assertEqual((rc, err, line.count("\n"), line.isascii()), (0, "", 1, True))
+        self.assertEqual((rc, err, line.count("\n"), line.isascii()), (0, "apc_risk: sha256 %s\n" % self.sha(line), 1, True))
         got = self.run_it(line)[1]
         self.assertEqual((got[0]["risk_acceptance"]["bearer"], self.apart(got)[1][1]), (r["bearer"], ("no_risk_record_names_this_decision", NO)))
         for doc in (r, [], None, "{", dict(r, x=1), {"loss": NO}, {k: v for k, v in dict(r, loss="x").items() if k != "format"}, '{"loss":"%s","loss":"%s"}' % (NO, NO)):
@@ -268,6 +301,151 @@ class Risk(unittest.TestCase):
                 self.assertEqual(ad.main(["apc_decisions.py", D.KEY, one, *more]), 0)
         with mock.patch.object(sys, "argv", ["x"]), contextlib.redirect_stderr(io.StringIO()):
             self.assertEqual(ar.main(sys.argv), 64)
+
+
+OPENSSL = shutil.which("openssl")
+TSA_CNF = """[ tsa ]
+default_tsa = tsa_config1
+[ tsa_config1 ]
+serial = ./serial
+crypto_device = builtin
+signer_digest = sha256
+default_policy = 1.2.3.4.1
+digests = sha256
+accuracy = secs:1
+ordering = no
+tsa_name = no
+ess_cert_id_chain = no
+ess_cert_id_alg = sha256
+[ v3_tsa ]
+basicConstraints = critical,CA:FALSE
+keyUsage = critical,digitalSignature
+extendedKeyUsage = critical,timeStamping
+[ v3_ca ]
+basicConstraints = critical,CA:TRUE
+keyUsage = critical,keyCertSign,cRLSign
+"""
+
+
+def _ossl(*a, cwd):
+    subprocess.run([OPENSSL] + list(a), cwd=cwd, check=True, capture_output=True, timeout=60)
+
+
+def _make_ca(d, name):
+    os.makedirs(d)
+    with open(os.path.join(d, "tsa.cnf"), "w", encoding="utf-8") as fh:
+        fh.write(TSA_CNF)
+    with open(os.path.join(d, "serial"), "w", encoding="utf-8") as fh:
+        fh.write("01\n")
+    _ossl("req", "-x509", "-newkey", "ec", "-pkeyopt", "ec_paramgen_curve:P-256", "-nodes", "-keyout", "ca.key",
+          "-out", "ca.pem", "-days", "3650", "-subj", "/CN=%s root" % name, "-addext",
+          "basicConstraints=critical,CA:TRUE", "-addext", "keyUsage=critical,keyCertSign,cRLSign", cwd=d)
+    _ossl("req", "-newkey", "ec", "-pkeyopt", "ec_paramgen_curve:P-256", "-nodes", "-keyout", "tsa.key", "-out",
+          "tsa.csr", "-subj", "/CN=%s tsa" % name, cwd=d)
+    _ossl("x509", "-req", "-in", "tsa.csr", "-CA", "ca.pem", "-CAkey", "ca.key", "-CAcreateserial", "-out", "tsa.pem",
+          "-days", "3650", "-extfile", "tsa.cnf", "-extensions", "v3_tsa", cwd=d)
+    return d
+
+@unittest.skipUnless(OPENSSL, "no openssl here")
+class Stamps(unittest.TestCase):
+    """32.38 (c): RFC 3161 stamps over the risk records, by an authority made here with openssl; its clock is this computer's, so the decision's time moves instead."""
+    @classmethod
+    def setUpClass(cls):
+        t = tempfile.mkdtemp()
+        cls.addClassCleanup(shutil.rmtree, t, True)
+        cls.t, cls.ca, cls.other = t, _make_ca(os.path.join(t, "ca"), "apc risk"), _make_ca(os.path.join(t, "other"), "apc other")
+        cnf = os.path.join(cls.ca, "tsa.cnf")
+        with open(cnf, encoding="utf-8") as f:
+            text = f.read()
+        with open(os.path.join(cls.ca, "none.cnf"), "w", encoding="utf-8") as f:
+            f.write(text.replace("accuracy = secs:1\n", ""))
+        cls.bundle = "cd" * 32
+
+    def stamp(self, digest, ca=None, cnf="tsa.cnf"):
+        ca, q, r = ca or self.ca, os.path.join(self.t, "q"), os.path.join(self.t, "r")
+        _ossl("ts", "-query", "-digest", digest, "-sha256", "-cert", "-out", q, cwd=ca)
+        _ossl("ts", "-reply", "-queryfile", q, "-config", cnf, "-section", "tsa_config1", "-signer", "tsa.pem", "-inkey", "tsa.key", "-chain", "ca.pem", "-out", r, cwd=ca)
+        with open(r, "rb") as f:
+            return f.read()
+
+    def f(self, name, data):
+        p = os.path.join(self.t, name)
+        with open(p, "wb") as fh:
+            fh.write(data)
+        return p
+
+    def ask(self, risk, lines, evaluated_at, by_record=False, ca=None):
+        """(exit code, risk_acceptance, standard error) for a decision taken at `evaluated_at` and stamps given as lines."""
+        rec = {"format": "apc-guard-decision/2", "n": 1, "previous_sha256": None, "decision": "stop", "reason": "x", "bundle_sha256": self.bundle, "evaluated_at": evaluated_at,
+               "mandate_sha256": None, "status": [], "status_max_age": 300, "gap_loss": "no_rule_found"}
+        args = [D.KEY, self.f("d", D.signed(rec).encode()), "--risk", self.f("k", risk.encode()), "--risk-key", KEY]
+        got = []
+        for more in ([], ["--risk-stamps", self.f("s", b"\n".join(lines)), "--tsa-ca", ca or os.path.join(self.ca, "ca.pem")]):
+            out, err = io.StringIO(), io.StringIO()
+            with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+                rc = ad.main(["x", *args, *more])
+            got.append((rc, json.loads(out.getvalue()), err.getvalue()))
+        for x in got:
+            x[1]["risk_acceptance"].pop("timing", None) if x is got[0] else None
+        plain, full = got[0][1], dict(got[1][1], risk_acceptance={k: v for k, v in got[1][1]["risk_acceptance"].items() if k != "timing"})
+        self.assertEqual((got[0][0], plain), (got[1][0], full))                                      # a stamp moves `timing` and nothing else
+        return got[1][1]["risk_acceptance"].get("timing"), got[1][2]
+
+    def test_a_stamp_before_the_decision(self):
+        shown, against = {"finding": "before_the_decision", "shown_by": "a_time_stamp"}, {"finding": NO, "reason": "the_time_stamp_contradicts_the_record"}
+        for at in (None, 5, 2 ** 40):
+            risk = D.signed(record([self.bundle], at), SEED)
+            name = hashlib.sha256(rep.canonical(json.loads(risk))).hexdigest()
+            der = self.stamp(name)
+            line, latest = base64.b64encode(der), ar.stamps(self.f("one", base64.b64encode(der)), os.path.join(self.ca, "ca.pem"))[0][name]
+            second = -(-latest // 10 ** 6)                                                              # the first whole second not before the stamped time
+            word = ar.timing(False, at, second)
+            for when, want in ((second + 1, against if at == 2 ** 40 else shown), (latest // 10 ** 6, ar.timing(False, at, latest // 10 ** 6)), (second - 5, ar.timing(False, at, second - 5))):
+                self.assertEqual(self.ask(risk, [line], when), (want, ""), (at, when - second))
+            # not one of these is a stamp of this record by that authority with a stated accuracy: each is said, and the word of who signed is left
+            changed = bytearray(der)
+            changed[-5] ^= 1
+            for bad, why in ((base64.b64encode(self.stamp(name, self.other)), None), (base64.b64encode(self.stamp(name, cnf="none.cnf")), "it states no accuracy"), (base64.b64encode(bytes(changed)), None),
+                             (b"", None), (b"!", None), (line[:-8], None), (b"\xff", None), (base64.b64encode(der + b"\0"), None), (base64.b64encode(b"0" * 70000), "longer than")):
+                got, err = self.ask(risk, [bad], second + 1)
+                self.assertEqual((got, err.count("\n"), (why or "") in err), (ar.timing(False, at, second + 1), 1, True), (bad[:20], err))
+                if bad != b"\xff":                                                                        # a bad one beside a good one takes nothing away
+                    self.assertEqual(self.ask(risk, [bad, line], second + 1)[0], against if at == 2 ** 40 else shown)
+            self.assertEqual(self.ask(risk, [base64.b64encode(self.stamp("ab" * 32))], second + 1), (ar.timing(False, at, second + 1), ""))       # a good stamp of something else
+            self.assertEqual(self.ask(risk, [line], second + 1, ca=os.path.join(self.t, "absent"))[0], word if at is None else ar.timing(False, at, second + 1))
+
+    def test_the_times_around_the_decision(self):
+        """`timing` against the tables of 32.38 (c), read again here, on every order of the three times."""
+        at, seen = 100, set()
+        for by_record in (False, True):
+            for accepted in (None, 98, 99, 100, 101):
+                for stamped in (None, 97_000_000, 98_000_000, 98_999_999, 99_000_000, 99_999_999, 100_000_000, 100_000_001, 200_000_000):
+                    if stamped is not None and stamped < 100_000_000:
+                        fits = not by_record and (accepted is None or accepted * 10 ** 6 <= stamped)
+                        want = {"finding": "before_the_decision", "shown_by": "a_time_stamp"} if fits else {"finding": NO, "reason": "the_time_stamp_contradicts_the_record"}
+                    else:
+                        want = BY_NAME if by_record else NO_TIME if accepted is None else BEFORE if accepted < 100 else SAME if accepted == 100 else AFTER
+                    self.assertEqual(ar.timing(by_record, accepted, at, stamped), want, (by_record, accepted, stamped))
+                    seen.add(tuple(sorted(want.items())))
+        self.assertEqual(len(seen), 7)
+
+    def test_the_earliest_stamp_counts(self):
+        name, ca = "ef" * 32, os.path.join(self.ca, "ca.pem")
+        two = [base64.b64encode(self.stamp(name))]
+        time.sleep(1.1)
+        two.append(base64.b64encode(self.stamp(name)))
+        one, later = (ar.stamps(self.f("e", x), ca)[0][name] for x in two)
+        self.assertLess(one, later)
+        for x in (two, two[::-1]):
+            self.assertEqual(ar.stamps(self.f("e", b"\r\n".join(x) + b"\r\n"), ca), ({name: one}, []))
+
+    def test_the_options(self):
+        p = self.f("o", b"")
+        for more in (["--risk-stamps", p], ["--tsa-ca", p], ["--risk-stamps", p, "--tsa-ca", p], ["--risk", p, "--risk-key", KEY, "--risk-stamps", p], ["--risk", p, "--risk-key", KEY, "--tsa-ca", p]):
+            with contextlib.redirect_stderr(io.StringIO()) as err:
+                self.assertEqual(ad.main(["x", D.KEY, p, *more]), 64)
+            self.assertIn("usage", err.getvalue())
+
 
 
 if __name__ == "__main__":

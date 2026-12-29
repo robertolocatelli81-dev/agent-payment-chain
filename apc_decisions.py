@@ -1,6 +1,7 @@
 """apc_decisions.py: the signed decisions of apc_guard.py --sign, read by someone who was not there (SPEC 32.31). Offline.
 
-  python3 apc_decisions.py PUBLIC_KEY RECORDS.jsonl [--head SHA256] [--ml-dsa-key FILE] [--risk FILE --risk-key KEY [--risk-ml-dsa-key FILE]]
+  python3 apc_decisions.py PUBLIC_KEY RECORDS.jsonl [--head SHA256] [--ml-dsa-key FILE] [--risk FILE --risk-key KEY [--risk-ml-dsa-key FILE]
+                           [--risk-stamps FILE --tsa-ca CA.pem]]
 
 PUBLIC_KEY: the guard's Ed25519 key, 64 hex digits. RECORDS: one record per line, as printed. Each line of the answer is one record:
 `allowed`, `refused`, `stale` when the status behind a "pay" was older than the record's own bound, `unresolved` with its reason when the
@@ -18,6 +19,9 @@ not show that the payment was within the mandate's total; apc_spend.py checks th
 answers for the time of the new run, not for the time of the record.
 `risk_acceptance` and `loss_allocation` are apart from all this: whether an organisation accepted, in a record of its own (apc_risk.py, --risk, one on a
 line) signed by --risk-key, the risk this decision left, and who bears a loss. Without one, or with one that is not good, `not_established` and why.
+`timing` in it: whether the acceptance came before or after the decision, and what shows it; late or undated, it stays an acceptance, and is never told as made in time.
+--risk-stamps: RFC 3161 stamps over the SHA-256 of the risk records, one TimeStampResp in base64 on a line, verified by openssl against the certificates of --tsa-ca:
+one from before the decision shows that the acceptance was there before; one from after shows nothing. It never changes a verdict nor the exit code either.
 --ml-dsa-key: the guard's ML-DSA-65 key; each record must then be signed with it too. `ml_dsa_65` says what is known of that signature (SPEC 32.39).
 The risk records never change a verdict nor the exit code: `allowed` does not say that a risk was accepted, and a risk accepted makes nothing `allowed`."""
 import hashlib
@@ -87,7 +91,7 @@ def judge(r):
     return "allowed", None
 
 
-def check(lines, key, risks=None, ml_key=None):
+def check(lines, key, risks=None, ml_key=None, stamped=None):
     """(answers, every record holds and follows the one before). risks: what apc_risk.records gave; it changes two members and nothing else."""
     out, good, last = [], True, None
     for line in lines:
@@ -106,7 +110,7 @@ def check(lines, key, risks=None, ml_key=None):
                                 "snapshot_named": h["status_snapshot_sha256"] is not None} for h in r["status"]],
                     "gap_loss": r.get("gap_loss", "not_in_format_1"), "record_sha256": last[1], "ml_dsa_65": ml,
                     **({"pay_does_not_show": apc_guard.PAY_DOES_NOT_SHOW} if r["decision"] == "pay" else {}),
-                    **apc_risk.beside(last[1], r["evaluated_at"], held == "verified", risks)})
+                    **apc_risk.beside(last[1], r["bundle_sha256"], r["evaluated_at"], held == "verified", risks, stamped)})
     return out, good
 
 
@@ -116,10 +120,11 @@ def main(argv):
         return 0
     try:
         names, opts = argv[3::2], dict(zip(argv[3::2], argv[4::2]))
-        if len(argv) < 3 or len(opts) != len(names) or not set(opts) <= {"--head", "--risk", "--risk-key", "--ml-dsa-key", "--risk-ml-dsa-key"} \
+        if len(argv) < 3 or len(opts) != len(names) or not set(opts) <= {"--head", "--risk", "--risk-key", "--ml-dsa-key", "--risk-ml-dsa-key", "--risk-stamps", "--tsa-ca"} \
+                or ("--risk-stamps" in opts) != ("--tsa-ca" in opts) or "--risk-stamps" in opts and "--risk" not in opts \
                 or ("--risk" in opts) != ("--risk-key" in opts) or "--risk-ml-dsa-key" in opts and "--risk" not in opts or "" in opts.values() \
                 or not all(apc_report.HEX32.match(x) for x in [argv[1]] + [v for k, v in opts.items() if k in ("--head", "--risk-key")]):
-            raise ValueError("usage: apc_decisions.py PUBLIC_KEY RECORDS.jsonl [--head SHA256] [--ml-dsa-key FILE] [--risk FILE --risk-key KEY [--risk-ml-dsa-key FILE]]")
+            raise ValueError("usage: apc_decisions.py PUBLIC_KEY RECORDS.jsonl [--head SHA256] [--ml-dsa-key FILE] [--risk FILE --risk-key KEY [--risk-ml-dsa-key FILE] [--risk-stamps FILE --tsa-ca CA.pem]]")
         head = opts.get("--head")
         text = apc_verify.read_bundle_bytes(argv[2]).decode("utf-8")
         lines = text[:-1].split("\n") if text.endswith("\n") else text.split("\n")     # not splitlines(): U+2028, U+0085, FF and others end no line here; the CR of CRLF is JSON white space
@@ -127,12 +132,15 @@ def main(argv):
             raise ValueError("no record")
         ml_key, risk_ml = (apc_report.read_ml_dsa_key(opts[k]) if k in opts else None for k in ("--ml-dsa-key", "--risk-ml-dsa-key"))
         risks = apc_risk.records(opts["--risk"], opts["--risk-key"], risk_ml) if "--risk" in opts else None
-        out, good = check(lines, argv[1], risks, ml_key)
+        stamped, unused = apc_risk.stamps(opts["--risk-stamps"], opts["--tsa-ca"]) if "--risk-stamps" in opts else (None, ())
+        out, good = check(lines, argv[1], risks, ml_key, stamped)
     except (OSError, ValueError, apc_verify.Refusal, apc_report.Bad) as e:
         print("apc_decisions: nothing decided: %s" % e, file=sys.stderr)
         return 64
     for why in risks[1] if risks else ():
         print("apc_decisions: --risk: %s; no verdict depends on it" % why, file=sys.stderr)
+    for why in unused:
+        print("apc_decisions: --risk-stamps: %s; no verdict depends on it" % why, file=sys.stderr)
     for x in out:
         print(json.dumps(x, sort_keys=True))
     if head is not None and head not in [x["record_sha256"] for x in out if x["verdict"] != "not_the_guard_s"]:

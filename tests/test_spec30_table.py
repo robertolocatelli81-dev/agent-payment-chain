@@ -26,7 +26,7 @@ import unittest
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 VERIFY = os.environ.get("APC_VERIFY_PATH", os.path.join(ROOT, "apc_verify.py"))
 SPEC = os.environ.get("APC_SPEC_PATH", os.path.join(ROOT, "SPEC.md"))
-CHECK = re.compile(r"\b(L2\.sig|K\d|T\d|C\d|S\d|G\d|AC\d|R\d+)\b")
+CHECK = re.compile(r"\b(L2\.sig|K\d|T\d|C\d|S\d|G\d|AC\d|H\d|R\d+)\b")
 AS_VERSION = re.compile(r"as (apc-\d+\.\d+)")
 EVM_CHAIN_READS = {"C1", "C2", "C3"}
 

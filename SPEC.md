@@ -2458,6 +2458,7 @@ needs the reply (the check rules are those of the sections cited, unchanged by t
 | apc-0.12 | G1 (the transfer: asset, payTo, amount), G2 (the payer's Ed25519 authorization entry) (section 20) | C1, C2, C3 (section 20) | — (`block_bound` false) | — | T1 | settlement_record | C2: as apc-0.5; C1 (the operation and its auth entries are the payload's), the rest of C2 (status, result) and C3 (the transfer events) are made |
 | apc-0.15 | AC5 (collector, amount), AC6 (nonce = the PaymentInfo hash), AC7 (the client's signature) (sections 25, 25.1) | C1, C2, C3, C4 (sections 25, 25.1) | — (`block_bound` false, section 25) | — | T1 | settlement_record | C1: settlement.transaction naming another transaction is not compared; the rest of C1 and C2-C4 are made |
 | apc-0.16 | R3, R4, R5, R6 (type, destination, network id, amounts), R10 (the signature by the master key) (section 26) | C1, C2, C3, C4 (section 26) | `block_bound` (I1 and I2, I2 against the reader's trusted ledger hash `--l1-checkpoint`, section 26) | — (no finality rule beyond the reader's trusted hash) | T1 | inclusion_proof | nothing: C1-C4 do not read settlement (the transaction id is compared with settlement.transaction in T1) |
+| apc-0.26 | H1 (every debited account signed), H2 (the transaction moves only the asset, and debits the fee payer nowhere), H3 (`payTo` receives `amount`) (section 32.43) | C1, C2, C3 (section 32.43) | — (`block_bound` false: the record is the word of a mirror node) | — | T1 | settlement_record | C2: settlement naming another transaction is not compared; C1 (the record is of the payload's transaction), the rest of C2 (`SUCCESS`) and C3 (the transfers) are made |
 
 What a level does not say. `settlement_record` rests on RPC data carried by the bundle (section 4 C2: not shown to be
 on the canonical chain). `inclusion_proof` binds to a block hash, not to the canonical chain (section 6); in apc-0.16
@@ -2489,7 +2490,7 @@ check, each matched whole:
 - apc-0.13: those of apc-0.3, and K2 `verified (v1: value N exceeds maxAmountRequired M)`, N and M decimal (section 21).
 - apc-0.10: L2.sig `verified (ERC-1271 Kernel 0.3.3 by EIP-7702)` and `verified (ERC-1271 EIP7702StatelessDeleGator
   by EIP-7702)` (12.5); K3 `verified (token; chainId by L2.sig)` (12.2).
-- apc-0.5, apc-0.12, apc-0.15, apc-0.16: none (only `verified` counts).
+- apc-0.5, apc-0.12, apc-0.15, apc-0.16, apc-0.26: none (only `verified` counts).
 Qualified outcomes the verifier writes in no column of 30.2, so outside the list: K4 `verified (v1: the requirement is
 read from payment_required)` (apc-0.13) and the draft profile check CF4 `verified (signer …)` (section 24, in
 `drafts`). tests/test_evidence_level.py checks that every `verified (` form the source of apc_*.py writes is in the
@@ -5238,14 +5239,15 @@ Asked by a participant in FG-TIDA/use-cases 92 on 2026-12-28. Three things are k
 | `format` | `apc-risk-acceptance/1` |
 | `bearer` | who bears the risk: `organisation`, `role` |
 | `authority` | the act that lets that role accept it: `act`, its name; `act_sha256`, 64 hex digits, or null |
-| `decision` | `risk`; `payments`, the `record_sha256` (32.33 (c)) of each guard's record it covers, one or more, none twice; `accepted_at`, a Unix time; `conditions`, a list, empty when there are none |
+| `decision` | `risk`; `payments`, for each decision it covers the `record_sha256` (32.33 (c)) or the `bundle_sha256` of the guard's record, one or more, none twice; `accepted_at`, a Unix time, or null when it is not known; `conditions`, a list, empty when there are none |
 | `limits` | who may `suspend` it, `restrict` it, and `approve_beyond` it: each an `organisation` and a `role` |
 | `review` | who does the `review`, follows the `disputes`, and may `close` it: each an `organisation` and a `role` |
 | `loss` | who bears the loss: `rule:NAME` (a law or scheme rule), `contract:NAME`, or `not_established` |
 
 Each text is 1 to 300 printable characters, with no space at either end. It names organisations and roles, never a person: no member asks for a name of one.
-`apc_risk.py SEED_FILE FIELDS.json` signs the members but `format`. The payments are named by the guard's records and not by their bundles, so an acceptance
-is tied to one decision, with its time and its status, and to no other of the same payment.
+`apc_risk.py SEED_FILE FIELDS.json` signs the members but `format`. Named by the guard's record, an acceptance
+is tied to one decision, with its time and its status, and to no other of the same payment. That record does not exist before the decision: to accept the risk of a payment before the guard
+decides, the record names the bundle, and then it covers every decision on that bundle.
 (b) `apc_decisions.py --risk FILE --risk-key KEY` reads such records, one on a line. Each answer has two members more, always there, `risk_acceptance` and `loss_allocation`.
 
 | records given that name this decision | `risk_acceptance` | `loss_allocation` |
@@ -5253,16 +5255,38 @@ is tied to one decision, with its time and its status, and to no other of the sa
 | no `--risk` | `not_established`, `no_risk_record_given` | `not_established` |
 | the decision itself is not the guard's | `not_established`, `the_decision_is_not_the_guard_s` | `not_established` |
 | two or more, signed by KEY | `not_established`, `more_than_one_risk_record` | `not_established` |
-| one signed by KEY, `accepted_at` before the decision's `evaluated_at` | `not_established`, `accepted_before_the_decision` | `not_established` |
-| one signed by KEY, not before | `accepted`, with its members and its SHA-256 | its `loss` |
+| one signed by KEY that names the guard's record, with an `accepted_at` before that record's `evaluated_at`: it contradicts itself | `not_established`, `accepted_before_the_record_it_names` | `not_established` |
+| one signed by KEY, any other | `accepted`, with `timing`, its members and its SHA-256 | its `loss` |
 | none signed by KEY, one or more under another key or with a signature that fails | `not_established`, `not_signed_by_that_key` | `not_established` |
 | none, and a line, or the file, cannot be read or is outside the grammar | `not_established`, `a_risk_record_cannot_be_read` | `not_established` |
 | none | `not_established`, `no_risk_record_names_this_decision` | `not_established` |
 
-(c) It never changes the technical result. `verdict`, `reason`, every other member and the exit code are the same with a good record, a bad one, or none; a file that
+(c) `timing` says when the acceptance came against the decision, apart from everything else. Asked by veritaschain in the same discussion on 2026-12-28.
+
+| the risk record | `finding` | beside it |
+|---|---|---|
+| names the guard's record | `after_the_decision` | `shown_by`: `the_record_it_names`: the hash it holds did not exist before |
+| names the bundle, `accepted_at` before `evaluated_at` | `before_the_decision` | `shown_by`: `accepted_at_only` |
+| names the bundle, `accepted_at` after `evaluated_at` | `after_the_decision` | `shown_by`: `accepted_at_only` |
+| names the bundle, `accepted_at` equal to `evaluated_at` | `not_established` | `reason`: `the_same_second` |
+| names the bundle, `accepted_at` null | `not_established` | `reason`: `no_time_given` |
+
+`apc_decisions.py --risk-stamps FILE --tsa-ca CA.pem` reads time stamps of another party (RFC 3161), one TimeStampResp in base64 on a line, over the SHA-256 of the canonical JSON of the risk record
+(`risk_record_sha256`; `apc_risk.py` says it on standard error when it signs). Each is verified by openssl against CA.pem, with the rules of 32.21 to 32.25. It shows that the record existed by `genTime` plus `accuracy`;
+one that states no `accuracy` is not used, because absent is not zero (RFC 3161 2.4.2). Of more than one, the earliest counts. When that time is before `evaluated_at`, the table above gives way to this one:
+
+| the risk record | `finding` | beside it |
+|---|---|---|
+| names the bundle; `accepted_at` null, or not after the stamped time | `before_the_decision` | `shown_by`: `a_time_stamp` |
+| names the guard's record, or its `accepted_at` is after the stamped time | `not_established` | `reason`: `the_time_stamp_contradicts_the_record` |
+
+A stamp from the second of the decision or later changes nothing: a record can be stamped long after it was made, so it does not show a late acceptance. One that cannot be used is said on standard error, and changes nothing.
+When the reader received the record is never used: a record that arrives late does not say when the risk was accepted. Whether a late acceptance counts is the organisation's policy, not decided here:
+`accepted` is not "accepted in time". `accepted_at_only` is the word of who signed, not independent evidence. The comparison is with the guard's `evaluated_at`: a relay that signs later than the guard decides has a time of its own, which the record does not hold.
+(d) It never changes the technical result. `verdict`, `reason`, every other member and the exit code are the same with a good record, a bad one, or none; a file that
 cannot be read is said on standard error. Only the options themselves are held: one without the other, or given twice, is exit 64. `allowed` does not mean that a risk was accepted; `stale`, `unresolved` and `refused` stay so beside an
 acceptance, and none of them becomes an accepted exception by itself.
-(d) What it does not show. The record is the word of who holds KEY: that the act exists, that it gives that power, that the conditions were met, that the rule or contract
+(e) What it does not show. The record is the word of who holds KEY: that the act exists, that it gives that power, that the conditions were met, that the rule or contract
 says so, are not checked; the reader takes KEY from the organisation. `accepted_at` is its own word too. `gap_loss` of the guard's record (32.33 (b)) stays beside it: that is the word of who runs the guard, not of who bears the risk. An acceptance signed under the guard's own key
 shows no separate decision; nothing refuses it.
 
@@ -5396,7 +5420,7 @@ USDC (0.0.456858 on mainnet, 0.0.429274 on testnet: 6 decimals, asked to the mir
 (a) For the same arguments and files it prints the same bytes on standard output and ends with the same exit code; the words on standard error are its own. Where the two differ, one of them is wrong: this document says which, and the difference is a defect to correct.
 (b) It has its own reader of JSON, because `JSON.parse` keeps the last of two members with one name and rounds a long number without saying so: section 1 and 29.1 hold for it (a member given twice, an unpaired surrogate, a number outside the double range, more than 64 levels, more than 4300 digits: refused).
 Ed25519 is RFC 8032 with the refusals of 32.29 (a). ML-DSA-65 needs a Node with OpenSSL 3.5 or later; with an older one `--ml-dsa-key` ends in exit 64 and no answer.
-(c) One thing may differ: a text of a risk record or of `gap_loss` must be printable, and what is printable is asked to the Unicode tables of the interpreter. A character that Unicode assigned between the tables of the two is refused by the older. Two versions of Python differ in the same way.
+(c) `--risk-stamps` is not there (exit 64): it needs openssl and the reader of stamps. One more thing may differ: a text of a risk record or of `gap_loss` must be printable, and what is printable is asked to the Unicode tables of the interpreter. A character that Unicode assigned between the tables of the two is refused by the older. Two versions of Python differ in the same way.
 (d) It signs nothing, makes no proof and reads no bundle: payments are verified in Python only, so on those there is still one implementation.
 
 ### 32.45 Amendment 0.26.0 (2026-12-28; 13, 32.33, 32.36, 32.38): free text is data, and a payment does not show what was delivered

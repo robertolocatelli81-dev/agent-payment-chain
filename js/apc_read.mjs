@@ -241,7 +241,7 @@ function decisions(docs, key, risks, mlKey) {
       status: r.get("status").map((h) => map({ artifact: h.get("artifact"), age: h.get("status_as_of") === null ? null : r.get("evaluated_at") - h.get("status_as_of"),
         snapshot_named: h.get("status_snapshot_sha256") !== null })),
       gap_loss: r.get("gap_loss") ?? "not_in_format_1", record_sha256: last[1], ml_dsa_65: ml, ...(r.get("decision") === "pay" ? { pay_does_not_show: PAY_DOES_NOT_SHOW } : {}),
-      ...(risks === undefined ? {} : beside(last[1], r.get("evaluated_at"), guards, risks)),
+      ...(risks === undefined ? {} : beside(last[1], r.get("bundle_sha256"), r.get("evaluated_at"), guards, risks)),
     }));
   }
   return [out, good];
@@ -256,7 +256,7 @@ function readRisk(r) {
   need(closed(r, Object.keys(SHAPE)) && Object.entries(SHAPE).every(([k, members]) => members === null || closed(r.get(k), members)), "not " + RISK);
   const who = [r.get("bearer"), ...r.get("limits").values(), ...r.get("review").values()], d = r.get("decision"), a = r.get("authority"), loss = r.get("loss"), paid = d.get("payments");
   need(r.get("format") === RISK && who.every((w) => closed(w, WHO) && WHO.every((k) => words(w.get(k)))) && words(a.get("act")) && nullOr(isHash)(a.get("act_sha256")) && words(d.get("risk"))
-    && Array.isArray(paid) && paid.length > 0 && paid.every(isHash) && new Set(paid).size === paid.length && whole(d.get("accepted_at")) && d.get("accepted_at") >= 0
+    && Array.isArray(paid) && paid.length > 0 && paid.every(isHash) && new Set(paid).size === paid.length && nullOr((x) => whole(x) && x >= 0)(d.get("accepted_at"))
     && Array.isArray(d.get("conditions")) && d.get("conditions").every((x) => words(x))
     && (loss === "not_established" || ["rule:", "contract:"].some((k) => words(loss, k.length) && loss.startsWith(k))), "not " + RISK);
   return r;
@@ -275,16 +275,23 @@ function riskRecords(path, key, mlKey) {
   return [good, bad];
 }
 
-function beside(record, at, guards, given) {
+function timing(byRecord, accepted, at) {
+  if (byRecord) return map({ finding: "after_the_decision", shown_by: "the_record_it_names" });
+  if (accepted === null || accepted === at) return map({ finding: "not_established", reason: accepted === null ? "no_time_given" : "the_same_second" });
+  return map({ finding: accepted < at ? "before_the_decision" : "after_the_decision", shown_by: "accepted_at_only" });
+}
+
+function beside(record, bundle, at, guards, given) {
   const no = (why) => ({ risk_acceptance: map({ state: "not_established", reason: why }), loss_allocation: "not_established" });
   if (given === null) return no("no_risk_record_given");
   if (!guards) return no("the_decision_is_not_the_guard_s");
-  const here = given[0].filter(([r]) => r.get("decision").get("payments").includes(record)), mine = here.filter((x) => x[1]);
+  const here = given[0].filter(([r]) => r.get("decision").get("payments").some((x) => x === record || x === bundle)), mine = here.filter((x) => x[1]);
   if (mine.length > 1) return no("more_than_one_risk_record");
   if (mine.length === 0) return no(here.length ? "not_signed_by_that_key" : given[1].length ? "a_risk_record_cannot_be_read" : "no_risk_record_names_this_decision");
   const [r, , name] = mine[0];
-  if (r.get("decision").get("accepted_at") < at) return no("accepted_before_the_decision");
-  return { risk_acceptance: new Map([["state", "accepted"], ["risk_record_sha256", name], ...[...r].filter(([k]) => k !== "format" && k !== "loss")]), loss_allocation: r.get("loss") };
+  const accepted = r.get("decision").get("accepted_at"), byRecord = r.get("decision").get("payments").includes(record);
+  if (byRecord && accepted !== null && accepted < at) return no("accepted_before_the_record_it_names");
+  return { risk_acceptance: new Map([["state", "accepted"], ["risk_record_sha256", name], ["timing", timing(byRecord, accepted, at)], ...[...r].filter(([k]) => k !== "format" && k !== "loss")]), loss_allocation: r.get("loss") };
 }
 
 // ---------------------------------------------------------------- one decision among all of them (apc_log.py, RFC 9162 2.1)

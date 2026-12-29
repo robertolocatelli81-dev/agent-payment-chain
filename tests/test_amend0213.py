@@ -134,7 +134,7 @@ class EveryReaderUsesTheRule(unittest.TestCase):
                 if "resource_info(" in fh.read():
                     users.add(os.path.basename(f))
         self.assertEqual(users, {"apc_verify.py", "apc_svm.py", "apc_xlm.py", "apc_xrp.py", "apc_authcap.py",
-                                 "apc_permit2.py"})
+                                 "apc_permit2.py", "apc_hedera.py"})
 
 
 class EveryPlaceAppliesTheRule(unittest.TestCase):
@@ -142,7 +142,7 @@ class EveryPlaceAppliesTheRule(unittest.TestCase):
     goes to resource_info, two places per reader; and on the real corpus each reader refuses a member out of rule."""
 
     # apc_verify.py: 3 since SPEC 32.24 (b), the reader's own PaymentRequired (--payment-required) is read by the rule too
-    PLACES = {"apc_verify.py": 3, "apc_svm.py": 2, "apc_xlm.py": 2, "apc_xrp.py": 2, "apc_authcap.py": 2, "apc_permit2.py": 2}
+    PLACES = {"apc_verify.py": 3, "apc_svm.py": 2, "apc_xlm.py": 2, "apc_xrp.py": 2, "apc_authcap.py": 2, "apc_permit2.py": 2, "apc_hedera.py": 2}
 
     def test_each_resource_argument_goes_to_the_rule(self):
         got, other = {}, []
