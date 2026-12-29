@@ -4486,10 +4486,11 @@ apc_guard.py says stop in both cases. On EVM an EIP-3009 authorization moves `va
   A statement carries no signature and its `source` is a name the reader gives: the reader asks the nodes, and a file received from
   the party that pays is that party's word. The tool makes no statement where it cannot answer for it: a transaction in which
   the token both enters and leaves the account (one would cover the other); on Solana a node whose history does not go back to
-  FROM (its first block, the balance before the first movement) or does not reach the balance the account has now; on EVM a TO
+  FROM (its first block, the balance before the first movement), does not reach the balance the account has now, or lists no
+  transaction of an associated account that is there; on EVM a TO
   later than the block the node holds final. On Solana it reads the owner's associated token accounts and those its transactions
   show: another account of the owner that only a delegate moves is not seen (such a payment is not the account's: its payer is
-  the delegate).
+  the delegate), nor an account closed since of which the node lists nothing.
 Where the mandate names a Token Status List, each payment needs its status as in (c), at the time of its block and not at the time now
 (`--status-key`, `--status-max-age`): a revocation after the list's `iat` and before the block is not seen. A payment the guard approved is
 settled later than the guard's clock: when its block is more than `--status-max-age` seconds after the list's `iat` it is `not_established` here

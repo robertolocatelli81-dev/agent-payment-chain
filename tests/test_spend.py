@@ -1352,6 +1352,12 @@ class Statement(unittest.TestCase):
                 "a movement is missing before p%d" % (int(name[1]) + 1), "the balance is not the one of the last movement: ATA"))
         self.assertEqual(self.solana(SolanaNode(self.TXS, hide=lambda a, x: x["blockTime"] < T0 + 5000)),      # a node that keeps the last hours only
                          "the node's history of ATA does not go back to FROM")
+        spent = self.TXS + [tx("p4", T0 + 9100, {ATA: (70, 0)}, [(ATA, FAR, 70)], [OWNER])]
+        for txs in (self.TXS, spent):                                                       # a node that lists nothing of an account that is there
+            self.assertEqual(self.solana(SolanaNode(txs, hide=lambda a, x: True)), "the node has the account ATA and lists no transaction of it")
+        self.assertEqual(self.solana(SolanaNode([], hide=lambda a, x: True)), [])           # no account at all
+        late = [tx("back", T0 + 9200, {ATA: (0, 5)}, [(FAR, ATA, 5)], [ELSE])]               # it was there, empty, before the first one listed
+        self.assertEqual(self.solana(SolanaNode(spent + late, hide=lambda a, x: x["sig"] != "back")), "the node's history of ATA does not go back to FROM")
         self.assertEqual(self.solana(SolanaNode(self.TXS, oldest=T0 - 1999)), "this node's history does not go back to FROM")
         self.assertEqual(self.solana(SolanaNode(self.TXS, oldest=T0 - 2000)), whole)
         self.assertEqual(self.solana(SolanaNode(self.TXS, no_time=("p2",))), "the node gives no time for a transaction of ATA")

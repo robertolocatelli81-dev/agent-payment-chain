@@ -3,7 +3,8 @@
 EVM it must be in a block the node holds final. Without TO: two minutes ago, on EVM the second before the node's final block. Ask the node yourself: the file carries no signature.
 Solana: the finalized transactions that name the owner or one of its token accounts of this mint (the associated ones and those
 these transactions show), each account from its balance before FROM to its balance now, with no gap. Nothing leaves without the
-owner's signature, a delegate's aside: another account of the owner that only a delegate moves is not seen.
+owner's signature, a delegate's aside: another account of the owner that only a delegate moves is not seen,
+nor one closed since, of which the node lists nothing.
 EVM: the token's Transfer events, and balanceOf at both ends.
 Hedera: RPC_URL is a mirror node (https://mainnet-public.mirrornode.hedera.com); the movements between its balance snapshots around FROM and TO must give the
 difference between them. TO: at most its last snapshot (one about every 15 minutes), which is taken when no TO is given.
@@ -152,6 +153,10 @@ def solana(url, mint, owner, start, end):
             order[addr], before[addr] = history(addr)
             for sig in order[addr] + [before[addr]] * (before[addr] is not None):
                 read(sig)
+    for addr in sorted(set(order) - known - {owner}):   # an account that is there was made by a transaction: a node that lists none has lost them
+        info = rpc(url, "getAccountInfo", [addr, dict(fin, encoding="jsonParsed")])["value"]
+        if info and info["owner"] in TOKENS:
+            raise SystemExit("the node has the account %s and lists no transaction of it" % addr)
     out = []
     for addr in sorted(known):
         info = rpc(url, "getAccountInfo", [addr, dict(fin, encoding="jsonParsed")])["value"]
@@ -162,7 +167,7 @@ def solana(url, mint, owner, start, end):
         for sig in order[addr]:
             t, (pre, post) = read(sig)
             a, b = pre.get(addr, 0), post.get(addr, 0)
-            if last is None and a:                      # nothing listed before FROM: the account begins here, empty
+            if last is None and addr in pre:            # nothing listed before FROM: the account begins here
                 raise SystemExit("the node's history of %s does not go back to FROM" % addr)
             if last is not None and a != last:
                 raise SystemExit("a movement is missing before %s" % sig)

@@ -13,6 +13,9 @@ The rules and the measurements behind each entry are in `SPEC.md`; each entry na
 - Changed, the reason only: a payment made inside another contract's call is `payment_inside_another_call` (it was
   `payment_not_shown_executed_under_the_mandate`); one whose debit is in another token of the currency is
   `a_payment_is_not_in_the_statement_within_the_mandate` (it was `the_statement_moves_another_amount`); `one_transaction_pays_in_two_tokens` names the transaction.
+- Fixed: `apc_statement.py` on Solana. A node that had lost the transactions of an account that is still there gave a statement with no account in it,
+  exit 0; two such nodes agreed, and a payment not shown was not seen. It is an error now, as is an account that was there, empty, before the first
+  transaction listed. An account closed since, of which the node lists nothing, is still not seen.
 - New: `pay_does_not_show`, beside each "pay" that `apc_guard.py` prints without `--sign` and that `apc_decisions.py` reads: the guard counts only
   what it allowed. The signed records are the same (`apc-guard-decision/2`).
 - New: `tests/fixtures_over_the_total`, three payments over the total of their mandate, on Base Sepolia, a test network; and the round of
