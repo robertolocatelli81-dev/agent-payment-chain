@@ -192,7 +192,8 @@ class Spend(unittest.TestCase):
 
     def test_a_payment_inside_another_call(self):
         """SPEC 32.34 (d): one transaction, the payment and an unrelated debit of 1 unit beside it, in a block made for the test. The verifier finds
-        the payment by (authorizer, nonce) in the logs; the spend is not established on them, whatever the statement says."""
+        the payment by (authorizer, nonce) in the logs; the spend is not established on them. No statement is given here: beside statements and other
+        payments it is in test_a_payment_inside_another_call_beside_the_others."""
         import sys
         sys.path.insert(0, os.path.join(T.ROOT, "tools"))
         import synth_mandate_block as sb
@@ -1042,13 +1043,14 @@ class Terms(unittest.TestCase):
             r = state([paid, attempt], self.said([(paid, T.NOW + 1)], end=late))[1]
             self.assertEqual((r["verdict"], r["reason"]), ("not_established", "the_mandate_can_name_an_account_not_shown"))
         # something that says it was sent is not an attempt, whatever it is
-        for part in sorted(sp.SENT):
-            try:
-                with mock.patch.object(sp.apc_verify, "verify_bundle", self.real):
-                    self.assertEqual(state([attempt], self.said(end=T.NOW + 9))[0], ["held"])           # positive control
-                    self.assertNotIn("held", state([dict(attempt, **{part: {}})], self.said(end=T.NOW + 9))[0], part)
-            except sp.apc_verify.Refusal:
-                pass
+        with mock.patch.object(sp.apc_verify, "verify_bundle", self.real):
+            self.assertEqual(state([attempt], self.said(end=T.NOW + 9))[0], ["held"])                   # positive control
+            for part in sorted(sp.SENT):                # an empty member: the verifier refuses the bundle, and a refusal is no attempt
+                with self.assertRaises(sp.apc_verify.Refusal, msg=part):
+                    state([dict(attempt, **{part: {}})], self.said(end=T.NOW + 9))
+            said = {"signers": ["0x" + "11" * 20], "source": "https://facilitator.example/supported", "fetched": "2026-12-28T00:00:00Z"}
+            r = state([dict(attempt, bundle_version="apc-0.3", facilitator=said)], self.said(end=T.NOW + 9))[1]      # one the verifier reads: named as sent and not shown
+            self.assertEqual((r["verdict"], r["reason"], [x["state"] for x in r["by_payment"]]), ("not_established", "payment_not_shown_executed_under_the_mandate", ["cannot_be_used"]))
         # revoked: the token does not know it
         o = G.names_a_list(T.open_content(self.usual))
         revoked = self.bundle(o, "four", sent=False)

@@ -280,7 +280,8 @@ class Rule(unittest.TestCase):
             for k in names | {(got["verdict"], got.get("reason"), "disputed" if (got["verdict"], "the_nodes_disagree") in names else "alone" if not got["also"] else "more")} | {
                     ("row", x["state"]) for x in got["by_payment"]}:
                 seen[k] = seen.get(k, 0) + 1
-        # the bench reaches every verdict, every breach alone and with a dispute, every gap and every state of a row but the one of a bundle not read here
+        # the bench reaches every verdict, every breach alone and with a dispute, every gap of the tables read again here and every state of a row
+        # of 32.37 but `cannot_be_used` (a bundle not read here); `held` and `not_paid` (32.48) are in tests/test_spend.py
         gaps = ("the_nodes_disagree", "payments_not_shown", "no_node_reports_a_payment_shown", "the_nodes_asked_are_not_declared", "a_statement_of_a_node_not_declared",
                 "a_node_asked_gives_no_statement", "needs_the_statements_of_two_nodes", "the_account_paid_after_the_mandate", "a_statement_starts_after_the_mandate",
                 "a_payment_is_not_in_the_statement_within_the_mandate", "a_payment_settled_after_the_mandate", "the_statement_moves_another_amount", "budget_unit_ambiguous",

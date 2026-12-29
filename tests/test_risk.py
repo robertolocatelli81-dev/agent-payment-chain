@@ -387,10 +387,15 @@ class Stamps(unittest.TestCase):
         return p
 
     def ask(self, risk, lines, evaluated_at, by_record=False, ca=None):
-        """(exit code, risk_acceptance, standard error) for a decision taken at `evaluated_at` and stamps given as lines."""
+        """(exit code, risk_acceptance, standard error) for a decision taken at `evaluated_at` and stamps given as lines.
+        by_record: the risk record is made here, over the hash of the decision's own record, and stamped now; `risk` and `lines` are not read."""
         rec = {"format": "apc-guard-decision/2", "n": 1, "previous_sha256": None, "decision": "stop", "reason": "x", "bundle_sha256": self.bundle, "evaluated_at": evaluated_at,
                "mandate_sha256": None, "status": [], "status_max_age": 300, "gap_loss": "no_rule_found"}
-        args = [D.KEY, self.f("d", D.signed(rec).encode()), "--risk", self.f("k", risk.encode()), "--risk-key", KEY]
+        decision = D.signed(rec)
+        if by_record:
+            risk = D.signed(record([hashlib.sha256(rep.canonical(json.loads(decision))).hexdigest()], None), SEED)
+            lines = [base64.b64encode(self.stamp(hashlib.sha256(rep.canonical(json.loads(risk))).hexdigest()))]
+        args = [D.KEY, self.f("d", decision.encode()), "--risk", self.f("k", risk.encode()), "--risk-key", KEY]
         got = []
         for more in ([], ["--risk-stamps", self.f("s", b"\n".join(lines)), "--tsa-ca", ca or os.path.join(self.ca, "ca.pem")]):
             out, err = io.StringIO(), io.StringIO()
@@ -425,6 +430,12 @@ class Stamps(unittest.TestCase):
                     self.assertEqual(self.ask(risk, [bad, line], second + 1)[0], against if at == 2 ** 40 else shown)
             self.assertEqual(self.ask(risk, [base64.b64encode(self.stamp("ab" * 32))], second + 1), (ar.timing(False, at, second + 1), ""))       # a good stamp of something else
             self.assertEqual(self.ask(risk, [line], second + 1, ca=os.path.join(self.t, "absent"))[0], word if at is None else ar.timing(False, at, second + 1))
+
+    def test_a_record_that_names_the_decision(self):
+        """It was made after the decision it names: a stamp of before the decision contradicts it, one of after it adds nothing."""
+        now = int(time.time())
+        self.assertEqual(self.ask(None, None, now + 3600, by_record=True), ({"finding": NO, "reason": "the_time_stamp_contradicts_the_record"}, ""))
+        self.assertEqual(self.ask(None, None, now - 3600, by_record=True), (BY_NAME, ""))
 
     def test_what_a_line_is(self):
         """One reply in base64 and nothing else, granted, of at most 64 KiB, of this record; and a file of certificates that is a file."""
