@@ -5,6 +5,7 @@ import hashlib
 import re
 
 import apc_verify as av
+from apc_ap2 import b64u_decode as _b64u        # one spelling for the same bytes: canonical, or ValueError
 from apc_drafts2 import _bind, _block_time_iso, _jcs, _same, _verdict, terms
 
 P3304 = "x402-pr3304@7f7489b"
@@ -145,11 +146,9 @@ def p3682(doc, rep, trust, taken):
     else:
         import apc_solana as sol
         try:
-            pk = base64.urlsafe_b64decode(sg["publicKey"] + "=" * (-len(sg["publicKey"]) % 4))
-            s = sg["signature"]
-            sig = base64.urlsafe_b64decode(s.split(":", 1)[1] + "=" * (-len(s.split(":", 1)[1]) % 4)) \
-                if isinstance(s, str) and s.startswith("base64url:") else b""
-        except (ValueError, TypeError, KeyError, IndexError):
+            pk, s = _b64u(sg["publicKey"]), sg["signature"]
+            sig = _b64u(s.split(":", 1)[1]) if isinstance(s, str) and s.startswith("base64url:") else b""
+        except (ValueError, KeyError):
             pk, sig = b"", b""
         out["EE2"] = "verified" if len(pk) == 32 and len(sig) == 64 and sol.on_curve(pk) and sol.ed25519_verify(pk, j, sig) \
             else "failed:evidence_signature_invalid"
@@ -302,10 +301,6 @@ MANDATE_REQ = ("v", "issuer", "subject", "asset", "cap", "recipients", "accounta
 MANDATE_OPT = ("perPayment", "parent")
 
 
-def _b64u(s):
-    return base64.urlsafe_b64decode(s + "=" * (-len(s) % 4))
-
-
 def mandate_refusal(m):
     """PR 3220 section 3 validation (every rule a MUST), None when valid, else the reason."""
     import datetime
@@ -375,8 +370,11 @@ def p3220(doc, rep, trust, taken):
             else:
                 m = env["mandate"]
                 r["AU1"] = "verified"
-                ok = env["alg"] == "Ed25519" and isinstance(env["sig"], str) and B64U86.match(env["sig"]) and \
-                    sol.ed25519_verify(_b64u(m["issuer"]), b"x402-mandate/1\n" + _jcs(m).encode("utf-8"), _b64u(env["sig"]))
+                try:
+                    ok = env["alg"] == "Ed25519" and isinstance(env["sig"], str) and B64U86.match(env["sig"]) and \
+                        sol.ed25519_verify(_b64u(m["issuer"]), b"x402-mandate/1\n" + _jcs(m).encode("utf-8"), _b64u(env["sig"]))
+                except ValueError:
+                    ok = False
                 r["AU2"] = "verified" if ok else "failed:mandate_signature"
                 dg = mandate_digest(m)
                 pp = doc.get("payment_payload", {})

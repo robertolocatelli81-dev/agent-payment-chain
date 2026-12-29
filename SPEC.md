@@ -1907,7 +1907,10 @@ As sections 17 and 23. Status 2026-10-26: open, no maintainer review.
   settlement transaction (the PR's rule 5). The bond, the adjudicator's endpoint and verdict correctness are outside
   evidence (live data). Real data: the kit's 12 receipts (stillmarcus24/notary-x402-reference-kit @e6e17a2, MIT,
   sources/notary_x402_kit_e6e17a2) verify; their fingerprint is the first 16 hex of SHA-256 over the .pub file text.
-Tests: tests/test_drafts3.py.
+- (g) Amendment 0.26.0: the signature and the key of `x402-pr3682` and of `x402-pr3220` are read in canonical base64url without padding, the form of
+  the two PRs' own vectors; another spelling of the same bytes (spare bits that are not zero, padding, characters outside the alphabet) is
+  `failed:evidence_signature_invalid` or `failed:mandate_signature`. Before, one record could have two spellings, so two hashes, and both verified.
+Tests: tests/test_drafts3.py, tests/test_drafts_spelling.py.
 
 ## 25. SPEC 0.15 (draft, 2026-10-26, local; apc_authcap.py) — scheme `auth-capture` on EVM, the client's collect payload (EIP-3009), bundle `apc-0.15`
 
