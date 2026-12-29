@@ -326,6 +326,28 @@ class Decisions(unittest.TestCase):
             self.assertEqual(run(g.main, "g", f("d", G.listed()), "--user-key", user, "--state", db, "--sign", f("bad", "zz")), (64, ""))
 
 
+    def test_a_second_attempt_and_an_accepted_risk(self):
+        """SPEC 32.48 (d) and 32.38: the stop is a record like the others, and a risk accepted for it leaves it a stop."""
+        import apc_risk
+        db, lines, o = G.state(), [], G.opened([G.RANGE, G.budget(5000), G.again()])
+        db.execute("CREATE TABLE decisions (n INTEGER PRIMARY KEY, record TEXT NOT NULL)")
+        for _ in range(2):
+            g.decide(G.pay(o, 10, purchase="a"), T.USER.jwk, db, NOW, record=lambda out: lines.append(g.sign_next(db, SEED, out)))
+        out, good = ad.check(lines, KEY)
+        self.assertEqual((good, [(x["verdict"], x["reason"]) for x in out]), (True, [("allowed", None), ("refused", "this_purchase_has_an_earlier_attempt")]))
+        who = {"organisation": "o", "role": "r"}
+        risk = json.loads(signed({"format": apc_risk.FORMAT, "bearer": who, "authority": {"act": "a", "act_sha256": None}, "limits": dict.fromkeys(("suspend", "restrict", "approve_beyond"), who),
+                                  "decision": {"risk": "pay twice", "payments": [out[1]["bundle_sha256"]], "accepted_at": 1, "conditions": ["allowed"]},
+                                  "review": dict.fromkeys(("review", "disputes", "close"), who), "loss": "not_established"}, OTHER))
+        with tempfile.TemporaryDirectory() as t:
+            f = os.path.join(t, "r")
+            with open(f, "w", encoding="utf-8") as h:
+                h.write(json.dumps(risk) + "\n")
+            beside, good = ad.check(lines, KEY, apc_risk.records(f, risk["public_key"], None))
+        self.assertNotEqual(beside[1]["risk_acceptance"], out[1]["risk_acceptance"])                # positive control: the record is read
+        self.assertEqual((good, [(x["verdict"], x["reason"]) for x in beside]), (True, [(x["verdict"], x["reason"]) for x in out]))
+
+
 class Revocation(unittest.TestCase):
     """tests/fixtures_revocation: a mandate revoked while it lasted, on Base Sepolia, 2026-12-28 (its README)."""
 

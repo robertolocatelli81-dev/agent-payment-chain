@@ -162,7 +162,8 @@ class Spend(unittest.TestCase):
                 self.assertEqual(self.ask(docs, T.OTHER.jwk, sts), "open_mandate_not_signed_by_the_user_key")
                 self.assertTrue(self.ask(docs, key, sts[:1] * 2).startswith("needs_the_statements_of_two_nodes:"))
                 unsent = {k: v for k, v in docs[0].items() if k not in ("settlement", "chain_tx", "inclusion")}
-                self.assertEqual(self.ask([unsent] + docs[1:], key, sts), "payment_not_shown_executed_under_the_mandate")
+                r = spend(copy.deepcopy([unsent] + docs[1:]), key, sts, "minor")         # an attempt, and a debit that may be its own (SPEC 32.48 (c))
+                self.assertEqual((r["verdict"], r["reason"].split(":")[0], r["also"][0].split(":")[0], r["held"]), ("not_established", "payments_not_shown", "an_attempt_can_still_be_paid", 9))
                 if n == "base_sepolia":                         # C3 alone: the transaction without the token's Transfer log
                     bare = dict(docs[0], chain_tx={k: v for k, v in docs[0]["chain_tx"].items() if k != "log_transfer"})
                     self.assertEqual(self.ask([bare] + docs[1:], key, sts), "payment_not_shown_executed_under_the_mandate")
@@ -356,7 +357,7 @@ class Spend(unittest.TestCase):
                 self.assertEqual((r["reason"].split(":")[0], r["as_of"], r["payments"], r["total"], len(r["not_counted"])), ("needs_the_statements_of_two_nodes", None, 0, 0, 3))
                 self.assertEqual({x["state"] for x in r["by_payment"]}, {"not_counted"})
                 r = sp.spend(copy.deepcopy(docs) + [{}], key, [], "minor", asked=())
-                self.assertEqual((r["reason"], r["also"][0].split(":")[0]), ("not_a_payment_with_a_mandate", "needs_the_statements_of_two_nodes"))
+                self.assertEqual((r["verdict"], r["reason"], r["also"][0].split(":")[0]), ("not_established", "not_a_payment_with_a_mandate", "needs_the_statements_of_two_nodes"))
                 self.assertEqual(self.cli(n, more=["--budget-unit", "minor", "--budget-unit", "minor"]), (64, "an option is given twice"))
                 self.assertEqual(self.cli(n, more=["--user-key", os.path.join(self.dir, n + "_user.json")]), (64, "an option is given twice"))
                 self.assertEqual(self.cli(n, more=["--budget-unit", "maj"])[0], 64)
@@ -439,6 +440,11 @@ class OverTheTotal(unittest.TestCase):
 
 NET, SECOND = "eip155:8453", "0x" + "ee" * 20
 RANGE = {"type": "payment.amount_range", "currency": "USD", "max": 5000}
+
+
+def apc_purchase(doc):
+    mod = am._load()[0]
+    return sp.apc_guard._hop(mod, doc["mandate"], "closed_payment")[0]["transaction_id"]
 
 
 def budget(v):
@@ -612,14 +618,14 @@ class Terms(unittest.TestCase):
         self.assertEqual(no(ask(three[:2] + second[:2], ())), "the_nodes_asked_are_not_declared")
         self.assertEqual(no(ask(three[:2] + second[:2], "a")), "a_statement_of_a_node_not_declared:b")
         r = ask(three[:2] + second[:2], "ab")                                                        # c not named: nothing can see it, and the answer says so
-        self.assertEqual((r["verdict"], r["nodes_asked"], r["does_not_show"]), ("mandate_respected", ["a", "b"], [*sp.DOES_NOT_SHOW, sp.NOT_DELIVERED, sp.STOP_NOT_SHOWN[1]]))
+        self.assertEqual((r["verdict"], r["nodes_asked"], r["does_not_show"]), ("mandate_respected", ["a", "b"], [*sp.DOES_NOT_SHOW, sp.NOT_DELIVERED, sp.STOP_NOT_SHOWN[1], sp.PURCHASES]))
         self.assertEqual([x[:2] for x in r["statements"]], [["a", T.USDC], ["a", SECOND], ["b", T.USDC], ["b", SECOND]])
         self.assertEqual(r["statements"][0][2], hashlib.sha256(json.dumps(three[0], sort_keys=True, separators=(",", ":")).encode()).hexdigest())
         d.append(self.pay(o, 4000))                                                                  # 110 of 100: a silent node hides no breach
         over = self.said(full + [(d[2], T.NOW + 2)])
         for asked, also in (("ab", []), ("abc", ["a_node_asked_gives_no_statement:c:" + x for x in (T.USDC.lower(), SECOND)]), ((), ["the_nodes_asked_are_not_declared"])):
             r = ask(over + second[:2], asked)
-            self.assertEqual((r["verdict"], r["also"], r["does_not_show"]), ("mandate_exceeded", also, [sp.DOES_NOT_SHOW[0], sp.NOT_DELIVERED, sp.STOP_NOT_SHOWN[1]]))
+            self.assertEqual((r["verdict"], r["also"], r["does_not_show"]), ("mandate_exceeded", also, [sp.DOES_NOT_SHOW[0], sp.NOT_DELIVERED, sp.STOP_NOT_SHOWN[1], sp.PURCHASES]))
         r = spend(copy.deepcopy(d), T.USER.jwk, self.said(full) + second[:2], "major")               # a payment in the bundles that no node knows
         self.assertEqual(no(r), "no_node_reports_a_payment_shown:" + d[2]["settlement"]["transaction"])
 
@@ -763,7 +769,7 @@ class Terms(unittest.TestCase):
         for x in d:
             x["mandate"]["pack"] = G.sealed_pack(o, x["mandate"]["chain"].split("~~")[1], T.NOW)
         r = spend(d, T.USER.jwk, self.said([(d[0], T.NOW + 1), (d[1], T.NOW + 2), ("0xhidden", T.NOW + 3, -5)]) + self.said(asset=SECOND), "major", T.OTHER.jwk)
-        self.assertEqual((r["verdict"], r["does_not_show"]), ("mandate_exceeded", [sp.DOES_NOT_SHOW[0], sp.NOT_DELIVERED, sp.STOP_NOT_SHOWN[0]]))
+        self.assertEqual((r["verdict"], r["does_not_show"]), ("mandate_exceeded", [sp.DOES_NOT_SHOW[0], sp.NOT_DELIVERED, sp.STOP_NOT_SHOWN[0], sp.PURCHASES]))
 
         def hop(mod, member, names, at, key, max_age, seen):                                         # both hops can name a list, and the first one not hold
             seen.append({"artifact": names[0], "status_as_of": {"open": None, "closed": 7}[names[0]], "status_snapshot_sha256": None})
@@ -852,6 +858,162 @@ class Terms(unittest.TestCase):
             r = spend([doc], T.USER.jwk, self.said([(doc, T.NOW + 100)]) + self.said(asset=SECOND), "major", T.OTHER.jwk)
             self.assertEqual((r["verdict"], [x.split(":")[0] for x in r["also"]]), (want, also), (first, second, r.get("reason")))
             self.assertEqual([len(x["status"]) for x in r["by_payment"] if x["state"] == "counted"], [2] * (want != "not_established"))
+
+    def bundle(self, o, purchase, cents=1000, sent=True, payee=None, pid=None, before=T.NOW + 600):
+        """One payment, or with sent=False one attempt, for `purchase`; `pid` is x402's payment-identifier, which nobody signs."""
+        self.n += 1
+        hop, chain = T.present(o, T.closed_content(cents, payment_instrument=self.inst, transaction_id=purchase, **({"payee": payee} if payee else {})), nonce="p%d" % self.n)
+        d = {"bundle_version": "apc-0.1", "payment_payload": T.payload(chain, cents * 10000, before=before),
+             "mandate": {"profile": am.PROFILE, "pack": T.pack([("open_payment", o), ("closed_payment", hop)], {"open_payment": T.USER.jwk, "closed_payment": T.AGENT.jwk}, None), "chain": chain}}
+        if pid:
+            d["payment_payload"]["extensions"] = {"payment-identifier": {"info": {"required": False, "id": pid}}}
+        return dict(d, settlement={"transaction": "0x%064x" % self.n}) if sent else d
+
+    def test_two_payments_for_one_purchase(self):
+        """SPEC 32.48 (b): the name of the purchase that the agent signed; the amounts, the order and the bundles beside them change nothing."""
+        o, other = self.opened(), dict(T.MERCHANT, id="other-merchant", name="Other", website="https://other.example")
+        a, tx = self.bundle(o, "one"), lambda d: d["settlement"]["transaction"]
+        for b, over, why in ((self.bundle(o, "one"), True, []), (self.bundle(o, "one", 700), True, []), (self.bundle(o, "two"), False, []),
+                             (self.bundle(o, "one", payee=dict(T.MERCHANT, name="another name")), True, []),
+                             (self.bundle(o, "one", payee=other), False, ["one_purchase_with_two_payees"])):
+            for docs in ([a, b], [b, a]):
+                for more in ([], [("0xhidden", T.NOW + 9, -5)]):
+                    r = self.ask(docs, self.said([(a, T.NOW + 1), (b, T.NOW + 2)] + more), whole=True)
+                    gaps = ["payments_not_shown:0xhidden"] * len(more) + [w + ":" + tx(b) for w in why]
+                    want = ("mandate_exceeded", ["one_purchase_paid_twice"] + gaps) if over else ("not_established", gaps) if gaps else ("mandate_respected", [None])
+                    self.assertEqual((r["verdict"], [r.get("reason")] + r["also"]), want)
+                    rows = [x for x in r["by_payment"] if x["state"] == "counted"]
+                    self.assertEqual([(x["over"], x["reasons"]) for x in rows], [([], []), (["one_purchase_paid_twice"] * over, why)])
+                    self.assertEqual([x["purchase"]["transaction_id"] for x in rows], [apc_purchase(d) for d in (a, b)])
+                    self.assertEqual(sp.PURCHASES in r.get("does_not_show", []), over or not gaps)
+        r = self.ask([a], self.said([(a, T.NOW + 1)]), whole=True)
+        self.assertNotIn(sp.PURCHASES, r["does_not_show"])
+        three = [self.bundle(o, p) for p in ("one", "two", "one")]                        # not only the one before
+        r = self.ask(three, self.said([(d, T.NOW + i) for i, d in enumerate(three)]), whole=True)
+        self.assertEqual([x["over"] for x in r["by_payment"]], [[], [], ["one_purchase_paid_twice"]])
+        nameless = [self.bundle(o, "") for _ in range(2)]                                 # an empty name names nothing
+        r = self.ask(nameless, self.said([(d, T.NOW + i) for i, d in enumerate(nameless)]), whole=True)
+        self.assertEqual((r["verdict"], r["reason"], r["also"]), ("not_established", "a_payment_names_no_purchase:" + tx(nameless[0]), ["a_payment_names_no_purchase:" + tx(nameless[1])]))
+        self.assertEqual(self.ask(nameless[:1], self.said([(nameless[0], T.NOW)])), "mandate_respected")
+
+    def test_the_x402_identifier_alone_proves_no_breach(self):
+        """SPEC 32.48 (b): whoever holds a bundle can write it in, so one id on two purchases is a gap."""
+        o, one, two = self.opened(), "pay_" + "a" * 20, "pay_" + "b" * 20
+        for ids, want in (((one, one), "one_payment_identifier_on_two_payments"), ((one, two), "mandate_respected"), ((one, None), "mandate_respected"), ((None, None), "mandate_respected")):
+            d = [self.bundle(o, "purchase-%d" % i, pid=p) for i, p in enumerate(ids)]
+            r = self.ask(d, self.said([(x, T.NOW + i) for i, x in enumerate(d)]), whole=True)
+            self.assertEqual((r.get("reason") or r["verdict"]).split(":")[0], want, ids)
+            self.assertEqual([x["purchase"]["payment_identifier"] for x in r["by_payment"]], list(ids))
+        d = [self.bundle(o, "same", pid=p) for p in (one, one)]                           # both names: the signed one decides
+        self.assertEqual(self.ask(d, self.said([(x, T.NOW + i) for i, x in enumerate(d)])), "one_purchase_paid_twice")
+
+    def test_an_attempt_holds_its_amount_until_it_is_known(self):
+        """SPEC 32.48 (c): signed and not shown sent. It can be paid up to the second before `validBefore`."""
+        o = self.opened()
+        paid, attempt = self.bundle(o, "one"), self.bundle(o, "one", 900, sent=False)
+        use = lambda r: [x for x in r["by_payment"] if x["state"] in ("held", "not_paid")][0]
+        for end, held in ((T.NOW + 598, True), (T.NOW + 599, True), (T.NOW + 600, False), (T.NOW + 9000, False)):
+            for docs in ([paid, attempt], [attempt, paid]):
+                r = self.ask(docs, self.said([(paid, T.NOW + 1)], end=end) + self.said(asset=SECOND, start=0, end=end), whole=True)
+                row = use(r)
+                gap = "an_attempt_can_still_be_paid:" + row["purchase"]["closed_mandate_sha256"]
+                self.assertEqual((r["verdict"], [r.get("reason")] + r["also"], r["held"], r["total"], r["payments"]),
+                                 ("not_established", [gap], 900, 1000, 1) if held else ("mandate_respected", [None], 0, 1000, 1), end)
+                self.assertEqual((row["state"], row["transaction"], row["amount"], row["units"], row["reasons"], row["over"], row["total_so_far"]),
+                                 ("held" if held else "not_paid", None, 900, 9 * 10 ** 6, [gap.split(":")[0]] * held, [], None))
+        late, full = T.NOW + 9000, [(paid, T.NOW + 1)]
+        self.assertEqual(self.ask([paid, attempt], self.said(full, end=late)), "mandate_respected")                      # positive control of what follows
+        for sts in (self.said(full + [("0xhidden", T.NOW + 9, -9 * 10 ** 6)], end=late), self.said(full + [("0xlate", T.NOW + 4000, -5)], end=late), self.said([(paid, T.NOW + 1, -19 * 10 ** 6)], end=late),
+                    self.said(full, end=late)[:1], [self.said(full, end=late)[0], self.said(full + [("0xsome", T.NOW + 9, -5)], end=late)[1]]):
+            r = self.ask([paid, attempt], sts, whole=True)                                # a debit nobody explains, or no word of two nodes: it may be this one
+            self.assertEqual((r["verdict"], r["held"], use(r)["state"]), ("not_established", 900, "held"))
+            self.assertTrue(any(x.startswith("an_attempt_can_still_be_paid:") for x in r["also"]))
+        with mock.patch.object(sp.apc_guard, "_window", lambda doc: None):                # nothing on the chain bounds it
+            self.assertEqual(self.ask([paid, attempt], self.said(full, end=late), whole=True)["held"], 900)
+        over = [self.bundle(o, p, c) for p, c in (("x", 5000), ("y", 4000), ("z", 2000))]
+        r = self.ask(over + [attempt], self.said([(d, T.NOW + i) for i, d in enumerate(over)]) + self.said(asset=SECOND, start=0, end=T.NOW + 9), whole=True)
+        self.assertEqual((r["verdict"], r["reason"], r["held"], [x.split(":")[0] for x in r["also"]]), ("mandate_exceeded", "budget", 900, ["an_attempt_can_still_be_paid"]))
+        near = self.bundle(o, "near", 5000, sent=False)                                   # held, it is no proof of a breach: 90 paid and 50 that can still be, of 100
+        d = over[:2] + [near]
+        r = self.ask(d, self.said([(x, T.NOW + i) for i, x in enumerate(over[:2])], end=T.NOW + 9), whole=True)
+        self.assertEqual((r["verdict"], r["total"], r["held"], [x["over"] for x in r["by_payment"]]), ("not_established", 9000, 5000, [[], [], []]))
+
+    def test_an_attempt_that_cannot_be_used(self):
+        o = self.opened()
+        paid, attempt = self.bundle(o, "one"), self.bundle(o, "two", sent=False)
+        sts = self.said([(paid, T.NOW + 1)], end=T.NOW + 9000)
+        same = {k: v for k, v in paid.items() if k != "settlement"}
+        broken = copy.deepcopy(attempt)
+        broken["payment_payload"]["payload"]["authorization"]["value"] = "1"
+        for docs, want in (([paid, attempt], "mandate_respected"), ([paid, same], "a_payment_is_given_twice"), ([same, paid], "a_payment_is_given_twice"), ([paid, attempt, attempt], "a_payment_is_given_twice"),
+                           ([paid, self.bundle(self.opened(iat=T.NOW - 1), "three", sent=False)], "two_mandates"), ([paid, broken], "check_failed"),
+                           ([paid, dict(attempt, inclusion={})], "check_failed"), ([attempt], "payments_not_shown")):
+            got = self.refused_or(docs, sts)
+            self.assertEqual(got.split(":")[0] if want != "check_failed" or got != "refused" else want, want)
+        self.assertEqual(self.ask([attempt], self.said(end=T.NOW + 9000)), "mandate_respected")       # nothing was paid under it, and nothing can be
+
+    def test_an_attempt_beside_what_could_hide_it(self):
+        o, late = self.opened(), T.NOW + 9000
+        paid, attempt = self.bundle(o, "one"), self.bundle(o, "two", sent=False)
+        second = self.said(asset=SECOND, start=0, end=late)
+
+        def state(docs, sts, **kw):
+            r = spend(copy.deepcopy(docs), T.USER.jwk, sts + second, "major", **kw)
+            return [x["state"] for x in r["by_payment"] if x["transaction"] is None], r
+        for more, want in (([("0xback", T.NOW + 9, 5)], "not_paid"), ([("0xbefore", T.NOW - 1, -5)], "not_paid"), ([("0xfirst", T.NOW, -5)], "held")):      # what came in, and what left before the mandate
+            self.assertEqual(state([paid, attempt], self.said([(paid, T.NOW + 1)] + more, start=T.NOW - 9, end=late))[0], [want], more)
+        # the same signed payment, sent and not: the one that is on the chain is counted, in whatever order
+        same = {k: v for k, v in paid.items() if k != "settlement"}
+        for docs in ([same, paid], [paid, same]):
+            r = state(docs, self.said([(paid, T.NOW + 1)], end=late))[1]
+            self.assertEqual((r["verdict"], r["reason"], r["total"], r["payments"], r["held"]), ("not_established", "a_payment_is_given_twice", 1000, 1, 0))
+        # a mandate that names no account: the one of the attempt is read
+        bare = self.bundle(self.opened([RANGE, budget(100), again()]), "three", sent=False)
+        states, r = state([bare], self.said(end=late))
+        self.assertEqual((states, r["verdict"], r["reason"], r["accounts"]), (["not_paid"], "not_established", "the_mandate_does_not_name_one_account", [NET + ":" + self.payer]))
+        # an attempt whose mandate can name an account not shown
+        with mock.patch.object(sp, "_hides_an_instrument", lambda mod, member, name: member["chain"] == attempt["mandate"]["chain"]):
+            r = state([paid, attempt], self.said([(paid, T.NOW + 1)], end=late))[1]
+            self.assertEqual((r["verdict"], r["reason"]), ("not_established", "the_mandate_can_name_an_account_not_shown"))
+        # something that says it was sent is not an attempt, whatever it is
+        for part in sorted(sp.SENT):
+            try:
+                with mock.patch.object(sp.apc_verify, "verify_bundle", self.real):
+                    self.assertEqual(state([attempt], self.said(end=T.NOW + 9))[0], ["held"])           # positive control
+                    self.assertNotIn("held", state([dict(attempt, **{part: {}})], self.said(end=T.NOW + 9))[0], part)
+            except sp.apc_verify.Refusal:
+                pass
+        # revoked: the token does not know it
+        o = G.names_a_list(T.open_content(self.usual))
+        revoked = self.bundle(o, "four", sent=False)
+        for value in (0, 1):
+            revoked["mandate"]["pack"] = G.sealed_pack(o, revoked["mandate"]["chain"].split("~~")[1], T.NOW, value)
+            for end, want in ((T.NOW + 9, "held"), (late, "not_paid")):
+                self.assertEqual(state([revoked], self.said(end=end), status_key=T.OTHER.jwk)[0], [want], value)
+
+    def refused_or(self, docs, sts):
+        try:
+            return self.ask(docs, sts)
+        except sp.apc_verify.Refusal:
+            return "refused"
+
+    def test_every_mix_of_payments_and_attempts(self):
+        """Generated: purchases, identifiers, attempts and the end of the statements at random; the rule of SPEC 32.48 is written again here."""
+        o, r, seen = self.opened(), random.Random(48), {}
+        for _ in range(int(os.environ.get("APC_PURCHASE_CASES") or 90)):
+            specs = [(r.choice("abc"), r.choice((None, "x" * 16, "y" * 16)), r.random() < 0.7, r.choice((T.NOW + 100, T.NOW + 600))) for _ in range(r.choice((1, 2, 3, 3, 4)))]
+            docs = [self.bundle(o, p, 10 * (i + 1), sent, pid=pid, before=before) for i, (p, pid, sent, before) in enumerate(specs)]
+            end = r.choice((T.NOW + 50, T.NOW + 99, T.NOW + 100, T.NOW + 599, T.NOW + 600))
+            paid = [(d, T.NOW + i) for i, (d, s) in enumerate(zip(docs, specs)) if s[2]]
+            twice = any(a[0] == b[0] for a, b in itertools.combinations([s for s in specs if s[2]], 2))
+            alike = any(a[0] != b[0] and a[1] and a[1] == b[1] for a, b in itertools.combinations([s for s in specs if s[2]], 2))
+            held = sum(10 * (i + 1) for i, s in enumerate(specs) if not s[2] and end <= s[3] - 1)
+            want = "mandate_exceeded" if twice else "not_established" if alike or held else "mandate_respected"
+            shuffled = r.sample(docs, len(docs))
+            got = self.ask(shuffled, self.said(paid, end=end) + self.said(asset=SECOND, start=0, end=end), whole=True)
+            self.assertEqual((got["verdict"], got["held"], got["payments"]), (want, held, len(paid)), (specs, end))
+            seen[want, bool(held)] = seen.get((want, bool(held)), 0) + 1
+        self.assertEqual(len(seen), 5, seen)
 
     def test_the_row_of_a_payment_that_cannot_be_used(self):
         """SPEC 32.37 (a): shown, so never `payments_not_shown`; the statements say what it moved, by its transaction as each network writes it."""

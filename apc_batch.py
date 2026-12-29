@@ -133,17 +133,9 @@ def check_set(docs):
             tx = tx if doc["bundle_version"] in ("apc-0.5", "apc-0.12") else tx.upper() if doc["bundle_version"] == "apc-0.16" else tx.lower()
         groups.setdefault(k, []).append({"bundle": name, "verdict": rep["verdict"], "tx": tx,
                                          "delivery": _delivery(doc, pp)})
-        pid = apc_payid.payment_id(doc)
-        if pid is not None:
-            acc = doc["payment_payload"]["accepted"]
-            url = _delivery(doc, pp)[0]
-            import apc_intl                         # SPEC 0.11.4: an IDN host and its A-label are one merchant
-            origin = apc_intl.origin(url) if isinstance(url, str) else None
-            low = (lambda a: a.lower()) if doc["bundle_version"] not in ("apc-0.5", "apc-0.12", "apc-0.16", "apc-0.26") else (lambda a: a)
-            merchant = (str(acc.get("network")), low(str(acc.get("payTo"))), origin)
-            # PI "Request Binding": the fingerprint is scheme, network, asset, amount, payTo, resource (not the nonce)
-            fp = (acc.get("scheme"), str(acc.get("amount")), low(str(acc.get("asset"))), url)
-            ids.setdefault((pid, merchant), {}).setdefault(fp, []).append((name, k, tx))
+        op = apc_payid.operation(doc, _delivery(doc, pp)[0])
+        if op is not None:
+            ids.setdefault(op[0], {}).setdefault(op[1], []).append((name, k, tx))
     d1, d2, d3 = [], [], []
     for k, g in sorted(groups.items()):
         if len(g) < 2:

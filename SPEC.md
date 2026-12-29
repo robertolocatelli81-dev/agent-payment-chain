@@ -2902,7 +2902,7 @@ transaction as executed; MP4a not evaluated (a throwaway mint, not USDC); MP6 no
   `risk_data`, 9 on a pre-set payee and 0 disagree; 744 apc not_evaluated and 0 SDK errors outside the comparison (33.14:
   until 2026-11-03 "0 disagreements on 13 549 pairs"). apc-0.10 keeps M1 of section 9; apc-0.12, apc-0.15 and apc-0.16 refuse the member.
 
-## 32. SPEC 0.21 (draft, 2026-11-01, local; apc_verify 0.21.0, 0.21.1 by Amendment 32.10, 0.21.2 by Amendment 32.11, 0.21.3 by Amendment 32.12, 0.21.4 by Amendment 32.13, 0.21.5 by Amendment 32.14, 0.21.6 by Amendment 32.15, 0.21.7 by Amendment 32.16, 0.21.8 by Amendment 32.17, 0.21.9 by Amendment 32.18, 0.21.10 by Amendment 32.19, 0.21.11 by Amendment 32.20, and 0.21.12 by Amendment 32.21, 0.21.13 by Amendment 32.22, 0.21.14 by Amendment 32.23, 0.22.0 by Amendment 32.24, 0.22.0 by Amendment 32.25, 0.22.0 by Amendment 32.26, 0.22.0 by Amendment 32.27, 0.22.0 by Amendment 32.28, 0.22.1 by Amendment 32.29, 0.23.0 by Amendment 32.30, 0.24.0 by Amendment 32.31, 0.25.0 by Amendment 32.32, 0.25.0 by Amendment 32.33, 0.26.0 by Amendment 32.34, 0.26.0 by Amendment 32.35, 0.26.0 by Amendment 32.36, 0.26.0 by Amendment 32.37, 0.26.0 by Amendment 32.38, 0.26.0 by Amendment 32.39, 0.26.0 by Amendment 32.40, 0.26.0 by Amendment 32.41, 0.26.0 by Amendment 32.42, 0.26.0 by Amendment 32.43, 0.26.0 by Amendment 32.44, 0.26.0 by Amendment 32.45, apc_msca.py, apc_siglib.py; bundle versions apc-0.2 and apc-0.3, apc-0.13 read as v2; 32.2 in every bundle version this file reads) — a 65-byte signature of a payer with code: USDC's (v,r,s) path, and the ERC-1271 of Circle_SingleOwnerMSCA 1.0.0 proven from state
+## 32. SPEC 0.21 (draft, 2026-11-01, local; apc_verify 0.21.0, 0.21.1 by Amendment 32.10, 0.21.2 by Amendment 32.11, 0.21.3 by Amendment 32.12, 0.21.4 by Amendment 32.13, 0.21.5 by Amendment 32.14, 0.21.6 by Amendment 32.15, 0.21.7 by Amendment 32.16, 0.21.8 by Amendment 32.17, 0.21.9 by Amendment 32.18, 0.21.10 by Amendment 32.19, 0.21.11 by Amendment 32.20, and 0.21.12 by Amendment 32.21, 0.21.13 by Amendment 32.22, 0.21.14 by Amendment 32.23, 0.22.0 by Amendment 32.24, 0.22.0 by Amendment 32.25, 0.22.0 by Amendment 32.26, 0.22.0 by Amendment 32.27, 0.22.0 by Amendment 32.28, 0.22.1 by Amendment 32.29, 0.23.0 by Amendment 32.30, 0.24.0 by Amendment 32.31, 0.25.0 by Amendment 32.32, 0.25.0 by Amendment 32.33, 0.26.0 by Amendment 32.34, 0.26.0 by Amendment 32.35, 0.26.0 by Amendment 32.36, 0.26.0 by Amendment 32.37, 0.26.0 by Amendment 32.38, 0.26.0 by Amendment 32.39, 0.26.0 by Amendment 32.40, 0.26.0 by Amendment 32.41, 0.26.0 by Amendment 32.42, 0.26.0 by Amendment 32.43, 0.26.0 by Amendment 32.44, 0.26.0 by Amendment 32.45, 0.26.0 by Amendment 32.46, 0.26.0 by Amendment 32.47, 0.26.0 by Amendment 32.48, apc_msca.py, apc_siglib.py; bundle versions apc-0.2 and apc-0.3, apc-0.13 read as v2; 32.2 in every bundle version this file reads) — a 65-byte signature of a payer with code: USDC's (v,r,s) path, and the ERC-1271 of Circle_SingleOwnerMSCA 1.0.0 proven from state
 
 **Sources, read 2026-11-01.** Circle stablecoin-evm fc85788 (sources/circle_stablecoin-evm_fc85788): `EIP3009.sol` 84-104
 (`transferWithAuthorization(…, uint8 v, bytes32 r, bytes32 s)` forwards `abi.encodePacked(r, s, v)` to the `bytes` form),
@@ -5230,6 +5230,7 @@ one entry for each hop of a counted payment that names a status list, with `arti
 A smaller `--status-max-age` makes that time shorter, never nothing. Two bundles of one transaction can hold two lists. The one that shows the stop wins, in whatever order they are given: the
 verdict is `not_established`, the `reason` or `also` names it, and the row of the payment, if the other bundle has it counted, holds that reason too. It is not a breach: a status list
 says what the status is when it is issued, not since when, so a stop seen in a list issued after the block may have come after the payment.
+A revocation seen in a list issued before the block, beyond the tolerance of the clocks, is a breach since 32.46.
 
 ### 32.38 Amendment 0.26.0 (2026-12-28; sections 32.31, 32.33): who accepted a risk, in a record of its own
 
@@ -5470,3 +5471,32 @@ in `also`; with `--clock-tolerance 3` the reason is `paid_after_the_revocation`.
 
 `apc_spend.py` without `--statement` ended with exit 64, a usage error. What the nodes say is evidence, and evidence that is not there is `not_established`: exit 2, with `needs_the_statements_of_two_nodes` for each token the
 mandate can be paid in, `as_of` null and every payment shown under `not_counted`. A bundle that cannot be used is named too. No payment is counted without the statements, so no limit is said to be past.
+
+### 32.48 Amendment 0.26.0 (sections 15, 32.30 (c) and (f), 32.34, 32.37): one purchase, more than one attempt
+
+Up to 0.25.0 two payments for one purchase, each with its own closed mandate and both within the total, were `mandate_respected`, and `apc_guard.py` approved both. D4 of `apc_batch.py` (15) sees them only under
+x402's identifier. AP2 (e1ea56d, read on 2026-12-29): an agent "MUST NOT present any subsequent open ... Mandates without receiving a rejection receipt" and "MUST avoid signing multiple, overlapping closed Mandates".
+(a) What names a purchase. The closed mandate's `transaction_id`: AP2 requires it, as the hash of the checkout it uniquely identifies, and it is signed by the agent and bound to the payment (31). x402's `payment-identifier`, with its merchant
+(network, `payTo`, origin of the resource; as in D4): nobody signs it, so whoever holds a bundle can write one in. The first proves; the second only asks. `by_payment` has one more member, `purchase`: `transaction_id`, `payment_identifier`
+(null when absent) and `closed_mandate_sha256`.
+(b) `apc_spend.py`, on the payments it counts, whatever their amounts and order:
+
+| two payments with | what follows |
+|---|---|
+| the same `transaction_id`, and one payee as AP2's `merchant_matches` reads it | the later one is past the limit `one_purchase_paid_twice`: `mandate_exceeded`, exit 1 |
+| the same `transaction_id`, two payees | gap `one_purchase_with_two_payees` |
+| two `transaction_id`, the same x402 identifier and merchant | gap `one_payment_identifier_on_two_payments` |
+| an empty `transaction_id`, beside another payment | gap `a_payment_names_no_purchase` |
+
+As for the total (32.33 (e)), money that came back is told and not subtracted: a purchase paid, refunded and paid again is paid twice, with `received` beside it.
+(c) An attempt is a bundle with none of `settlement`, `chain_tx`, `inclusion`, `canonical`, `facilitator`: signed, and not shown sent. It was `payment_not_shown_executed_under_the_mandate`. It is held to the mandate like a payment, whatever its
+status list says, for a revocation does not stop the token. It is `held`: its amount is in `held`, never in `total`, and the gap `an_attempt_can_still_be_paid` names its closed mandate. It becomes `not_paid`, and holds nothing, when all of this is so: the last
+second at which it can execute (`validBefore` less one; the clock or the window that a Solana or Hedera transaction states; without one, never) is before `as_of`; two nodes agree on its account and token; every debit there, from the start of the mandate, is a payment counted.
+What is held is no breach, not even when with it the total would be over: it was not paid. Without the bundle of an attempt nothing says that there was one.
+(d) `apc_guard.py`. A payment for a purchase that has an approval in the state file, by `transaction_id` (whatever the mandate and the payee) or by x402's identifier and merchant, is `stop`, `this_purchase_has_an_earlier_attempt`; one with an empty `transaction_id` is `stop`,
+`mandate_names_no_purchase`. Read and written in the same transaction as the uses: of two agents that ask together one gets `pay`. An approval still counts even if it is never sent, until its outcome is known: `--release PROOF --final-block HASH`, with the bundle approved,
+asks `apc_unpaid.py`'s question (32.32) and only `expired_unsettled` releases it (exit 0, `released`; otherwise exit 1, `still_held`). Its amount and its use then no longer count, and its purchase can be tried again; the same signed payment stays `already_approved`.
+It works where 32.32 does: EIP-3009, on the tokens measured there. On Solana, on Hedera and on other tokens an approval is held for good. AP2's rejection receipt is not read. A release is written in the state file and is not a signed record. The record format does not change: `bundle_sha256` covers both names.
+A state file of before has no list of attempts: what it approved still counts in the total and in the uses, and is not compared by purchase.
+(e) What it does not show. An agent that gives one purchase two names is not seen: they are the word of who pays, and `does_not_show` says so when more than one payment is counted. The name is a hash of the merchant's checkout; without the checkout nobody has compared it.
+(f) A risk that somebody accepted changes none of this, as in 32.46 (e).

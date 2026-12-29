@@ -32,6 +32,22 @@ def payment_id(doc):
     return cli["id"] if cli and "id" in cli and ID.match(cli["id"]) else None
 
 
+def operation(doc, url=None):
+    """((id, merchant), request) of the payload's id, None without one. PI: the id is scoped by merchant (network, payTo, the origin of
+    the resource URL) and bound to one request (scheme, asset, amount, resource; not the nonce)."""
+    pid = payment_id(doc)
+    if pid is None:
+        return None
+    import apc_intl                         # SPEC 0.11.4: an IDN host and its A-label are one merchant
+    acc = doc["payment_payload"]["accepted"]
+    for part in (doc["payment_payload"], doc.get("payment_required")):
+        res = part.get("resource") if isinstance(part, dict) else None
+        url = url or (res.get("url") if isinstance(res, dict) else None)
+    low = str if doc["bundle_version"] in ("apc-0.5", "apc-0.12", "apc-0.16", "apc-0.26") else lambda a: str(a).lower()
+    merchant = (str(acc.get("network")), low(acc.get("payTo")), apc_intl.origin(url) if isinstance(url, str) else None)
+    return (pid, merchant), (acc.get("scheme"), str(acc.get("amount")), low(acc.get("asset")), url)
+
+
 def check(doc):
     """PI1: ({"PI1": result}, notes) or ({}, []) when neither PaymentRequired nor PaymentPayload carries the extension."""
     srv = _decl(doc.get("payment_required"), "payment_required")

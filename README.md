@@ -5,7 +5,7 @@ and what the verdict rests on is said level by level below ("What exit 0 stands 
 AP2 mandate as an ap2-evidence-pack), the payment
 (x402 schemes: EIP-3009, Permit2, ERC-7710, auth-capture, Solana, XRPL, Stellar, Hedera), the acceptance record, and the links
 between them (amount, asset, payee, time windows, hashes), against the chain data carried in the bundle (headers,
-transactions, receipts, inclusion proofs, state proofs). The specification is `SPEC.md` (0.21, amended up to 32.47); the verifier is
+transactions, receipts, inclusion proofs, state proofs). The specification is `SPEC.md` (0.21, amended up to 32.48); the verifier is
 `apc_verify.py` (0.26.0) with its modules `apc_*.py`; the tools that built and measured it are in `tools/`; the tests in
 `tests/`. Code identifiers and docstrings are in English.
 
@@ -128,7 +128,7 @@ own code imports is now hashed and run from those bytes (on 0.21.13 and 0.21.14 
 by name from the folder, unhashed), and a pack whose Ed25519 producer signature is under a key of mixed order, or has
 an R of small order, is MP1 `failed:ap2_pack_not_valid` (SPEC 32.28).
 
-## 0.26.0, SPEC 32.34 to 32.47 (dated 2026-12-29; released when the tag v0.26.0 has its GitHub release)
+## 0.26.0, SPEC 32.34 to 32.48 (dated 2026-12-29; released when the tag v0.26.0 has its GitHub release)
 
 `apc_spend.py` counts a payment only when every node asked reports its debit alike. When those alone are over the mandate the answer is
 `mandate_exceeded`, also when something is missing or in dispute (`also` names it: `the_nodes_disagree`, `payments_not_shown`, a status too old, ...);
@@ -140,6 +140,8 @@ counts is the second, its block's. A mandate may name more than one account: the
 never taken off the total that is compared with the limits.
 A payment whose block is later than a status list that says revoked, signed by the key you give, is a breach: `paid_after_the_revocation`. `--clock-tolerance SECONDS`, 60 unless given, is by how
 much the two clocks may differ; within it, or with a mandate that is only suspended, the answer is `not_established` (SPEC 32.46).
+Two payments for one purchase, by the name of the purchase that the agent signed (`transaction_id`), are a breach also within the total: `one_purchase_paid_twice`. `apc_guard.py` approves one payment for each purchase, and another only after `--release` shows, with a
+proof of `apc_unpaid.py`, that the first expired unpaid. A payment signed and never sent can be given to `apc_spend.py`: its amount is `held` until the statements show that it was not paid. An agent that gives one purchase two names is not seen (SPEC 32.48).
 A stop issued after the status list a payment shows, and before its block, is not seen: `status` gives the age of that list in each row, and `does_not_show` says it.
 `apc_risk.py` signs who accepted the risk that a decision of the guard left, under which act and conditions, who may stop it, who reviews it and who bears a loss; `apc_decisions.py --risk`
 prints it beside the decision and changes no verdict with it; `timing` says whether it came before or after the decision, or that this is not established, and an RFC 3161 time stamp over the record (`--risk-stamps`) shows the first without the word of who signed the acceptance: on the word of the stamp's authority, which the reader chooses (`--tsa-ca`), and against the time the guard states for its decision. The rest is the word of who signs it; it asks for organisations and roles, never for a person's name.

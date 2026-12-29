@@ -2,7 +2,7 @@
 
 The rules and the measurements behind each entry are in `SPEC.md`; each entry names its section.
 
-## 0.26.0 (2026-12-29; SPEC 32.34 to 32.47)
+## 0.26.0 (2026-12-29; SPEC 32.34 to 32.48)
 
 - Changed: `apc_spend.py` with nodes that disagree. Only the debits that every node reports alike are counted; when those alone are over the
   mandate the answer is `mandate_exceeded` (exit 1) with `also`: `the_nodes_disagree`. It was always `not_established`. When the total is over only
@@ -58,6 +58,10 @@ The rules and the measurements behind each entry are in `SPEC.md`; each entry na
   `not_established`. The two clocks may differ by `--clock-tolerance` seconds, 60 unless given: within them, with a suspended mandate, with a list by another key, issued after the block or too old, it stays not established.
   Such a payment counts in the total and in the uses too: a mandate for one use, used again after its revocation, is `used_more_than_once`.
 - Changed: `apc_spend.py` without `--statement` answers `not_established`, exit 2, `needs_the_statements_of_two_nodes`. It was a usage error, exit 64.
+- Changed: two payments for one purchase, by the closed mandate's `transaction_id`, are a breach in `apc_spend.py`: `one_purchase_paid_twice`, exit 1, also within the total. It was `mandate_respected`. The same x402
+  `payment-identifier` on two purchases is only a gap: nobody signs it. New: a payment signed and never sent can be given too; its amount is `held` until the statements show that it was not paid.
+- Changed, look at your commands: `apc_guard.py` approves one payment for each purchase; another is `stop`, `this_purchase_has_an_earlier_attempt`, until `--release PROOF --final-block HASH` shows, with the proof of
+  `apc_unpaid.py`, that the first one expired unpaid. If your agent writes the same `transaction_id` in every mandate, its second payment is now stopped. State files of before are read (SPEC 32.48).
 - Fixed: with `--drafts`, the profiles of the x402 pull requests 3682 and 3220 read a signature or a key with spare bits that are not zero, and the first one with spaces or other characters
   inside, as if it were the canonical one. Now `failed`. The bytes signed are the same: no signature could be forged, and the verdict of a bundle does not depend on these profiles (SPEC 24 (g)).
 

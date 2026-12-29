@@ -10,6 +10,7 @@ nonce, as MandateClient.present writes it); tests/fixtures_mandate holds bundles
 import base64
 import copy
 import hashlib
+import itertools
 import json
 import os
 import random
@@ -111,8 +112,11 @@ def open_content(constraints, **kw):
     return c
 
 
+CHECKOUTS = itertools.count()
+
+
 def closed_content(cents=1250, **kw):
-    c = {"vct": "mandate.payment.1", "transaction_id": "checkout-jwt-hash", "payee": MERCHANT,
+    c = {"vct": "mandate.payment.1", "transaction_id": "checkout-%d" % next(CHECKOUTS), "payee": MERCHANT,
          "payment_amount": {"amount": cents, "currency": "USD"}, "payment_instrument": INSTRUMENT}
     c.update(kw)
     return c

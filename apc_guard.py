@@ -4,6 +4,7 @@ payment and its AP2 mandate; then what only the payer's side can know: the time 
   python3 apc_guard.py BUNDLE.json --user-key JWK.json --state FILE [--new-state] [--budget-unit major|minor]
                        [--status-key JWK.json] [--status-max-age SECONDS] [--sign SEED_FILE [--sign-ml-dsa SEED_FILE]]
                        [--gap-loss no_rule_found|rule:NAME]
+  python3 apc_guard.py BUNDLE.json --state FILE --release PROOF.json --final-block HASH
 
 BUNDLE: a bundle with `mandate` and no settlement (apc-0.1 or apc-0.2 with an EIP-3009 authorization, or apc-0.5 on Solana).
 --user-key: the P-256 public key (JWK) that must have signed the open mandate: without it an agent could sign its own.
@@ -17,6 +18,8 @@ this key and at most --status-max-age seconds old (300 unless given).
 --gap-loss: who bears the loss when the mandate is revoked after the status shown and before the payment: the law or scheme rule that says
 it, by name, or `no_rule_found` if you looked and found none. It is written beside the decision and never changes it; without the option it
 is `not_stated` (SPEC 32.33).
+--release: BUNDLE was approved here and never paid; PROOF and HASH as in apc_unpaid.py. Shown expired and not executed, it no longer counts and its
+purchase can be tried again: exit 0, `released`. Otherwise it is still held: exit 1. Nothing is approved by it (SPEC 32.48 (d)).
 Exit 0: approved AND recorded, send it. Exit 1: do not send. Exit 64: usage or a failure, nothing decided and nothing stored.
 Every "stop" is recorded there too. Moving the file away stops every payment. An approved payment counts even if it is never sent. It binds only a payer that asks before sending: a payment sent without asking, or
 against a "stop", is not counted, so a "pay" does not show that the payment was within the mandate's total (apc_spend.py checks that)."""
@@ -34,6 +37,8 @@ import time
 import apc_siglib
 apc_siglib.guard("apc_guard", __name__ == "__main__")  # SPEC 32.12 (f): without the signature library one line, exit 64, no traceback
 import apc_mandate  # noqa: E402
+import apc_payid  # noqa: E402
+import apc_block  # noqa: E402
 import apc_svm  # noqa: E402
 import apc_verify  # noqa: E402
 import apc_v1  # noqa: E402
@@ -191,13 +196,20 @@ def decide(doc, user_key, db, now, budget_unit=None, status_key=None, status_max
             raise Stop("payment_can_execute_after_the_mandate_expires")
         if "payment_amount" not in oc and not any(x["type"] in ("payment.amount_range", "payment.budget") for x in oc["constraints"]):
             raise Stop("mandate_without_an_amount_limit")
+        if not cc["transaction_id"]:
+            raise Stop("mandate_names_no_purchase")
+        operation = apc_payid.operation(doc)
+        names = cc["transaction_id"], operation and json.dumps(operation[0])        # one purchase by the signed name, or by x402's (SPEC 32.48 (d))
         amount, currency = apc_mandate._amount(cc["payment_amount"])
         cons = {t: [x for x in oc["constraints"] if x["type"] == t] for t in ("payment.budget", "payment.agent_recurrence")}
         db.execute("BEGIN IMMEDIATE")                   # two agents asking together: one at a time
         try:
-            past = db.execute("SELECT use, amount, currency, at FROM uses WHERE mandate = ?", (ident,)).fetchall()
+            past = db.execute("SELECT use, amount, currency, at FROM uses WHERE mandate = ? AND use NOT IN (SELECT use FROM attempts WHERE released_at IS NOT NULL)",
+                              (ident,)).fetchall()
             if db.execute("SELECT 1 FROM uses WHERE use = ?", (use,)).fetchone():
                 raise Stop("already_approved")
+            if db.execute("SELECT 1 FROM attempts WHERE released_at IS NULL AND (purchase = ? OR identifier = ?)", names).fetchone():
+                raise Stop("this_purchase_has_an_earlier_attempt")
             if past and not cons["payment.agent_recurrence"]:
                 raise Stop("mandate_already_used")      # reuse is what agent_recurrence grants
             for r in cons["payment.agent_recurrence"]:
@@ -218,6 +230,7 @@ def decide(doc, user_key, db, now, budget_unit=None, status_key=None, status_max
                 if total > limit:
                     raise Stop("budget_exceeded" if budget_unit or total > units[-1] else "budget_unit_ambiguous")
             db.execute("INSERT INTO uses VALUES (?, ?, ?, ?, ?, ?)", (use, ident, str(amount), currency, now, last))
+            db.execute("INSERT INTO attempts VALUES (?, ?, ?, ?, NULL)", (use, *names, bundle))
             out = {"decision": "pay", **facts(), "amount": amount, "currency": currency, "total": total,
                    "uses": len(past) + 1, "executable_until": last}
             if record is not None:
@@ -239,6 +252,19 @@ def decide(doc, user_key, db, now, budget_unit=None, status_key=None, status_max
             _rollback(db)
             raise
         return out
+
+
+def release(doc, proof, final_block, db, now):
+    """SPEC 32.48 (d): an approved payment that the token's own state shows not executed, and too late to be, is not an attempt any more."""
+    import apc_unpaid
+    bundle = hashlib.sha256(json.dumps(doc, sort_keys=True, separators=(",", ":")).encode("utf-8")).hexdigest()
+    if not db.execute("SELECT 1 FROM attempts WHERE bundle_sha256 = ?", (bundle,)).fetchone():
+        raise ValueError("--release: this payment was not approved here")
+    out = apc_unpaid.unpaid(apc_v1.read(doc)["payment_payload"], proof, final_block)
+    done = out["outcome"] == "expired_unsettled"
+    if done:
+        db.execute("UPDATE attempts SET released_at = ? WHERE bundle_sha256 = ? AND released_at IS NULL", (now, bundle))
+    return {"decision": "released" if done else "still_held", "bundle_sha256": bundle, "evaluated_at": now, "unpaid": out}
 
 
 def _shown(reason):
@@ -295,6 +321,8 @@ def open_state(path, new):
                        "currency TEXT NOT NULL, at INTEGER NOT NULL, executable_until INTEGER)")
             db.execute("CREATE TABLE stops (at INTEGER NOT NULL, reason TEXT NOT NULL, bundle_sha256 TEXT NOT NULL)")
         db.execute("CREATE TABLE IF NOT EXISTS decisions (n INTEGER PRIMARY KEY, record TEXT NOT NULL)")     # a file of 0.23.0 has none
+        db.execute("CREATE TABLE IF NOT EXISTS attempts (use TEXT PRIMARY KEY, purchase TEXT NOT NULL, identifier TEXT, bundle_sha256 TEXT NOT NULL, "
+                   "released_at INTEGER)")         # a file of 0.25.0 has none: what it approved is not compared by purchase (SPEC 32.48 (d))
         db.execute("SELECT use, mandate, amount, currency, at, executable_until FROM uses LIMIT 1")
         db.execute("SELECT at, reason, bundle_sha256 FROM stops LIMIT 1")
     except BaseException:
@@ -308,7 +336,7 @@ def main(argv):
     p = argparse.ArgumentParser(prog="apc_guard.py", allow_abbrev=False, description=__doc__,
                                 formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("bundle")
-    p.add_argument("--user-key", required=True)
+    p.add_argument("--user-key")
     p.add_argument("--state", required=True)
     p.add_argument("--new-state", action="store_true")
     p.add_argument("--budget-unit", choices=("major", "minor"))
@@ -317,6 +345,8 @@ def main(argv):
     p.add_argument("--sign")
     p.add_argument("--sign-ml-dsa")
     p.add_argument("--gap-loss", type=gap_loss, default="not_stated")
+    p.add_argument("--release")
+    p.add_argument("--final-block")
     opts = [a.split("=", 1)[0] for a in argv[1:] if a.startswith("--")]
     try:
         a = p.parse_args(argv[1:])
@@ -325,6 +355,17 @@ def main(argv):
     try:
         if len(opts) != len(set(opts)):
             raise ValueError("an option is given twice")
+        if a.release is not None or a.final_block is not None:
+            if set(opts) != {"--state", "--release", "--final-block"}:
+                raise ValueError("--release: with --state and --final-block, and nothing else")
+            final = "0x" + apc_block._hexbytes(a.final_block, "--final-block", 32).hex()
+            doc, proof = (apc_verify.strict_json(apc_verify.read_bundle_bytes(f).decode("utf-8")) for f in (a.bundle, a.release))
+            with contextlib.closing(open_state(a.state, False)) as db:
+                out = release(doc, proof, final, db, int(time.time()))
+            print(json.dumps(out, sort_keys=True))
+            return 0 if out["decision"] == "released" else 1
+        if a.user_key is None:
+            raise ValueError("--user-key: not given")
         doc, key, status = (None if f is None else apc_verify.strict_json(apc_verify.read_bundle_bytes(f).decode("utf-8"))
                             for f in (a.bundle, a.user_key, a.status_key))
         if not apc_mandate._p256(key):
@@ -347,7 +388,7 @@ def main(argv):
                          None if a.sign is None else lambda o: lines.append(sign_next(db, seed, o, ml_seed)), a.gap_loss)
             more = {"pay_does_not_show": PAY_DOES_NOT_SHOW} if out["decision"] == "pay" else {}
             text = json.dumps(dict(out, **more), sort_keys=True) if a.sign is None else lines[0]
-    except (OSError, ValueError, sqlite3.Error, apc_verify.Refusal) as e:
+    except (OSError, ValueError, sqlite3.Error, apc_verify.Refusal, apc_block.BlockRefusal) as e:
         print("apc_guard: nothing decided, do not send: %s" % e, file=sys.stderr)
         return 64
     print(text)

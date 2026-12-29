@@ -2,7 +2,7 @@ C9 apc_klobos.py:200 il nullo e' il valore scritto nella SPEC 32.41 (d) per «il
 C9 apc_registry.py:723 None vuol dire riga senza checksum leggibile: parse_nmea la conta in «other», mai come valida
 C13 apc_registry.py:164 la grammatica chiusa UTC_T precede (0 o 6 decimali, cifre 0-9): 3.9 e 3.14 leggono le stesse stringhe
 C112 apc_registry.py:1411 ramo non Windows, dove 0600 vale; su Windows create_private del nucleo mette la lista di accesso (SPEC 32.29 (e))
-C112 apc_guard.py:290 ramo non Windows, dove 0600 vale; su Windows create_private del nucleo mette la lista di accesso (SPEC 32.29 (e))
+C112 apc_guard.py:316 ramo non Windows, dove 0600 vale; su Windows create_private del nucleo mette la lista di accesso (SPEC 32.29 (e))
 C111 apc_registry.py:1413 os.fdopen su un descrittore appena aperto con modo costante; se fallisce il programma finisce e il sistema lo chiude
 C182 nucleo/openssl.py:270 copia fissata di omega-nucleo-comune 0.10.0 (non si modifica qui): apc la chiama solo da _signing_cas, dopo che openssl_verify ha letto lo stesso file con _load (file regolare, al massimo 4 MiB)
 C3 sources/l1proof_20261024/fetch_l1proof.py:134 copia fissata di sources/ (SHA256SUMS): non si modifica; json.dump scrive ASCII
@@ -34,15 +34,15 @@ C112 tools/fuzz_bundles.py:376 ramo di os.fork, che su Windows non esiste; nessu
 C112 tools/fuzz_bundles.py:377 ramo di os.fork, che su Windows non esiste; nessun dato privato
 C155 tools/fuzz_bundles.py:777 RecursionError del generatore di casi, non di un lettore: il caso si salta e si conta
 C41 README.md:122 storia datata: la voce di una versione passata dice la versione del nucleo di allora
-C41 README.md:306 storia datata: la voce di una versione passata dice la versione del nucleo di allora
-C41 SPEC.md:3700 storia datata: l'emendamento dice la versione del nucleo di allora, o quella dentro il pacchetto AP2 v1.14.0
-C41 SPEC.md:3702 storia datata: l'emendamento dice la versione del nucleo di allora, o quella dentro il pacchetto AP2 v1.14.0
-C41 SPEC.md:3808 storia datata: l'emendamento dice la versione del nucleo di allora, o quella dentro il pacchetto AP2 v1.14.0
-C41 SPEC.md:3914 storia datata: l'emendamento dice la versione del nucleo di allora, o quella dentro il pacchetto AP2 v1.14.0
-C41 SPEC.md:4040 storia datata: l'emendamento dice la versione del nucleo di allora, o quella dentro il pacchetto AP2 v1.14.0
-C41 SPEC.md:4042 storia datata: l'emendamento dice la versione del nucleo di allora, o quella dentro il pacchetto AP2 v1.14.0
-C41 SPEC.md:4049 storia datata: l'emendamento dice la versione del nucleo di allora, o quella dentro il pacchetto AP2 v1.14.0
-C41 SPEC.md:4070 storia datata: l'emendamento dice la versione del nucleo di allora, o quella dentro il pacchetto AP2 v1.14.0
-C41 SPEC.md:4243 storia datata: l'emendamento dice la versione del nucleo di allora, o quella dentro il pacchetto AP2 v1.14.0
+C41 README.md:310 storia datata: la voce di una versione passata dice la versione del nucleo di allora
+C41 SPEC.md:3703 storia datata: l'emendamento dice la versione del nucleo di allora, o quella dentro il pacchetto AP2 v1.14.0
+C41 SPEC.md:3705 storia datata: l'emendamento dice la versione del nucleo di allora, o quella dentro il pacchetto AP2 v1.14.0
+C41 SPEC.md:3811 storia datata: l'emendamento dice la versione del nucleo di allora, o quella dentro il pacchetto AP2 v1.14.0
+C41 SPEC.md:3917 storia datata: l'emendamento dice la versione del nucleo di allora, o quella dentro il pacchetto AP2 v1.14.0
+C41 SPEC.md:4043 storia datata: l'emendamento dice la versione del nucleo di allora, o quella dentro il pacchetto AP2 v1.14.0
+C41 SPEC.md:4045 storia datata: l'emendamento dice la versione del nucleo di allora, o quella dentro il pacchetto AP2 v1.14.0
+C41 SPEC.md:4052 storia datata: l'emendamento dice la versione del nucleo di allora, o quella dentro il pacchetto AP2 v1.14.0
+C41 SPEC.md:4073 storia datata: l'emendamento dice la versione del nucleo di allora, o quella dentro il pacchetto AP2 v1.14.0
+C41 SPEC.md:4246 storia datata: l'emendamento dice la versione del nucleo di allora, o quella dentro il pacchetto AP2 v1.14.0
 C41 tests/test_nucleo090.py:1 storia datata: la docstring dice che cosa c'era nella 0.22.0
 C173 tools/rebuild_corpus.py:1401 quanti fascicoli prova il manutentore: non una soglia di un cancello, e int() rifiuta cio' che non e' un numero

@@ -39,18 +39,22 @@ def state():
     unittest.addModuleCleanup(db.close)     # one left open is told by Python 3.13 on standard error, in the middle of whatever test runs then
     db.execute("CREATE TABLE uses (use TEXT PRIMARY KEY, mandate TEXT, amount TEXT, currency TEXT, at INTEGER, executable_until INTEGER)")
     db.execute("CREATE TABLE stops (at INTEGER, reason TEXT, bundle_sha256 TEXT)")
+    db.execute("CREATE TABLE attempts (use TEXT PRIMARY KEY, purchase TEXT NOT NULL, identifier TEXT, bundle_sha256 TEXT NOT NULL, released_at INTEGER)")
     return db
 
 
-def closed(cents):
-    return T.closed_content(cents, payment_instrument=INST)
+def closed(cents, purchase=None):
+    return T.closed_content(cents, payment_instrument=INST, **({} if purchase is None else {"transaction_id": purchase}))
 
 
-def pay(o, cents=1250, user=T.USER, before=None, **kw):
+def pay(o, cents=1250, user=T.USER, before=None, purchase=None, pid=None, **kw):
     """One more payment under the open mandate `o` (as issued)."""
-    hop, chain = T.present(o, closed(cents), **kw)
+    hop, chain = T.present(o, closed(cents, purchase), **kw)
     p = T.pack([("open_payment", o), ("closed_payment", hop)], {"open_payment": user.jwk, "closed_payment": T.AGENT.jwk}, None)
-    return {"bundle_version": "apc-0.1", "payment_payload": T.payload(chain, cents * 10000, before=before),
+    payload = T.payload(chain, cents * 10000, before=before)
+    if pid is not None:
+        payload["extensions"] = {"payment-identifier": {"info": {"required": False, "id": pid}}}
+    return {"bundle_version": "apc-0.1", "payment_payload": payload,
             "mandate": {"profile": am.PROFILE, "pack": p, "chain": chain}}
 
 
@@ -312,6 +316,111 @@ class Guard(unittest.TestCase):
             ts = [threading.Thread(target=one, args=(d,)) for d in docs]
             [x.start() for x in ts], [x.join() for x in ts]
             self.assertEqual(sorted(out), ["budget_exceeded"] * 3 + ["pay"] * 3)
+
+    def test_one_purchase_one_attempt(self):
+        """SPEC 32.48 (d): the same name of a purchase, signed or x402's, is approved once, whatever the mandate, the amount and the nonce."""
+        o, db, stop = opened([RANGE, budget(5000), again()]), state(), "this_purchase_has_an_earlier_attempt"
+        first = pay(o, 10, purchase="a", pid="x" * 16)
+        self.assertEqual(ask(first, db), "pay")
+        self.assertEqual(ask(first, db), "already_approved")
+        for doc, want in ((pay(o, 10, purchase="a"), stop), (pay(o, 11, purchase="a"), stop), (pay(opened([RANGE], iat=NOW - 1), 10, purchase="a"), stop),
+                          (pay(o, 12, purchase="b", pid="x" * 16), stop), (pay(o, 10, purchase="b", pid="y" * 16), "pay"), (pay(o, 10, purchase="c"), "pay"), (pay(o, 10, purchase="d"), "pay"),
+                          (pay(o, 10, purchase=""), "mandate_names_no_purchase")):
+            self.assertEqual(ask(doc, db), want)
+        self.assertEqual(db.execute("SELECT COUNT(*) FROM uses").fetchone(), (4,))
+        self.assertEqual([x[1:] for x in db.execute("SELECT * FROM attempts")][0][::2], ("a", hashlib.sha256(json.dumps(first, sort_keys=True, separators=(",", ":")).encode()).hexdigest()))
+
+    def test_two_agents_at_once_on_one_purchase(self):
+        with tempfile.TemporaryDirectory() as t:
+            f, o, out = os.path.join(t, "s.db"), opened([RANGE, budget(5000), again()]), []
+            g.open_state(f, True).close()
+            docs = [pay(o, 10 + i, purchase="a") for i in range(6)]
+
+            def one(d):
+                db = g.open_state(f, False)
+                out.append(ask(d, db, unit="minor"))
+                db.close()
+            ts = [threading.Thread(target=one, args=(d,)) for d in docs]
+            [x.start() for x in ts], [x.join() for x in ts]
+            self.assertEqual(sorted(out), ["pay"] + ["this_purchase_has_an_earlier_attempt"] * 5)
+
+    def test_an_attempt_known_to_have_failed_is_released(self):
+        """SPEC 32.48 (d). What the proof shows is apc_unpaid.py's (tests/test_unpaid.py): here only what each outcome does."""
+        import apc_unpaid
+        o, db = opened([RANGE, budget(15), again(n=2)]), state()
+        first, second = pay(o, 10, purchase="a"), pay(o, 10, purchase="a")
+
+        def release(doc, outcome):
+            with mock.patch.object(apc_unpaid, "unpaid", lambda payment, proof, final: {"outcome": outcome, "nonce": payment["payload"]["authorization"]["nonce"]}):
+                r = g.release(copy.deepcopy(doc), {}, "0x", db, NOW + 9)
+            self.assertEqual(r["unpaid"]["nonce"], doc["payment_payload"]["payload"]["authorization"]["nonce"])
+            return r["decision"]
+        self.assertEqual(ask(first, db, unit="minor"), "pay")
+        for outcome in ("open", "used_or_cancelled", "could_not_be_checked"):
+            self.assertEqual(release(first, outcome), "still_held")
+            self.assertEqual(ask(second, db, unit="minor"), "this_purchase_has_an_earlier_attempt")
+            self.assertEqual(ask(pay(o, 10, purchase="b"), db, unit="minor"), "budget_exceeded")             # the amount is held
+        with self.assertRaisesRegex(ValueError, "not approved here"):
+            release(second, "expired_unsettled")
+        self.assertEqual([release(first, x) for x in ("expired_unsettled", "expired_unsettled")], ["released"] * 2)
+        self.assertEqual(ask(first, db, unit="minor"), "already_approved")                                    # the same payment never again
+        self.assertEqual(ask(second, db, unit="minor"), "pay")
+        self.assertEqual(ask(pay(o, 10, purchase="a"), db, unit="minor"), "this_purchase_has_an_earlier_attempt")
+        self.assertEqual(ask(pay(o, 5, purchase="c"), db, unit="minor"), "pay")                              # 10 and 5 of 15, two uses: the first counts no more
+        self.assertEqual(ask(pay(o, 1, purchase="d"), db, unit="minor"), "max_occurrences_reached")
+        db = state()                                                                                           # a mandate for one use has it again
+        o = opened([RANGE])
+        first = pay(o, 10, purchase="a")
+        self.assertEqual((ask(first, db), ask(pay(o, 10, purchase="b"), db), release(first, "expired_unsettled"), ask(pay(o, 10, purchase="b"), db)),
+                         ("pay", "mandate_already_used", "released", "pay"))
+
+    def test_a_release_by_the_real_proofs(self):
+        """tests/fixtures_unpaid: one payment never sent and one paid, on Base Sepolia. No mandate is with them, so their approval is written here by hand."""
+        from tests import test_unpaid as U
+        for payment, proof, want in ((U.NEVER, U.NEVER_PROOF, ("released", "expired_unsettled")), (U.PAID, U.PAID_PROOF, ("still_held", "used_or_cancelled")), (U.PAID, U.NEVER_PROOF, ("still_held", "could_not_be_checked"))):
+            doc, db = {"bundle_version": "apc-0.1", "payment_payload": payment}, state()
+            db.execute("INSERT INTO attempts VALUES ('u', 'p', NULL, ?, NULL)", (hashlib.sha256(json.dumps(doc, sort_keys=True, separators=(",", ":")).encode()).hexdigest(),))
+            r = g.release(doc, proof, U.final(proof), db, NOW)
+            self.assertEqual((r["decision"], r["unpaid"]["outcome"]), want)
+            self.assertEqual(db.execute("SELECT released_at FROM attempts").fetchone(), (NOW if want[0] == "released" else None,))
+
+    def test_the_release_on_the_command_line(self):
+        import apc_unpaid
+        with tempfile.TemporaryDirectory() as t:
+            def f(name, v):
+                with open(os.path.join(t, name), "w", encoding="utf-8") as fh:
+                    json.dump(v, fh)
+                return os.path.join(t, name)
+            doc, other, user, proof, s = f("d.json", pay(opened([RANGE]))), f("o.json", pay(opened([RANGE]))), f("u.json", T.USER.jwk), f("p.json", {}), os.path.join(t, "s.db")
+
+            def run(*a, outcome="expired_unsettled"):
+                out, err = io.StringIO(), io.StringIO()
+                with mock.patch.object(g.time, "time", return_value=NOW), contextlib.redirect_stdout(out), contextlib.redirect_stderr(err), \
+                        mock.patch.object(apc_unpaid, "unpaid", lambda *a: {"outcome": outcome}):
+                    rc = g.main(["apc_guard.py", *a])
+                return rc, json.loads(out.getvalue())["decision"] if out.getvalue() else ""
+            give = (doc, "--state", s, "--release", proof, "--final-block", "0x" + "ab" * 32)
+            self.assertEqual(run(*give), (64, ""))                                       # no state file: none is made
+            self.assertFalse(os.path.exists(s))
+            self.assertEqual(run(doc, "--state", s, "--new-state"), (64, ""))            # --user-key is still asked for
+            self.assertFalse(os.path.exists(s))
+            self.assertEqual(run(doc, "--state", s, "--new-state", "--user-key", user), (0, "pay"))
+            for bad in ((other, "--state", s, "--user-key", user, "--final-block", give[-1]), (other, "--state", s, "--user-key", user, "--release", proof), give[:5], give[:3] + give[5:], give + ("--user-key", user), give + ("--new-state",), give + ("--final-block", give[-1]), give[:-1] + ("0xab",), give[:-1] + ("x",), (other,) + give[1:]):
+                self.assertEqual(run(*bad), (64, ""), bad[1:])
+            self.assertEqual(run(*give, outcome="open"), (1, "still_held"))
+            self.assertEqual(run(*give), (0, "released"))
+            r = subprocess.run([sys.executable, os.path.join(T.ROOT, "apc_guard.py"), *give], capture_output=True, text=True)       # the real reader: {} is no proof
+            self.assertEqual((r.returncode, r.stdout, "not apc-nonce-proof/1" in r.stderr), (64, "", True))
+
+    def test_a_state_file_of_before(self):
+        """A file of 0.25.0 has no table of attempts: it is opened, its uses count, and its purchases are not known (SPEC 32.48 (d))."""
+        with tempfile.TemporaryDirectory() as t:
+            f, o = os.path.join(t, "s.db"), opened([RANGE, budget(20), again()])
+            with contextlib.closing(g.open_state(f, True)) as db:
+                self.assertEqual(ask(pay(o, 10, purchase="a"), db, unit="minor"), "pay")
+                db.execute("DROP TABLE attempts")
+            with contextlib.closing(g.open_state(f, False)) as db:
+                self.assertEqual([ask(pay(o, c, purchase=p), db, unit="minor") for p, c in (("b", 11), ("a", 5), ("a", 5))], ["budget_exceeded", "pay", "this_purchase_has_an_earlier_attempt"])
 
     def test_command(self):
         with tempfile.TemporaryDirectory() as t:
