@@ -5524,7 +5524,7 @@ one real signature, five more outcomes were decided by a word of the bundle. Up 
 | (a) `payer_wallet` (section 3) names a key of the forger's as the owner of any address: an address, the EIP-2098 form or a passkey, behind the proxy or EIP-7702 | L2.sig `verified (ERC-1271 CoinbaseSmartWallet)` or `(..., passkey)` | L2.sig `not_evaluated:payer_wallet_declared` |
 | (b) Solana: a `TransferChecked` whose authority is not among the accounts that sign | S2 `verified` | S2 `not_evaluated:transfer_authority_did_not_sign` |
 | (c) Solana: a transaction that the payer signed, a call of a program, with an amount declared in `meta.innerInstructions` | S2 `verified`, for any amount | S2 `not_evaluated:transfer_inside_a_program_call_declared` |
-| (d) Solana: a transfer that the payer signed, with an account in an address lookup table, and `meta.loadedAddresses` says which | S2 `verified`, for any payee and token | S2 `not_evaluated:transfer_accounts_in_a_declared_table` |
+| (d) Solana: a transfer that the payer signed, with its token or its payee in an address lookup table, and `meta.loadedAddresses` says which | S2 `verified`, for any payee and token | S2 `not_evaluated:transfer_accounts_in_a_declared_table` |
 | (e) Hedera: `payer_keys` in the bundle names a key of the forger's for any account | H1 `verified` | H1 `not_evaluated:payer_key_declared` |
 
 The verdict is then at most `chain_incomplete` (exit 2) and the level `none`: K3 follows L2.sig, `apc_guard.py` does not say `pay`, `apc_spend.py` answers `not_established`, and `apc_klobos.py`, which read K1 to K3 and not L2.sig, now reads it.

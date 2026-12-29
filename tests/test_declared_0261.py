@@ -122,12 +122,14 @@ class Solana(unittest.TestCase):
             for d in docs:
                 r = av.verify_bundle(d)
                 self.assertEqual((r["failed"], r["not_evaluated"], r["verdict"], r["evidence_level"], r["checks"]["S2"], r["payer"]), ([], ["S2"], "chain_incomplete", "none", "not_evaluated:" + want, Key(2).addr))
+        for one in ("payee", "mint"):
+            self.assertEqual(said(D.tabled(Key(3), Key(4), (one,))), ("chain_incomplete", "none", "not_evaluated:transfer_accounts_in_a_declared_table"))
         d["chain_tx"]["meta"]["postTokenBalances"][0]["uiTokenAmount"]["amount"] = "7"          # a failure stays a failure
         self.assertEqual(av.verify_bundle(d)["verdict"], "chain_failed")
 
     def test_the_control(self):
-        table = [(bytes([7]) * 32, [0], [1])]         # a table that the transfer does not use changes nothing
-        for d in (built(chain=True), built(chain=True, version=0, lookups=table, loaded={"writable": [Key(30).addr], "readonly": [Key(31).addr]})):
+        table = [(bytes([7]) * 32, [0], [1])]         # a table that the transfer does not use, or where only the account it leaves is, changes nothing
+        for d in (built(chain=True), D.tabled(Key(3), Key(4), ("source",)), built(chain=True, version=0, lookups=table, loaded={"writable": [Key(30).addr], "readonly": [Key(31).addr]})):
             r = av.verify_bundle(d)
             self.assertEqual((r["verdict"], r["checks"]["S2"], r["payer"]), ("chain_verified", "verified", Key(2).addr))
 
