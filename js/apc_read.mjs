@@ -264,14 +264,16 @@ function readRisk(r) {
 
 function riskRecords(path, key, mlKey) {
   const good = [], bad = [];
-  let lines;
+  let lines, more = 0;       // as apc_risk.py: the lines that cannot be read are said up to 100, then counted
   try { lines = linesOf(file(path)); } catch (e) { return [good, ["the file: " + reason(e)]]; }
   lines.forEach((line, n) => {
     try {
+      need(line !== "", "an empty line");
       const signed = strictJson(line), [held, ml] = verifyTwo(signed, key, mlKey);
       good.push([readRisk(signed.get("report")), held === "verified" && (mlKey === null || ml === "verified"), sha256(canonical(signed)).toString("hex")]);
-    } catch (e) { bad.push(`line ${n + 1}: ${reason(e)}`); }
+    } catch (e) { if (bad.length < 100) bad.push(`line ${n + 1}: ${reason(e)}`); else more++; }
   });
+  if (more) bad.push(`${more} more lines cannot be read`);
   return [good, bad];
 }
 

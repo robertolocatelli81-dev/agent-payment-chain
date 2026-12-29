@@ -289,13 +289,17 @@ def open_state(path, new):
     elif new:
         os.close(os.open(path, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600))
     db = sqlite3.connect(path, timeout=30, isolation_level=None)
-    if new:
-        db.execute("CREATE TABLE uses (use TEXT PRIMARY KEY, mandate TEXT NOT NULL, amount TEXT NOT NULL, "
-                   "currency TEXT NOT NULL, at INTEGER NOT NULL, executable_until INTEGER)")
-        db.execute("CREATE TABLE stops (at INTEGER NOT NULL, reason TEXT NOT NULL, bundle_sha256 TEXT NOT NULL)")
-    db.execute("CREATE TABLE IF NOT EXISTS decisions (n INTEGER PRIMARY KEY, record TEXT NOT NULL)")     # a file of 0.23.0 has none
-    db.execute("SELECT use, mandate, amount, currency, at, executable_until FROM uses LIMIT 1")
-    db.execute("SELECT at, reason, bundle_sha256 FROM stops LIMIT 1")
+    try:
+        if new:
+            db.execute("CREATE TABLE uses (use TEXT PRIMARY KEY, mandate TEXT NOT NULL, amount TEXT NOT NULL, "
+                       "currency TEXT NOT NULL, at INTEGER NOT NULL, executable_until INTEGER)")
+            db.execute("CREATE TABLE stops (at INTEGER NOT NULL, reason TEXT NOT NULL, bundle_sha256 TEXT NOT NULL)")
+        db.execute("CREATE TABLE IF NOT EXISTS decisions (n INTEGER PRIMARY KEY, record TEXT NOT NULL)")     # a file of 0.23.0 has none
+        db.execute("SELECT use, mandate, amount, currency, at, executable_until FROM uses LIMIT 1")
+        db.execute("SELECT at, reason, bundle_sha256 FROM stops LIMIT 1")
+    except BaseException:
+        db.close()
+        raise
     return db
 
 

@@ -128,7 +128,7 @@ own code imports is now hashed and run from those bytes (on 0.21.13 and 0.21.14 
 by name from the folder, unhashed), and a pack whose Ed25519 producer signature is under a key of mixed order, or has
 an R of small order, is MP1 `failed:ap2_pack_not_valid` (SPEC 32.28).
 
-## 0.26.0, SPEC 32.34 to 32.45
+## 0.26.0, SPEC 32.34 to 32.45 (dated 2026-12-29; released when the tag v0.26.0 has its GitHub release)
 
 `apc_spend.py` counts a payment only when every node asked reports its debit alike. When those alone are over the mandate the answer is
 `mandate_exceeded`, also when something is missing or in dispute (`also` names it: `the_nodes_disagree`, `payments_not_shown`, a status too old, ...);
@@ -140,7 +140,7 @@ counts is the second, its block's. A mandate may name more than one account: the
 never taken off the total that is compared with the limits.
 A stop issued after the status list a payment shows, and before its block, is not seen: `status` gives the age of that list in each row, and `does_not_show` says it.
 `apc_risk.py` signs who accepted the risk that a decision of the guard left, under which act and conditions, who may stop it, who reviews it and who bears a loss; `apc_decisions.py --risk`
-prints it beside the decision and changes no verdict with it; `timing` says whether it came before or after the decision, or that this is not established, and an RFC 3161 time stamp over the record (`--risk-stamps`) shows the first without the word of who signed. It is the word of who signs it; it asks for organisations and roles, never for a person's name.
+prints it beside the decision and changes no verdict with it; `timing` says whether it came before or after the decision, or that this is not established, and an RFC 3161 time stamp over the record (`--risk-stamps`) shows the first without the word of who signed the acceptance: on the word of the stamp's authority, which the reader chooses (`--tsa-ca`), and against the time the guard states for its decision. The rest is the word of who signs it; it asks for organisations and roles, never for a person's name.
 The guard's decisions and those records can have a second signature, ML-DSA-65, for a reader who opens them when Ed25519 no longer holds (`--sign-ml-dsa`, `--ml-dsa`; read with `--ml-dsa-key`). It needs `cryptography`.
 `apc_log.py` shows one decision to belong to the guard's whole list without showing the others: a signed head, an inclusion proof, and a consistency proof between two heads (RFC 9162).
 `apc_klobos.py` reads a second form of mandate, Phi Klobos 0.1 (x402-foundation/wg-identity issue 63): is the payment tied to it, inside its limits, and not revoked when it was made.
@@ -148,7 +148,7 @@ Names, descriptions, conditions and notes are printed as quoted text and decide 
 `js/apc_read.mjs` reads the guard's records, the risk records and the proofs of `apc_log.py` in JavaScript, with Node alone: the same lines and exit codes as the Python programs, on generated records, altered ones and proofs. It reads no payment: that is in Python only. It is in this repository, not in the PyPI package.
 x402 version 1 payments, on EVM and now on Solana, are taken by the guard and by `apc_spend.py` as those of version 2 are. `apc_report.py policy` holds its cap to what is paid: in version 1 it was held to what was asked.
 Hedera: `apc_hedera.py` reads x402 `exact` payments signed as a plain transfer, in HBAR or in a token, and `apc_guard.py`, `apc_spend.py` and `apc_statement.py` work on them. **It has not seen a payment of its own on the network yet**:
-it gives the answers of the x402 reference facilitator on 300 payments made by the Hedera SDK with test keys, and reads public records of mainnet. The key of who pays and the record of the transfer are the word of a mirror node.
+it gave the answers of the x402 reference facilitator on 300 payments made by the Hedera SDK with test keys (2026-12-28; 120 of them are in the tests), and reads public records of mainnet. The key of who pays and the record of the transfer are the word of a mirror node.
 AP2 does not give the unit of a budget: `--budget-unit minor` or `major` is the reader's, and without it a total between the two readings is `budget_unit_ambiguous`.
 
 A guard's `pay` counts only the payments that guard allowed. It does not show that the payment was within the mandate's total: one

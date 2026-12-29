@@ -543,8 +543,16 @@ def seal_message(from_seq, to_seq, head, public_key):
 def read_register(path, want_key=None):
     """-> (entries, torn) where torn is None or (offset, dropped bytes). Damaged for any other damage, OSError when
     it cannot be read."""
-    with open(path, "rb") as fh:
-        data = fh.read()
+    fd = os.open(path, os.O_RDONLY | getattr(os, "O_NONBLOCK", 0))   # O_NONBLOCK: a FIFO blocked this open() for ever (up to 0.25.0)
+    try:
+        if not stat.S_ISREG(os.fstat(fd).st_mode):
+            raise OSError(22, "not a regular file", path)
+        with os.fdopen(fd, "rb") as fh:
+            fd = None
+            data = fh.read()
+    finally:
+        if fd is not None:
+            os.close(fd)
     if not data:
         raise Damaged("empty file: not a register (no open entry)")
     end = data.rfind(b"\n") + 1
@@ -1235,8 +1243,10 @@ def openssl_verify(der, digest_hex, ca_file, gen):
         p = os.path.join(t, "r.tsr")
         with open(p, "wb") as fh:
             fh.write(kept[0])
-        with open(ca_file, "rb") as fh:
-            pem, left_ca = nucleo_openssl.admitted_certificates(fh.read(), at=day)
+        try:   # a regular file, bounded: a FIFO blocked this open() for ever and /dev/zero never ended (up to 0.25.0)
+            pem, left_ca = nucleo_openssl.admitted_certificates(_load(ca_file, "the certificates"), at=day)
+        except Bad as e:
+            raise NotRun(str(e))
         left = kept[1] + left_ca
         cas = ca_file
         as_given = bool(set(left_ca) & {"not a file of certificates alone", "not_read"})

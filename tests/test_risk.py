@@ -19,6 +19,7 @@ from unittest import mock
 from tests import test_decisions as D        # skips with its reason when the pack or openssl is absent
 from tests import test_guard as G
 import apc_decisions as ad
+import apc_registry
 import apc_report as rep
 import apc_risk as ar
 
@@ -303,6 +304,17 @@ class Risk(unittest.TestCase):
             self.assertEqual(ar.main(sys.argv), 64)
 
 
+class NotAFile(unittest.TestCase):
+    @unittest.skipUnless(hasattr(os, "mkfifo"), "no FIFO on this system; a folder in the place of a file is tried in Stamps")
+    def test_a_register_that_is_a_fifo(self):
+        """apc_registry.read_register waited for ever for a writer (up to 0.25.0): refused, as the file of --tsa-ca is."""
+        with tempfile.TemporaryDirectory() as d:
+            os.mkfifo(os.path.join(d, "f"))
+            with self.assertRaises(OSError) as e:
+                apc_registry.read_register(os.path.join(d, "f"))
+            self.assertEqual(e.exception.strerror, "not a regular file")
+
+
 OPENSSL = shutil.which("openssl")
 TSA_CNF = """[ tsa ]
 default_tsa = tsa_config1
@@ -413,6 +425,52 @@ class Stamps(unittest.TestCase):
                     self.assertEqual(self.ask(risk, [bad, line], second + 1)[0], against if at == 2 ** 40 else shown)
             self.assertEqual(self.ask(risk, [base64.b64encode(self.stamp("ab" * 32))], second + 1), (ar.timing(False, at, second + 1), ""))       # a good stamp of something else
             self.assertEqual(self.ask(risk, [line], second + 1, ca=os.path.join(self.t, "absent"))[0], word if at is None else ar.timing(False, at, second + 1))
+
+    def test_what_a_line_is(self):
+        """One reply in base64 and nothing else, granted, of at most 64 KiB, of this record; and a file of certificates that is a file."""
+        shown, risk = {"finding": "before_the_decision", "shown_by": "a_time_stamp"}, D.signed(record([self.bundle], None), SEED)
+        name, ca, word = hashlib.sha256(rep.canonical(json.loads(risk))).hexdigest(), os.path.join(self.ca, "ca.pem"), ar.timing(False, None, 0)
+        before = int(time.time())
+        der = self.stamp(name)
+        after, line = int(time.time()), base64.b64encode(der)
+        latest = ar.stamps(self.f("one", line), ca)[0][name]
+        self.assertTrue((before + 1) * 10 ** 6 <= latest <= (after + 1) * 10 ** 6, (before, latest, after))       # genTime, in whole seconds of this clock, plus the accuracy of one second: not minus
+        far = latest // 10 ** 6 + 3600                                                                  # a decision an hour after every stamp made here
+        self.assertEqual(self.ask(risk, [line], far), (shown, ""))
+        self.assertEqual(self.ask(risk, [base64.b64encode(self.stamp("ab" * 32))], far), (word, ""))       # a good stamp of something else, from before the decision
+        i = der.index(b"\x30\x03\x02\x01\x00")                                                     # PKIStatusInfo, outside what the authority signs
+        self.assertLess(i, 8)
+        for status in range(6):
+            b = bytearray(der)
+            b[i + 4] = status
+            self.assertEqual(self.ask(risk, [base64.b64encode(bytes(b))], far),
+                             (shown, "") if status < 2 else (word, "apc_decisions: --risk-stamps: line 1: not granted; no verdict depends on it\n"), status)
+        for bad in (b"!" + line, line[:40] + b" " + line[40:], line + b"=", line[:40] + b"\t" + line[40:]):       # base64 with something else in it is not read through
+            got, err = self.ask(risk, [bad], far)
+            self.assertEqual((got, err.count("\n"), "line 1: " in err), (word, 1, True), bad[:8])
+        got, err = self.ask(risk, [b"\xff", line], far)                                              # a byte that is not ASCII: the file is not read at all
+        self.assertEqual((got, err.count("\n"), "--risk-stamps: the file: " in err), (word, 1, True))
+        for n, long in ((apc_registry.MAX_TOKEN, False), (apc_registry.MAX_TOKEN + 1, True)):
+            (why,) = ar.stamps(self.f("long", base64.b64encode(b"0" * n)), ca)[1]
+            self.assertEqual("longer than" in why, long, n)
+        other = base64.b64encode(self.stamp(name, self.other))
+        self.assertIn("erif", self.ask(risk, [other], far)[1])                                        # openssl's own words: the path does not verify
+        self.assertEqual(self.ask(risk, [other], far, ca=os.path.join(self.other, "ca.pem")), (shown, ""))
+        places = [self.t] + ([os.path.join(self.t, "fifo")] if hasattr(os, "mkfifo") else [])        # no FIFO on Windows: the folder is tried there
+        if hasattr(os, "mkfifo"):
+            os.mkfifo(places[1])
+        for p in places:
+            got, err = self.ask(risk, [line], far, ca=p)
+            self.assertEqual((got, err.count("\n"), "the certificates: cannot read" in err), (word, 1, True), err)
+
+    def test_lines_without_end(self):
+        """Lines that cannot be read are said up to a hundred, then counted: the file changes no answer, however long."""
+        ca = os.path.join(self.ca, "ca.pem")
+        for n in (99, 100, 101, 5000):
+            for bad in (ar.stamps(self.f("n", b"\n" * n), ca)[1], ar.records(self.f("n", b"\n" * n), KEY)[1]):
+                self.assertEqual(len(bad), min(n, 101), n)
+                self.assertEqual(bad[:100], ["line %d: an empty line" % i for i in range(1, min(n, 100) + 1)])
+                self.assertEqual(bad[100:], ["%d more lines cannot be read" % (n - 100)] if n > 100 else [])
 
     def test_the_times_around_the_decision(self):
         """`timing` against the tables of 32.38 (c), read again here, on every order of the three times."""

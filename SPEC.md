@@ -5265,7 +5265,7 @@ decides, the record names the bundle, and then it covers every decision on that 
 
 | the risk record | `finding` | beside it |
 |---|---|---|
-| names the guard's record | `after_the_decision` | `shown_by`: `the_record_it_names`: the hash it holds did not exist before |
+| names the guard's record | `after_the_decision` | `shown_by`: `the_record_it_names`: the hash it holds did not exist before the guard made its record |
 | names the bundle, `accepted_at` before `evaluated_at` | `before_the_decision` | `shown_by`: `accepted_at_only` |
 | names the bundle, `accepted_at` after `evaluated_at` | `after_the_decision` | `shown_by`: `accepted_at_only` |
 | names the bundle, `accepted_at` equal to `evaluated_at` | `not_established` | `reason`: `the_same_second` |
@@ -5282,7 +5282,7 @@ one that states no `accuracy` is not used, because absent is not zero (RFC 3161 
 
 A stamp from the second of the decision or later changes nothing: a record can be stamped long after it was made, so it does not show a late acceptance. One that cannot be used is said on standard error, and changes nothing.
 When the reader received the record is never used: a record that arrives late does not say when the risk was accepted. Whether a late acceptance counts is the organisation's policy, not decided here:
-`accepted` is not "accepted in time". `accepted_at_only` is the word of who signed, not independent evidence. The comparison is with the guard's `evaluated_at`: a relay that signs later than the guard decides has a time of its own, which the record does not hold.
+`accepted` is not "accepted in time". `accepted_at_only` is the word of who signed, not independent evidence. The comparison is with the guard's `evaluated_at`, which is the guard's word: `a_time_stamp` shows that the risk record existed before the time the guard states, so it shows nothing when the guard and the acceptance are in one hand (32.38 (e)); a relay that signs later than the guard decides has a time of its own, which the record does not hold. A record that also names the guard's record of another decision is read here against this decision alone. In a file of records or of stamps the lines that cannot be read are said one by one up to 100, then counted.
 (d) It never changes the technical result. `verdict`, `reason`, every other member and the exit code are the same with a good record, a bad one, or none; a file that
 cannot be read is said on standard error. Only the options themselves are held: one without the other, or given twice, is exit 64. `allowed` does not mean that a risk was accepted; `stale`, `unresolved` and `refused` stay so beside an
 acceptance, and none of them becomes an accepted exception by itself.

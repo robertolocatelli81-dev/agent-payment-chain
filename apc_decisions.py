@@ -21,7 +21,7 @@ answers for the time of the new run, not for the time of the record.
 line) signed by --risk-key, the risk this decision left, and who bears a loss. Without one, or with one that is not good, `not_established` and why.
 `timing` in it: whether the acceptance came before or after the decision, and what shows it; late or undated, it stays an acceptance, and is never told as made in time.
 --risk-stamps: RFC 3161 stamps over the SHA-256 of the risk records, one TimeStampResp in base64 on a line, verified by openssl against the certificates of --tsa-ca:
-one from before the decision shows that the acceptance was there before; one from after shows nothing. It never changes a verdict nor the exit code either.
+one from before the time the guard states for the decision shows that the acceptance was there before it; one from after shows nothing. It never changes a verdict nor the exit code either.
 --ml-dsa-key: the guard's ML-DSA-65 key; each record must then be signed with it too. `ml_dsa_65` says what is known of that signature (SPEC 32.39).
 The risk records never change a verdict nor the exit code: `allowed` does not say that a risk was accepted, and a risk accepted makes nothing `allowed`."""
 import hashlib

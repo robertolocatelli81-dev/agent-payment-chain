@@ -310,6 +310,25 @@ class Js(unittest.TestCase):
             os.mkfifo(fifo)
             self.assertEqual(subprocess.run([NODE, READER, "decisions", KEY, fifo], capture_output=True, timeout=20).returncode, 64)
 
+    def test_lines_without_end(self):
+        """As apc_risk.py: the lines of --risk that cannot be read are said up to a hundred, then counted, and the answer is the same."""
+        with tempfile.TemporaryDirectory() as d:
+            rec, risk = os.path.join(d, "r.jsonl"), os.path.join(d, "k.jsonl")
+            with open(rec, "w", encoding="utf-8", newline="\n") as f:
+                f.write(one(rep.sign(record(random.Random(1), 1, None), SEED)) + "\n")
+            for n in (100, 101, 5000):
+                with open(risk, "wb") as f:
+                    f.write(b"\n" * n)
+                args = [KEY, rec, "--risk", risk, "--risk-key", KEY2]
+                js = subprocess.run([NODE, READER, "decisions", *args], capture_output=True, text=True, encoding="utf-8", timeout=120)
+                out, err = io.StringIO(), io.StringIO()
+                with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+                    rc = ad.main(["apc_decisions.py", *args])
+                self.assertEqual((js.returncode, js.stdout), (rc, out.getvalue()), n)
+                said = [x.split(": ", 2)[2] for x in js.stderr.splitlines()]
+                self.assertEqual(said, [x.split(": ", 2)[2] for x in err.getvalue().splitlines()], n)       # here the words are the same too
+                self.assertEqual((len(said), said[-1]), (min(n, 101), "%d more lines cannot be read; no verdict depends on it" % (n - 100) if n > 100 else "line 100: an empty line; no verdict depends on it"))
+
     @unittest.skipUnless(ML_HERE, "no ML-DSA-65 in this Python (the package cryptography, 48 or later)")
     def test_ml_dsa(self):
         line = self.f(one(rep.sign_two(record(random.Random(2), 1, None), SEED, ML)))

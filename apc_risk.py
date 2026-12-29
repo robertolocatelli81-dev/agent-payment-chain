@@ -31,6 +31,7 @@ import apc_report  # noqa: E402
 import apc_verify  # noqa: E402
 
 FORMAT = "apc-risk-acceptance/1"
+MAX_SAID = 100       # lines that cannot be read are said one by one up to here, then counted: 64 MiB of empty lines were 67 million reasons held in memory
 WHO = {"organisation", "role"}
 SHAPE = {"format": None, "bearer": WHO, "authority": {"act", "act_sha256"}, "decision": {"risk", "payments", "accepted_at", "conditions"},
          "limits": {"suspend", "restrict", "approve_beyond"}, "review": {"review", "disputes", "close"}, "loss": None}
@@ -65,6 +66,14 @@ def read(r):
     return r
 
 
+def _said(bad, n, e):
+    """One reason more, or one line more in the count that closes the list."""
+    if len(bad) < MAX_SAID:
+        bad.append("line %d: %s" % (n, e))
+    else:
+        bad[MAX_SAID:] = ["%d more lines cannot be read" % (int(bad[MAX_SAID].split()[0]) + 1 if len(bad) > MAX_SAID else 1)]
+
+
 def records(path, key, ml_key=None):
     """[(the record's payments, signed by `key`, the record, its SHA-256)], and the lines that could not be read. It never raises for what the file holds."""
     good, bad = [], []
@@ -74,11 +83,13 @@ def records(path, key, ml_key=None):
         return good, ["the file: %s" % e]
     for n, line in enumerate(lines, 1):
         try:
+            if not line:
+                raise ValueError("an empty line")
             signed = apc_verify.strict_json(line)
             held, ml = apc_report.verify_two(signed, key, ml_key)
             good.append((read(signed["report"]), held == "verified" and (ml_key is None or ml == "verified"), hashlib.sha256(apc_report.canonical(signed)).hexdigest()))
         except (ValueError, apc_verify.Refusal, apc_report.Bad) as e:
-            bad.append("line %d: %s" % (n, e))
+            _said(bad, n, e)
     return good, bad
 
 
@@ -93,7 +104,11 @@ def stamps(path, ca):
         return by, ["the file: %s" % e]
     for n, line in enumerate(lines, 1):
         try:
+            if not line:
+                raise ValueError("an empty line")
             der = base64.b64decode(line, validate=True)
+            if base64.b64encode(der).decode("ascii") != line:       # Python 3.9 and 3.10 read through a padding too many, 3.11 does not: one form, on all of them
+                raise ValueError("not base64 in its one form")
             if len(der) > apc_registry.MAX_TOKEN:
                 raise ValueError("longer than %d bytes" % apc_registry.MAX_TOKEN)
             status, digest, gen = apc_registry.tsa_reply_fields(der)
@@ -103,7 +118,7 @@ def stamps(path, ca):
                 raise ValueError(why)
             by[digest.hex()] = min(latest, by.get(digest.hex(), latest))
         except (OSError, ValueError, OverflowError, apc_registry.Bad) as e:
-            bad.append("line %d: %s" % (n, e))
+            _said(bad, n, e)
     return by, bad
 
 

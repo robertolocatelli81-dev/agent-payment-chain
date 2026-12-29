@@ -2,7 +2,7 @@
 
 The rules and the measurements behind each entry are in `SPEC.md`; each entry names its section.
 
-## 0.26.0 (unreleased; SPEC 32.34 to 32.45)
+## 0.26.0 (2026-12-29; SPEC 32.34 to 32.45)
 
 - Changed: `apc_spend.py` with nodes that disagree. Only the debits that every node reports alike are counted; when those alone are over the
   mandate the answer is `mandate_exceeded` (exit 1) with `also`: `the_nodes_disagree`. It was always `not_established`. When the total is over only
@@ -36,7 +36,10 @@ The rules and the measurements behind each entry are in `SPEC.md`; each entry na
 - New: `apc_risk.py` signs who accepted the risk a decision left, in a record apart from the decision: bearer, authority, decision, limits, review, and who bears a loss. `apc_decisions.py --risk FILE --risk-key KEY`
   prints it beside the decision it names, in `risk_acceptance` and `loss_allocation`, `not_established` without one. No verdict and no exit code changes with it.
   Asked by a participant in FG-TIDA/use-cases 92. `timing` says apart whether the acceptance came before or after the decision, or that it is not established, and what shows it; asked by veritaschain there.
-  `--risk-stamps FILE --tsa-ca CA.pem` reads RFC 3161 time stamps over the risk records: evidence of another party that the acceptance was there before the decision, as Dr. Islam Gouda asked there.
+  `--risk-stamps FILE --tsa-ca CA.pem` reads RFC 3161 time stamps over the risk records: evidence of another party that the acceptance was there before the decision, as gouda11-11 asked there.
+- Fixed: a file of certificates (`--tsa-ca`) or a register that is a FIFO made `apc_decisions.py` and `apc_registry.py` wait for ever, and `/dev/zero` ended without an answer: now refused, not a regular file. In a `--risk` or `--risk-stamps` file
+  the lines that cannot be read are said up to 100 and then counted, in Python and in JavaScript: 64 MiB of empty lines ended both readers without an answer.
+- Fixed: `apc_guard.py` left its state file open when that file was not one of its own; it is closed now, and the refusal is the same.
 - New: a second signature, ML-DSA-65 (FIPS 204), beside Ed25519 on the guard's decisions (`--sign-ml-dsa`) and on the risk records (`--ml-dsa`), optional; `apc_decisions.py --ml-dsa-key`
   asks for it, and `apc_report.py ml-dsa-key` prints the public key. Records with one signature are written and read as before.
 - New: `apc_log.py`, one decision of the guard shown to belong to the whole list without showing the others: a signed head over the Merkle tree of the records, inclusion and

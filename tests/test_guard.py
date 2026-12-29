@@ -36,6 +36,7 @@ def again(f="ON_DEMAND", n=None):
 
 def state():
     db = sqlite3.connect(":memory:", isolation_level=None, check_same_thread=False)
+    unittest.addModuleCleanup(db.close)     # one left open is told by Python 3.13 on standard error, in the middle of whatever test runs then
     db.execute("CREATE TABLE uses (use TEXT PRIMARY KEY, mandate TEXT, amount TEXT, currency TEXT, at INTEGER, executable_until INTEGER)")
     db.execute("CREATE TABLE stops (at INTEGER, reason TEXT, bundle_sha256 TEXT)")
     return db
@@ -285,6 +286,18 @@ class Guard(unittest.TestCase):
                 self.assertRaises(OSError, g.open_state, f2, True)
             self.assertEqual((len(made), os.path.exists(made[0]), os.path.exists(f2)), (1, False, True))
             self.assertEqual(os.path.dirname(made[0]), t)
+
+    def test_a_state_that_is_not_one_is_closed(self):
+        with tempfile.TemporaryDirectory() as t:
+            for name, data in (("text", b"not a database, and longer than its header" * 40), ("empty", b"")):
+                f = os.path.join(t, name)
+                with open(f, "wb") as fh:
+                    fh.write(data)
+                opened_, real = [], sqlite3.connect
+                with mock.patch.object(g.sqlite3, "connect", lambda *a, **k: opened_.append(real(*a, **k)) or opened_[-1]):
+                    self.assertRaises(sqlite3.Error, g.open_state, f, False)
+                with self.assertRaisesRegex(sqlite3.ProgrammingError, "closed"):
+                    opened_[0].execute("SELECT 1")
 
     def test_two_agents_at_once(self):
         with tempfile.TemporaryDirectory() as t:
