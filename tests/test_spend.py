@@ -746,7 +746,7 @@ class Terms(unittest.TestCase):
                          ("not_established", "mandate_status_key_not_given:" + tx, [{"artifact": "open_payment", "status_as_of": None, "age": None}]))
         r = ask([(0, 0)], 15, more=[("0xhidden", T.NOW + 20, -5)])
         self.assertEqual([x["status"] is None for x in r["by_payment"]], [False, True])
-        r = ask([(0, 0, {"exp": T.NOW + 500})], 600, max_age=9999)                                   # the list had ended at the block: it says nothing then, not even its age
+        r = ask([(0, 0, {"exp": T.NOW + 3000})], 3100, max_age=9999)                                 # the list had ended at the block: it says nothing then, not even its age; 3000: the pack is sealed by the real clock, and a slow suite gets here late
         self.assertEqual((r["verdict"], r["by_payment"][0]["status"]), ("not_established", [{"artifact": "open_payment", "status_as_of": None, "age": None}]))
         r = ask([(0, 0), (5, 1), (6, 1, {"signer": T.AGENT})], 15)      # two more bundles, each wrong in its way
         self.assertEqual([x["reasons"] for x in r["by_payment"] if x["state"] == "counted"], [[stop, "mandate_status_not_signed_by_the_status_key:" + tx]])
