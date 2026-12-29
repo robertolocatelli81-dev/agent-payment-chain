@@ -2,7 +2,7 @@
 
 The rules and the measurements behind each entry are in `SPEC.md`; each entry names its section.
 
-## 0.26.0 (2026-12-29; SPEC 32.34 to 32.48)
+## 0.26.0 (2026-12-30; SPEC 32.34 to 32.48)
 
 - Changed: `apc_spend.py` with nodes that disagree. Only the debits that every node reports alike are counted; when those alone are over the
   mandate the answer is `mandate_exceeded` (exit 1) with `also`: `the_nodes_disagree`. It was always `not_established`. When the total is over only
