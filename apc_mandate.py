@@ -517,6 +517,9 @@ def _keccak_hex(b):
     return "0x" + apc_block.keccak256(b).hex()
 
 
+STATUS_APART = [False]      # SPEC 32.46 (a): apc_spend.py judges the status itself, by the reader's key and at the payment's block, and reads the rest
+
+
 def check(member, au, acc, btime, tsa_cert=None, svm=None):
     """SPEC 31: (res, notes, report member) for a parsed `mandate` member (parse_member), the bundle's EIP-3009
     authorization `au` and accepted requirement `acc`, the block time verified by B1 or None, the reader's TSA
@@ -596,7 +599,7 @@ def check(member, au, acc, btime, tsa_cert=None, svm=None):
             else:
                 mp2 = "verified"
                 rep["closed_hop"] = {k: cp.get(k) for k in ("aud", "nonce", "iat")}
-    if mp2 == "verified":
+    if mp2 == "verified" and not STATUS_APART[0]:
         # SPEC 32.22 (e): a pack of ap2-evidence-pack 1.12.0 may seal the Status List Token of a mandate (its SPEC 2.3)
         # and stays `valid` whatever the status says. A hop it reports as anything but `valid` (or with no token
         # captured: `not_captured`, an ordinary claim as before 32.22) is never a verified chain, a `status` claim it

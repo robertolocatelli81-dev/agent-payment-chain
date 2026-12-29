@@ -24,8 +24,10 @@ python3 ../../apc_spend.py --user-key user.json --status-key status_key.json --b
 ```
 
 - The records: one `allowed`, three `refused`, exit 0. Without the second line of the file: exit 1, the third says a record is missing before it.
-- The spend: `not_established`, `mandate_status_invalid` with the transaction of payment 3, exit 2. Without `paid_3.json`:
-  `payments_not_shown` with the same transaction, exit 2. Shown or left out, the payment made after the revocation does not pass.
+- The spend: `mandate_exceeded`, exit 1. The reason is `used_more_than_once`, for this mandate has no `payment.agent_recurrence`, and `also` has
+  `mandate_status_invalid` with the transaction of payment 3: its block is 4 seconds after the list that says revoked, less than the 60 by which two clocks
+  may differ. With `--clock-tolerance 3`, for who knows that these two do not, the reason is `paid_after_the_revocation` (SPEC 32.46).
+  Without `paid_3.json`: `payments_not_shown` with the same transaction, exit 2. Shown or left out, the payment made after the revocation does not pass.
 - `python3 -m unittest tests.test_decisions.Revocation`, from the root, asks the guard again at the times its records say and gets the same four
   answers. `apc_guard.py` itself answers for the time it is run: every one is `stop` now, the first too.
 

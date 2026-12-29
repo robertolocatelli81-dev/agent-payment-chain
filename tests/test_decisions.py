@@ -350,11 +350,42 @@ class Revocation(unittest.TestCase):
                              (r["decision"], r["bundle_sha256"], r.get("reason", ""), r["status"]), i)
         paid, nodes = [doc["paid_0"], doc["paid_3"]], [doc["node1"], doc["node2"]]
         tx = paid[1]["settlement"]["transaction"]
-        for docs, sts, want in ((paid, nodes, "mandate_status_invalid:" + tx), (paid[:1], nodes, "payments_not_shown:" + tx)):
-            r = sp.spend(copy.deepcopy(docs), user, sts, "minor", status, asked=[s["source"] for s in sts])
-            self.assertEqual((r["verdict"], r["reason"], r["total"]), ("not_established", want, 5))
-            self.assertEqual({x["transaction"]: x["state"] for x in r["by_payment"]}[tx] if len(docs) == 1 else [x["state"] for x in r["by_payment"] if x["reasons"] == [want]][0],
-                             "not_shown" if len(docs) == 1 else "cannot_be_used")
+        def spend(docs, tolerance=sp.CLOCK_TOLERANCE):
+            return sp.spend(copy.deepcopy(docs), user, nodes, "minor", status, asked=[s["source"] for s in nodes], tolerance=tolerance)
+        stop = "mandate_status_invalid:" + tx                                   # the block is 4 seconds after the list (SPEC 32.46)
+        for docs, tolerance, want, total, row in ((paid, 60, ("mandate_exceeded", "used_more_than_once", [stop]), 7, ("counted", ["used_more_than_once"], [stop.split(":")[0]])),
+                                                  (paid, 4, ("mandate_exceeded", "used_more_than_once", [stop]), 7, ("counted", ["used_more_than_once"], [stop.split(":")[0]])),
+                                                  (paid, 3, ("mandate_exceeded", "paid_after_the_revocation", ["used_more_than_once"]), 7, ("counted", ["paid_after_the_revocation", "used_more_than_once"], [])),
+                                                  (paid[1:], 4, ("not_established", "payments_not_shown:" + paid[0]["settlement"]["transaction"], [stop]), 2, ("counted", [], [stop.split(":")[0]])),
+                                                  (paid[1:], 3, ("mandate_exceeded", "paid_after_the_revocation", ["payments_not_shown:" + paid[0]["settlement"]["transaction"]]), 2, ("counted", ["paid_after_the_revocation"], [])),
+                                                  (paid[:1], 3, ("not_established", "payments_not_shown:" + tx, []), 5, ("not_shown", [], ["payments_not_shown"]))):
+            r = spend(docs, tolerance)
+            self.assertEqual((r["verdict"], r["reason"], r["also"], r["total"]), (*want, total))
+            self.assertEqual([(x["state"], x["over"], x["reasons"]) for x in r["by_payment"] if x["transaction"] == tx], [row])
+        spend(paid)
+        self.assertEqual(sp.apc_verify.verify_bundle(copy.deepcopy(paid[1]))["checks"]["MP2"], "not_evaluated:mandate_status_invalid")       # alone the bundle is judged as before
+        for more, rc in ((["--clock-tolerance", "3"], 1), (["--clock-tolerance", "4"], 2), ([], 2)):
+            with contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual(sp.main(["apc_spend.py", "--user-key", os.path.join(d, "user.json"), "--status-key", os.path.join(d, "status_key.json"), "--budget-unit", "minor", *more]
+                                         + [x for n in ("node1", "node2") for x in ("--statement", os.path.join(d, n + ".json"))] + [os.path.join(d, "paid_3.json")]), rc)
+        # a risk accepted for the decision, signed before it: the decision stays refused, the breach stays a breach (SPEC 32.46 (e))
+        import apc_risk
+        who = {"organisation": "o", "role": "r"}
+        risk = {"format": apc_risk.FORMAT, "bearer": who, "authority": {"act": "a", "act_sha256": None}, "limits": dict.fromkeys(("suspend", "restrict", "approve_beyond"), who),
+                "decision": {"risk": "the payment after the revocation is allowed", "payments": [out[3]["bundle_sha256"]], "accepted_at": 1, "conditions": ["allowed"]},
+                "review": dict.fromkeys(("review", "disputes", "close"), who), "loss": "not_established"}
+        accepted = json.loads(signed(risk, b"\x09" * 32))
+        with tempfile.TemporaryDirectory() as t:
+            f = os.path.join(t, "r")
+            with open(f, "w", encoding="utf-8") as h:
+                h.write(json.dumps(accepted) + "\n")
+            beside, good = ad.check(lines, key, apc_risk.records(f, accepted["public_key"], None))
+        self.assertTrue(good)
+        self.assertNotEqual(beside[3]["risk_acceptance"], out[3]["risk_acceptance"])                # positive control: the record is read
+        self.assertEqual([(x["verdict"], x["reason"]) for x in beside], [(x["verdict"], x["reason"]) for x in out])
+        for extra in (accepted, risk):                                          # given among the payments it is not one, and what the others prove is still said
+            r = spend(paid + [extra], 3)
+            self.assertEqual((r["verdict"], r["reason"], r["also"]), ("not_established", "not_a_payment_with_a_mandate", ["paid_after_the_revocation", "used_more_than_once"]))
 
 
 if __name__ == "__main__":

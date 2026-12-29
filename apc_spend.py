@@ -3,13 +3,14 @@ One payment cannot show what was spent before it. The account can: the user's ma
 from, the statement lists every movement of that account, and each payment out of it must be one of the bundles given.
 
   python3 apc_spend.py --user-key JWK.json --asked NODE --asked NODE --statement FILE --statement FILE [--budget-unit major|minor]
-                       [--status-key JWK.json] [--status-max-age SECONDS] BUNDLE.json ...
+                       [--status-key JWK.json] [--status-max-age SECONDS] [--clock-tolerance SECONDS] BUNDLE.json ...
 
 --statement: what one node says of one token of that account (apc_statement.py asks it); at least two nodes for each
 token the mandate can be paid in. Offline.
 --asked: the name of each node you asked, also of one that did not answer or answered otherwise. A statement is tied to it by its `source`.
 Without it, or with one of them silent, no answer is `mandate_respected` (SPEC 32.36).
---status-key, --status-max-age: as in apc_guard.py, at the time of each payment's block. Exit 0: `mandate_respected`, up to `as_of`; `final` when the mandate had expired by
+--status-key, --status-max-age: as in apc_guard.py, at the time of each payment's block. A payment whose block is later than a list, signed by that key, that
+says revoked, by more than --clock-tolerance (60 seconds unless given), is a breach: `paid_after_the_revocation` (SPEC 32.46). Exit 0: `mandate_respected`, up to `as_of`; `final` when the mandate had expired by
 then. Exit 1: `mandate_exceeded`, by the payments shown that every node reports alike; what is missing or in dispute could only
 add (SPEC 32.34). `also`: every other reason found. `by_payment`: one row for each payment, with the limits it is past and the total so far; the time that counts is
 `settled_at`, the block's, not `signed_at`, the agent's word (SPEC 32.37). `total` is gross; `by_token` gives what came in and the net too, never compared with a limit. `does_not_show`: what the answer cannot say, for no one can see it from what is given. Exit 2: `not_established`, with the reason. Exit 64: usage. Exit 70: an error of this program,
@@ -37,6 +38,10 @@ DOES_NOT_SHOW = ("that no other node was asked, and answered otherwise: `nodes_a
 NOT_DELIVERED = "what was asked for and what was delivered: only the payments are read"     # SPEC 32.45 (b)
 STOP_NOT_SHOWN = ("a stop issued after the status list shown and not after the payment's block: `status` gives the age of that list in each row",
                   "a stop of the mandate: a row with an empty `status` is of a payment that names no status list")     # SPEC 32.37 (g)
+
+
+STOPPED = "when a payment past `paid_after_the_revocation` was signed or sent: what is shown is that its block is later than the list"     # SPEC 32.46 (d)
+CLOCK_TOLERANCE = 60        # seconds
 
 
 class Open(Exception):
@@ -90,20 +95,34 @@ def _hides_an_instrument(mod, member, name):
     return any(h is x.get("allowed") for h in census["hidden"] for x in oc["constraints"] if x["type"] == "payment.allowed_payment_instruments")
 
 
+def _verify(doc, apart=False):
+    """The verifier's report; `apart`: with the status of the mandate left to the caller (SPEC 32.46 (a))."""
+    was, apc_mandate.STATUS_APART[0] = apc_mandate.STATUS_APART[0], apart
+    try:
+        rep = apc_verify.verify_bundle(doc)
+    finally:
+        apc_mandate.STATUS_APART[0] = was
+    if rep["failed"]:
+        raise Open("check_failed:" + ",".join("%s=%s" % (k, rep["checks"][k]) for k in rep["failed"]))
+    return rep
+
+
 def _usable(doc, user_key, status_key, status_max_age):
     """One payment as its own bundle proves it under its mandate, or Open with the reason why it cannot be used (SPEC 32.34 (b))."""
     if not isinstance(doc, dict) or doc.get("bundle_version") not in ("apc-0.1", "apc-0.2", "apc-0.3", "apc-0.5", "apc-0.13", "apc-0.26") or "mandate" not in doc:
         raise Open("not_a_payment_with_a_mandate")
-    rep, doc = apc_verify.verify_bundle(doc), apc_v1.read(doc)              # SPEC 32.42 (c)
+    rep, given, doc, stopped = _verify(doc), doc, apc_v1.read(doc), False              # SPEC 32.42 (c)
     c, m = rep["checks"], rep.get("mandate") or {}
-    if rep["failed"]:
-        raise Open("check_failed:" + ",".join("%s=%s" % (k, c[k]) for k in rep["failed"]))
-    shown = all(c.get(k) == "verified" for k in ("T1", "C1", "C2", "C3"))
+    shown, mod = all(c.get(k) == "verified" for k in ("T1", "C1", "C2", "C3")), apc_mandate._load()[0]
     if shown and c.get("MP2", "").startswith("not_evaluated:mandate_status_"):      # any status but `valid`, by the token in the pack
         why, not_that_key = c["MP2"].split(":", 1)[1], "mandate_status_not_signed_by_the_status_key"
-        if apc_guard.status_unknown(apc_mandate._load()[0], doc["mandate"], (m["open"], m["closed"]), 0, status_key, status_max_age) == not_that_key:
-            why = not_that_key      # the pack's own key is whoever built it: the guard's answer on the same pack
-        raise Open("%s:%s" % (why, doc["settlement"]["transaction"]))
+        said = [apc_guard.status_unknown(mod, doc["mandate"], (n,), 0, status_key, status_max_age) for n in (m["open"], m["closed"])]
+        stopped = "mandate_status_invalid" in said          # by the reader's key: whether it was so at the block is judged there (SPEC 32.46)
+        if not stopped:
+            # the pack's own key is whoever built it: the guard's answer on the same pack
+            raise Open("%s:%s" % (not_that_key if next((x for x in said if x), None) == not_that_key else why, doc["settlement"]["transaction"]))
+        rep = _verify(given, True)
+        c, m = rep["checks"], rep["mandate"]
     if c.get("C1") == "not_applicable:indirect_call" and all(c.get(k) == "verified" for k in ("T1", "C2", "C3")):
         raise Open("payment_inside_another_call:" + doc["settlement"]["transaction"])      # SPEC 32.34 (d)
     if not shown or c.get("MP4") != "verified":
@@ -111,7 +130,6 @@ def _usable(doc, user_key, status_key, status_max_age):
     others = [k for k in rep["not_evaluated"] if k not in ("MP3", "MP6")]
     if others or any(r != "verified" and r not in apc_guard.NEEDS_STATE for _, r in m["constraints"]):
         raise Open("check_open:" + ",".join(others or ["MP3"]))
-    mod = apc_mandate._load()[0]
     oc, okey, ident = apc_guard._hop(mod, doc["mandate"], m["open"])
     cc, _, use = apc_guard._hop(mod, doc["mandate"], m["closed"])
     if not apc_mandate._jwk_eq(okey, user_key):
@@ -121,8 +139,8 @@ def _usable(doc, user_key, status_key, status_max_age):
     payer, signed = rep["payer"] if svm else doc["payment_payload"]["payload"]["authorization"]["from"].lower(), (m.get("closed_hop") or {}).get("iat")
     amount, currency = apc_mandate._amount(cc["payment_amount"])
     return {"tx": low(doc["settlement"]["transaction"]), "use": use, "mandate": ident, "terms": oc, "time": m["time"], "amount": amount, "currency": currency,
-            "place": (acc["network"], payer, low(acc["asset"])), "signed_at": signed if type(signed) is int else None,
-            "status": (mod, doc["mandate"], (m["open"], m["closed"])), "hides": _hides_an_instrument(mod, doc["mandate"], m["open"])}
+            "place": (acc["network"], payer, low(acc["asset"])), "signed_at": signed if type(signed) is int else None, "stopped": stopped,
+            "status": [(mod, doc["mandate"], (m["open"], m["closed"]))], "hides": _hides_an_instrument(mod, doc["mandate"], m["open"])}
 
 
 def _account(instrument):
@@ -134,34 +152,52 @@ def _account(instrument):
 
 
 ROW = ("transaction", "network", "account", "asset", "units", "amount", "signed_at", "settled_at", "state", "over", "reasons", "total_so_far", "status")
-LIMITS = ("used_more_than_once", "max_occurrences", "too_soon_for_the_frequency", "budget")
+LIMITS = ("paid_after_the_revocation", "used_more_than_once", "max_occurrences", "too_soon_for_the_frequency", "budget")
 
 
 def _row(state, tx=None, place=(None, None, None), over=(), reasons=(), **known):
     return dict(dict.fromkeys(ROW), state=state, transaction=tx, network=place[0], account=place[1], asset=place[2], over=list(over), reasons=list(reasons), **known)
 
 
-def _status(u, t, key, max_age):
-    """What each hop that names a status list showed of it, and how old that was at the payment's block (SPEC 32.37 (g))."""
-    (mod, member, names), seen = u["status"], []
-    for n in names:         # one at a time: the first one that does not hold would end the reading
-        apc_guard.status_unknown(mod, member, (n,), t, key, max_age, seen)
-    return [{"artifact": s["artifact"], "status_as_of": s["status_as_of"], "age": None if s["status_as_of"] is None else t - s["status_as_of"]} for s in seen]
+def _status(u, t, key, max_age, tolerance):
+    """(what each hop that names a status list showed of it and how old that was at the payment's block (SPEC 32.37 (g)), whether one of them
+    was revoked by then, beyond the tolerance of the clocks (SPEC 32.46), what is not shown valid)."""
+    out, stopped, why = [], False, []
+    for mod, member, names in u["status"]:
+        for n in names:         # one at a time: the first one that does not hold would end the reading
+            seen = []
+            r = apc_guard.status_unknown(mod, member, (n,), t, key, max_age, seen)
+            out += [{"artifact": s["artifact"], "status_as_of": s["status_as_of"], "age": None if s["status_as_of"] is None else t - s["status_as_of"]} for s in seen]
+            if r == "mandate_status_invalid" and tolerance < out[-1]["age"] <= max_age:
+                stopped = True
+            elif r:
+                why.append("mandate_status_too_old" if r == "mandate_status_invalid" and out[-1]["age"] > max_age else r)
+    return out, stopped, list(dict.fromkeys(why))
 
 
-def spend(docs, user_key, statements, budget_unit=None, status_key=None, status_max_age=apc_guard.STATUS_MAX_AGE, asked=()):
+def spend(docs, user_key, statements, budget_unit=None, status_key=None, status_max_age=apc_guard.STATUS_MAX_AGE, asked=(), tolerance=CLOCK_TOLERANCE):
     unusable, gaps, rows, uses, refused, doubted = [], [], [], {}, {}, {}     # what cannot be used, and what is missing or in dispute: SPEC 32.34 (b)
 
     def answer(verdict, reason, also, **more):
         rows.sort(key=lambda r: (r["settled_at"] is None, r["settled_at"] or 0, r["transaction"] or "", r["asset"] or "", r["account"] or ""))
         return dict(more, verdict=verdict, also=[x for x in dict.fromkeys(also) if x != reason], by_payment=rows, **({} if reason is None else {"reason": reason}))
-    head = None
+    head, read = None, []
     for doc in docs:
         try:
-            u = _usable(doc, user_key, status_key, status_max_age)
+            read.append((doc, _usable(doc, user_key, status_key, status_max_age), None))
+        except Open as e:
+            read.append((doc, None, e))
+    stopped = {(u["place"][0], u["tx"]) for _, u, _ in read if u and u["stopped"]}
+    for doc, u, bad in read:
+        try:
+            if bad:
+                raise bad
             key = (u["place"][0], u["tx"])
             if head and u["mandate"] != head["mandate"]:
                 raise Open("two_mandates")
+            if key in stopped and key in uses and u["use"] == uses[key]["use"]:       # one payment, and another list that speaks of it (SPEC 32.46 (c))
+                uses[key]["status"] += u["status"]
+                continue
             if key in uses or any(u["use"] == x["use"] for x in uses.values()):
                 raise Open("a_payment_is_given_twice")
             if head and u["currency"] != head["currency"]:
@@ -287,14 +323,15 @@ def spend(docs, user_key, statements, budget_unit=None, status_key=None, status_
                 over.add("budget")
             elif b is not None and budget_unit is None and total > b[0]:
                 why.append("budget_unit_ambiguous")
-        stale, before = apc_guard.status_unknown(*u["status"], t, status_key, status_max_age), t
-        if stale:
-            gaps.append("%s:%s" % (stale, tx))
-            why.insert(0, stale)
+        (lists, revoked, stale), before = _status(u, t, status_key, status_max_age, tolerance), t
+        if revoked:
+            over.add("paid_after_the_revocation")
+        gaps += ["%s:%s" % (x, tx) for x in stale]
+        why = stale + why
         why += [x for x in doubted.get(tx, ()) if x != "a_payment_is_given_twice"]      # another bundle of it shows, for one, a stop
         last = why
         rows.append(_row("counted", tx, u["place"], [x for x in LIMITS if x in over], why, units=units, amount=u["amount"], signed_at=u["signed_at"], settled_at=t, total_so_far=total,
-                         status=_status(u, t, status_key, status_max_age)))
+                         status=lists))
     if any(r["frequency"] not in apc_guard.PERIOD for r in cons["agent_recurrence"]):
         gaps.append("recurrence_frequency_unknown")
     gaps += [why for b, why in budgets if b is None] + ["budget_unit_ambiguous"] * ("budget_unit_ambiguous" in last)
@@ -307,7 +344,7 @@ def spend(docs, user_key, statements, budget_unit=None, status_key=None, status_
     breaches = [x for x in LIMITS if any(x in r["over"] for r in rows)]
     as_of = min((d["to_time"] for d in used), default=None)
     came = {p: sum(r["units"] for r in received if (r["network"], r["account"], r["asset"]) == p) for p in found}
-    told = {"mandate_sha256": head["mandate"], "payments": len(counted), "total": total, "currency": currency, "as_of": as_of,
+    told = {"mandate_sha256": head["mandate"], "payments": len(counted), "total": total, "clock_tolerance": tolerance, "currency": currency, "as_of": as_of,
             "network": accounts[0][0] if len({n for n, _ in accounts}) == 1 else None, "accounts": [":".join(a) for a in accounts],
             "by_token": [{"network": p[0], "account": p[1], "asset": p[2], "paid": paid.get(p, 0), "received": came[p], "net": paid.get(p, 0) - came[p]} for p in found],
             "received": sorted(received, key=lambda r: (r["time"], r["transaction"], r["network"], r["account"], r["asset"])),
@@ -315,7 +352,8 @@ def spend(docs, user_key, statements, budget_unit=None, status_key=None, status_
             "statements": sorted([d["source"], d["asset"], hashlib.sha256(json.dumps(d, sort_keys=True, separators=(",", ":")).encode("utf-8")).hexdigest()] for d in used)}
     if unusable:
         return answer("not_established", unusable[0], unusable[1:] + breaches + gaps, **told)
-    stop = [s for s, there in zip(STOP_NOT_SHOWN, (True, False)) if any(r["state"] == "counted" and bool(r["status"]) is there for r in rows)]
+    after = [r for r in rows if "paid_after_the_revocation" in r["over"]]
+    stop = [s for s, there in zip(STOP_NOT_SHOWN, (True, False)) if any(r["state"] == "counted" and r not in after and bool(r["status"]) is there for r in rows)] + [STOPPED] * bool(after)
     if breaches:
         return answer("mandate_exceeded", breaches[0], breaches[1:] + gaps, does_not_show=[DOES_NOT_SHOW[0], NOT_DELIVERED] + stop, **told)
     if gaps:
@@ -333,12 +371,13 @@ def main(argv):
     p.add_argument("--budget-unit", choices=("major", "minor"), action="append")
     p.add_argument("--status-key", action="append")
     p.add_argument("--status-max-age", type=apc_guard.seconds, action="append")
+    p.add_argument("--clock-tolerance", type=apc_guard.seconds, action="append")
     try:
         a = p.parse_args(argv[1:])
     except SystemExit as e:
         return 64 if e.code else 0
     try:
-        if any(len(x or []) > 1 for x in (a.user_key, a.budget_unit, a.status_key, a.status_max_age)):
+        if any(len(x or []) > 1 for x in (a.user_key, a.budget_unit, a.status_key, a.status_max_age, a.clock_tolerance)):
             raise ValueError("an option is given twice")
         if "" in a.asked or len(set(a.asked)) != len(a.asked):
             raise ValueError("--asked: an empty name, or the same node twice")
@@ -347,7 +386,7 @@ def main(argv):
             raise ValueError("--user-key: not a P-256 public key in JWK form")
         if status and not apc_mandate._p256(status[0]):
             raise ValueError("--status-key: not a P-256 public key in JWK form")
-        out = spend(docs, key, sts, (a.budget_unit or [None])[0], (status or [None])[0], (a.status_max_age or [apc_guard.STATUS_MAX_AGE])[0], a.asked)
+        out = spend(docs, key, sts, (a.budget_unit or [None])[0], (status or [None])[0], (a.status_max_age or [apc_guard.STATUS_MAX_AGE])[0], a.asked, (a.clock_tolerance or [CLOCK_TOLERANCE])[0])
     except (OSError, ValueError, apc_verify.Refusal) as e:
         print("apc_spend: nothing decided: %s" % e, file=sys.stderr)
         return 64

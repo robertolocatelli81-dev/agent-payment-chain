@@ -5431,3 +5431,34 @@ When a program repeats a text on standard output it is one JSON string, in ASCII
 (b) A payment shows that money moved, not what it was for. Read on 2026-12-28: a receipt of the offer-and-receipt extension in force (x402 06279b2, `specs/extensions/extension-offer-and-receipt.md`, sha256 f806db7a...64c7) says that the service was delivered and has no digest of the request or of the answer;
 the texts that would add one are open proposals (pull requests 3682 and 3783, among others). So a receipt is the server's word that something was delivered, and nothing here compares it with what was asked. `apc_drafts3.py` reads the proposal 3783 as a draft, apart from every verdict (section 24).
 `does_not_show` of `apc_spend.py` has one more sentence, with `mandate_respected` and `mandate_exceeded`, before those of 32.37 (g): "what was asked for and what was delivered: only the payments are read".
+
+### 32.46 Amendment 0.26.0 (sections 32.30 (f), 32.31 (c), 32.34 (b), 32.37 (g)): a payment after a revocation is a breach
+
+Up to 0.25.0 a payment settled after the user had revoked the mandate, shown with the status list that says so, was `not_established`, `mandate_status_invalid`: something missing. It is a breach that
+the evidence proves, when the clocks leave no doubt. Read on 2026-12-29: draft-ietf-oauth-status-list-22 (2026-12-15, sha256 655219ce...5fda; "Awaiting Publisher" at the RFC Editor since 2026-12-24).
+Its status 0x01, INVALID, is "revoked, annulled, taken back, recalled or cancelled" (7.1); 0x02, SUSPENDED, "is usually temporary". A list "only conveys information about the state of Referenced Tokens at the time the Status List Token was
+issued", from its `iat` to its `exp` (8.4). It gives no figure for clocks that differ; RFC 7519 (4.1.4) has "some small leeway, usually no more than a few minutes, to account for clock skew".
+(a) A payment whose mandate names a list that says INVALID, signed by the key of `--status-key`, is read like the others: everything but the status is checked by the verifier, and it is counted. The report of `apc_verify.py` does not change:
+MP2 stays `not_evaluated:mandate_status_invalid` there, for a bundle alone has no key of the reader's.
+(b) `paid_after_the_revocation`, one more limit in `over`, before the four of 32.37 (a): the user had taken the permission back. `age` is the block's time, as the statements agree on it, less the `iat` of the list.
+
+| the list, for a hop of the mandate | `age` | what follows |
+|---|---|---|
+| INVALID, signed by `--status-key`, not ended (`exp`) at the block | more than `--clock-tolerance`, at most `--status-max-age` | `paid_after_the_revocation`: `mandate_exceeded`, exit 1 |
+| the same | `--clock-tolerance` or less: the same second and a list issued after the block included | gap `mandate_status_invalid` |
+| the same | more than `--status-max-age` | gap `mandate_status_too_old`: a list issued since could say otherwise |
+| the same, but ended at the block | any | gap `mandate_status_token_expired_at_capture` |
+| INVALID, by another key, or no key given | any | cannot be used, as in 32.31 (c) |
+| SUSPENDED, a status of the application, a reserved one | any | cannot be used, as in 32.31 (c) |
+
+`--clock-tolerance SECONDS`, 60 unless given, is by how much the clock of who signs the lists and the clock of the chain may differ. The figure is ours: no source gives one. 0 says that the two are the same clock; a smaller
+one accuses sooner, and is for the reader to answer for. The answer holds it, `clock_tolerance`. The tolerance never makes a list better: one that says `valid` is judged as before.
+Each hop is judged alone, and all of them are named: a revocation that one proves is not hidden by what the other lacks. A revoked payment counts in the total, in the uses and in their spacing: it was paid.
+(c) Two bundles of one payment, with two lists, one of which says INVALID by the reader's key: they are one payment, and both lists are read (up to 0.25.0 the second one could not be used). The verdict does not depend on the order they are given in.
+Two bundles of one payment with no such list are still `a_payment_is_given_twice`.
+(d) What it does not say. When the payment was signed or sent: one signed before the revocation and settled after it is past it all the same, for what counts is the block (32.37 (b)). `does_not_show` says so when the limit is past.
+Nor when the user asked for the revocation: the list says that the mandate was revoked at its `iat`, not since when.
+(e) A risk that somebody accepted (32.38) changes nothing here. `apc_spend.py` reads no risk record: one given among the bundles is not a payment, and what the others prove is still named in `also`. `apc_decisions.py` prints an acceptance beside a decision, whose verdict
+stays what it was; so does a time stamp over it.
+tests/fixtures_revocation holds such a payment: its block is 4 seconds after the list, and its mandate was for one use. With the 60 seconds of (b) it counts, so the answer is `mandate_exceeded`, `used_more_than_once`, with `mandate_status_invalid`
+in `also`; with `--clock-tolerance 3` the reason is `paid_after_the_revocation`. Up to 0.25.0 it was `not_established`: a payment with a revoked list was left out of the uses.

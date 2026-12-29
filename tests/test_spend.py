@@ -89,7 +89,7 @@ class Spend(unittest.TestCase):
                                   ({"iat": T.NOW - 1}, T.OTHER.jwk, "mandate_status_too_old"), ({"iat": T.NOW}, None, "mandate_status_key_not_given"),
                                   ({"iat": T.NOW + 61}, T.OTHER.jwk, "mandate_status_later_than_the_payment"),
                                   ({"iat": T.NOW, "signer": T.AGENT}, T.OTHER.jwk, "mandate_status_not_signed_by_the_status_key"),
-                                  ({"iat": T.NOW, "value": 1}, T.OTHER.jwk, "mandate_status_invalid")):
+                                  ({"iat": T.NOW, "value": 1}, T.OTHER.jwk, "paid_after_the_revocation")):
             with self.subTest(want), tempfile.TemporaryDirectory() as d:
                 solana_round(d, listed)
                 r = spend([load("solana_%d" % i, d) for i in (0, 2, 4)], T.USER.jwk, [load("solana_node%d" % i, d) for i in (1, 2)], "minor", key)
@@ -115,14 +115,14 @@ class Spend(unittest.TestCase):
             return {"iat": T.NOW, "status_list": {"bits": 2, "lst": T.b64u(zlib.compress(bytes([v << 6])))}}
         revoked, not_shown = {"iat": T.NOW, "value": 1}, "payment_not_shown_executed_under_the_mandate"
         self.assertEqual(ask({"iat": T.NOW}), "mandate_respected")
-        self.assertEqual(ask(revoked), "mandate_status_invalid:TX")
-        self.assertEqual(ask(two_bits(1)), "mandate_status_invalid:TX")
+        self.assertEqual(ask(revoked), "paid_after_the_revocation")            # the blocks are 60, 180 and 300 s after the list (SPEC 32.46)
+        self.assertEqual(ask(two_bits(1)), "paid_after_the_revocation")
         self.assertEqual(ask(two_bits(2)), "mandate_status_suspended:TX")
         self.assertEqual(ask(two_bits(3)), "mandate_status_application_specific:TX")
         self.assertEqual(ask(dict(revoked, signer=T.AGENT)), "mandate_status_not_signed_by_the_status_key:TX")
         self.assertEqual(ask(dict(revoked, signer=T.AGENT), key=None), "mandate_status_invalid:TX")       # no key given: the pack's word
         for k in ("T1", "C1", "C2", "C3"):
-            self.assertEqual((ask(revoked, edit={k: "not_evaluated:x"}), ask({"iat": T.NOW}, edit={k: "not_evaluated:x"})), (not_shown, not_shown), k)
+            self.assertEqual([ask(x, edit={k: "not_evaluated:x"}) for x in (revoked, {"iat": T.NOW}, two_bits(2))], [not_shown] * 3, k)
         self.assertEqual(ask(revoked, edit={"MP2": "not_evaluated:ap2_evidence_pack_check_not_run"}), not_shown)
 
     def test_the_status_options(self):
@@ -136,7 +136,8 @@ class Spend(unittest.TestCase):
             for a, rc in ((["--status-key", p["k"]], 2), (["--status-key", p["k"], "--status-max-age", "301"], 0), (["--status-key", p["bad"]], 64),
                           (["--status-key", p["k"], "--status-max-age", "-1"], 64), (["--status-key", p["k"], "--status-key", p["k"]], 64),
                           (["--status-max-age", "9", "--status-max-age", "9"], 64), (["--status-key", p["k"], "--status-max-age", "+301"], 64),
-                          (["--status-key", p["k"], "--status-max-age", "3_01"], 64)):
+                          (["--status-key", p["k"], "--status-max-age", "3_01"], 64),
+                          (["--clock-tolerance", "+1"], 64), (["--clock-tolerance", "1", "--clock-tolerance", "1"], 64), (["--clock-tolerance", ""], 64)):
                 with self.subTest(a), contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
                     self.assertEqual(sp.main(base + a + [p["solana_0"], p["solana_2"], p["solana_4"]]), rc)
 
@@ -722,8 +723,8 @@ class Terms(unittest.TestCase):
                 made[k] = dict(d, mandate=dict(d["mandate"], pack=pack))
             return made[k]
 
-        def ask(lists, block, max_age=300, key=T.OTHER.jwk, more=()):
-            return spend(copy.deepcopy([seal(*x[:2], **(x[2] if len(x) > 2 else {})) for x in lists]), T.USER.jwk, self.said([(d, T.NOW + block), *more]) + self.said(asset=SECOND), "major", key, max_age)
+        def ask(lists, block, max_age=300, key=T.OTHER.jwk, more=(), tolerance=sp.CLOCK_TOLERANCE):
+            return spend(copy.deepcopy([seal(*x[:2], **(x[2] if len(x) > 2 else {})) for x in lists]), T.USER.jwk, self.said([(d, T.NOW + block), *more]) + self.said(asset=SECOND), "major", key, max_age, tolerance=tolerance)
         return ask, d["settlement"]["transaction"]
 
     def test_a_stop_between_the_list_and_the_block(self):
@@ -733,12 +734,12 @@ class Terms(unittest.TestCase):
         r = ask([(0, 0)], 15)
         self.assertEqual((r["verdict"], r["does_not_show"]), ("mandate_respected", [*sp.DOES_NOT_SHOW, sp.NOT_DELIVERED, sp.STOP_NOT_SHOWN[0]]))
         self.assertEqual(r["by_payment"][0]["status"], [{"artifact": "open_payment", "status_as_of": T.NOW, "age": 15}])
-        r = ask([(5, 1)], 15)
-        self.assertEqual((r["verdict"], r["reason"], r["by_payment"][0]["status"]), ("not_established", stop, None))
+        r = ask([(5, 1)], 15)                                                                        # 10 s: within the tolerance of the clocks (SPEC 32.46)
+        self.assertEqual((r["verdict"], r["reason"], r["by_payment"][0]["status"]), ("not_established", stop, [{"artifact": "open_payment", "status_as_of": T.NOW + 5, "age": 10}]))
         for lists in ([(0, 0), (5, 1)], [(5, 1), (0, 0)], [(0, 0), (0, 0), (5, 1)]):                 # the one that shows the stop wins, and the payment's own row has it
             r = ask(lists, 15)
             self.assertEqual((r["verdict"], stop in [r["reason"]] + r["also"]), ("not_established", True))
-            self.assertEqual([x["reasons"] for x in r["by_payment"] if x["state"] == "counted"], [[stop]])
+            self.assertEqual([x["reasons"] for x in r["by_payment"] if x["state"] == "counted"], [["mandate_status_invalid"]])
         r = ask([(0, 0)], 15, max_age=14)
         self.assertEqual((r["verdict"], r["reason"], r["by_payment"][0]["status"][0]["age"]), ("not_established", "mandate_status_too_old:" + tx, 15))
         r = ask([(0, 0)], 15, key=None)                                                              # nobody's word on the list: no age
@@ -749,7 +750,7 @@ class Terms(unittest.TestCase):
         r = ask([(0, 0, {"exp": T.NOW + 3000})], 3100, max_age=9999)                                 # the list had ended at the block: it says nothing then, not even its age; 3000: the pack is sealed by the real clock, and a slow suite gets here late
         self.assertEqual((r["verdict"], r["by_payment"][0]["status"]), ("not_established", [{"artifact": "open_payment", "status_as_of": None, "age": None}]))
         r = ask([(0, 0), (5, 1), (6, 1, {"signer": T.AGENT})], 15)      # two more bundles, each wrong in its way
-        self.assertEqual([x["reasons"] for x in r["by_payment"] if x["state"] == "counted"], [[stop, "mandate_status_not_signed_by_the_status_key:" + tx]])
+        self.assertEqual([x["reasons"] for x in r["by_payment"] if x["state"] == "counted"], [["mandate_status_invalid", "mandate_status_not_signed_by_the_status_key:" + tx]])
         o = G.names_a_list(T.open_content([RANGE, budget(30), again(), self.only]))                  # past the limit, with a debit nobody shows: it has no list to speak of
         d = [self.pay(o, 2000), self.pay(o, 2000)]
         for x in d:
@@ -759,35 +760,91 @@ class Terms(unittest.TestCase):
 
         def hop(mod, member, names, at, key, max_age, seen):                                         # both hops can name a list, and the first one not hold
             seen.append({"artifact": names[0], "status_as_of": {"open": None, "closed": 7}[names[0]], "status_snapshot_sha256": None})
-            return "wrong"
+            return {"open": "wrong", "closed": "mandate_status_invalid"}[names[0]]
         with mock.patch.object(sp.apc_guard, "status_unknown", hop):
-            self.assertEqual([x["age"] for x in sp._status({"status": (None, None, ("open", "closed"))}, 10, None, 300)], [None, 3])
+            for tolerance, stopped, why in ((2, True, ["wrong"]), (3, False, ["wrong", "mandate_status_invalid"])):      # a stop proven by one hop is not hidden by the other
+                got = sp._status({"status": [(None, None, ("open", "closed"))]}, 10, None, 300, tolerance)
+                self.assertEqual(([x["age"] for x in got[0]], got[1:]), ([None, 3], (stopped, why)))
 
     def test_every_order_of_list_stop_and_block(self):
-        """Generated: a list is issued valid before the stop and invalid from it on; one or two bundles of the payment. The rule is written again here."""
+        """Generated: a list is issued valid before the stop and revoked from it on; one or two bundles of the payment. The rule of SPEC 32.46 is written again here."""
         r, (ask, tx), seen = random.Random(32), self.stopped(), {}
-        for _ in range(int(os.environ.get("APC_STOP_CASES") or 200)):
-            block, stop = r.choice((0, 15, 299, 300, 301, 600)), r.choice((1, 5, 15, 16, 300, 301, 9999))
+        for _ in range(int(os.environ.get("APC_STOP_CASES") or 400)):
+            block, stop, tolerance = r.choice((0, 15, 61, 62, 299, 300, 301, 302, 600)), r.choice((1, 5, 15, 16, 300, 301, 9999)), r.choice((60, 60, 0, 10, 300))
             lists = [(x, int(x >= stop)) for x in r.choices((0, 1, 5, 15, 16, 300, 301), k=r.choice((1, 1, 2)))]
-            got = ask(lists, block)
-            if any(v for _, v in lists):
-                want = "mandate_status_invalid:" + tx
-            elif len(lists) > 1:
-                want = "a_payment_is_given_twice"
-            elif lists[0][0] > block:
-                want = "mandate_status_later_than_the_payment:" + tx
-            elif block - lists[0][0] > 300:
-                want = "mandate_status_too_old:" + tx
-            else:
-                want = None
+            got = ask(lists, block, tolerance=tolerance)
+            proven = any(v and tolerance < block - x <= 300 for x, v in lists)
+            whys = ["mandate_status_" + ("too_old" if block - x > 300 else "invalid" if v else "later_than_the_payment") + ":" + tx for x, v in lists
+                    if block - x > 300 or (v and block - x <= tolerance) or x > block]
+            whys = list(dict.fromkeys(whys))
+            if len(lists) > 1 and not any(v for _, v in lists):
+                whys.insert(0, "a_payment_is_given_twice")
+                whys = [w for w in whys if w == whys[0] or w in ["mandate_status_%s:%s" % (k, tx) for k in (
+                    ["too_old"] * (block - lists[0][0] > 300) + ["later_than_the_payment"] * (lists[0][0] > block))]]      # the first one stays
+            want = ("mandate_exceeded", ["paid_after_the_revocation"] + whys) if proven else ("not_established", whys) if whys else ("mandate_respected", [None])
+            self.assertEqual((got["verdict"], [got.get("reason")] + got["also"]), want, (lists, stop, block, tolerance))
+            self.assertEqual(ask(lists[::-1], block, tolerance=tolerance)["verdict"], got["verdict"], (lists, block))
+            row = got["by_payment"][0]
+            self.assertEqual(row["reasons"], [w.split(":")[0] for w in whys if ":" in w])
+            self.assertEqual((row["over"], got["clock_tolerance"], sp.STOPPED in got.get("does_not_show", [])), (["paid_after_the_revocation"] * proven, tolerance, proven))
+            if want[0] == "mandate_respected":
                 self.assertIn(sp.STOP_NOT_SHOWN[0], got["does_not_show"])
-                self.assertEqual([x["age"] for x in got["by_payment"][0]["status"]], [block - lists[0][0]])
-            self.assertEqual((got["verdict"], got.get("reason")), ("not_established" if want else "mandate_respected", want), (lists, stop, block))
-            k = (want or "").split(":")[0], stop <= block, len(lists)
+                self.assertEqual([x["age"] for x in row["status"]], [block - lists[0][0]])
+            k = (want[1][0] or "").split(":")[0], len(lists)
             seen[k] = seen.get(k, 0) + 1
-        for k in (("", True, 1), ("", False, 1), ("mandate_status_invalid", True, 2), ("mandate_status_invalid", False, 1), ("a_payment_is_given_twice", True, 2),
-                  ("mandate_status_too_old", True, 1), ("mandate_status_later_than_the_payment", False, 1)):
+        for k in (("", 1), ("paid_after_the_revocation", 1), ("paid_after_the_revocation", 2), ("mandate_status_invalid", 1), ("mandate_status_invalid", 2),
+                  ("a_payment_is_given_twice", 2), ("mandate_status_too_old", 1), ("mandate_status_later_than_the_payment", 1)):
             self.assertGreater(seen.get(k, 0), 0, (k, seen))
+
+    def test_what_does_not_prove_a_payment_after_a_revocation(self):
+        """SPEC 32.46 (b): one row of its table at a time; the first is the positive control."""
+        ask, tx = self.stopped()
+        two = {"status_list": {"bits": 2, "lst": T.b64u(zlib.compress(bytes([2 << 6])))}}           # entry 3, suspended
+        stop, exceeded = "mandate_status_invalid:" + tx, ("mandate_exceeded", "paid_after_the_revocation")
+        for lists, block, kw, want in (([(0, 1)], 100, {}, exceeded), ([(0, 1)], 61, {}, exceeded), ([(0, 1)], 60, {}, ("not_established", stop)),
+                                       ([(0, 1)], 1, {"tolerance": 0}, exceeded), ([(0, 1)], 0, {"tolerance": 0}, ("not_established", stop)),
+                                       ([(1, 1)], 0, {"tolerance": 0}, ("not_established", stop)), ([(0, 1)], 300, {}, exceeded),
+                                       ([(0, 1)], 301, {}, ("not_established", "mandate_status_too_old:" + tx)), ([(0, 1)], 301, {"max_age": 301}, exceeded),
+                                       ([(0, 0, two)], 100, {}, ("not_established", "mandate_status_suspended:" + tx)),
+                                       ([(0, 1, {"signer": T.AGENT})], 100, {}, ("not_established", "mandate_status_not_signed_by_the_status_key:" + tx)),
+                                       ([(0, 1)], 100, {"key": None}, ("not_established", stop)),
+                                       ([(0, 1, {"exp": T.NOW + 3000})], 3100, {"max_age": 9999}, ("not_established", "mandate_status_token_expired_at_capture:" + tx)),
+                                       ([(0, 1, {"exp": T.NOW + 3000})], 2999, {"max_age": 9999}, exceeded)):
+            with self.subTest(lists=lists, block=block, **{k: str(v) for k, v in kw.items()}):
+                r = ask(lists, block, **kw)
+                self.assertEqual((r["verdict"], r["reason"]), want)
+        r = ask([(0, 1)], 100, more=[("0xhidden", T.NOW + 20, -5)])                                  # with a gap beside it: the breach is said first
+        self.assertEqual((r["verdict"], r["reason"], r["also"]), (*exceeded, ["payments_not_shown:0xhidden"]))
+        self.assertEqual(r["does_not_show"], [sp.DOES_NOT_SHOW[0], sp.NOT_DELIVERED, sp.STOPPED])
+        r = ask([(0, 0, {"signer": T.AGENT}), (0, 1)], 100)                                          # another bundle of it with a list nobody vouches for: named, and it hides nothing
+        self.assertEqual((r["verdict"], r["reason"], r["also"]), (*exceeded, ["mandate_status_not_signed_by_the_status_key:" + tx]))
+        r = ask([(0, 1), (0, 1, {"signer": T.AGENT})], 100)                                          # what cannot be used must be left out: the breach is in `also` (32.34 (b))
+        self.assertEqual((r["verdict"], "paid_after_the_revocation" in r["also"]), ("not_established", True))
+
+    def test_a_list_for_each_hop(self):
+        """SPEC 32.46 (b): the open mandate names one list and the closed one another; what one proves is not hidden by the other."""
+        lists = {n: "https://status.example/" + n for n in ("open_payment", "closed_payment")}
+        o = T.issue(T.open_content([RANGE, budget(100), again(), self.only]), top={"status": {"status_list": {"idx": 3, "uri": lists["open_payment"]}}})
+        d = T.disc(T.closed_content(1000, payment_instrument=self.inst))
+        hop = T.AGENT.jws({"alg": "ES256", "typ": "kb+sd-jwt"}, {
+            "_sd_alg": "sha-256", "delegate_payload": [{"...": T.digest(d)}], "iat": T.NOW, "aud": "a", "nonce": "n", "sd_hash": T.b64u(hashlib.sha256(o.encode("ascii")).digest()),
+            "status": {"status_list": {"idx": 3, "uri": lists["closed_payment"]}}}) + "~" + d + "~"
+        chain, arts = o[:-1] + "~~" + hop, [("open_payment", o), ("closed_payment", hop)]
+        for (first, second), want, also in (((1, 0), "mandate_exceeded", []), ((0, 1), "mandate_exceeded", []), ((1, 1), "mandate_exceeded", []), ((0, 0), "mandate_respected", []),
+                                            ((2, 1), "mandate_exceeded", ["mandate_status_suspended"]), ((1, 2), "mandate_exceeded", ["mandate_status_suspended"]),
+                                            ((2, 0), "not_established", []), ((0, 2), "not_established", [])):
+            tokens = {n: T.OTHER.jws({"alg": "ES256", "typ": "statuslist+jwt"}, {"sub": lists[n], "iat": T.NOW, "status_list": {"bits": 2, "lst": T.b64u(zlib.compress(bytes([v << 6])))}})
+                      for n, v in zip(lists, (first, second))}
+            with tempfile.TemporaryDirectory() as t:
+                f = os.path.join(t, "p.json")
+                T.AP2.build_evidence([{"name": n, "sd_jwt": x} for n, x in arts], f, keys={"open_payment": T.USER.jwk, "closed_payment": T.AGENT.jwk},
+                                     status_keys=dict.fromkeys(lists, T.OTHER.jwk), status_tokens=tokens)
+                with open(f, encoding="utf-8") as fh:
+                    pack = json.load(fh)
+            doc = {"bundle_version": "apc-0.1", "payment_payload": T.payload(chain, 1000 * 10000), "mandate": {"profile": am.PROFILE, "pack": pack, "chain": chain}, "settlement": {"transaction": "0x%064x" % 7}}
+            r = spend([doc], T.USER.jwk, self.said([(doc, T.NOW + 100)]) + self.said(asset=SECOND), "major", T.OTHER.jwk)
+            self.assertEqual((r["verdict"], [x.split(":")[0] for x in r["also"]]), (want, also), (first, second, r.get("reason")))
+            self.assertEqual([len(x["status"]) for x in r["by_payment"] if x["state"] == "counted"], [2] * (want != "not_established"))
 
     def test_the_row_of_a_payment_that_cannot_be_used(self):
         """SPEC 32.37 (a): shown, so never `payments_not_shown`; the statements say what it moved, by its transaction as each network writes it."""
