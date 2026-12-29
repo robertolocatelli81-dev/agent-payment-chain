@@ -5462,3 +5462,8 @@ Nor when the user asked for the revocation: the list says that the mandate was r
 stays what it was; so does a time stamp over it.
 tests/fixtures_revocation holds such a payment: its block is 4 seconds after the list, and its mandate was for one use. With the 60 seconds of (b) it counts, so the answer is `mandate_exceeded`, `used_more_than_once`, with `mandate_status_invalid`
 in `also`; with `--clock-tolerance 3` the reason is `paid_after_the_revocation`. Up to 0.25.0 it was `not_established`: a payment with a revoked list was left out of the uses.
+
+### 32.47 Amendment 0.26.0 (section 32.30 (f)): no statement given
+
+`apc_spend.py` without `--statement` ended with exit 64, a usage error. What the nodes say is evidence, and evidence that is not there is `not_established`: exit 2, with `needs_the_statements_of_two_nodes` for each token the
+mandate can be paid in, `as_of` null and every payment shown under `not_counted`. A bundle that cannot be used is named too. No payment is counted without the statements, so no limit is said to be past.

@@ -6,7 +6,7 @@ from, the statement lists every movement of that account, and each payment out o
                        [--status-key JWK.json] [--status-max-age SECONDS] [--clock-tolerance SECONDS] BUNDLE.json ...
 
 --statement: what one node says of one token of that account (apc_statement.py asks it); at least two nodes for each
-token the mandate can be paid in. Offline.
+token the mandate can be paid in; with none the answer is `not_established`, never a usage error (SPEC 32.47). Offline.
 --asked: the name of each node you asked, also of one that did not answer or answered otherwise. A statement is tied to it by its `source`.
 Without it, or with one of them silent, no answer is `mandate_respected` (SPEC 32.36).
 --status-key, --status-max-age: as in apc_guard.py, at the time of each payment's block. A payment whose block is later than a list, signed by that key, that
@@ -366,7 +366,7 @@ def main(argv):
     p = argparse.ArgumentParser(prog="apc_spend.py", allow_abbrev=False, description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("bundles", nargs="+")
     p.add_argument("--user-key", required=True, action="append")
-    p.add_argument("--statement", required=True, action="append")
+    p.add_argument("--statement", action="append", default=[])
     p.add_argument("--asked", action="append", default=[])
     p.add_argument("--budget-unit", choices=("major", "minor"), action="append")
     p.add_argument("--status-key", action="append")

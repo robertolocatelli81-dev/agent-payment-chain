@@ -350,6 +350,13 @@ class Spend(unittest.TestCase):
                 self.assertEqual(self.cli(n), (0, "mandate_respected"))
                 self.assertEqual(self.cli(n, bundles=(0, 2)), (2, "not_established"))
                 self.assertEqual(self.cli(n, nodes=("node1", "node1")), (2, "not_established"))
+                self.assertEqual(self.cli(n, nodes=()), (2, "not_established"))              # SPEC 32.47: a proof that is not there, not a usage error
+                docs, key, sts = self.all[n]
+                r = sp.spend(copy.deepcopy(docs), key, [], "minor", asked=())
+                self.assertEqual((r["reason"].split(":")[0], r["as_of"], r["payments"], r["total"], len(r["not_counted"])), ("needs_the_statements_of_two_nodes", None, 0, 0, 3))
+                self.assertEqual({x["state"] for x in r["by_payment"]}, {"not_counted"})
+                r = sp.spend(copy.deepcopy(docs) + [{}], key, [], "minor", asked=())
+                self.assertEqual((r["reason"], r["also"][0].split(":")[0]), ("not_a_payment_with_a_mandate", "needs_the_statements_of_two_nodes"))
                 self.assertEqual(self.cli(n, more=["--budget-unit", "minor", "--budget-unit", "minor"]), (64, "an option is given twice"))
                 self.assertEqual(self.cli(n, more=["--user-key", os.path.join(self.dir, n + "_user.json")]), (64, "an option is given twice"))
                 self.assertEqual(self.cli(n, more=["--budget-unit", "maj"])[0], 64)

@@ -2,7 +2,7 @@
 
 The rules and the measurements behind each entry are in `SPEC.md`; each entry names its section.
 
-## 0.26.0 (2026-12-29; SPEC 32.34 to 32.46)
+## 0.26.0 (2026-12-29; SPEC 32.34 to 32.47)
 
 - Changed: `apc_spend.py` with nodes that disagree. Only the debits that every node reports alike are counted; when those alone are over the
   mandate the answer is `mandate_exceeded` (exit 1) with `also`: `the_nodes_disagree`. It was always `not_established`. When the total is over only
@@ -57,6 +57,7 @@ The rules and the measurements behind each entry are in `SPEC.md`; each entry na
 - Changed: a payment whose block is later than a status list that says revoked, signed by `--status-key`, is a breach: `apc_spend.py` answers `mandate_exceeded`, exit 1, `paid_after_the_revocation`. It was
   `not_established`. The two clocks may differ by `--clock-tolerance` seconds, 60 unless given: within them, with a suspended mandate, with a list by another key, issued after the block or too old, it stays not established.
   Such a payment counts in the total and in the uses too: a mandate for one use, used again after its revocation, is `used_more_than_once`.
+- Changed: `apc_spend.py` without `--statement` answers `not_established`, exit 2, `needs_the_statements_of_two_nodes`. It was a usage error, exit 64.
 
 ## 0.25.0 (2026-12-28; SPEC 32.32, 32.33)
 
