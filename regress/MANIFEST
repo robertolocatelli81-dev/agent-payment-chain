@@ -1,7 +1,7 @@
 regress/MANIFEST - frozen regression corpus (tools/regress.py write)
-verifier: apc_verify 0.26.0
-VERDICTS.json sha256: 4ec134f38403aca210140b9e924fc22e97e003eff37eb334528a541647d5300e
-bundles: 1123; full run 19 s on this machine (nice 10, one process)
+verifier: apc_verify 0.26.1
+VERDICTS.json sha256: f743eb58f57aba156e3cf3f5c825ed4fbc319770b5789ff34936081389f50135
+bundles: 1123; full run 13 s on this machine (nice 0, one process)
 per directory: bundles, verdicts, sha256 over its sorted 'path sha256' lines, what is real, where said, options
 bundles/authcap_real_20261026 | 20 | {"chain_verified":20} | b5744e05bc958a282c1cef2d49b1ea2c190cdf5b1dc7a04ee9aed031944eb674 | Base commerce-payments v1.0 authorizations; payload rebuilt from the authorize call | SPEC §25 | -
 bundles/authcap_real_v11_20261026 | 18 | {"chain_verified":18} | 251d96fe34ddbdd0b4b8fd69d063065cbd452fa43b71b106c2101401ae80502b | Base commerce-payments v1.1 authorizations; payload rebuilt | SPEC §25 | -
@@ -16,10 +16,10 @@ bundles/real_svm | 46 | {"chain_failed":2,"chain_verified":44} | c3c618962e4ef45
 bundles/real_svm_mandate | 2 | {"chain_incomplete":2} | 3749ebaf2d72163a6bb38956792a9a4a0cf64d987d5b9185f3d14a8fb9c2be3e | our Solana mainnet payment of 2026-10-31 bound to an AP2 mandate pack (Memo = SHA-256 of the chain); needs APC_AP2EV | SPEC §31.9 | -
 bundles/real_v02 | 116 | {"chain_verified":116} | d9b475e3d008ee86f756ae8ae93aff2fcd2f0e5e11bdbe87560b032a569abf9e | Base USDC EIP-3009 executions, window 52942756; envelope reconstructed | bundles/real_v02/README | -
 bundles/real_v02_misc | 1 | {"chain_verified":1} | 098ae584e62c46d3e693deb7968b43d2ac6b40a3afcb91acbd175df12f53d78e | Base ERC-8021 Schema 0 execution; envelope reconstructed | bundles/real_v02_misc/README | -
-bundles/real_v02_passkey | 2 | {"chain_verified":2} | a384776b530aeb25b59c0b36ed0c9f62f615c91efe2d65f0fa3d78086ad244c0 | Base block 53093490: a Coinbase Smart Wallet passkey payer and one EOA payer; envelope reconstructed | bundles/real_v02_passkey/README | -
-bundles/real_v02_wallet | 2 | {"chain_verified":2} | a87a2d3506aaf2127c8965f1732104376b219b86aa8d8bf18593db91e07e02b1 | Base Coinbase Smart Wallet payers; envelope reconstructed | bundles/real_v02_wallet/README | -
-bundles/real_v03 | 19 | {"chain_verified":19} | 7e3158552f08201d024f3870d4592f1b599264c78cd8138b1638be4f10961421 | Base executions with inclusion proofs; envelope reconstructed | bundles/real_v03/MANIFEST.json | -
-bundles/real_v03_canonical | 19 | {"chain_verified":19} | bf7ea80c9fd8f0c82b54dc668cf33030d218ef7331fbc2bd230fc3ef9e02745b | real_v03 with the canonical member (L1 replies) | bundles/real_v03_canonical/SHA256SUMS | -
+bundles/real_v02_passkey | 2 | {"chain_incomplete":1,"chain_verified":1} | a384776b530aeb25b59c0b36ed0c9f62f615c91efe2d65f0fa3d78086ad244c0 | Base block 53093490: a Coinbase Smart Wallet passkey payer and one EOA payer; envelope reconstructed | bundles/real_v02_passkey/README | -
+bundles/real_v02_wallet | 2 | {"chain_incomplete":2} | a87a2d3506aaf2127c8965f1732104376b219b86aa8d8bf18593db91e07e02b1 | Base Coinbase Smart Wallet payers; envelope reconstructed | bundles/real_v02_wallet/README | -
+bundles/real_v03 | 19 | {"chain_incomplete":4,"chain_verified":15} | 7e3158552f08201d024f3870d4592f1b599264c78cd8138b1638be4f10961421 | Base executions with inclusion proofs; envelope reconstructed | bundles/real_v03/MANIFEST.json | -
+bundles/real_v03_canonical | 19 | {"chain_incomplete":4,"chain_verified":15} | bf7ea80c9fd8f0c82b54dc668cf33030d218ef7331fbc2bd230fc3ef9e02745b | real_v03 with the canonical member (L1 replies) | bundles/real_v03_canonical/SHA256SUMS | -
 bundles/real_v04_l1state | 8 | {"chain_verified":8} | 8ad2c56d12256da50fd4d85eb5c7fcaadf1b8ae9c6096bcc7676ca5f1e292d9b | real_v03_canonical with L1 state proofs | bundles/real_v04_l1state/MANIFEST.json | --l1-checkpoint 0x9140c56ce20a77dca7d648364bca6470be6a7f88297e652a20f7e46e4a14f3a6
 bundles/real_world_20261026 | 90 | {"chain_incomplete":1,"chain_verified":89} | ca700ffba6d7020e9590406be92d016c07e9078eec0a1d08ceefb84fd2d7eb0c | EIP-3009 executions on 10 EVM networks; envelope reconstructed | bundles/real_world_20261026/MANIFEST.json | -
 bundles/xlm_real_20261026 | 25 | {"chain_incomplete":18,"chain_verified":7} | 7d654e0385ecf3ee9b05ec4b5610256938725e992a3ce142feca931940a99a71 | Stellar TESTNET settlements of the x402.org facilitator; payload rebuilt | SPEC §20 | -
