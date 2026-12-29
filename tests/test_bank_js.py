@@ -263,7 +263,28 @@ class Same(unittest.TestCase):
                       ["--user-key", self.proc, m], u + ["--response", f, m], u + ["--receipt-key", self.bank, m], u + ["--statement", "none", m], u + [self.dir]]
         self.assertEqual({rc for rc, _ in self.same()}, {64})
         self.asked = [u + one[:i] + one[i + 2:] + ["--response", self.file(b), self.file(B.sign(b).encode()), m] for i in (0, 2, 4)]       # each of the three left out alone
-        self.assertEqual({json.loads(line)["reason"] for _, line in self.same()}, {"refused:response_1:the_key_of_the_bank_is_not_given"})
+        self.assertEqual({(rc, json.loads(line)["verdict"], json.loads(line)["reason"]) for rc, line in self.same()}, {(2, "not_established", "refused:response_1:the_key_of_the_bank_is_not_given")})
+
+    def test_keys_and_times_at_their_edges(self):
+        m, raw = B.mandate(), B.body(B.mandate())
+        doc = ["--response", self.file(raw), self.file(B.sign(raw).encode())]
+        n = lambda size, first=128, last=1: T.b64u(bytes([first]) + bytes(size - 2) + bytes([last]))         # noqa: E731
+        for change in ({"n": n(256)}, {"n": n(1024)}, {"n": n(255)}, {"n": n(1025)}, {"n": n(256, 127)}, {"n": n(256, 128, 2)}, {"n": B.BANK["n"] + "="}, {"n": ""}, {"kty": "EC"}, {"e": "Aw"}, {"kid": ""}, {"kid": 1}, {"alg": "PS256", "use": "sig", "key_ops": ["verify"]},
+                       {"alg": "RS256"}, {"use": "enc"}, {"d": "AA"}, {"x5c": []}):
+            self.asked.append(["--user-key", self.user, "--bank-key", self.file(dict(B.BANK, **change)), *BANK_ARGS, *doc, self.file(m)])
+        for change in ({"d": "AA"}, {"crv": "P-384"}, {"kty": "OKP"}, {"alg": "ES256"}, {"alg": "ES384"}, {"x": T.b64u(b"\x01" * 32)}, {"x": ""}):
+            self.asked.append(["--user-key", self.file(dict(T.USER.jwk, **change)), "--statement", self.file(B.camt([B.entry(B.end_to_end(m))])), self.file(m)])
+        # a booking at each side of the first second of the mandate, by how the bank writes the time: of any zone, of one zone, of a day
+        for zone, last in (("", 12 * 3600), ("Z", 0), ("+14:00", -14 * 3600), ("-01:59", 7140)):
+            for d in (-1, 0, 1):
+                start = T.NOW // 86400 * 86400 + 86400
+                late = B.mandate(open_kw={"nbf": start + last + d})
+                self.say([late], [B.camt([B.entry(B.end_to_end(late)).replace("<Dt>%s</Dt>" % B.DAY, "<DtTm>%s%s</DtTm>" % (B.iso(start)[:19], zone))])])
+        for least in (1249, 1250, 1251):
+            self.say([B.mandate(cons=[dict(RANGE, min=least)])], [B.camt([])], [(raw, B.sign(raw).encode())], more=self.BOTH)
+        ours = self.same()
+        self.assertEqual({rc for rc, _ in ours}, {1, 2, 64})
+        self.assertEqual(["paid_before_the_mandate" in line for _, line in ours[24:36]], [False, False, True] * 4)
 
     def test_a_mandate_it_does_not_read_is_never_decided(self):
         """Where Python reads more, JavaScript says nothing: exit 64, no line. Where the mandate is not sound, neither decides."""
