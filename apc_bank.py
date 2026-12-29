@@ -12,6 +12,7 @@ MANDATE.json: the `mandate` member of a bundle (SPEC 31), one for each closed ma
 --receipt: a signed AP2 Payment Receipt. It has no amount and no currency: a card payment is never established by it alone.
 Exit 0: `payment_within_the_mandate`, every payment signed by the bank as settled. Exit 1: `mandate_exceeded`, a breach that a document shows, also when another proof is missing;
 `breaches` says for each whether the document is signed. Exit 2: `not_established`, with the reason. Exit 64: usage. Exit 70: an error of this program, nothing decided.
+`notices` says what changes no answer, as a mandate without an expiry. `mandate_exceeded` compares documents: it is no judgment of law.
 No account, name, card number or free text of a document is ever printed, in an error either."""
 import collections
 import datetime
@@ -73,6 +74,7 @@ OB_BODY = {"Data!": dict(_skip("ConsentId! StatusReason ExpectedExecutionDateTim
 OB = "http://openbanking.org.uk/"
 OB_CRIT = [OB + "iat", OB + "iss", OB + "tan"]
 OB_STATUS = dict({s: "accepted_not_settled" for s in ("RCVD", "PDNG", "ACTC", "PATC", "ACCP", "ACFC", "ACSP", "ACWC", "ACWP", "BLCK")}, ACSC="settled", ACCC="settled", RJCT="refused")
+UK_IBAN, UK_ACCOUNT = re.compile(r"GB[0-9]{2}[A-Z]{4}([0-9]{14})\Z"), re.compile(r"[0-9]{14}\Z")
 IBAN = re.compile(r"[A-Z]{2}[0-9]{2}[A-Z0-9]{11,30}\Z")
 PAYTO = re.compile(r"payto://iban/(?:[A-Z0-9]{8}(?:[A-Z0-9]{3})?/)?([A-Z]{2}[0-9]{2}[A-Z0-9]{11,30})\Z")
 AMOUNT = re.compile(r"(0|[1-9][0-9]{0,17})(?:\.([0-9]{1,5}))?\Z")
@@ -82,7 +84,9 @@ BREACHES = ("paid_after_the_revocation", "paid_before_the_mandate", "paid_after_
             "paid_twice", "used_more_than_once", "max_occurrences", "budget")
 DOES_NOT_SHOW = ("what was asked for and what was delivered: only the payments are read",
                  "that no other payment was made under the mandate: only the documents given are read",
-                 "who holds the keys given: that a key is the bank's, or the processor's, is the word of who gave it")
+                 "who holds the keys given: that a key is the bank's, or the processor's, is the word of who gave it",
+                 "that a payment outside the mandate was not authorised in law, or who has to bear it: `mandate_exceeded` compares documents, and nothing else",
+                 "that the payer passed a strong customer authentication: no document read here says it")
 NOT_SIGNED = "that the bank wrote the statement: the file carries no signature that this program reads, and whoever gave it can have changed it"
 
 
@@ -127,6 +131,26 @@ def payto(v):
     """The IBAN of an RFC 8905 payto://iban/ URI, None of anything else."""
     m = PAYTO.match(v) if isinstance(v, str) else None
     return m and m[1]
+
+
+def uk(v):
+    """The sort code and the account number, 14 digits, of a sound IBAN of the United Kingdom or of an account written so; None of any other."""
+    m = UK_IBAN.match(v)
+    if m and int("".join(str(int(c, 36)) for c in v[4:] + v[:4])) % 97 == 1:
+        return m[1]
+    return v if UK_ACCOUNT.match(v) else None
+
+
+def apart(a, b):
+    """An empty text where two accounts are the same, `is_another` where they are certainly not, else why that cannot be told (SPEC 32.49 (c))."""
+    if a == b:
+        return ""
+    x, y, domestic = uk(a), uk(b), a.isdigit() or b.isdigit()
+    if x is None or y is None:
+        return "cannot_be_compared" if domestic else "is_another"
+    if x[6:] != y[6:]:
+        return "is_another"
+    return "has_another_sort_code" if x != y else "" if domestic else "cannot_be_compared"
 
 
 # ------------------------------------------------------------------ XML, closed
@@ -384,9 +408,10 @@ def read_response(body, header, key, iss, tan, now):
     i, account = d["Initiation"], {}
     for who in ("DebtorAccount", "CreditorAccount"):
         a = i.get(who)
-        account[who] = a["Identification"] if a and a["SchemeName"] == "UK.OBIE.IBAN" else None
-        if account[who] is not None and not IBAN.match(account[who]):
-            raise Refused("iban_malformed")
+        form, bad = {"UK.OBIE.IBAN": (IBAN, "iban_malformed"), "UK.OBIE.SortCodeAccountNumber": (UK_ACCOUNT, "sort_code_account_malformed")}.get(a and a["SchemeName"], (None, None))
+        account[who] = a["Identification"] if form else None
+        if form and not form.match(account[who]):
+            raise Refused(bad)
     created, updated = when(d["CreationDateTime"], True)[0], when(d["StatusUpdateDateTime"], True)[0]
     if created > updated or created > head[OB + "iat"] + apc_spend.CLOCK_TOLERANCE:
         raise Refused("the_times_do_not_agree")
@@ -453,9 +478,9 @@ def read_mandate(member, user_key):
     text, tid = member["chain"].encode("ascii"), cc.get("transaction_id")
     pi = cc["payment_instrument"] if isinstance(cc.get("payment_instrument"), dict) else {}
     return {"open": ident, "use": use, "terms": oc, "amount": amount[0], "currency": amount[1], "broken": any(r.startswith("failed") for r in out), "gaps": gaps,
-            "refs": {"AP2" + hashlib.sha256(text).hexdigest()[:32].upper()} | ({tid} if isinstance(tid, str) and 0 < len(tid) <= 35 and tid != "NOTPROVIDED" else set()),
+            "refs": {"AP2" + hashlib.sha256(text).hexdigest()[:28].upper()} | ({tid} if isinstance(tid, str) and 0 < len(tid) <= 35 and tid != "NOTPROVIDED" else set()),
             "reference": apc_ap2.sha_b64u(member["chain"].split("~~")[-1]), "payee": payto(pi.get("payee_address")), "payer": payto(pi.get("id")),
-            "exp": rep["time"]["exp"], "nbf": rep["time"]["nbf"], "status": [(mod, member, ((rep["open"], ident), (rep["closed"], use)))]}
+            "long": isinstance(tid, str) and 31 < len(tid) <= 35, "exp": rep["time"]["exp"], "nbf": rep["time"]["nbf"], "status": [(mod, member, ((rep["open"], ident), (rep["closed"], use)))]}
 
 
 # ------------------------------------------------------------------ the comparison
@@ -481,8 +506,12 @@ def _against(m, f):
             gaps.append("the_mandate_names_no_%s_account" % who)
         elif f[who] is None:
             gaps.append("the_%s_account_is_not_shown" % who)
-        elif m[who] != f[who]:
-            over.append(why)
+        else:
+            how = apart(m[who], f[who])
+            if how == "is_another":
+                over.append(why)
+            elif how:
+                gaps.append("the_%s_account_%s" % (who, how))
     return over, gaps, units if ccy == m["currency"] else None
 
 
@@ -589,8 +618,9 @@ def judge(mandates, statements=(), responses=(), receipts=(), refused=(), budget
         for x in outs:
             o, g, units = _against(m, x)
             told.append((units, x["payee"]))
-            if any(units != f or any(None not in (x[k], s[k]) and x[k] != s[k] for k in ("payee", "payer")) for f, s in zip(facts, settled)):
-                why.append("the_documents_disagree")          # the signed word is counted, not this one
+            how = {"units" for f in facts if units != f} | {apart(x[k], s[k]) for s in settled for k in ("payee", "payer") if None not in (x[k], s[k])} - {""}
+            if how:
+                why.append("the_documents_cannot_be_compared" if how == {"cannot_be_compared"} else "the_documents_disagree")          # the signed word is counted, not this one
                 continue
             broke(o, STATED)
             if not settled:
@@ -676,8 +706,9 @@ def judge(mandates, statements=(), responses=(), receipts=(), refused=(), budget
     said = found + gaps
     for r in rows:
         del r["live"], r["proof"]
+    notices = ["a_transaction_id_is_longer_than_31_characters"] * any(m["long"] for m in mandates) + ["the_open_mandate_shows_no_expiry"] * (head["exp"] is None)
     return dict({"verdict": verdict, "also": said[1:], "breaches": [{"breach": b, "evidence": breaches[b]} for b in found], "by_payment": rows, "open_mandate_sha256": head["open"],
-                 "currency": head["currency"], "total": total, "net": net, "held": held, "movements_of_no_mandate_given": loose,
+                 "currency": head["currency"], "total": total, "net": net, "held": held, "movements_of_no_mandate_given": loose, "notices": notices,
                  "not_read": sorted({p for s in (*statements, *responses) for p in s["not_read"]}), "does_not_show": list(DOES_NOT_SHOW) + [NOT_SIGNED] * bool(statements)}, **({"reason": said[0]} if said else {}))
 
 

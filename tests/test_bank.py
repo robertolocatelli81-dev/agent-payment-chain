@@ -21,6 +21,13 @@ import apc_mandate as am
 
 LABEL = "Synthetic test data. Invented; no real person, account or card."
 PAYER, PAYEE, ELSE = "ZZ11TESTPAYER00000001", "ZZ22TESTPAYEE00000002", "ZZ33TESTOTHER00000003"
+def gb(sort, number, code="TEST", check=None):
+    """An invented IBAN of the form of the United Kingdom (Pay.UK, Format of the IBAN issued in the UK, October 2018)."""
+    text = code + sort + number
+    digits = "".join(str(int(c, 36)) for c in text + "GB00")
+    return "GB%02d" % ((98 - int(digits) % 97) if check is None else check) + text
+
+
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 RSA = rsa.generate_private_key(public_exponent=65537, key_size=2048)
 BANK = {"kty": "RSA", "e": "AQAB", "n": T.b64u(RSA.public_key().public_numbers().n.to_bytes(256, "big")), "kid": "bank-test-1"}
@@ -43,7 +50,7 @@ def mandate(cents=1250, cons=None, open_kw=None, currency="EUR", o=None, instrum
 
 
 def end_to_end(m):
-    return "AP2" + ab.hashlib.sha256(m["chain"].encode()).hexdigest()[:32].upper()
+    return "AP2" + ab.hashlib.sha256(m["chain"].encode()).hexdigest()[:28].upper()
 
 
 def entry(e2e="NOTPROVIDED", amount="12.50", ccy="EUR", side="DBIT", ref=None, state="BOOK", day=DAY, payee=PAYEE, more="", tx="", entry_amount=None, rvsl=""):
@@ -69,12 +76,16 @@ def camt(entries, kind="053", account=PAYER, opening=100000, closing=None, head=
             % (head, LABEL, ns or ab.NS % kind, top, next(COUNT), one, page, account, bal if kind == "053" else "", "".join(entries), one, top)).encode()
 
 
+def scheme(account):
+    return "UK.OBIE.IBAN" if account[:1].isalpha() else "UK.OBIE.SortCodeAccountNumber"
+
+
 def body(m, amount="12.50", ccy="EUR", status="ACSC", ident=None, payer=PAYER, payee=PAYEE, created=None, e2e=None, **kw):
     created = T.NOW + 60 if created is None else created
     d = {"DomesticPaymentId": ident or "test-%d" % next(COUNT), "ConsentId": "c", "CreationDateTime": iso(created), "Status": status, "StatusUpdateDateTime": iso(created + 5),
          "Initiation": {"InstructionIdentification": "i", "EndToEndIdentification": e2e or end_to_end(m), "InstructedAmount": {"Amount": amount, "Currency": ccy},
-                        "DebtorAccount": {"SchemeName": "UK.OBIE.IBAN", "Identification": payer, "Name": "TEST PAYER"}, "SupplementaryData": {"note": LABEL},
-                        "CreditorAccount": {"SchemeName": "UK.OBIE.IBAN", "Identification": payee, "Name": "TEST PAYEE"}}}
+                        "DebtorAccount": {"SchemeName": scheme(payer), "Identification": payer, "Name": "TEST PAYER"}, "SupplementaryData": {"note": LABEL},
+                        "CreditorAccount": {"SchemeName": scheme(payee), "Identification": payee, "Name": "TEST PAYEE"}}}
     d.update(kw)
     return json.dumps({"Data": d, "Links": {"Self": "https://bank.example/1"}, "Meta": {}}).encode()
 
@@ -287,6 +298,59 @@ class Bank(unittest.TestCase):
         self.assertEqual((r["verdict"], r["reason"], r["total"]), ("not_established", "the_documents_disagree", 1250), r)
         r = ask([self.m], [camt([entry(self.e2e, payee=ELSE)])], [body(self.m)])
         self.assertEqual((r["verdict"], r["reason"]), ("not_established", "the_documents_disagree"), r)
+
+    def test_the_reference_is_whole_where_a_scheme_carries_31_characters(self):
+        own = [r for r in ab.read_mandate(self.m, T.USER.jwk)["refs"] if r.startswith("AP2")]
+        self.assertEqual([len(r) for r in own], [31])
+        self.assertEqual(ask([self.m], [camt([entry(own[0][:31], amount="99.00")])])["breaches"], [{"breach": "amount_over_the_mandate", "evidence": ab.STATED}])
+        for n, long in ((31, False), (32, True), (35, True), (36, False)):      # of 36 it is no reference at all
+            m = mandate(transaction_id="t" * n)
+            self.assertEqual("a_transaction_id_is_longer_than_31_characters" in ask([m], responses=[body(m)])["notices"], long, n)
+
+    def test_accounts_of_the_united_kingdom(self):
+        """Every form of the mandate's account beside every form the bank can show: a breach only between two account numbers that differ."""
+        self.assertEqual(gb("309617", "00709943", "LOYD"), "GB19LOYD30961700709943")      # the example of the Pay.UK standard
+        sort, number = "000001", "00000002"
+        good = gb(sort, number)
+        named = {"good": good, "wrong_check": gb(sort, number, check=0), "letters": gb("00000A", number), "long": gb(sort, number + "0"), "elsewhere": "ZZ22TEST" + sort + number}
+        shown = {"same": sort + number, "other_sort": "000009" + number, "other_number": sort + "00000009", "both": "00000900000009"}
+        for (name, mine), (form, theirs), who in itertools.product(named.items(), shown.items(), ("payee", "payer")):
+            with self.subTest(name=name, form=form, who=who):
+                m = mandate(instrument={"payee_address" if who == "payee" else "id": "payto://iban/" + mine})
+                r = ask([m], responses=[body(m, **{who: theirs})])
+                want = "the_%s_account_cannot_be_compared" % who if name != "good" else {"same": None, "other_sort": "the_%s_account_has_another_sort_code" % who}.get(form, {"payee": "another_payee", "payer": "another_payer_account"}[who])
+                self.assertEqual((first_reason(r), r["also"]), (want, []))
+                self.assertFalse(re.search(r"%s|%s" % (theirs, mine), json.dumps(r)))
+        for text in ("0000010000000", "000001000000022", "00000100000O02", "00-00-0100000002", "", "\u0661" * 14):
+            raw = json.loads(body(self.m))
+            raw["Data"]["Initiation"]["CreditorAccount"].update(SchemeName="UK.OBIE.SortCodeAccountNumber", Identification=text)
+            self.refused("sort_code_account_malformed", signed, json.dumps(raw).encode())
+
+    def test_the_two_forms_of_one_account_do_not_disagree(self):
+        mine, theirs = gb("000001", "00000002"), gb("000001", "00000009")
+        m = mandate(instrument={"payee_address": "payto://iban/" + mine})
+        e = end_to_end(m)
+        for written, digits, want in ((mine, "00000100000002", None), (theirs, "00000100000002", "the_documents_disagree"), (mine, "00000900000002", "the_payee_account_has_another_sort_code"), (mine, "00000100000009", "another_payee"), (ELSE, "00000100000002", "the_documents_cannot_be_compared"),
+                                      (gb("000001", "00000002", "TSTB"), "00000100000002", None)):
+            r = ask([m], [camt([entry(e, payee=written)])], [body(m, payee=digits)])
+            self.assertEqual(first_reason(r), want, (written, digits))
+            self.assertEqual("the_documents_disagree" in [r.get("reason"), *r["also"]], written == theirs or digits != "00000100000002", (written, digits))
+        for written, want in ((theirs, "another_payee"), (gb("000009", "00000002"), "the_payee_account_has_another_sort_code"), (gb("000001", "00000002", "TSTB"), "the_payee_account_cannot_be_compared"), (mine, "the_statement_is_not_signed")):
+            self.assertEqual(first_reason(ask([m], [camt([entry(e, payee=written)])])), want)          # one rule, whichever way the bank writes the account
+
+    def test_a_mandate_without_an_end_is_said_and_changes_nothing(self):
+        no_end = "the_open_mandate_shows_no_expiry"
+        for cons in ([{"type": "payment.amount_range", "currency": "EUR", "max": 5000}], []):
+            m, ends = mandate(o=T.issue({k: v for k, v in T.open_content(cons).items() if k != "exp"})), mandate(cons=cons)
+            for kw in ({}, {"amount": "12.51"}, {"status": "PDNG"}):
+                a, b = (ask([x], responses=[body(x, ident="one", **kw)]) for x in (m, ends))
+                self.assertEqual((a["notices"], b["notices"]), ([no_end], []))
+                self.assertEqual([(x["verdict"], x.get("reason"), x["also"], x["breaches"]) for x in (a, b)][0], (b["verdict"], b.get("reason"), b["also"], b["breaches"]))
+
+    def test_what_a_breach_is_not(self):
+        r = ask([self.m], responses=[body(self.m, "12.51")])
+        for part in ("not authorised in law", "strong customer authentication"):
+            self.assertEqual(sum(part in x for x in r["does_not_show"]), 1, part)
 
     # -------------------------------------------------------------- the readers
     def test_xml_refused(self):
@@ -603,7 +667,7 @@ class Bank(unittest.TestCase):
             with self.subTest(args):
                 rc, out, err = self.run_main(args, f)
                 self.assertEqual(rc, want, out + err)
-                self.assertFalse(re.search("ZZ[0-9]{2}|TEST PAY|BANKREF|AP2[0-9A-F]{32}|Traceback", out + err), out + err)
+                self.assertFalse(re.search("ZZ[0-9]{2}|TEST PAY|BANKREF|AP2[0-9A-F]{28}|Traceback", out + err), out + err)
                 self.assertTrue((out + err).isascii())
         with mock.patch.object(ab, "judge", side_effect=KeyError(PAYER)):
             rc, out, err = self.run_main(u + ["--statement", "s", "m"], f)

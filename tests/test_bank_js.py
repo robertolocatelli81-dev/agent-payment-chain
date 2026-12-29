@@ -4,6 +4,7 @@ import contextlib
 import copy
 import functools
 import io
+import itertools
 import json
 import os
 import random
@@ -19,6 +20,7 @@ import apc_bank as ab
 T, G = B.T, B.G
 READER, BATCH = (os.path.join(B.ROOT, *p) for p in (("js", "apc_bank.mjs"), ("tests", "js_batch.mjs")))
 BANK_ARGS = ["--bank-iss", "0015800000testorg", "--bank-tan", "openbanking.example"]
+UK = [B.gb("000001", "00000002"), B.gb("000009", "00000002"), B.gb("000001", "00000009"), B.gb("000001", "00000002", "TSTB"), B.gb("000001", "00000002", check=0), "00000100000002", "00000900000002", "00000100000009"]
 RANGE = {"type": "payment.amount_range", "currency": "EUR", "max": 5000}
 PIECES = [b"<", b">", b"&amp;", b"&#49;", b"&#x31;", b"&#0;", b"&#xD800;", b"&x;", b"&", b"<!-- - -->", b"<!-- -- -->", b"<![CDATA[1]]>", b"<![CDATA[]]>", b"]]>", b"<?a b?>", b"<?xml?>", b"\r\n", b"\r", b"\t", b" ", b"\0", b"\x01", b"\xff",
           b"\xef\xbb\xbf", b"\xc2\x85", b"\xe2\x80\xa8", b"\xef\xbf\xbf", b"\xf0\x9f\x98\x80", b"'", b'"', b"/", b"<a/>", b"</Ntry>", b"<Ntry>", b"xmlns='urn:x'", b"xmlns:q='urn:x' ", b"q:", b"\xc3\xa9", b"0", b"1", b"-", b"<!DOCTYPE a>", b"<!ENTITY>", b"1.0"]
@@ -90,28 +92,36 @@ class Same(unittest.TestCase):
                              [RANGE, {"type": "payment.budget", "currency": "EUR", "max": 30}, dict({"type": "payment.agent_recurrence", "frequency": r.choice(("ON_DEMAND", "DAILY"))}, **r.choice(({}, {"max_occurrences": 1}, {"max_occurrences": 2})))],
                              [{"type": "payment.allowed_payees", "allowed": [{"id": r.choice(("m", "merchant-1", "x")), "name": "n"}]}], [{"type": "payment.allowed_payment_instruments", "allowed": [{"id": "payto://iban/" + r.choice((B.PAYER, B.ELSE)), "type": "bank_account"}]}],
                              [{"type": "payment.agent_recurrence", "frequency": "ON_DEMAND"}]))
-            o = T.issue(T.open_content(cons, **r.choice(({}, {"exp": T.NOW + 30 * 86400}, {"exp": T.NOW + 30}, {"exp": T.NOW - 5, "nbf": T.NOW - 99}, {"nbf": T.NOW + 90}, {"nbf": T.NOW + 86400 * 5}))))
-            extra = r.choice(({}, {}, {"transaction_id": "ORDER-7"}, {"transaction_id": "NOTPROVIDED"}, {"transaction_id": "x" * 36}))
-            ms = [B.mandate(r.choice((1250, 1250, 1250, 6000)), o=o, instrument=r.choice(({}, {}, {}, {"id": "card-1"}, {"payee_address": None}, {"payee_address": "payto://iban/ZZTESTBANK1/" + B.PAYEE})), **extra) for _ in range(r.choice((1, 1, 2, 3)))]
+            terms = T.open_content(cons, **r.choice(({}, {"exp": T.NOW + 30 * 86400}, {"exp": T.NOW + 30}, {"exp": T.NOW - 5, "nbf": T.NOW - 99}, {"nbf": T.NOW + 90}, {"nbf": T.NOW + 86400 * 5})))
+            if r.random() < .15:
+                del terms["exp"]
+            o = T.issue(terms)
+            extra = r.choice(({}, {}, {"transaction_id": "ORDER-7"}, {"transaction_id": "NOTPROVIDED"}, {"transaction_id": "x" * 36}, {"transaction_id": "x" * 32}, {"transaction_id": "\U0001f600" * 31}))
+            ms = [B.mandate(r.choice((1250, 1250, 1250, 6000)), o=o, instrument=r.choice(({}, {}, {}, {"id": "card-1"}, {"payee_address": None}, {"payee_address": "payto://iban/ZZTESTBANK1/" + B.PAYEE}, {"payee_address": "payto://iban/" + UK[0]}, {"id": "payto://iban/" + UK[4]})), **extra) for _ in range(r.choice((1, 1, 2, 3)))]
             docs = {"statements": [], "responses": [], "receipts": []}
             for _ in range(r.choice((0, 1, 1, 2))):
                 kind, es = r.choice(("053", "054")), []
                 for _ in range(r.randrange(4)):
                     m = r.choice(ms)
                     e = B.entry(r.choice((B.end_to_end(m), B.end_to_end(m), "ORDER-7", "NOTPROVIDED")), amount=r.choice(("12.50", "12.50", "12.50", "12.51", "12.49", "60.00")), ccy=r.choice(("EUR",) * 5 + ("USD",)), side=r.choice(("DBIT", "DBIT", "DBIT", "CRDT")),
-                                ref=r.choice((None, None, None, "", "SAME")), state=r.choice(("BOOK", "BOOK", "BOOK", "PDNG", "INFO", "FUTR")), day=r.choice((B.DAY, B.DAY, B.iso(T.NOW + 40 * 86400)[:10], B.iso(T.NOW)[:10] + "Z")), payee=r.choice((B.PAYEE, B.PAYEE, B.ELSE, None)),
+                                ref=r.choice((None, None, None, "", "SAME")), state=r.choice(("BOOK", "BOOK", "BOOK", "PDNG", "INFO", "FUTR")), day=r.choice((B.DAY, B.DAY, B.iso(T.NOW + 40 * 86400)[:10], B.iso(T.NOW)[:10] + "Z")), payee=r.choice((B.PAYEE, B.PAYEE, B.ELSE, None, r.choice(UK[:5]))),
                                 tx=r.choice(("", "", "", "<RtrInf/>", "<Chrgs/>", "<AmtDtls><InstdAmt><Amt Ccy='EUR'>12.50</Amt></InstdAmt></AmtDtls>")), rvsl=r.choice(("", "", "", "<RvslInd>true</RvslInd>", "<RvslInd>0</RvslInd>")))
                     es.append(e.replace("</TxDtls>", "</TxDtls>" + e[e.index("<TxDtls>"):e.index("</NtryDtls>")], 1) if r.random() < .1 else e)
                 s = B.camt(es, kind, account=r.choice((B.PAYER, B.PAYER, B.ELSE)), closing=r.choice((None, None, None, 5)))
                 docs["statements"] += [s] if r.random() < .8 or kind == "054" else [s, B.camt(es, "054")]
             for _ in range(r.choice((0, 0, 1, 2))):
                 m, at = r.choice(ms), T.NOW + r.choice((60, 60, 90, 91, 86400 * 6))
-                b = B.body(m, r.choice(("12.50", "12.50", "12.5", "12.51", "12.49", "60")), ccy=r.choice(("EUR",) * 5 + ("USD",)), status=r.choice(sorted(ab.OB_STATUS) + ["ACSC"] * 12 + ["BAD"]), ident=r.choice((None, None, "one")), payer=r.choice((B.PAYER, B.PAYER, B.ELSE)),
-                           payee=r.choice((B.PAYEE, B.PAYEE, B.ELSE)), created=at, e2e=r.choice((None, None, None, "ORDER-7", "?")))
+                b = B.body(m, r.choice(("12.50", "12.50", "12.5", "12.51", "12.49", "60")), ccy=r.choice(("EUR",) * 5 + ("USD",)), status=r.choice(sorted(ab.OB_STATUS) + ["ACSC"] * 12 + ["BAD"]), ident=r.choice((None, None, "one")), payer=r.choice((B.PAYER, B.PAYER, B.ELSE, r.choice(UK))),
+                           payee=r.choice((B.PAYEE, B.PAYEE, B.ELSE, r.choice(UK), r.choice(UK))), created=at, e2e=r.choice((None, None, None, "ORDER-7", "?")))
                 docs["responses"].append((b, B.sign(b, header={ab.OB + "iat": min(at, B.NOW)}).encode() + b"\n"))
             for _ in range(r.choice((0, 0, 1, 2))):
                 docs["receipts"].append(B.receipt(r.choice(ms), payment_id=r.choice(("p1", "p2")), **r.choice(({}, {}, {"status": "Error", "error": "e", "error_description": "d"}, {"reference": "x"}, {"iat": 1.5}))))
             self.say(ms, more=self.BOTH + r.choice(([], [], ["--budget-unit", "major"], ["--budget-unit", "minor"])), **docs)
+        for a, b in itertools.product(UK, UK):           # each account beside each other, in both papers
+            if a[:1] == "G":
+                m = B.mandate(instrument={"payee_address": "payto://iban/" + a})
+                raw = B.body(m, payee=b)
+                self.say([m], [B.camt([B.entry(B.end_to_end(m), payee=x)]) for x in UK[:2]], [(raw, B.sign(raw).encode())], more=self.BOTH)
         for rc, line in self.same():
             seen.add(rc)
             if line:

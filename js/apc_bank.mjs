@@ -170,6 +170,20 @@ export function when(text, exact) {
 }
 const IBAN = /^[A-Z]{2}[0-9]{2}[A-Z0-9]{11,30}$/;
 const payto = (v) => typeof v === "string" ? /^payto:\/\/iban\/(?:[A-Z0-9]{8}(?:[A-Z0-9]{3})?\/)?([A-Z]{2}[0-9]{2}[A-Z0-9]{11,30})$/.exec(v)?.[1] ?? null : null;
+const DOMESTIC = /^[0-9]{14}$/;
+function uk(v) {
+  if (DOMESTIC.test(v)) return v;
+  const digits = /^GB[0-9]{2}[A-Z]{4}([0-9]{14})$/.exec(v)?.[1];
+  return digits && BigInt([...v.slice(4) + v.slice(0, 4)].map((c) => parseInt(c, 36)).join("")) % 97n === 1n ? digits : null;
+}
+/** "" the same account, "is_another" certainly not the same, else why that cannot be told (SPEC 32.49 (c)). */
+function apart(a, b) {
+  if (a === b) return "";
+  const x = uk(a), y = uk(b), domestic = DOMESTIC.test(a) || DOMESTIC.test(b);
+  if (!x || !y) return domestic ? "cannot_be_compared" : "is_another";
+  if (x.slice(6) !== y.slice(6)) return "is_another";
+  return x !== y ? "has_another_sort_code" : domestic ? "" : "cannot_be_compared";
+}
 
 const get = (node, ...path) => { for (const n of path) { node = node?.get(n)?.[0]; } return node; };
 const must = (node, ...path) => get(node, ...path) ?? refuse(`element_missing:${path.join("/")}`);
@@ -291,8 +305,9 @@ function readResponse(body, header, bank, iss, tan, now) {
   if (!Object.hasOwn(STATUS, d.get("Status"))) refuse("code_not_known:Status");
   for (const k of ["DebtorAccount", "CreditorAccount"]) {
     const a = i.get(k);
-    who[k] = a?.get("SchemeName") === "UK.OBIE.IBAN" ? a.get("Identification") : null;
-    if (who[k] !== null && !IBAN.test(who[k])) refuse("iban_malformed");
+    const [form, bad] = { "UK.OBIE.IBAN": [IBAN, "iban_malformed"], "UK.OBIE.SortCodeAccountNumber": [DOMESTIC, "sort_code_account_malformed"], __proto__: null }[a?.get("SchemeName")] ?? [];
+    who[k] = form ? a.get("Identification") : null;
+    if (form && !form.test(who[k])) refuse(bad);
   }
   const created = when(d.get("CreationDateTime"), true)[0], updated = when(d.get("StatusUpdateDateTime"), true)[0];
   if (created > updated || created > iat + TOLERANCE) refuse("the_times_do_not_agree");
@@ -383,15 +398,16 @@ function readMandate(member, userKey) {
     } else throw new Bad(ONLY_PYTHON);
   }
   const times = (k) => { const all = [open.whole, oc].filter((x) => x.has(k)).map((x) => x.get(k)); need(all.every((x) => typeof x === "number"), ONLY_PYTHON); return all; }, exp = times("exp"), nbf = times("nbf"), tid = cc.get("transaction_id");
-  const refs = new Set(["AP2" + sha(chain).toString("hex").slice(0, 32).toUpperCase()]);
+  const refs = new Set(["AP2" + sha(chain).toString("hex").slice(0, 28).toUpperCase()]);
   if (tid && [...tid].length <= 35 && tid !== "NOTPROVIDED") refs.add(tid);
-  return { open: open.id, use: close.id, terms: oc, cons, amount: value, currency, broken, refs, reference: b64u(sha(hops[1])), payee: payto(pi.get("payee_address")), payer: payto(pi.get("id")), exp: exp.length ? Math.min(...exp) : null, nbf: nbf.length ? Math.max(...nbf) : null };
+  return { open: open.id, use: close.id, long: [...tid].length > 31 && [...tid].length <= 35, terms: oc, cons, amount: value, currency, broken, refs, reference: b64u(sha(hops[1])), payee: payto(pi.get("payee_address")), payer: payto(pi.get("id")), exp: exp.length ? Math.min(...exp) : null, nbf: nbf.length ? Math.max(...nbf) : null };
 }
 const readings = (b) => { const m = BigInt(b.get("max")), major = m * 10n ** BigInt(EXPONENT.get(b.get("currency"))); return major === m ? [m] : [m, major].sort((x, y) => (x < y ? -1 : 1)); };
 
 // ---------------------------------------------------------------- the comparison
 const BREACHES = ["paid_after_the_revocation", "paid_before_the_mandate", "paid_after_the_mandate", "another_payee", "another_payer_account", "another_currency", "amount_over_the_mandate", "a_term_of_the_mandate_is_broken", "paid_twice", "used_more_than_once", "max_occurrences", "budget"];
-const NOT_SHOWN = ["what was asked for and what was delivered: only the payments are read", "that no other payment was made under the mandate: only the documents given are read", "who holds the keys given: that a key is the bank's, or the processor's, is the word of who gave it"];
+const NOT_SHOWN = ["what was asked for and what was delivered: only the payments are read", "that no other payment was made under the mandate: only the documents given are read", "who holds the keys given: that a key is the bank's, or the processor's, is the word of who gave it",
+  "that a payment outside the mandate was not authorised in law, or who has to bear it: `mandate_exceeded` compares documents, and nothing else", "that the payer passed a strong customer authentication: no document read here says it"];
 const NOT_SIGNED = "that the bank wrote the statement: the file carries no signature that this program reads, and whoever gave it can have changed it";
 
 function against(m, f, signed) {
@@ -405,7 +421,7 @@ function against(m, f, signed) {
     else if (units > m.amount) f.charges ? gaps.push("charges_can_be_in_the_amount") : over.push("amount_over_the_mandate");
   }
   for (const [who, why] of [["payee", "another_payee"], ["payer", "another_payer_account"]]) {
-    if (m[who] === null) gaps.push(`the_mandate_names_no_${who}_account`); else if (f[who] === null) gaps.push(`the_${who}_account_is_not_shown`); else if (m[who] !== f[who]) over.push(why);
+    if (m[who] === null) gaps.push(`the_mandate_names_no_${who}_account`); else if (f[who] === null) gaps.push(`the_${who}_account_is_not_shown`); else { const how = apart(m[who], f[who]); if (how === "is_another") over.push(why); else if (how) gaps.push(`the_${who}_account_${how}`); }
   }
   return [over, gaps, ccy === m.currency ? units : null];
 }
@@ -467,9 +483,9 @@ function judge(mandates, statements, responses, receipts, refused, unit) {
     }
     const told = [];
     for (const x of outs) {
-      const [o, g, units] = against(m, x, false), known = (k, s) => x[k] !== null && s[k] !== null && x[k] !== s[k];
+      const [o, g, units] = against(m, x, false), how = settled.flatMap((s, n) => [units === facts[n] ? "" : "units", ...["payee", "payer"].map((k) => x[k] === null || s[k] === null ? "" : apart(x[k], s[k]))]).filter(Boolean);
       told.push(units);
-      if (settled.some((s, n) => units !== facts[n] || known("payee", s) || known("payer", s))) { why.push("the_documents_disagree"); continue; }
+      if (how.length) { why.push(how.every((h) => h === "cannot_be_compared") ? "the_documents_cannot_be_compared" : "the_documents_disagree"); continue; }
       o.forEach((b) => broke(b, STATED));
       if (settled.length) continue;
       why.push(...g);
@@ -510,7 +526,8 @@ function judge(mandates, statements, responses, receipts, refused, unit) {
   return map({
     verdict: found.length ? "mandate_exceeded" : gaps.length ? "not_established" : "payment_within_the_mandate", also: said.slice(1), breaches: found.map((b) => map({ breach: b, evidence: breaches.get(b) })),
     by_payment: rows.map((r) => map({ closed_mandate_sha256: r.m.use, state: r.state, evidence: r.proof, amount: r.m.amount, paid: r.paid, net: r.net, over: r.over, reasons: r.reasons })),
-    open_mandate_sha256: head.open, currency: head.currency, total, net, held, movements_of_no_mandate_given: loose, not_read: [...new Set([...statements, ...responses].flatMap((s) => s.notRead))].sort(),
+    open_mandate_sha256: head.open, currency: head.currency, total, net, held, movements_of_no_mandate_given: loose,
+    notices: [...(mandates.some((m) => m.long) ? ["a_transaction_id_is_longer_than_31_characters"] : []), ...(head.exp === null ? ["the_open_mandate_shows_no_expiry"] : [])], not_read: [...new Set([...statements, ...responses].flatMap((s) => s.notRead))].sort(),
     does_not_show: [...NOT_SHOWN, ...(statements.length ? [NOT_SIGNED] : [])], ...(said.length ? { reason: said[0] } : {}),
   });
 }

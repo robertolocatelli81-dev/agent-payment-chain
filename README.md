@@ -144,7 +144,9 @@ node js/apc_bank.mjs --user-key USER.jwk --statement STATEMENT.xml MANDATE.json 
 python3 apc_vi.py CHAIN.json                                                        # a Verifiable Intent v0.1 chain: before the payment
 ```
 
-The transfer carries `AP2` and 32 digits of the mandate's hash as its EndToEndId, a rule of this repository and not of AP2 or ISO 20022, or the mandate's own `transaction_id`. No account, name or card number is printed.
+The transfer carries `AP2` and 28 digits of the mandate's hash as its EndToEndId, 31 characters because UK Faster Payments reads no more: a rule of this repository and not of AP2 or ISO 20022, or the mandate's own `transaction_id`. No account, name or card number is printed.
+Accounts are IBANs in the mandate; a UK sort code and account number in the bank's answer is compared with the end of a GB IBAN. A mandate without an expiry is said in `notices`, and changes no answer.
+`mandate_exceeded` compares documents and is not a judgment of law: it does not mean "not authorised". Nothing here shows a strong customer authentication, and the answer does not replace the file of a dispute. The variable recurring payments (VRP) of Open Banking UK are not read.
 A card payment is never established here: no document read has both the amount and the signature of an issuer, a network or a processor. All test data of banks and cards is invented.
 
 ## 0.26.0, SPEC 32.34 to 32.48 (dated 2026-12-30; released when the tag v0.26.0 has its GitHub release)

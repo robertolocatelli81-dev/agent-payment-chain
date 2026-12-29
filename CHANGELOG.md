@@ -9,6 +9,8 @@ The rules and the measurements behind each entry are in `SPEC.md`; each entry na
   amount: a card payment is not established by it.
 - New: `js/apc_bank.mjs`, a second reader of the same documents in JavaScript, with the same line and exit code. In this repository, not in the PyPI package.
 - Both bank readers decide nothing (exit 64) on a mandate with a member outside its AP2 type.
+- The reference of a transfer has 31 characters, what UK Faster Payments can read. A UK sort code and account number is compared with a GB IBAN of the
+  mandate: a breach only when the account numbers differ. `notices` names a mandate without an expiry and a `transaction_id` that a scheme can cut.
 - New: `apc_vi.py`, the Verifiable Intent v0.1 chain of card mandates: what the user authorised and what the agent asked for. It never says that a card was charged.
 
 ## 0.26.0 (2026-12-30; SPEC 32.34 to 32.48)
