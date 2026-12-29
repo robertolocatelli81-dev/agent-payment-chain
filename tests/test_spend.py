@@ -1273,15 +1273,17 @@ class SolanaNode:
                 seen = seen[[x["sig"] for x in seen].index(params[1]["before"]) + 1:]
             return [{"signature": x["sig"], "blockTime": None if x["sig"] in self.no_time else x["blockTime"], "err": x.get("err")} for x in seen[:self.page]]
         if method == "getTransaction":
+            if params[1]["maxSupportedTransactionVersion"] < 1 and params[0] == "p2":        # p2 is of version 1: a node refuses it to a reader of version 0
+                raise SystemExit("no answer to getTransaction: -32015")
             return next(dict(x, blockTime=None if x["sig"] in self.no_time + self.lost else x["blockTime"]) for x in self.txs if x["sig"] == params[0])
         if method == "getAccountInfo":
             now = {}
             for x in reversed(self.txs):
                 for w in ("preTokenBalances", "postTokenBalances"):
                     now.update({x["keys"][b["accountIndex"]]: None for b in x["meta"]["preTokenBalances"]} if w[1] == "r" else
-                               {x["keys"][b["accountIndex"]]: b["uiTokenAmount"]["amount"] for b in x["meta"][w]})
-            v = now.get(params[0])
-            return {"value": None if v is None else {"owner": TOKEN, "data": {"parsed": {"info": {"tokenAmount": {"amount": v}}}}}}
+                               {x["keys"][b["accountIndex"]]: b for b in x["meta"][w]})
+            b = now.get(params[0])
+            return {"value": b and {"owner": TOKEN, "data": {"parsed": {"info": {"tokenAmount": b["uiTokenAmount"], "owner": b["owner"], "mint": b["mint"]}}}}}
         return {"getFirstAvailableBlock": lambda: self.oldest, "getBlocks": lambda: [params[0]], "getBlockTime": lambda: params[0]}[method]()
 
 
@@ -1358,6 +1360,40 @@ class Statement(unittest.TestCase):
         self.assertEqual(self.solana(SolanaNode([], hide=lambda a, x: True)), [])           # no account at all
         late = [tx("back", T0 + 9200, {ATA: (0, 5)}, [(FAR, ATA, 5)], [ELSE])]               # it was there, empty, before the first one listed
         self.assertEqual(self.solana(SolanaNode(spent + late, hide=lambda a, x: x["sig"] != "back")), "the node's history of ATA does not go back to FROM")
+        back = spent + [tx("refill", T0 + 9200, {ATA: (0, 100)}, [(FAR, ATA, 100)], [ELSE])]
+        shut = spent + [tx("close", T0 + 9200, {ATA: (0, None)}, [], [OWNER])]
+        for txs in (spent, back, shut):                 # it lists the payments under the owner that signed them, and not under the account: empty, refilled, closed
+            self.assertEqual(self.solana(SolanaNode(txs, hide=lambda a, x: a == ATA and x["blockTime"] >= T0)), "the node lists p1, and not among the transactions of ATA")
+            self.assertEqual(self.solana(SolanaNode(txs, hide=lambda a, x: a == ATA)), "the node lists p1, and not among the transactions of ATA")
+        lent = [self.TXS[0], tx("ok", T0 - 100, {ATA: (40, 40)}, [], [OWNER]), tx("taken", T0 + 50, {ATA: (40, 0)}, [(ATA, FAR, 40)], [ELSE]),
+                tx("given", T0 + 60, {ATA: (0, 40)}, [(FAR, ATA, 40)], [ELSE])]      # before FROM the owner lets a delegate spend; the delegate's payment is not the owner's to list
+        self.assertEqual(self.solana(SolanaNode(lent)), [(40, 40, [("taken", -40), ("given", 40)])])
+        self.assertEqual(self.solana(SolanaNode(lent[:3], hide=lambda a, x: a == ATA)), "the node lists ok, and not among the transactions of ATA")
+        self.assertEqual(self.solana(SolanaNode(lent, hide=lambda a, x: a == ATA and x["sig"] != "fund0")), "the node lists ok, and not among the transactions of ATA")
+        made = self.TXS[:5] + [tx("made", T0 + 300, {ATA: (80, 75), AUX: (None, 5)}, [(ATA, AUX, 5)], [OWNER]), tx("taken", T0 + 400, {AUX: (5, 0)}, [(AUX, FAR, 5)], [ELSE])]
+        done = self.TXS + [tx("fund2", T0 - 400, {AUX: (None, 50)}, [(FAR, AUX, 50)], [ELSE]), tx("taken", T0 + 300, {AUX: (50, 0)}, [(AUX, FAR, 50)], [ELSE]),
+                           tx("close", T0 + 400, {AUX: (0, None)}, [], [OWNER])]
+        for txs, name in ((made, "made"), (done, "close")):                                 # the owner's transaction that makes the account, or closes it, is all that shows it
+            self.assertEqual(len(self.solana(SolanaNode(txs))), 2)
+            self.assertEqual(self.solana(SolanaNode(txs, hide=lambda a, x: a == AUX)), "the node lists %s, and not among the transactions of %s" % (name, AUX))
+        same = [self.TXS[0], tx("in", T0 - 100, {ATA: (40, 45)}, [(FAR, ATA, 5)], [ELSE]), tx("ok", T0 - 100, {ATA: (40, 40)}, [], [OWNER])]
+        self.assertEqual(self.solana(SolanaNode(same)), [(45, 45, [])])                  # two in one second before FROM: the owner's last is not the account's last
+        tail = self.TXS[:2] + [tx("no", T0 - 100, {ATA: (100, 100)}, self.OUT, [OWNER], err={"InstructionError": [0, "Custom"]})] + self.TXS[2:]
+        self.assertEqual(self.solana(SolanaNode(tail, page=1)), whole)                      # a page that ends on a failed one before FROM is not the end
+        dust = SolanaNode([])                                                               # the address holds lamports and is no token account
+        self.assertEqual(self.solana(lambda u, m, p: {"value": {"owner": "1" * 32, "data": ["", "base64"]}} if m == "getAccountInfo" else dust(u, m, p)), [])
+        away = tx("away", T0 - 800, {ATA: (40, 40)}, [], [OWNER])                            # the owner of an account can be changed (SetAuthority): it is another's from then on
+        away["meta"]["postTokenBalances"][0]["owner"] = ELSE
+        theirs = tx("theirs", T0 - 700, {ATA: (40, 45)}, [(FAR, ATA, 5)], [ELSE])
+        for b in theirs["meta"]["preTokenBalances"] + theirs["meta"]["postTokenBalances"]:
+            b["owner"] = ELSE
+        self.assertEqual(self.solana(SolanaNode([self.TXS[0], away])), [(0, 0, [])])
+        self.assertEqual(self.solana(SolanaNode([self.TXS[0], away, theirs])), [(0, 0, [])])
+        self.assertEqual(self.solana(SolanaNode([self.TXS[0], away, theirs, tx("idle", T0 - 600, {}, [], [OWNER])])), [])
+        again = tx("again", T0 - 600, {AUX: (None, 7)}, [], [ELSE])                         # an address closed and made again for another mint is not this token's
+        again["meta"]["postTokenBalances"][0]["mint"] = TOKEN
+        used = [self.TXS[0], tx("aux", T0 - 800, {AUX: (None, 9)}, [(FAR, AUX, 9)], [OWNER]), tx("shut", T0 - 700, {AUX: (9, None)}, [(AUX, FAR, 9)], [OWNER]), again]
+        self.assertEqual(sorted(self.solana(SolanaNode(used))), [(0, 0, []), (40, 40, [])])
         self.assertEqual(self.solana(SolanaNode(self.TXS, oldest=T0 - 1999)), "this node's history does not go back to FROM")
         self.assertEqual(self.solana(SolanaNode(self.TXS, oldest=T0 - 2000)), whole)
         self.assertEqual(self.solana(SolanaNode(self.TXS, no_time=("p2",))), "the node gives no time for a transaction of ATA")

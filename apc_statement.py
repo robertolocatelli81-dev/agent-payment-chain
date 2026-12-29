@@ -4,12 +4,13 @@ EVM it must be in a block the node holds final. Without TO: two minutes ago, on 
 Solana: the finalized transactions that name the owner or one of its token accounts of this mint (the associated ones and those
 these transactions show), each account from its balance before FROM to its balance now, with no gap. Nothing leaves without the
 owner's signature, a delegate's aside: another account of the owner that only a delegate moves is not seen,
-nor one closed since, of which the node lists nothing.
+nor one closed since, or given to another owner, of which the node lists nothing.
 EVM: the token's Transfer events, and balanceOf at both ends.
 Hedera: RPC_URL is a mirror node (https://mainnet-public.mirrornode.hedera.com); the movements between its balance snapshots around FROM and TO must give the
 difference between them. TO: at most its last snapshot (one about every 15 minutes), which is taken when no TO is given.
 A movement is the net of one transaction: where the token both enters and leaves the account in one transaction, no statement is
-made. An answer that does not add up, or a node whose history does not go back to FROM, is an error, not a statement."""
+made. An answer that does not add up, or a node whose history does not go back to FROM, is an error, not a statement. What a
+node leaves out of every list, and leaves the balance as it was, is not seen: ask two nodes."""
 import json
 import sys
 import time
@@ -122,14 +123,14 @@ def solana(url, mint, owner, start, end):
             if any(type(x["blockTime"]) is not int for x in page):
                 raise SystemExit("the node gives no time for a transaction of %s" % addr)
             out += [x for x in page if x["err"] is None]
-            if not page or page[-1]["blockTime"] < start:       # a short page is not the end: a node may cap its pages
+            if not page or any(x["blockTime"] < start and x["err"] is None for x in page):      # a short page is not the end: a node may cap its pages
                 old = [x["signature"] for x in out if x["blockTime"] < start]
                 return [x["signature"] for x in reversed(out) if x["blockTime"] >= start], old[0] if old else None
             last = page[-1]["signature"]
 
     def read(sig):
         if sig not in txs:
-            t = rpc(url, "getTransaction", [sig, dict(fin, encoding="jsonParsed", maxSupportedTransactionVersion=0)])
+            t = rpc(url, "getTransaction", [sig, dict(fin, encoding="jsonParsed", maxSupportedTransactionVersion=1)])
             if t is None or type(t["blockTime"]) is not int:
                 raise SystemExit("the node lists %s and does not have it, or gives no time for it" % sig)
             keys, m = [k["pubkey"] for k in t["transaction"]["message"]["accountKeys"]], t["meta"]
@@ -153,14 +154,22 @@ def solana(url, mint, owner, start, end):
             order[addr], before[addr] = history(addr)
             for sig in order[addr] + [before[addr]] * (before[addr] is not None):
                 read(sig)
-    for addr in sorted(set(order) - known - {owner}):   # an account that is there was made by a transaction: a node that lists none has lost them
+
+    def held(addr):                                     # what the owner has there now; None: no account, or another's (its owner can be changed)
         info = rpc(url, "getAccountInfo", [addr, dict(fin, encoding="jsonParsed")])["value"]
-        if info and info["owner"] in TOKENS:
+        info = info["data"]["parsed"]["info"] if info and info["owner"] in TOKENS else {}
+        return int(info["tokenAmount"]["amount"]) if (info.get("owner"), info.get("mint")) == (owner, mint) else None
+
+    for addr in sorted(set(order) - known - {owner}):   # an account that is there was made by a transaction: a node that lists none has lost them
+        if held(addr) is not None:
             raise SystemExit("the node has the account %s and lists no transaction of it" % addr)
+    for sig, (t, bal) in txs.items():                   # read under one address, it names another: that one's list must have it too
+        for addr in set(bal[0]) | set(bal[1]):
+            if sig not in order[addr] and (t >= start or before[addr] is None or txs[before[addr]][0] < t):
+                raise SystemExit("the node lists %s, and not among the transactions of %s" % (sig, addr))
     out = []
     for addr in sorted(known):
-        info = rpc(url, "getAccountInfo", [addr, dict(fin, encoding="jsonParsed")])["value"]
-        now = int(info["data"]["parsed"]["info"]["tokenAmount"]["amount"]) if info and info["owner"] in TOKENS else 0
+        now = held(addr) or 0
         last = None if before[addr] is None else read(before[addr])[1][1].get(addr, 0)
         moves, first = [], last or 0
         closing = first
