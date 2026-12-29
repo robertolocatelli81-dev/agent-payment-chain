@@ -54,8 +54,8 @@ On Windows (Git for Windows sets `core.autocrlf=true`), or wherever that setting
 `git -c core.autocrlf=false clone ...`: a checkout that turns LF into CRLF changes the hashed bytes, and the refusal
 then says that the line ends are the cause. This repository keeps its own bytes through `.gitattributes` (`* -text`).
 The CI workflow (.github/workflows/ci.yml) runs the suite on Linux and Windows with Python 3.9 to 3.14 (Windows since
-0.21.8) and on macOS with 3.9 and 3.14 (the author runs the versions between on a Mac before a release), each with and without
-`cryptography`; a test that needs what a platform lacks skips with the reason.
+0.21.8) and on macOS on Intel with 3.9 and 3.14, each with and without `cryptography`. It does not run on Apple silicon: the
+author runs the suite there, on a Mac of his own with Python 3.9 to 3.14, before a release; a test that needs what a platform lacks skips with the reason.
 
 ```
 python3 apc_verify.py BUNDLE.json            # verdict on standard output, exit code by SPEC section 5 and 32.24

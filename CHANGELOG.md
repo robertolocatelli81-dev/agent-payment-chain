@@ -17,6 +17,8 @@ The rules and the measurements behind each entry are in `SPEC.md`; each entry na
 - What does not change: `failed` outcomes, a payment signed by the account's own key, and `finality_proven`, which such a bundle did not reach.
 - What it costs: real payments from a Coinbase Smart Wallet are `chain_incomplete`, exit 2 (11 of the 1123 real bundles), and so is, on Solana, one
   inside a program's call or through a lookup table (none of the 1123).
+- CI: macOS on Intel only (15 with Python 3.9, 26 with 3.14), for the suite and for the package. The Apple silicon runners were lost or not given
+  too often; that processor is tried by the author on a Mac of his own before a release.
 
 ## 0.26.0 (2026-12-29; SPEC 32.34 to 32.48)
 

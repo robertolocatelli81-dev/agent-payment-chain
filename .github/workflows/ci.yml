@@ -113,7 +113,9 @@ jobs:
           if "$py" -c "import cryptography" 2>/dev/null; then echo "::error::the venv has cryptography"; exit 1; fi
           "$py" -c "$TESTS"
 
-  tests-macos:   # the same steps on macOS, with the oldest and the newest Python; the author runs all six on a Mac before a release
+  # The same steps on macOS, on Intel, with the oldest and the newest Python. Apple silicon is not run here: a run waits for hours for one of those
+  # machines or loses it. The author runs these steps on an Apple silicon Mac of his own, with every Python, before a release.
+  tests-macos:
     name: tests without the real corpus (python ${{ matrix.python }}, ${{ matrix.os }})
     runs-on: ${{ matrix.os }}
     timeout-minutes: 120
@@ -122,11 +124,8 @@ jobs:
         shell: bash
     strategy:
       fail-fast: false
-      max-parallel: 3        # with the two Macs of `package`: five at a time in one run (the account's limit)
-      matrix:
-        os: [macos-latest]
-        python: ["3.9", "3.14"]
-        include:   # Intel, on the macOS before the latest and on the latest
+      matrix:        # with the two Macs of `package`: four in one run (the account's limit is five)
+        include:     # the macOS before the latest and the latest
           - {os: macos-15-intel, python: "3.9"}
           - {os: macos-26-intel, python: "3.14"}
     env: *tests-env
@@ -142,8 +141,11 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-24.04, windows-latest, macos-latest]
+        os: [ubuntu-24.04, windows-latest]
         python: ["3.9", "3.14"]
+        include:     # as in tests-macos
+          - {os: macos-15-intel, python: "3.9"}
+          - {os: macos-26-intel, python: "3.14"}
     steps:
       - name: check out without line-end conversion
         run: git config --global core.autocrlf false
