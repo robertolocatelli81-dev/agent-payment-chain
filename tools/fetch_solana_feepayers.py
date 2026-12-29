@@ -52,7 +52,7 @@ def main(argv):
             if s["signature"] in seen:
                 continue
             seen.add(s["signature"])
-            raw = rpc("getTransaction", [s["signature"], {"encoding": "base64", "maxSupportedTransactionVersion": 0}])
+            raw = rpc("getTransaction", [s["signature"], {"encoding": "base64", "maxSupportedTransactionVersion": 0}])  # classe-ok: C188 the verifier reads version 0 and legacy only (SPEC 32.26 (d))
             txs.append({"facilitator": fac, "fee_payer_listed": addr, "signature": s["signature"], "slot": s["slot"],
                         "raw": raw})
         print(fac, addr, len(r), flush=True)

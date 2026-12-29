@@ -46,7 +46,7 @@ def main(out, per_addr=1000, per_failed=15, url=None):
                      "newest_blockTime": sigs[0].get("blockTime") if sigs else None,
                      "err_kinds": sorted({json.dumps(s["err"], sort_keys=True) for s in failed})})
         for s in failed[:per_failed]:
-            t = rpc(url, "getTransaction", [s["signature"], {"encoding": "base64", "maxSupportedTransactionVersion": 0,
+            t = rpc(url, "getTransaction", [s["signature"], {"encoding": "base64", "maxSupportedTransactionVersion": 0,  # classe-ok: C188 the verifier reads version 0 and legacy only (SPEC 32.26 (d))
                                                              "commitment": "finalized"}])
             txs.append({"facilitator": name, "fee_payer": addr, "signature": s["signature"], "result": t})
             time.sleep(0.3)

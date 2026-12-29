@@ -1007,7 +1007,7 @@ def recipe_svm_exact(rpc, s, e, blocks):
     import apc_solana as sol
     m = _tool_module("make_bundles_svm")
     c, ours = e["chain"], e.get("ours", {})
-    r = rpc.call(e["network"], "getTransaction", [c["signature"], {"encoding": "base64", "maxSupportedTransactionVersion": 0}])
+    r = rpc.call(e["network"], "getTransaction", [c["signature"], {"encoding": "base64", "maxSupportedTransactionVersion": 0}])  # classe-ok: C188 the verifier reads version 0 and legacy only (SPEC 32.26 (d))
     if not isinstance(r, dict) or not isinstance(r.get("transaction"), list) or not isinstance(r.get("meta"), dict):
         raise Rejected("getTransaction_shape")
     try:

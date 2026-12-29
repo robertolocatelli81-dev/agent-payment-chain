@@ -1273,7 +1273,7 @@ class SolanaNode:
                 seen = seen[[x["sig"] for x in seen].index(params[1]["before"]) + 1:]
             return [{"signature": x["sig"], "blockTime": None if x["sig"] in self.no_time else x["blockTime"], "err": x.get("err")} for x in seen[:self.page]]
         if method == "getTransaction":
-            if params[1]["maxSupportedTransactionVersion"] < 1 and params[0] == "p2":        # p2 is of version 1: a node refuses it to a reader of version 0
+            if params[1]["maxSupportedTransactionVersion"] != 1 and params[0] == "p2":       # p2 is of version 1: a node refuses it to a reader of version 0; a higher ceiling would take a format nobody has read
                 raise SystemExit("no answer to getTransaction: -32015")
             return next(dict(x, blockTime=None if x["sig"] in self.no_time + self.lost else x["blockTime"]) for x in self.txs if x["sig"] == params[0])
         if method == "getAccountInfo":

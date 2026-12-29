@@ -21,7 +21,9 @@ The rules and the measurements behind each entry are in `SPEC.md`; each entry na
 - Fixed: `apc_statement.py` on Solana refused an honest node where a page of its list ended on failed transactions before FROM, and an account
   whose owner had been changed, or whose address had been made again for another mint.
 - Fixed: `apc_statement.py` on Solana reads transactions of version 1. A node refused them to it ("no answer to getTransaction"), so an account with one
-  in its list had no statement. On 2026-12-29 they were 399 of the 688 of one mainnet block.
+  in its list, from the last before FROM on, had no statement. On 2026-12-29 they were 399 of the 688 of one mainnet block. The verifier still reads
+  version 0 and legacy only: a payment made by a transaction of version 1 is refused (`message_version_not_0`), and `apc_spend.py` decides nothing
+  over it (exit 64).
 - New: `pay_does_not_show`, beside each "pay" that `apc_guard.py` prints without `--sign` and that `apc_decisions.py` reads: the guard counts only
   what it allowed. The signed records are the same (`apc-guard-decision/2`).
 - New: `tests/fixtures_over_the_total`, three payments over the total of their mandate, on Base Sepolia, a test network; and the round of
