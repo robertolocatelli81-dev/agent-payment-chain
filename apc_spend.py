@@ -419,6 +419,7 @@ def main(argv):
         a = p.parse_args(argv[1:])
     except SystemExit as e:
         return 64 if e.code else 0
+    import apc_hedera
     try:
         if any(len(x or []) > 1 for x in (a.user_key, a.budget_unit, a.status_key, a.payer_keys, a.status_max_age, a.clock_tolerance)):
             raise ValueError("an option is given twice")
@@ -429,7 +430,6 @@ def main(argv):
             raise ValueError("--user-key: not a P-256 public key in JWK form")
         if status and not apc_mandate._p256(status[0]):
             raise ValueError("--status-key: not a P-256 public key in JWK form")
-        import apc_hedera
         apc_hedera.READER_KEYS[0] = apc_hedera.read_payer_keys((a.payer_keys or [None])[0])
         out = spend(docs, key, sts, (a.budget_unit or [None])[0], (status or [None])[0], (a.status_max_age or [apc_guard.STATUS_MAX_AGE])[0], a.asked, (a.clock_tolerance or [CLOCK_TOLERANCE])[0])
     except (OSError, ValueError, apc_verify.Refusal) as e:
@@ -438,6 +438,8 @@ def main(argv):
     except Exception as e:      # Python's own exit for a traceback is 1, which here reads `mandate_exceeded`
         print("apc_spend: nothing decided, an error of this program: %r" % e, file=sys.stderr)
         return 70
+    finally:
+        apc_hedera.READER_KEYS[0] = None        # the keys of one run are not those of the next
     print(json.dumps(out, sort_keys=True))
     return {"mandate_respected": 0, "mandate_exceeded": 1}.get(out["verdict"], 2)
 

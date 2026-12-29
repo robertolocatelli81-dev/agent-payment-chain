@@ -124,6 +124,9 @@ class Solana(unittest.TestCase):
                 self.assertEqual((r["failed"], r["not_evaluated"], r["verdict"], r["evidence_level"], r["checks"]["S2"], r["payer"]), ([], ["S2"], "chain_incomplete", "none", "not_evaluated:" + want, Key(2).addr))
         for one in ("payee", "mint"):
             self.assertEqual(said(D.tabled(Key(3), Key(4), (one,))), ("chain_incomplete", "none", "not_evaluated:transfer_accounts_in_a_declared_table"))
+        # the place of the authority is in the table, and the bundle says that a signer is there: the signed message does not
+        r = av.verify_bundle(D.tabled(Key(3), Key(4), ("authority",)))
+        self.assertEqual((r["failed"], r["not_evaluated"], r["verdict"], r["checks"]["S2"], r["payer"]), ([], ["S2"], "chain_incomplete", SOLANA, Key(2).addr))
         d["chain_tx"]["meta"]["postTokenBalances"][0]["uiTokenAmount"]["amount"] = "7"          # a failure stays a failure
         self.assertEqual(av.verify_bundle(d)["verdict"], "chain_failed")
 
@@ -158,6 +161,7 @@ class Hedera(unittest.TestCase):
                     rc = av.main(["apc_verify.py", os.path.join(t, "b"), *(["--payer-keys", os.path.join(t, "k")] if keys is not None else []), *more])
                 return rc, None if rc in (3, 64) else json.loads(out.getvalue())["checks"]["H1"]
             self.assertEqual(ask(H.built(), mine), (0, "verified"))
+            self.assertEqual((apc_hedera.READER_KEYS[0], said(H.built())[2]), (None, HEDERA))          # nor those of who calls verify_bundle after
             self.assertEqual(ask(alone, mine), (0, "verified"))
             self.assertEqual(ask(H.built(), None), (2, HEDERA))             # the keys of one run are not those of the next
             self.assertEqual(ask(H.built(), other), (1, "failed:payer_signature_invalid"))          # the reader's key wins over the bundle's

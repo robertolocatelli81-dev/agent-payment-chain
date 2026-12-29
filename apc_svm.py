@@ -306,8 +306,9 @@ def verify(doc, http_keys=None, signer_trust=None, exact=False):
             notes.append("S2: the transfer pays %d, more than the %d required: tolerated only for a smart wallet the facilitator accepts (SVM "
                          "1.4, 3.2); that %s is one is not in the bundle"
                          % (match[0]["amount"], acc["amount"], ", ".join(sorted(set(unknown_top) - {sol.ATA_PROGRAM}))))
-        if match[0]["authority"] not in keys[:hdr[0]]:
-            # SPEC 32.49 (b): S1 verifies the signers, and this account is not one of them. The token program runs such a transfer only for a
+        if match[0]["accounts"][3] >= hdr[0]:
+            # SPEC 32.49 (b): S1 verifies the signers, and this account is not at a place of theirs in the signed message (a place in a lookup
+            # table never is, whatever chain_tx says is there). The token program runs such a transfer only for a
             # multisig account or a program's own address, and which of the two it is nothing here shows
             res["S2"] = "not_evaluated:transfer_authority_did_not_sign"
             notes.append("S2: %s, out of whose account the transfer goes, is not a signer of the transaction: that it agreed is not shown (SPEC 32.49)" % match[0]["authority"])

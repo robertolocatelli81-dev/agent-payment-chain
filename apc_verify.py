@@ -579,7 +579,7 @@ def _l2_sig(doc, pp, tx_block, res, v02, v03):
         r, n = check_signature_1271(pp, doc.get("payer_wallet"), tx_block, "chain_tx" in doc)
         if r == "not_evaluated:contract_wallet_needs_payer_wallet":
             n = n + ["L2.sig: a signature of %d bytes is a contract wallet's; the bundle carries neither payer_wallet "
-                     "(section 3) nor payer_state (SPEC 32.4)" % len(sig)]
+                     "(section 3) nor payer_state (SPEC 32.4); only payer_state, anchored, can make it verified (SPEC 32.49)" % len(sig)]
         if r.startswith("verified ("):
             # SPEC 32.49, the twin of 32.10: the owner that signed is the one the bundle says, so whoever writes the
             # bundle can name a key of their own; payer_wallet has no proof form, so nothing anchors it
@@ -2253,7 +2253,7 @@ def main(argv):
             print(__doc__)
             return 64
     payer_keys_path = None
-    if "--payer-keys" in args:                          # SPEC 32.49 (c): the keys of Hedera accounts, asked by the reader
+    if "--payer-keys" in args:                          # SPEC 32.49 (e): the keys of Hedera accounts, asked by the reader
         i = args.index("--payer-keys")
         payer_keys_path = args[i + 1] if i + 1 < len(args) else ""
         del args[i:i + 2]
@@ -2318,7 +2318,10 @@ def main(argv):
             apc_hedera.READER_KEYS[0] = apc_hedera.read_payer_keys(payer_keys_path)
         except OSError as e:
             raise Refusal("cannot read %s: %s" % (payer_keys_path, e.strerror or e))
-        rep = verify_bundle(doc, checkpoint, keys, trust, drafts, skew, level, required)
+        try:
+            rep = verify_bundle(doc, checkpoint, keys, trust, drafts, skew, level, required)
+        finally:
+            apc_hedera.READER_KEYS[0] = None        # the keys of one run are not those of the next, nor of a caller of verify_bundle
         if need_sig:
             rep = require_http_signature(rep)
     except Unsupported as e:

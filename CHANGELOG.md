@@ -10,10 +10,12 @@ The rules and the measurements behind each entry are in `SPEC.md`; each entry na
 - Security, all versions before this one, on Solana: a transfer out of an account that is not among the signers was S2 `verified`; and one real
   signature, over the call of a program or over a transfer through an address lookup table, was good for any amount, or any payee and token, that
   the bundle declared. S2 is now `not_evaluated` in the three cases: `transfer_authority_did_not_sign`,
-  `transfer_inside_a_program_call_declared`, `transfer_accounts_in_a_declared_table`.
+  `transfer_inside_a_program_call_declared`, `transfer_accounts_in_a_declared_table`. An authority named through a lookup table is not a
+  signer, whatever the bundle says is there.
 - Security, 0.26.0 only, on Hedera: the key of the account was the bundle's word. H1 is now `not_evaluated:payer_key_declared` unless the reader
-  gives the key: new option `--payer-keys FILE` in `apc_verify.py`, `apc_guard.py` and `apc_spend.py`.
+  gives the key: new option `--payer-keys FILE` in `apc_verify.py`, `apc_guard.py` and `apc_spend.py`. The keys hold for one run.
 - Fixed: `apc_klobos.py` reads L2.sig too, not only K1 to K3.
+- Fixed: `corpus/MANIFEST.json`, the digest of the checks of eight Solana entries, left behind by an earlier release; their verdicts are the same.
 - What does not change: `failed` outcomes, a payment signed by the account's own key, and `finality_proven`, which such a bundle did not reach.
 - What it costs: real payments from a Coinbase Smart Wallet are `chain_incomplete`, exit 2 (11 of the 1123 real bundles), and so is, on Solana, one
   inside a program's call or through a lookup table (none of the 1123).

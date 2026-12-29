@@ -114,11 +114,11 @@ def tabled(payee, mint, places=("payee", "mint")):
     """A transfer that the payer did sign, with the accounts of `places` in an address lookup table: what is there is what the bundle says. The signed
     message is the same whoever they are."""
     fp, client = SolKey(1), SolKey(2)
-    who = {"source": bytes([99]) * 32, "payee": sol.b58decode(sol.ata(payee.addr, mint.addr, sol.SPL_TOKEN), 32), "mint": mint.pub}
-    here = [n for n in who if n not in places]
+    who = {"source": bytes([99]) * 32, "payee": sol.b58decode(sol.ata(payee.addr, mint.addr, sol.SPL_TOKEN), 32), "mint": mint.pub, "authority": client.pub}
+    here = [n for n in who if n not in places and n != "authority"]       # the authority is account 1, the client, unless the table is said to hold it
     keys = [fp.pub, client.pub] + [who[n] for n in here] + [sol.b58decode(sol.SPL_TOKEN, 32)]
     at = {n: 2 + i for i, n in enumerate(here + ["token"] + list(places))}
-    m = message((2, 0, 1), keys, [(at["token"], [at["source"], at["mint"], at["payee"], 1], b"\x0c" + (1000).to_bytes(8, "little") + b"\x06")], 0,
+    m = message((2, 0, 1), keys, [(at["token"], [at["source"], at["mint"], at["payee"], at.get("authority", 1)], b"\x0c" + (1000).to_bytes(8, "little") + b"\x06")], 0,
                 [(bytes([7]) * 32, list(range(len(places))), [])])
     d = built(chain=True, loaded={"writable": [sol.b58encode(who[n]) for n in places], "readonly": []})
     d["payment_payload"]["accepted"].update(payTo=payee.addr, asset=mint.addr)

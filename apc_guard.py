@@ -354,6 +354,7 @@ def main(argv):
         a = p.parse_args(argv[1:])
     except SystemExit as e:
         return 64 if e.code else 0
+    import apc_hedera
     try:
         if len(opts) != len(set(opts)):
             raise ValueError("an option is given twice")
@@ -374,7 +375,6 @@ def main(argv):
             raise ValueError("--user-key: not a P-256 public key in JWK form")
         if a.status_key is not None and not apc_mandate._p256(status):
             raise ValueError("--status-key: not a P-256 public key in JWK form")
-        import apc_hedera
         apc_hedera.READER_KEYS[0] = apc_hedera.read_payer_keys(a.payer_keys)
         if a.sign_ml_dsa is not None and a.sign is None:
             raise ValueError("--sign-ml-dsa: only beside --sign")
@@ -395,6 +395,8 @@ def main(argv):
     except (OSError, ValueError, sqlite3.Error, apc_verify.Refusal, apc_block.BlockRefusal) as e:
         print("apc_guard: nothing decided, do not send: %s" % e, file=sys.stderr)
         return 64
+    finally:
+        apc_hedera.READER_KEYS[0] = None        # the keys of one run are not those of the next
     print(text)
     return 0 if out["decision"] == "pay" else 1
 

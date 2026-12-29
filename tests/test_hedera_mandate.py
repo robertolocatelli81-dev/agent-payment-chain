@@ -95,8 +95,9 @@ class Mandate(unittest.TestCase):
 
             def run(main, *a):
                 out, err = io.StringIO(), io.StringIO()
-                with H.reader({}), mock.patch.object(g.time, "time", return_value=T.NOW), contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+                with H.reader({}) as own, mock.patch.object(g.time, "time", return_value=T.NOW), contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
                     rc = main(["x", *a, "--user-key", user, "--budget-unit", "major"])
+                    self.assertIsNone(own[0], a)            # the keys of one run are not kept for the next
                 return rc, json.loads(out.getvalue()).get("reason") if out.getvalue() else None
             for more, guard, spend in (((), (1, "check_open:H1=not_evaluated:payer_key_declared"), (2, "check_open:H1")), (("--payer-keys", mine), (0, None), (0, None)),
                                        (("--payer-keys", wrong), (64, None), (64, None)), (("--payer-keys", os.path.join(t, "none")), (64, None), (64, None)), (("--payer-keys", mine) * 2, (64, None), (64, None))):

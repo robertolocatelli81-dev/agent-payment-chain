@@ -197,7 +197,7 @@ def payer_keys(v, path):
     return out
 
 
-READER_KEYS = [None]        # SPEC 32.49 (c): --payer-keys, the reader's own, never read from the bundle
+READER_KEYS = [None]        # SPEC 32.49 (e): --payer-keys, the reader's own, never read from the bundle
 
 
 def read_payer_keys(path):

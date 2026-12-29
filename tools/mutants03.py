@@ -220,7 +220,7 @@ M = [
     ('apc_svm.py', 'Z05 destination unchecked', 'and t["destination"] == atas[t["program"]]\n', '\n'),
     ('apc_svm.py', 'Z06 amount unchecked', 'and t["amount"] >= acc["amount"]]', 'and t["amount"] >= 0]'),
     ('apc_svm.py', 'Z07 two matches accepted', '    elif match:\n        res["S2"] = "failed:more_than_one_matching_transfer"', '    elif False:\n        res["S2"] = "failed:more_than_one_matching_transfer"'),
-    ('apc_svm.py', 'Z08 inner instructions not read', 'for ix in ixs + [x for _, x in inner]) if t]', 'for ix in ixs) if t]'),
+    ('apc_svm.py', 'Z08 inner instructions not read', '    transfers = top + [t for t in (tc(x) for _, x in inner) if t]', '    transfers = top'),
     ('apc_svm.py', 'Z09 fee payer as program unchecked', 'if any(ix["program"] == 0 or 0 in ix["accounts"] for ix in every):', 'if any(0 in ix["accounts"] for ix in every):'),
     ('apc_svm.py', 'Z10 fee payer in accounts unchecked', 'if any(ix["program"] == 0 or 0 in ix["accounts"] for ix in every):', 'if any(ix["program"] == 0 for ix in every):'),
     ('apc_svm.py', 'Z11 unresolved lookup tables accepted', '    elif not resolved:\n', '    elif False:\n'),
@@ -1350,8 +1350,8 @@ M = [
     ('apc_verify.py', 'KD04 32.49 the wallet form back in the closed list', '_L2_MSCA = {"L2.sig": (r"verified \\(ERC-1271 Circle_SingleOwnerMSCA 1\\.0\\.0\\)",)}', '_L2_MSCA = {"L2.sig": (r"verified \\(ERC-1271 Circle_SingleOwnerMSCA 1\\.0\\.0\\)", r"verified \\(ERC-1271 CoinbaseSmartWallet\\)")}'),
     ('apc_verify.py', 'KD05 32.49 --payer-keys not read', '            apc_hedera.READER_KEYS[0] = apc_hedera.read_payer_keys(payer_keys_path)', '            pass'),
     ('apc_verify.py', 'KD06 32.49 --payer-keys without a value', '        if not payer_keys_path or payer_keys_path.startswith("-"):', '        if False:'),
-    ('apc_svm.py', 'KD07 32.49 the authority need not sign', '        if match[0]["authority"] not in keys[:hdr[0]]:', '        if False:'),
-    ('apc_svm.py', 'KD08 32.49 the authority is any account of the message', '        if match[0]["authority"] not in keys[:hdr[0]]:', '        if match[0]["authority"] not in keys:'),
+    ('apc_svm.py', 'KD07 32.49 the authority need not sign', '        if match[0]["accounts"][3] >= hdr[0]:', '        if False:'),
+    ('apc_svm.py', 'KD08 32.49 the authority is any account of the message', '        if match[0]["accounts"][3] >= hdr[0]:', '        if match[0]["accounts"][3] >= len(keys):'),
     ('apc_svm.py', 'KD09 32.49 a declared inner transfer is verified', '        elif match[0] not in top:', '        elif False:'),
     ('apc_svm.py', 'KD10 32.49 a declared table is verified', '        elif max(match[0]["accounts"][1:3]) >= len(keys):', '        elif False:'),
     ('apc_svm.py', 'KD11 32.49 any table, used or not', '        elif max(match[0]["accounts"][1:3]) >= len(keys):', '        elif tx["lookups"]:'),
@@ -1364,6 +1364,10 @@ M = [
     ('apc_guard.py', 'KD18 32.49 guard: --payer-keys not read', '        apc_hedera.READER_KEYS[0] = apc_hedera.read_payer_keys(a.payer_keys)', '        pass'),
     ('apc_spend.py', 'KD19 32.49 spend: --payer-keys not read', '        apc_hedera.READER_KEYS[0] = apc_hedera.read_payer_keys((a.payer_keys or [None])[0])', '        pass'),
     ('apc_spend.py', 'KD20 32.49 spend: --payer-keys twice', 'a.status_key, a.payer_keys, a.status_max_age', 'a.status_key, a.status_max_age'),
+    ('apc_svm.py', 'KD21 32.49 the authority by its name, which a declared table can give', '        if match[0]["accounts"][3] >= hdr[0]:', '        if match[0]["authority"] not in keys[:hdr[0]]:'),
+    ('apc_verify.py', 'KD22 32.49 the keys of a run are kept after it', '            apc_hedera.READER_KEYS[0] = None        # the keys of one run are not those of the next, nor', '            pass        # the keys of one run are not those of the next, nor'),
+    ('apc_guard.py', 'KD23 32.49 guard: the keys of a run are kept after it', '        apc_hedera.READER_KEYS[0] = None        # the keys of one run are not those of the next', '        pass        # the keys of one run are not those of the next'),
+    ('apc_spend.py', 'KD24 32.49 spend: the keys of a run are kept after it', '        apc_hedera.READER_KEYS[0] = None        # the keys of one run are not those of the next', '        pass        # the keys of one run are not those of the next'),
 ]
 
 
