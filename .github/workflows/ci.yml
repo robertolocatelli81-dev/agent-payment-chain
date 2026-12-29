@@ -113,7 +113,7 @@ jobs:
           if "$py" -c "import cryptography" 2>/dev/null; then echo "::error::the venv has cryptography"; exit 1; fi
           "$py" -c "$TESTS"
 
-  tests-macos:   # apart, so that at most five macOS jobs run at once (the account's limit); the same steps
+  tests-macos:   # the same steps on macOS, with the oldest and the newest Python; the author runs all six on a Mac before a release
     name: tests without the real corpus (python ${{ matrix.python }}, ${{ matrix.os }})
     runs-on: ${{ matrix.os }}
     timeout-minutes: 120
@@ -122,13 +122,10 @@ jobs:
         shell: bash
     strategy:
       fail-fast: false
-      max-parallel: 3        # with the two Macs of `package`: five at a time in one run
       matrix:
         os: [macos-latest]
-        python: ["3.9", "3.10", "3.11", "3.12", "3.13", "3.14"]
-        include:   # the macOS before the latest, and Intel
-          - {os: macos-15, python: "3.9"}
-          - {os: macos-15, python: "3.14"}
+        python: ["3.9", "3.14"]
+        include:   # Intel, on the macOS before the latest and on the latest
           - {os: macos-15-intel, python: "3.9"}
           - {os: macos-26-intel, python: "3.14"}
     env: *tests-env

@@ -64,6 +64,8 @@ The rules and the measurements behind each entry are in `SPEC.md`; each entry na
   `apc_unpaid.py`, that the first one expired unpaid. If your agent writes the same `transaction_id` in every mandate, its second payment is now stopped. State files of before are read (SPEC 32.48).
 - Fixed: with `--drafts`, the profiles of the x402 pull requests 3682 and 3220 read a signature or a key with spare bits that are not zero, and the first one with spaces or other characters
   inside, as if it were the canonical one. Now `failed`. The bytes signed are the same: no signature could be forged, and the verdict of a bundle does not depend on these profiles (SPEC 24 (g)).
+- CI: on macOS the suite runs with Python 3.9 and 3.14 on Arm and on Intel, no longer with the versions between them nor on macOS 15 on Arm; the author runs
+  3.9 to 3.14 on a Mac before a release. Linux and Windows are unchanged.
 
 ## 0.25.0 (2026-12-28; SPEC 32.32, 32.33)
 
