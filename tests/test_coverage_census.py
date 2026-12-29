@@ -96,7 +96,7 @@ class Wallet(unittest.TestCase):
 
     def test_built_from_the_saved_wallet_replies(self):
         r, _ = self.run_one(self.E)
-        self.assertEqual((r["built"], r["extraction"], r["verdict"]), (True, "log_guided_wallet", "chain_verified"))
+        self.assertEqual((r["built"], r["extraction"], r["verdict"], r["l2_sig"]), (True, "log_guided_wallet", "chain_incomplete", "not_evaluated:payer_wallet_declared"))       # SPEC 32.49
 
     def test_positive_control_wallet_rule_removed(self):
         r, _ = self.run_one(self.E, ("wallet_1271",))
