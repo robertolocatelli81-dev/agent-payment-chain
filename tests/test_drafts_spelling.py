@@ -28,12 +28,16 @@ class Spelling(unittest.TestCase):
     def test_execution_evidence(self):
         key = b64u(sol.ed25519_public(SEED))
 
-        def ee(key, change=lambda s: s):
+        def ee(key, change=lambda s: s, without=None):
             info = {"scheme": "x402ev/1", "canonicalization": "RFC8785", "payment": {"payer": "a", "payee": "b"}, "request": {}, "delivery": {},
                     "signer": {"keyType": "Ed25519", "publicKey": key}}
+            if without == "publicKey":
+                del info["signer"][without]
             j = d3._jcs(d3.evidence_body(dict(info, evidenceRef=""))).encode()
             info["evidenceRef"] = "x402ev/1:sha256:" + hashlib.sha256(j).hexdigest()
             info["signer"]["signature"] = change("base64url:" + b64u(sol.ed25519_sign(SEED, j)))
+            if without == "signature":
+                del info["signer"][without]
             doc = {"bundle_version": "apc-0.1", "payment_payload": {}, "settlement": {"extensions": {"execution-evidence": {"info": info}}}}
             out = d3.p3682(doc, {"checks": {}}, None, {})
             self.assertEqual(out["EE1"], "verified")
@@ -43,6 +47,7 @@ class Spelling(unittest.TestCase):
         for i in range(6):
             self.assertEqual(ee(key, lambda s: "base64url:" + other_spellings(s[10:])[i]), bad, i)
             self.assertEqual(ee(other_spellings(key)[i]), bad, i)
+        self.assertEqual((ee(key, without="publicKey"), ee(key, without="signature")), (bad, bad))
         for other in (None, 7, [key], ""):
             self.assertEqual((ee(other), ee(key, lambda s: other)), (bad, bad), other)
 
