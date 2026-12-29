@@ -55,15 +55,15 @@ class Same(unittest.TestCase):
             a += ["--receipt", self.file(r)]
         self.asked.append(a + [self.file(m) for m in mandates])
 
-    def same(self):
-        """The answers of Python, after a comparison of each with that of JavaScript."""
+    def same(self, unread=False):
+        """The answers of Python, after a comparison of each with that of JavaScript. unread: JavaScript may say that it does not read a mandate, never where Python exits 0."""
         r = subprocess.run([NODE, BATCH], input=json.dumps([["bank", a, B.NOW] for a in self.asked]), capture_output=True, text=True, encoding="utf-8", timeout=600)
         self.assertEqual(r.returncode, 0, r.stderr[-2000:])
         theirs, ours, differ = json.loads(r.stdout), [], []
         self.assertEqual(len(theirs), len(self.asked))
         for a, js in zip(self.asked, theirs):
             ours.append(python(a))
-            if ours[-1] != js:
+            if ours[-1] != js and not (unread and js == [64, ""] and ours[-1][0]):
                 sent = []
                 for p in a:
                     if os.path.exists(p) and "--user-key" not in a[a.index(p) - 1]:
@@ -118,6 +118,33 @@ class Same(unittest.TestCase):
                 codes |= {doc.get("reason"), *doc["also"], *(x["breach"] for x in doc["breaches"])}
         self.assertLessEqual({0, 1, 2}, seen)
         self.assertGreater(len(codes), 35, sorted(map(str, codes)))      # the generator reaches most of the answers
+
+    def test_every_question_of_test_bank(self):
+        """The tests of tests/test_bank.py run again, and all that they ask of the Python functions is asked of both programs."""
+        good, inside, ask, statement, response = B.mandate(), [], B.ask, ab.read_statement, ab.read_response
+
+        def asked(ms, statements=(), responses=(), receipts=(), **kw):
+            if set(kw) <= {"budget_unit"}:
+                self.say(ms, statements, [(b, B.sign(b).encode()) for b in responses], receipts, self.BOTH + (["--budget-unit", kw["budget_unit"]] if kw.get("budget_unit") else []))
+            inside.append(1)
+            try:
+                return ask(ms, statements, responses, receipts, **kw)
+            finally:
+                inside.pop()
+
+        def alone(read, doc):
+            def f(raw, *a):
+                if not inside and isinstance(raw, bytes):
+                    doc(raw, *a)
+                return read(raw, *a)
+            return f
+        on_response = lambda raw, h, *a: self.say([good], responses=[(raw, h.encode("utf-8", "surrogatepass"))], more=self.BOTH) if a[:3] == (B.BANK, *BANK_ARGS[1::2]) and isinstance(h, str) else None       # noqa: E731
+        with mock.patch.object(B, "ask", asked), mock.patch.object(ab, "read_statement", alone(statement, lambda raw: self.say([good], [raw]))), mock.patch.object(ab, "read_response", alone(response, on_response)):
+            r = unittest.TestResult()
+            unittest.defaultTestLoader.loadTestsFromTestCase(B.Bank).run(r)
+        self.assertTrue(r.wasSuccessful(), r.errors + r.failures)
+        ours = self.same(unread=True)
+        self.assertGreater(len(ours), 500)
 
     def test_a_statement_changed_anywhere(self):
         """Bytes put in, taken out and moved: the same code of refusal, or the same reading."""
