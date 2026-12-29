@@ -30,7 +30,7 @@ NEAR = {"apc_svm.py": ["test_amend0213", "test_mandate", "test_hostile", "test_s
         "apc_http.py": ["test_http9421_20261123", "test_window_20261121", "test_hostile", "test_http"], "apc_registry.py": ["test_registry"],
         "apc_permit2.py": ["test_amend0213", "test_permit2", "test_permit2_state", "test_integration"],
         "apc_offer.py": ["test_offer_receipt", "test_integration"], "apc_builder.py": ["test_builder_code"],
-        "apc_guard.py": ["test_guard", "test_spend", "test_decisions"], "apc_decisions.py": ["test_decisions", "test_risk"], "apc_risk.py": ["test_risk", "test_two_signatures", "test_free_text"], "apc_log.py": ["test_log"], "apc_klobos.py": ["test_klobos"], "apc_spend.py": ["test_spend", "test_spend_rule"], "apc_unpaid.py": ["test_unpaid"], "apc_nonce_proof.py": ["test_unpaid"], "apc_payid.py": ["test_payid"], "apc_transport.py": ["test_transport"],
+        "apc_guard.py": ["test_guard", "test_spend", "test_decisions"], "apc_decisions.py": ["test_decisions", "test_risk"], "apc_risk.py": ["test_risk", "test_two_signatures", "test_free_text"], "apc_log.py": ["test_log"], "apc_klobos.py": ["test_klobos"], "apc_spend.py": ["test_spend", "test_spend_rule"], "apc_unpaid.py": ["test_unpaid"], "apc_nonce_proof.py": ["test_unpaid"], "apc_payid.py": ["test_payid"], "apc_bank.py": ["test_bank", "test_bank_js"], "apc_vi.py": ["test_vi_20261218"], "apc_transport.py": ["test_transport"],
         "apc_drafts.py": ["test_drafts"], "apc_intl.py": ["test_intl"],
         "apc_assets.py": ["test_world", "test_high_s"],
         "apc_stellar.py": ["test_xlm"], "apc_xlm.py": ["test_amend0213", "test_xlm", "test_wycheproof", "test_integration"],

@@ -2902,7 +2902,7 @@ transaction as executed; MP4a not evaluated (a throwaway mint, not USDC); MP6 no
   `risk_data`, 9 on a pre-set payee and 0 disagree; 744 apc not_evaluated and 0 SDK errors outside the comparison (33.14:
   until 2026-11-03 "0 disagreements on 13 549 pairs"). apc-0.10 keeps M1 of section 9; apc-0.12, apc-0.15 and apc-0.16 refuse the member.
 
-## 32. SPEC 0.21 (draft, 2026-11-01, local; apc_verify 0.21.0, 0.21.1 by Amendment 32.10, 0.21.2 by Amendment 32.11, 0.21.3 by Amendment 32.12, 0.21.4 by Amendment 32.13, 0.21.5 by Amendment 32.14, 0.21.6 by Amendment 32.15, 0.21.7 by Amendment 32.16, 0.21.8 by Amendment 32.17, 0.21.9 by Amendment 32.18, 0.21.10 by Amendment 32.19, 0.21.11 by Amendment 32.20, and 0.21.12 by Amendment 32.21, 0.21.13 by Amendment 32.22, 0.21.14 by Amendment 32.23, 0.22.0 by Amendment 32.24, 0.22.0 by Amendment 32.25, 0.22.0 by Amendment 32.26, 0.22.0 by Amendment 32.27, 0.22.0 by Amendment 32.28, 0.22.1 by Amendment 32.29, 0.23.0 by Amendment 32.30, 0.24.0 by Amendment 32.31, 0.25.0 by Amendment 32.32, 0.25.0 by Amendment 32.33, 0.26.0 by Amendment 32.34, 0.26.0 by Amendment 32.35, 0.26.0 by Amendment 32.36, 0.26.0 by Amendment 32.37, 0.26.0 by Amendment 32.38, 0.26.0 by Amendment 32.39, 0.26.0 by Amendment 32.40, 0.26.0 by Amendment 32.41, 0.26.0 by Amendment 32.42, 0.26.0 by Amendment 32.43, 0.26.0 by Amendment 32.44, 0.26.0 by Amendment 32.45, 0.26.0 by Amendment 32.46, 0.26.0 by Amendment 32.47, 0.26.0 by Amendment 32.48, apc_msca.py, apc_siglib.py; bundle versions apc-0.2 and apc-0.3, apc-0.13 read as v2; 32.2 in every bundle version this file reads) — a 65-byte signature of a payer with code: USDC's (v,r,s) path, and the ERC-1271 of Circle_SingleOwnerMSCA 1.0.0 proven from state
+## 32. SPEC 0.21 (draft, 2026-11-01, local; apc_verify 0.21.0, 0.21.1 by Amendment 32.10, 0.21.2 by Amendment 32.11, 0.21.3 by Amendment 32.12, 0.21.4 by Amendment 32.13, 0.21.5 by Amendment 32.14, 0.21.6 by Amendment 32.15, 0.21.7 by Amendment 32.16, 0.21.8 by Amendment 32.17, 0.21.9 by Amendment 32.18, 0.21.10 by Amendment 32.19, 0.21.11 by Amendment 32.20, and 0.21.12 by Amendment 32.21, 0.21.13 by Amendment 32.22, 0.21.14 by Amendment 32.23, 0.22.0 by Amendment 32.24, 0.22.0 by Amendment 32.25, 0.22.0 by Amendment 32.26, 0.22.0 by Amendment 32.27, 0.22.0 by Amendment 32.28, 0.22.1 by Amendment 32.29, 0.23.0 by Amendment 32.30, 0.24.0 by Amendment 32.31, 0.25.0 by Amendment 32.32, 0.25.0 by Amendment 32.33, 0.26.0 by Amendment 32.34, 0.26.0 by Amendment 32.35, 0.26.0 by Amendment 32.36, 0.26.0 by Amendment 32.37, 0.26.0 by Amendment 32.38, 0.26.0 by Amendment 32.39, 0.26.0 by Amendment 32.40, 0.26.0 by Amendment 32.41, 0.26.0 by Amendment 32.42, 0.26.0 by Amendment 32.43, 0.26.0 by Amendment 32.44, 0.26.0 by Amendment 32.45, 0.26.0 by Amendment 32.46, 0.26.0 by Amendment 32.47, 0.26.0 by Amendment 32.48, 0.27.0 by Amendment 32.49, 0.27.0 by Amendment 32.50, apc_msca.py, apc_siglib.py; bundle versions apc-0.2 and apc-0.3, apc-0.13 read as v2; 32.2 in every bundle version this file reads) — a 65-byte signature of a payer with code: USDC's (v,r,s) path, and the ERC-1271 of Circle_SingleOwnerMSCA 1.0.0 proven from state
 
 **Sources, read 2026-11-01.** Circle stablecoin-evm fc85788 (sources/circle_stablecoin-evm_fc85788): `EIP3009.sol` 84-104
 (`transferWithAuthorization(…, uint8 v, bytes32 r, bytes32 s)` forwards `abi.encodePacked(r, s, v)` to the `bytes` form),
@@ -5511,3 +5511,209 @@ It works where 32.32 does: EIP-3009, on the tokens measured there. On Solana, on
 A state file of before has no list of attempts: what it approved still counts in the total and in the uses, and is not compared by purchase.
 (e) What it does not show. An agent that gives one purchase two names is not seen: they are the word of who pays, and `does_not_show` says so when more than one payment is counted. The name is a hash of the merchant's checkout; without the checkout nobody has compared it.
 (f) A risk that somebody accepted changes none of this, as in 32.46 (e).
+
+### 32.49 Amendment 0.27.0 (2026-12-29; sections 5, 31, 32.24, 32.33, 32.48): bank transfers and card receipts
+
+`apc_bank.py`. What a chain proves of a USDC payment, no public record proves of a bank transfer or of a card payment. This section says what the documents of a bank and of a payment processor show of one open AP2 mandate, and by whose word.
+No network, no key of ours. In every example and in every test the accounts, names and payments are: Synthetic test data. Invented; no real person, account or card.
+(a) The levels of evidence, written beside each payment and each breach: `signed_by_the_bank`, a response whose signature verifies under the key that the reader gives as the bank's; `stated_not_signed`, a statement file; `signed_receipt_without_an_amount`, an AP2
+receipt; `not_established`. Exit 0 needs every payment at the first level and settled. A statement alone is never exit 0, whatever it says: whoever holds the file can have written it.
+(b) What ties a payment to its closed mandate. The EndToEndId of the payment is `AP2` and the first 32 hexadecimal digits, in capitals, of the SHA-256 of the mandate's `chain`: 35 characters, the longest that ISO 20022 allows. The rule is this specification's own: AP2 and ISO 20022
+give none. 128 bits of the hash: finding another mandate with the reference of a given one is out of reach; two made together to share one are not excluded (2^64 trials). Or it is the `transaction_id` the mandate signs, when that has 1 to 35 characters and is not `NOTPROVIDED`. An entry with neither is `movements_of_no_mandate_given`.
+(c) The accounts are those the mandate signs, as RFC 8905 URIs `payto://iban/...`: the payee's in `payment_instrument.payee_address`, the payer's in `payment_instrument.id`. A mandate that names none leaves a gap, never a guess from a name.
+(d) A statement: ISO 20022 camt.053.001.08 or camt.054.001.08, UTF-8. A closed grammar: an element, attribute, namespace, version, code or currency that it does not name is refused with its path; an element that it names and does not read is in `not_read`. A DTD, an entity, a processing instruction,
+XML 1.1, a name outside ASCII, more than 32 levels, 1,000,000 elements or 64 MiB are refused; `xsi:schemaLocation` on the root is allowed and never followed. Amounts are exact decimals with the digits of their ISO 4217 currency, unsigned. The direction is `CdtDbtInd`; `RvslInd` true or `RtrInf` make a credit a return and a debit a correction.
+Only `BOOK` is a payment. In a camt.053 the opening balance and the booked entries must give the closing one, or none of its movements is counted. A batch whose details do not add up to the entry, or have no amounts, is not counted. One movement told by two documents is one by the bank's reference (`AcctSvcrRef`); without
+it, two are not told apart and none is called a second payment. The two documents of one movement that disagree are a gap.
+(e) A signed response: the body of a domestic payment of the Open Banking UK Read/Write API 4.0.1 (`OBWriteDomesticResponse5`) and its `x-jws-signature`. PS256 with a 32-byte salt over the exact bytes of the body, detached, as RFC 7515 appendix F. The header has `alg`, `kid`, `crit` and the three claims of
+that profile, `iat`, `iss` and `tan`, each in `crit` and nothing else there; `typ` and `cty` may be absent. The key, its `kid`, the `iss` and the `tan` come from the reader. An unknown member is refused. `ACSC` and `ACCC` are settled; `RJCT` is refused; every other status is accepted and not settled, and holds the amount.
+Other banks' answers are not read. No signed form of a camt statement was found by a search on 2026-12-29: EBICS 3.0.2 signs orders of the customer, and calls the bank's own signature planned.
+(f) A receipt: the AP2 Payment Receipt at e1ea56d, ES256, with the key the reader gives; `reference` is the hash of the closed mandate as presented. Its schema has no amount and no currency (both of its occurrences read). So a card payment is never established here: at most `the_receipt_has_no_amount`. Two receipts
+of success with two `payment_id` for one closed mandate are `paid_twice`. The reader of card mandates before the payment is 32.50.
+(g) The breaches, in this order: `paid_after_the_revocation`, `paid_before_the_mandate`, `paid_after_the_mandate`, `another_payee`, `another_payer_account`, `another_currency`, `amount_over_the_mandate`, `a_term_of_the_mandate_is_broken`, `paid_twice`, `used_more_than_once`, `max_occurrences`, `budget`. Each has its `evidence`: a breach that only a
+file states is exit 1 and says so. A count or a total has the evidence of its weakest payment. A breach shown is never hidden by a gap or by another document that is refused (`refused:<kind>_<n>:<code>` in `also`).
+(h) What is a gap and not a breach: less than the mandate; more, where the bank names charges; a debit in another currency without the instructed amount; a booking after the mandate's end (`the_order_is_not_shown_in_time`: a bank books days after the order) or without a date; a statement that says otherwise than a signed response,
+whose word is the one counted; a payment that came back, or was made again after that; a limit passed only if a return is not subtracted. `total` is what was paid, `net` what is left after the returns, `held` the mandates that can still be paid.
+(i) Under a budget or a recurrence the answer is at most `not_established`, `other_payments_of_the_mandate_are_not_shown`: no document signed by a bank lists every movement of an account. The frequency of a recurrence is not checked.
+(j) Nothing of a document is printed: no account, name, reference or text, in an error either. The answer holds hashes, codes, amounts and the names of the grammar.
+(k) `js/apc_bank.mjs` is a second reader, written apart, with its own XML reader, in Node alone: the same line, byte for byte, and the same exit code. It checks the two tokens of the `chain` and that the pack holds them; the rest of the pack, a restriction, a status list, an undisclosed term and other constraints are read in Python only,
+and there it decides nothing (exit 64).
+(l) Observed in other programs, run at a fixed commit without network, and what is done here. bankstatementparser 80c3857 reads `1e2` as 100, gives `-12.50` with `DBIT` the sign of a credit, takes any namespace version, and gives neither status nor reversal: here the first three are refused and the last two are read. Of ten camt.053 and three camt.054 examples in public repositories
+(not kept here), twelve are read and one is refused (no `Sts/Cd`); three had `xsi:schemaLocation` and one had no booking date, which is why both are allowed. On the twelve receipt vectors of goodmeta/ap2-conformance 41dff65 the nine payment receipts have the outcome that they expect.
+(m) What it does not show: what was asked for and what was delivered; that no other payment was made; who holds the keys given.
+
+### 32.50 Amendment 0.27.0 (new; input `apc-vi-1`): the Verifiable Intent v0.1 delegation chain, for card payments (apc_vi.py)
+
+The sources below were read on 2026-12-18 and `main` was again at 356c296 on 2026-12-29. No other section changes.
+
+(1) **Sources read on 2026-12-18 (the seat in force)**
+- Verifiable Intent (its README: "Maintained by Mastercard; open to multi-stakeholder contribution"),
+  github.com/agent-intent/verifiable-intent, default branch `main`, head
+  356c296 (2026-04-20 19:06 UTC; the head on 2026-12-18 by the GitHub API, last push 2026-04-20), the only tag v0.1.0
+  (= 1dc3d41, 2026-03-05), licence Apache-2.0 (LICENSE; the repository has no NOTICE file): `spec/credential-format.md`
+  (Version 0.1-draft, Status Draft, Date 2026-02-18), `spec/constraints.md`, `spec/security-model.md`,
+  `spec/README.md`, and the reference SDK `src/verifiable_intent` 0.1.0 (pyproject). Copies in
+  sources/verifiable_intent_356c296 with SHA256SUMS, credited in NOTICE.
+- RFC 9901 (SD-JWT, Proposed Standard, November 2025; rfc-editor.org JSON: not obsoleted, not updated), section 4 and 7.1.
+- RFC 7515 (JWS), RFC 7517 (JWK), RFC 7518 (JWA; updated by RFC 9864), RFC 7519 (JWT; updated by RFC 7797 and RFC 8725),
+  RFC 7800 (`cnf`): rfc-editor.org, none obsoleted on 2026-12-18. draft-ietf-oauth-sd-jwt-vc-28 (2026-12-11) is NOT
+  cited by VI v0.1 (it cites RFC 9901 section 3.2.2.2 for `vct`); not read as a rule here.
+- What VI v0.1 is: three layers, each an RFC 9901 SD-JWT (an Issuer-signed JWT, then disclosures, then `~`), bound by
+  an `sd_hash` CLAIM inside the next layer's payload; L2 and L3 are not RFC 9901 Key Binding JWTs (their `typ` is
+  `kb-sd-jwt` or `kb-sd-jwt+kb`, they carry their own disclosures). VI defines no serialization of the whole chain:
+  `apc-vi-1` ((2)) is this specification's own envelope.
+
+(2) **Input `apc-vi-1` (closed at every level: an unknown member is refused with its path, exit 3)**
+`{"case_version": "apc-vi-1", "at", "issuer_jwk", "l1", "l2", "l3a"?, "l3b"?, "expected"?, "l1_vct"?,
+"spend"?, "x402"?}`
+- `at`: the verifier's clock, Unix seconds, a non-negative integer (declared by the caller; the report repeats it).
+- `issuer_jwk`: the Issuer key VI 3.5 rule 2 resolves by `kid` from the Issuer's JWKS (resolution is outside the
+  bundle): `{kty "EC", crv "P-256", x, y, kid?, alg?, use?}`, x and y canonical unpadded base64url of 32 bytes, a point of
+  the curve; `alg` when present "ES256", `use` when present "sig"; a `d` member is refused (a private key given).
+- `l1`, `l2`: the presentations as received, strings `<JWT>~<disclosure>~...~`. `l3a` / `l3b`: `{"l2_view", "token"}`,
+  the L2 presentation the L3 binds to (VI 5.4) and the L3 presentation.
+- `expected`: `{l2_aud?, l2_nonce?, l3a_aud?, l3a_nonce?, l3b_aud?, l3b_nonce?}`, strings: the verifier's own context.
+- `l1_vct`: the L1 `vct` this verifier accepts; absent = the Mastercard reference profile
+  `https://credentials.mastercard.com/card` (VI 3.3; its profile claims are checked only for that value).
+- `spend`: `{cumulative_spent, occurrence_count}`, non-negative integers: the network's state for the mandate pair
+  (VI constraints 4.5, 4.7), declared.
+- `x402`: `{network, asset, amount}` of the x402 PaymentRequirements the L3a pays (amount atomic, decimal string).
+
+(3) **Every token (V1, V2, V3 apply it to L1, L2, each L2 view, L3a, L3b)**
+1. The presentation is `<h>.<p>.<s>~` then zero or more disclosures each followed by `~`; nothing after the last `~`
+   (an SD-JWT+KB of RFC 9901 is not a VI layer). Every segment canonical unpadded base64url (RFC 7515 section 2: no
+   padding, no other character; the encoding of the decoded bytes is the segment again); h and p UTF-8 JSON objects read
+   strictly (duplicate member names refused, as RFC 7515 section 4 and RFC 7519 section 4 allow; no NaN, nesting as 29.1).
+2. Header: `alg` = "ES256" (VI 12; `none` and every other value: failed), `typ` the layer's value; `crit` present:
+   failed (no extension is understood here, RFC 7515 4.1.11); `jwk`, `x5c`, `x5u`, `jku` in an L3 header: failed
+   (VI 13.3 rule 3, 13.4 rule 7); any other header member is ignored and NAMED in the report (RFC 7515 section 4).
+3. The signature is checked over the RECEIVED bytes `h || "." || p` (RFC 7515 5.2 step 8), ES256 r || s of 64 bytes
+   (RFC 7518 3.4; r, s in [1, n-1]; no low-s rule), with apc_ap2.es256_verify (SPEC 9).
+4. Claims: the layer's REQUIRED claims (VI 3.3, 4.3, 5.3) present with their types (integers for `iat`/`exp`, not
+   booleans; strings non-empty); `_sd_alg` when present = "sha-256", else failed; a claim outside the layer's table is
+   ignored and NAMED (RFC 7519 section 4: claims not understood MUST be ignored). `_sd` and `_sd_alg` are REQUIRED in
+   VI's tables but no VI verifier rule reads their absence: an absent one is a `conformance` entry of the report, never
+   a refusal (the reference SDK 356c296 omits `_sd` in every L3).
+5. Disclosures (RFC 9901 4.2 and 7.1), digest SHA-256 over the ASCII of the disclosure as received:
+   a. each decodes to a JSON array of 2 (salt, value) or 3 (salt, name, value) members, salt a string, name a string
+      other than `_sd`, `...` and `_sd_alg` (refused); `_sd_alg` in an object below the top level, or a member `...`
+      outside an array element: refused (RFC 9901 4.1.1, 4.2.4.2); two disclosures with the same digest: failed (7.1
+      step 4);
+   b. `{"...": d}` as an array element (one member, a string) is replaced by the 2-member disclosure of digest d, and
+      an element whose digest has no disclosure is undisclosed (7.1 step 3.c.i): kept as undisclosed, never read as a
+      value; a digest met twice in such elements: failed (7.1 step 4);
+   c. a digest in an `_sd` array whose disclosure has 3 members inserts the claim (a name already at that level:
+      failed); VI's own deviation, from its examples (credential-format 11) and its SDK: the top-level `_sd` of L2 and L3
+      lists the digests of the 2-member disclosures too; such a digest is accepted in `_sd` only when the same digest is
+      also met as an array element (b), and is then not a second occurrence; a 2-member disclosure referenced only from
+      `_sd`: failed (RFC 9901 7.1 step 3.c.ii.1);
+   d. a disclosure referenced nowhere: failed (7.1 step 5);
+   e. the payload and the disclosures it draws nest at most 128 levels together (twice 29.1's bound), else refused.
+6. Time (VI 3.5 rule 4, 4.7 rule 4, 5.7 rule 6; skew 300 s): `exp` < `at` - 300 failed; `iat` > `at` + 300 failed.
+
+(4) **V1 — Layer 1 (VI 3)**
+`typ` "sd+jwt"; header `kid` REQUIRED; if `issuer_jwk.kid` is given it equals the header's (else failed: another key);
+signature with `issuer_jwk`; claims `iss` (an absolute URI: a scheme then ":"), `sub`, `iat`, `exp`, `vct` (= the
+accepted `l1_vct`, else failed), `cnf` = `{"jwk": P-256 public key}` as `issuer_jwk` (members `kty crv x y`, optional
+`kid alg use`; nothing else: refused), `sd_hash` absent (VI 3.5 rule 6, else failed); for the reference profile
+`pan_last_four` (4 ASCII digits), `scheme`, `card_id`? strings. `exp - iat` above one year: a `conformance` entry (SHOULD).
+
+(5) **V2 — Layer 2 (VI 4) and its views**
+- Signature with L1 `cnf.jwk`; `sd_hash` = B64U(SHA-256(ASCII(`l1` as given))) (VI 4.7 rules 1-2); claims `nonce`,
+  `aud`, `iat`, `exp`, `sd_hash`, `delegate_payload` (an array of `{"...": d}` only: VI 9.1), `iss`? (an absolute URI).
+- Mandates are the disclosed elements of `delegate_payload`, each an object whose `vct` is one of the four of VI 10
+  (another or none: failed, VI 10 "MUST reject"). Mode (VI 4.6): all open → autonomous (`typ` "kb-sd-jwt+kb"), all
+  final → immediate (`typ` "kb-sd-jwt"); both kinds: failed; none disclosed: failed (13.4 rule 11). Members (closed per
+  vct; an unknown member is refused with its path: VI says nothing of unknown mandate members, and a mandate is a value,
+  not a JWT claim): checkout final `{vct, checkout_jwt, checkout_hash}`; payment final `{vct, payment_instrument,
+  payment_amount, payee, transaction_id}`; checkout open `{vct, cnf, constraints, prompt_summary?}`; payment open
+  `{vct, cnf, payment_instrument, risk_data?, constraints}`; `payment_instrument` `{type, id, description?}`, `payee`
+  `{id?, name, website}`, `payment_amount` `{currency (3 capital ASCII letters), amount (integer ≥ 0)}`, `risk_data`
+  `{device_id?, ip_address?}`, `cnf` `{"jwk": key with REQUIRED kid}`.
+- Immediate: `checkout_hash` = B64U(SHA-256(ASCII(`checkout_jwt`))) (a `checkout_jwt` outside printable ASCII without
+  space is refused: VI 6.2 hashes its ASCII); pairs by `checkout_hash` = `transaction_id`
+  (VI 8.2); an orphan or a second mandate with the same pair key: failed. `exp - iat` above 15 minutes: conformance.
+- Autonomous: every open mandate's `cnf.jwk` identical (all members, `kid` included: VI 4.6); `constraints` non-empty;
+  every payment mandate has exactly one `mandate.payment.reference` whose `conditional_transaction_id` is the digest of
+  a disclosed checkout mandate (VI 4.5.3, 8.2; an orphan or a duplicate pair key: failed), a checkout disclosed without
+  its payment and a payment without its checkout in a partial view are single-sided pairs (13.4 rule 11); L2 `exp`
+  after L1 `exp`: failed (VI 7: MUST NOT exceed).
+- Constraints (VI constraints 3-4): an object with `type`; the eight registered types with their schemas (below);
+  checkout types only in checkout mandates, payment types only in payment mandates (VI constraints 3.3), else failed;
+  an unknown type in an open mandate: failed (constraints 5.4: regardless of strictness mode); a member of a registered
+  constraint outside its schema is kept and NAMED (constraints 3.2: preserved, never dropped). Schemas:
+  allowed_merchants / allowed_payees `{type, allowed: array of merchant objects {id?, name, website} or undisclosed
+  references}`; line_items `{type, items: [{id, acceptable_items: array of {id, title} or references, quantity ≥ 1}],
+  match_mode? "minimum"|"exact"}`; amount_range `{type, currency, min?, max?}` integers ≥ 0; budget `{type, currency,
+  min? > 0, max}`; recurrence `{type, frequency (the 12 ISO 20022 codes), start_date, end_date?, number?}`;
+  agent_recurrence `{type, frequency ("ON_DEMAND" or the 12 codes), start_date, end_date, max_occurrences?}`; reference
+  `{type, conditional_transaction_id}` (43 base64url characters). An empty `allowed` or `items`: failed (constraints 5,
+  empty allowlist principle). A malformed registered constraint: failed with its path.
+- `expected.l2_aud` / `l2_nonce` when given equal the claims (else failed); not given: `not_evaluated:no_expected_aud`
+  / `no_expected_nonce` (VI security-model 4.1: the verifier's own identity and the nonce it has not seen; replay
+  storage is not done).
+- An L2 view (`l3a.l2_view`, `l3b.l2_view`) is read with the same rules; its Issuer-signed JWT is byte-equal to `l2`'s.
+
+(6) **V3 — Layer 3 (VI 5)**
+- L3a needs the payment mandate's disclosure in its view, L3b the checkout mandate's (VI 5.4: the view decides the
+  pair); `sd_hash` = B64U(SHA-256(ASCII(view))); header `typ` "kb-sd-jwt", `kid` REQUIRED and = L2 `cnf.jwk.kid`
+  (VI 5.7 rule 1); signature with L2 `cnf.jwk`; claims `nonce` (≠ the L2 nonce: VI 5.3), `aud`, `iat`, `exp`,
+  `sd_hash`, `delegate_payload`; `cnf` present: failed; `exp - iat` > 3600: failed (VI 5.3); `exp - iat` > 300:
+  conformance (RECOMMENDED 5 minutes).
+- L3a `delegate_payload`: exactly one disclosed `mandate.payment.1` `{vct, payment_instrument, payment_amount, payee,
+  transaction_id, selected_merchant?}` and at most one disclosed merchant object `{id?, name, website}` (the reference
+  SDK's form of the selected merchant, VI 5.6); nothing else. L3b: exactly one `mandate.checkout.1` `{vct,
+  checkout_jwt, checkout_hash, line_items?, prompt_summary?}`, `checkout_hash` recomputed (VI 6.2); `line_items` an
+  array of `{item or id or sku, quantity ≥ 1, ...}` (the members VI 11.2 shows are kept; the product is `item.id`: VI constraints 4.2
+  step 5a; without `item`, `id`, else `sku`).
+- L3a `payment_instrument` `type` and `id` equal the L2 payment mandate's (VI 4.4.2 by reference; the reference SDK
+  checks it too); both L3 present: L3a `transaction_id` = L3b `checkout_hash` (VI 5.7 rule 10).
+- `expected.l3a_*` / `l3b_*` as in (5).
+
+(7) **V4 — the constraints against the L3 values (VI constraints 2.4, 4, 5.3)**
+Evaluated per pair, every constraint, all violations collected (constraints 5.3). The fulfillment is VI 2.4's.
+- amount_range (L3a): currency equal, `min` ≤ amount ≤ `max` where given, else failed.
+- allowed_payees (L3a): the disclosed payees; none disclosed: `not_evaluated:no_payee_disclosed` (4.3 step 3);
+  match by `id` when both have one, else `name` and `website` exactly (4.3 step 5, 7.3); no match: failed.
+- allowed_merchants (L3b): the merchant of the `checkout_jwt`: its payload decoded as (3) step 1, member `merchant` an
+  object with a string `id` (the merchant object schema VI 6.3 names; VI does not say where the member sits, so no other
+  place is guessed), matched as allowed_payees; absent:
+  `not_evaluated:checkout_jwt_names_no_merchant` (4.1 step 4; VI 6.3 makes it a producer MUST: also a conformance entry).
+  The `checkout_jwt` signature is not verified (VI 6.3: implementation-defined in v0.1): note.
+- line_items (L3b): the L3b `line_items` absent or empty: failed (4.2 step 4); each item's product in some disclosed
+  `acceptable_items` (an entry whose `acceptable_items` is empty is a wildcard, 4.2 step 5a); with an undisclosed
+  reference left in an entry and the product not found among the disclosed: `not_evaluated:acceptable_item_not_disclosed`;
+  total quantity ≤ the sum of `quantity`, per-product quantity ≤ the sum over the entries admitting it; `exact` mode:
+  every entry fulfilled.
+- budget (L3a): `min` as amount_range; with `spend`: `cumulative_spent` + amount ≤ `max`; without:
+  `not_evaluated:budget_needs_spend_state`. agent_recurrence: `at` (as a UTC date) within [start_date, end_date],
+  amount_range and budget present in the same mandate (else failed), with `spend` `occurrence_count` < `max_occurrences`;
+  without `spend` and with `max_occurrences`: `not_evaluated:recurrence_needs_spend_state`. recurrence:
+  `not_evaluated:merchant_recurrence_metadata_not_defined` (4.6: implementation-defined in v0.1). reference: verified
+  by (5).
+- Without an L3 for the mandate: the constraint is not evaluated against values (`not_evaluated:no_l3_for_this_mandate`)
+  — except in immediate mode, where L2 holds final values and V4 is empty.
+
+(8) **V5 — the x402 payment (optional `x402`)**
+The L3a (autonomous) or the L2 payment mandate (immediate) `payment_amount` against the requirements as SPEC 31.4 MP4a:
+the asset's currency and decimals from apc_assets / TOKEN_CURRENCY (`not_evaluated:asset_currency_unknown` outside),
+`amount` = VI amount × 10^(decimals − ISO 4217 minor unit), else failed. VI names the payee by name and website, never
+by an address: `payee` `not_evaluated:vi_payee_names_no_address`.
+
+(9) **Verdict and report**
+`refused` (exit 3) for (2) and the grammar of (3) step 1, (5) members; `failed` (exit 1) when a check failed;
+`incomplete` (exit 2) when none failed and one is `not_evaluated`; `verified` (exit 0). A file that cannot be read is exit 64, an error of the program 70. The report: `checks` (V1, V2,
+V3a, V3b, V4 per constraint, V5), `mode`, `ignored` (header members and claims named, with their token), `conformance`
+(producer-side deviations VI names as REQUIRED/SHOULD/RECOMMENDED that no verifier rule reads), `at`. Not read: JWKS resolution, nonce replay storage, multiple L3 pairs per mandate pair (VI 8.3), the checkout_jwt signature.
+
+(10) **What it does not show.** The three layers say what the user authorised and what the agent asked for. None is signed by a card issuer, a
+network or a payment processor about a charge that was made: the report says `charge` `not_established` always, exit 0 included. The report is
+written without any run of eight digits or more, spaced or not, for a name written by others can hold a card or account number.
+
+(11) **Where the reference program does otherwise**, observed by running it at 356c296 without network on chains built for it
+(tools/diff_vi_reference.py, tests/fixtures_vi): it compares L1 `card_id` with `payment_instrument.id` and refuses a chain where they differ, as
+in the specification's own example (`card-mc-8842`); the specification has `card_id` OPTIONAL and opaque and compares nothing with it, so it
+is not compared here. It accepts a digest met twice (RFC 9901 7.1 step 4: rejected, and so here), and an L3b without `line_items` under a
+`line_items` constraint (VI constraints 4.2 step 4: violated, and so here).
+On the 53 Verifiable Intent chains of kya-bench 689c379 that the program could be given, run on 2026-12-29: it refuses the five that kya-bench expects accepted, each for `card_id`. This reader accepts none of those kya-bench expects refused; of the five, four are refused
+here for a digest met twice (one disclosure of a merchant referenced from two lists) and one is `incomplete`, no expected audience or nonce being given.

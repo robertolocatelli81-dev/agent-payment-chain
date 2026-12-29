@@ -93,7 +93,7 @@ export function strictJson(text) {
 }
 
 /** The value as JSON, members in order. ascii: as Python's json.dumps writes it. */
-function write(v, comma, colon, ascii) {
+export function write(v, comma, colon, ascii) {
   if (v instanceof Map) return "{" + [...v.keys()].sort().map((k) => write(k, comma, colon, ascii) + colon + write(v.get(k), comma, colon, ascii)).join(comma) + "}";
   if (Array.isArray(v)) return "[" + v.map((x) => write(x, comma, colon, ascii)).join(comma) + "]";
   if (typeof v !== "string") return String(v);

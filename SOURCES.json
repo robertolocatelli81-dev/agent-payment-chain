@@ -37,6 +37,20 @@
       "why": "retrofit structured fields (SPEC.md)"
     },
     {
+      "id": "verifiable-intent",
+      "kind": "github-commit",
+      "ref": "agent-intent/verifiable-intent@main",
+      "pinned": "356c29635f1c44df7de02edb58699ca9f29bece6",
+      "why": "Verifiable Intent v0.1, read by apc_vi.py (SPEC 32.50; copy in sources/verifiable_intent_356c296)"
+    },
+    {
+      "id": "open-banking-uk-rw",
+      "kind": "github-commit",
+      "ref": "OpenBankingUK/read-write-api-specs@master:dist/openapi/payment-initiation-openapi.json",
+      "pinned": "95a6cf407c813c10acf932a4cabd1f8cd164c7a1",
+      "why": "the signed payment response read by apc_bank.py (SPEC 32.49 (e)); names only, no copy"
+    },
+    {
       "id": "x402-offer-receipt-spec",
       "kind": "github-commit",
       "ref": "x402-foundation/x402@main:specs/extensions/extension-offer-and-receipt.md",

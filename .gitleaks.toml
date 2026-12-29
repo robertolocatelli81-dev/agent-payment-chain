@@ -26,4 +26,6 @@ paths = [
   '''sources/l1proof_20261024/.*\.json''',          # eth_getProof replies: storage keys and node hashes, 32-byte hex values
   '''sources/http_20261025/rfc9421\.txt''',          # RFC 9421 appendix B: the RFC's own published example keys
   '''sources/x402_prs_20261026/delivery-receipt.*''',  # sha256 digests in the vectors of a pull request
+  '''tests/fixtures_vi/vectors_356c296\.json''',     # SD-JWT test chains signed with the public example keys of
+                                                    # agent-intent/verifiable-intent 356c296 examples/helpers.py
 ]

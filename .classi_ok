@@ -34,7 +34,7 @@ C112 tools/fuzz_bundles.py:376 ramo di os.fork, che su Windows non esiste; nessu
 C112 tools/fuzz_bundles.py:377 ramo di os.fork, che su Windows non esiste; nessun dato privato
 C155 tools/fuzz_bundles.py:777 RecursionError del generatore di casi, non di un lettore: il caso si salta e si conta
 C41 README.md:122 storia datata: la voce di una versione passata dice la versione del nucleo di allora
-C41 README.md:310 storia datata: la voce di una versione passata dice la versione del nucleo di allora
+C41 README.md:329 storia datata: la voce di una versione passata dice la versione del nucleo di allora
 C41 SPEC.md:3703 storia datata: l'emendamento dice la versione del nucleo di allora, o quella dentro il pacchetto AP2 v1.14.0
 C41 SPEC.md:3705 storia datata: l'emendamento dice la versione del nucleo di allora, o quella dentro il pacchetto AP2 v1.14.0
 C41 SPEC.md:3811 storia datata: l'emendamento dice la versione del nucleo di allora, o quella dentro il pacchetto AP2 v1.14.0
@@ -46,3 +46,4 @@ C41 SPEC.md:4073 storia datata: l'emendamento dice la versione del nucleo di all
 C41 SPEC.md:4246 storia datata: l'emendamento dice la versione del nucleo di allora, o quella dentro il pacchetto AP2 v1.14.0
 C41 tests/test_nucleo090.py:1 storia datata: la docstring dice che cosa c'era nella 0.22.0
 C173 tools/rebuild_corpus.py:1401 quanti fascicoli prova il manutentore: non una soglia di un cancello, e int() rifiuta cio' che non e' un numero
+C9 apc_vi.py:683 il chiamante legge None come not_evaluated:checkout_jwt_names_no_merchant, mai come esercente valido (SPEC 32.50 (7))

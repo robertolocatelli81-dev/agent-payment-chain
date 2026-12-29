@@ -5,7 +5,7 @@ and what the verdict rests on is said level by level below ("What exit 0 stands 
 AP2 mandate as an ap2-evidence-pack), the payment
 (x402 schemes: EIP-3009, Permit2, ERC-7710, auth-capture, Solana, XRPL, Stellar, Hedera), the acceptance record, and the links
 between them (amount, asset, payee, time windows, hashes), against the chain data carried in the bundle (headers,
-transactions, receipts, inclusion proofs, state proofs). The specification is `SPEC.md` (0.21, amended up to 32.48); the verifier is
+transactions, receipts, inclusion proofs, state proofs). The specification is `SPEC.md` (0.21, amended up to 32.50); the verifier is
 `apc_verify.py` (0.26.0) with its modules `apc_*.py`; the tools that built and measured it are in `tools/`; the tests in
 `tests/`. Code identifiers and docstrings are in English.
 
@@ -127,6 +127,25 @@ The two dependencies moved to x402-signature-vectors `v1.7.0` and ap2-evidence-p
 own code imports is now hashed and run from those bytes (on 0.21.13 and 0.21.14 its `ap2_nist_beacon.py` was imported
 by name from the folder, unhashed), and a pack whose Ed25519 producer signature is under a key of mixed order, or has
 an R of small order, is MP1 `failed:ap2_pack_not_valid` (SPEC 32.28).
+
+## 0.27.0, SPEC 32.49 and 32.50 (not released)
+
+Bank transfers and cards leave nothing on a chain. `apc_bank.py` compares an AP2 mandate with what a bank or a payment processor wrote, and says who signed it:
+
+| document | evidence | best answer |
+|---|---|---|
+| signed payment response, Open Banking UK 4.0.1, settled | `signed_by_the_bank`, by the key you give | exit 0 |
+| statement, camt.053 or camt.054 (001.08) | `stated_not_signed` | exit 2, and exit 1 for a breach it states |
+| signed AP2 receipt | `signed_receipt_without_an_amount` | exit 2, and exit 1 for two payments |
+
+```
+python3 apc_bank.py --user-key USER.jwk --statement STATEMENT.xml MANDATE.json
+node js/apc_bank.mjs --user-key USER.jwk --statement STATEMENT.xml MANDATE.json      # the second reader, in this repository only
+python3 apc_vi.py CHAIN.json                                                        # a Verifiable Intent v0.1 chain: before the payment
+```
+
+The transfer carries `AP2` and 32 digits of the mandate's hash as its EndToEndId, a rule of this repository and not of AP2 or ISO 20022, or the mandate's own `transaction_id`. No account, name or card number is printed.
+A card payment is never established here: no document read has both the amount and the signature of an issuer, a network or a processor. All test data of banks and cards is invented.
 
 ## 0.26.0, SPEC 32.34 to 32.48 (dated 2026-12-30; released when the tag v0.26.0 has its GitHub release)
 

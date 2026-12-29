@@ -1,16 +1,18 @@
-// Many questions to js/apc_read.mjs in one process, for tests/test_js_reader.py: one JSON array on standard input, one on standard output.
+// Many questions to js/apc_read.mjs and js/apc_bank.mjs in one process, for tests/test_js_reader.py and tests/test_bank_js.py: one JSON array on standard input, one on standard output.
 import crypto from "node:crypto";
 import fs from "node:fs";
 import { Bad, canonical, ed25519, extends_, includes, reason, run, strictJson, verifyTwo } from "../js/apc_read.mjs";
+import { run as bank } from "../js/apc_bank.mjs";
 
 const b = (x) => Buffer.from(x, "hex");
 const asked = {
-  run: (argv) => {
+  run: (argv, of = run, ...more) => {
     const lines = [], log = console.log;
     console.log = (x) => lines.push(x + "\n");
     console.error = () => {};
-    try { return [run(argv), lines.join("")]; } catch (e) { reason(e); return [64, lines.join("")]; } finally { console.log = log; }
+    try { return [of(argv, ...more), lines.join("")]; } catch (e) { reason(e); return [64, lines.join("")]; } finally { console.log = log; }
   },
+  bank: (argv, now) => asked.run(argv, bank, now),
   json: (path) => {
     let doc;
     try { doc = strictJson(new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(fs.readFileSync(path))); } catch (e) { reason(e); return "refused"; }
@@ -24,4 +26,4 @@ const asked = {
 const out = JSON.parse(fs.readFileSync(0, "utf8")).map(([what, ...args]) => {
   try { return asked[what](...args); } catch (e) { return "crash: " + e.stack; }
 });
-fs.writeSync(1, JSON.stringify(out));
+fs.writeFileSync(1, JSON.stringify(out));

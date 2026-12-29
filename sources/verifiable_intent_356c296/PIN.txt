@@ -1,0 +1,7 @@
+agent-intent/verifiable-intent, read 2026-12-18 (SPEC 35.1):
+  main 356c29635f1c44df7de02edb58699ca9f29bece6 (2026-04-20 19:06:41 UTC; head of main on 2026-12-18 by the GitHub
+  API, last push 2026-04-20); tag v0.1.0 = 1dc3d4189512041fb3d0f8348fe100dfe25ced91.
+  Licence Apache-2.0 (the repository's LICENSE, copied here as LICENSE); the repository has no NOTICE file.
+  spec/*.md (Version 0.1-draft, Status Draft, Date 2026-02-18), examples/helpers.py and seven files of the reference
+  SDK src/verifiable_intent 0.1.0 (oracle of tools/diff_vi_reference.py, not part of this project's code).
+Copied unmodified; '/' in the paths replaced by '_'.
