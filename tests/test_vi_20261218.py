@@ -508,6 +508,182 @@ class Built(unittest.TestCase):
         self.check({"l2_header": setp(("typ",), "kb-sd-jwt+kb")}, "failed", imm)
         self.check({"l2_payload": setp(("exp",), B.AT + 1200)}, "verified", imm)
 
+    def says(self, want, hooks, build=None):
+        """The whole reason, not its beginning: `want` is the refusal, or the outcome of the check that fails."""
+        rep = run((build or B.build)(hooks))
+        got = rep["reason"] if rep["verdict"] == "refused" else sorted({v for v in rep["checks"].values() if v.startswith("failed")})
+        self.assertEqual((rep["verdict"], got), ("refused", want) if not want.startswith("failed:") else ("failed", [want]))
+
+    def test_every_malformed_constraint_with_its_reason(self):
+        co, pa = "l2.delegate_payload[0]", "l2.delegate_payload[1]"
+        there = lambda i, side=pa: "%s.constraints[%d]" % (side, i)                                           # noqa: E731
+        fails = lambda what, i, side=pa: "failed:constraint_malformed%s:%s" % (what, there(i, side))         # noqa: E731
+        put = lambda c: lambda m: (m["constraints"].append(c), m)[1]                                         # noqa: E731
+        shape = lambda want, c: self.says(want, {"pa_mandate": put(c)})                                      # noqa: E731
+        budget = {"type": "mandate.payment.budget", "currency": "USD", "max": 50000}
+        again = {"type": "mandate.payment.agent_recurrence", "frequency": "ON_DEMAND", "start_date": "2026-12-01", "end_date": "2026-12-31"}
+        shape("failed:constraint_without_type:" + there(3), {"max": 1})
+        shape("failed:constraint_without_type:" + there(3), {"type": ""})
+        shape("failed:constraint_missing_max:" + there(3), {"type": "mandate.payment.budget", "currency": "USD"})
+        shape(fails("_allowed", 3), {"type": "mandate.payment.allowed_payees", "allowed": "x"})
+        shape("failed:constraint_malformed:%s.allowed[0].name: not a non-empty string" % there(3), {"type": "mandate.payment.allowed_payees", "allowed": [{"name": "", "website": "w"}]})
+        shape(fails("_min_above_max", 3), dict(budget, min=50001))
+        shape("failed:constraint_malformed:%s.min: not an integer >= 1" % there(3), dict(budget, min=0))
+        shape("failed:constraint_malformed:%s.max: not an integer >= 0" % there(3), dict(budget, max=-1))
+        shape("failed:constraint_malformed:%s.currency: not a well-formed string" % there(3), dict(budget, currency="usd"))
+        shape(fails("_frequency", 3), dict(again, frequency="SOON"))
+        for k in ("start_date", "end_date"):
+            for v in ("2026-02-30", "2026-2-3", 20261201):
+                shape(fails("_" + k, 3), dict(again, **{k: v}))
+        shape("failed:constraint_malformed:%s.max_occurrences: not an integer >= 1" % there(3), dict(again, max_occurrences=0))
+        line = {"id": "l", "acceptable_items": [{"id": "i", "title": "t"}], "quantity": 1}
+        for want, e in (("%s.items[0].id: not a non-empty string", dict(line, id="")), ("%s.items[0].quantity: not an integer >= 1", dict(line, quantity=0)),
+                        ("%s.items[0].id: not a non-empty string", dict(line, acceptable_items=[{"id": "", "title": "t"}])),
+                        ("%s.items[0].title: not a non-empty string", dict(line, acceptable_items=[{"id": "i", "title": ""}]))):
+            self.says("failed:constraint_malformed:" + want % there(2, co), {"co_mandate": put({"type": "mandate.checkout.line_items", "items": [e]})})
+        self.says(fails("_acceptable_items", 2, co), {"co_mandate": put({"type": "mandate.checkout.line_items", "items": [dict(line, acceptable_items="x")]})})
+        self.says(fails("_items", 2, co), {"co_mandate": put({"type": "mandate.checkout.line_items", "items": "x"})})
+        self.says("failed:mandate_without_vct", {"pa_mandate": delp(("vct",))})
+        self.says("failed:mandate_without_vct", {"pa_mandate": setp(("vct",), 1)})
+
+    def test_every_malformed_value_with_its_reason(self):
+        q, w, imm = "not a non-empty string", "not a well-formed string", B.build_immediate
+        for side, name, at in (("fpa", "l3a.mandate", None), ("pa_mandate", "l2.delegate_payload[1]", imm)):
+            for path, value, why in ((("payment_instrument", "id"), "", q), (("payment_instrument", "type"), 1, q), (("payee", "name"), "", q), (("payment_amount", "currency"), "usd", w),
+                                     (("payment_amount", "amount"), -1, "not an integer >= 0"), (("transaction_id",), "x", w)):
+                self.says("%s.%s: %s" % (name, ".".join(path), why), {side: setp(path, value)}, at)
+        self.says("l3a.mandate.selected_merchant.name: " + q, {"fpa": setp(("selected_merchant",), {"name": "", "website": "w"})})
+        self.says("l3b.mandate.prompt_summary: " + q, {"fco": setp(("prompt_summary",), "")})
+        self.says("l3b.mandate.checkout_jwt: " + w, {"fco": setp(("checkout_jwt",), "\u00e9")})
+        self.says("l2.delegate_payload[0].checkout_jwt: " + w, {"co_mandate": setp(("checkout_jwt",), "\u00e9")}, imm)
+        self.says("l2.delegate_payload[0].checkout_hash: " + w, {"co_mandate": setp(("checkout_hash",), "x")}, imm)
+        self.says("l2.delegate_payload[0].prompt_summary: " + q, {"co_mandate": setp(("prompt_summary",), "")})
+        self.says("l2.delegate_payload[1].risk_data.device_id: " + q, {"pa_mandate": setp(("risk_data",), {"device_id": ""})})
+        self.says("l3b.mandate.line_items: not an array", {"fco": setp(("line_items",), "x")})
+        for li in ("x", {"quantity": 1}, {"id": "", "quantity": 1}, {"item": "x", "id": "BAB86345", "quantity": 1}, {"item": {}, "id": "BAB86345", "quantity": 1}):
+            self.says("l3b.mandate.line_items[0]: not an object that names its product (item.id, id or sku)", {"fco": setp(("line_items",), [li])})
+        self.says("l3b.mandate.line_items[0].quantity: not an integer >= 1", {"fco": setp(("line_items", 0, "quantity"), 0)})
+        any_one = {"co_mandate": lambda m: (m["constraints"][1]["items"].append({"id": "any", "acceptable_items": [], "quantity": 1}), m)[1]}       # one racket and one of anything
+        for n, want in ((1, None), (2, "failed:total_quantity_above_limit"), (3, "failed:item_quantity_above_limit")):
+            hooks = dict(any_one, fco=setp(("line_items",), [{"id": "BAB86345", "quantity": n}, {"id": "other", "quantity": 1}]))
+            if want:
+                self.says(want, hooks)
+            else:
+                self.assertNotIn("failed", " ".join(run(B.build(hooks))["checks"].values()))
+        for k in ("l3a", "l3b"):
+            self.says("%s header: missing kid (VI 5.2)" % k, {k + "_header": delp(("kid",))})
+        self.says("l1: the JWT is not three segments", {"l1_text": lambda s: "a.b~"})
+        self.says("l1: header and payload must be JSON objects", {"l1_payload_text": lambda s: "[]"})
+        self.says("l1.disclosure[1]: empty (two '~' in a row)", {"l1_text": lambda s: s + "~"})
+        self.says("l1_vct: " + w, {"case": setp(("l1_vct",), "not a uri")})
+        for spend, why in (({"cumulative_spent": -1, "occurrence_count": 0}, "spend.cumulative_spent"), ({"cumulative_spent": 0, "occurrence_count": "1"}, "spend.occurrence_count")):
+            self.says(why + ": not an integer >= 0", {"case": setp(("spend",), spend)})
+        orphan = lambda x: {"case": lambda c: (c.pop("l3a"), c.__setitem__("x402", x), c)[2]}                  # noqa: E731
+        self.assertEqual(run(B.build(orphan({"network": "n", "asset": "a", "amount": "1"})))["checks"]["V5.amount"], "not_evaluated:no_l3a")
+        self.assertEqual(run(B.build(orphan({"network": "n"})))["verdict"], "refused")
+        self.says("failed:l3_with_an_immediate_l2", {"case": lambda c: (c.__setitem__("l3a", {"l2_view": c["l2"], "token": "x"}), c)[1]}, imm)
+
+    def test_every_second_mandate_and_every_member_nobody_knows(self):
+        q, imm, final = "not a non-empty string", B.build_immediate, {}
+
+        def also(layer, *values):
+            """Entries more in the delegate_payload of a layer, disclosed with it."""
+            discs = [B.b64u(B.dumps(["more%d" % i, v]).encode("utf-8")) for i, v in enumerate(values)]
+            return {layer + "_payload": lambda p: (p["delegate_payload"].extend(B.ref(d) for d in discs), p)[1], layer + "_discs": lambda d: d + discs}
+        run(imm({"co_mandate": lambda m: (final.__setitem__("co", dict(m)), m)[1], "pa_mandate": lambda m: (final.__setitem__("pa", dict(m)), m)[1]}))
+        text = "eyJhbGciOiJFUzI1NiJ9.eyJjYXJ0IjoyfQ.c2ln"
+        for more, want in (([final["co"]], "failed:duplicate_pair_key"), ([final["pa"]], "failed:duplicate_pair_key"), ([dict(final["co"], checkout_jwt=text, checkout_hash=B.digest(text))], "failed:orphan_checkout_mandate"),
+                           ([dict(final["pa"], transaction_id="A" * 43)], "failed:orphan_payment_mandate")):
+            self.says(want, also("l2", *more), imm)
+        pa = {}
+        run(B.build({"pa_mandate": lambda m: (pa.update(m), m)[1]}))
+        self.says("failed:duplicate_pair_key", also("l2", dict(pa, constraints=[pa["constraints"][0], pa["constraints"][2]])))       # without the payees: one digest twice is another refusal
+        lonely = {"vct": "mandate.checkout.open.1", "cnf": pa["cnf"], "constraints": [{"type": "mandate.checkout.line_items", "items": [{"id": "l", "acceptable_items": [], "quantity": 1}]}]}
+        self.says("failed:orphan_checkout_mandate", also("l2", lonely))
+        other = {"name": "Other", "website": "w"}
+        self.says("failed:more_than_one_selected_merchant", also("l3a", other))
+        self.says("failed:unexpected_delegate_payload_entry", also("l3b", other))
+        self.says("l3a.selected_merchant.name: " + q, {"l3a_payload": lambda p: (p["delegate_payload"].__setitem__(1, B.ref(final["d"])), p["_sd"].__setitem__(1, B.digest(final["d"])), p)[2],
+                                                      "l3a_discs": lambda d: [d[0], final["d"]], "fpa": lambda m: (final.__setitem__("d", B.b64u(B.dumps(["s", dict(other, name="")]).encode())), m)[1]})
+        # a member nobody knows, with a value of the right type: refused by its name alone
+        for side, path, at in (("fpa", ("payee",), None), ("fpa", ("payment_instrument",), None), ("fpa", ("payment_amount",), None), ("fpa", (), None), ("fco", (), None), ("co_mandate", (), imm), ("pa_mandate", (), imm),
+                               ("pa_mandate", ("payee",), imm), ("pa_mandate", ("payment_instrument",), None), ("pa_mandate", ("cnf",), None), ("co_mandate", (), None)):
+            rep = run((at or B.build)({side: setp(path + ("zz",), "x")}))
+            self.assertEqual((rep["verdict"], "zz" in rep.get("reason", "")), ("refused", True), (side, path, rep))
+        for none in ("x", []):
+            self.says("failed:open_mandate_without_constraints", {"payees": lambda p: [], "pa_mandate": setp(("constraints",), none)})
+        for layer, k, name in (("l1", "sub", "l1.sub"), ("l1", "scheme", "l1.scheme"), ("l2", "nonce", "l2.nonce"), ("l2", "iss", None), ("l3a", "aud", "l3a.aud")):
+            rep = run(B.build({layer + "_payload": setp((k,), "")}))
+            self.assertTrue(rep["verdict"] == "refused" and k in rep["reason"], (layer, k, rep))
+
+    def test_every_malformed_key_with_its_reason(self):
+        good = B.jwk("issuer", "issuer-key-1")
+        off = B.b64u(b"\x01" * 32)
+        short = B.b64u(b"\x01" * 31)
+        for change, why in (({"kty": "OKP"}, "not an EC P-256 key"), ({"crv": "P-384"}, "not an EC P-256 key"), ({"kid": ""}, None), ({"alg": "ES384"}, "alg/use not ES256/sig"), ({"use": "enc"}, "alg/use not ES256/sig"),
+                            ({"x": off}, "not a point of P-256"), ({"y": off}, "not a point of P-256"), ({"x": short}, "not a point of P-256"), ({"y": short}, "not a point of P-256")):
+            self.says("issuer_jwk: " + why if why else "issuer_jwk.kid: not a non-empty string", {"case": setp(("issuer_jwk",), dict(good, **change))})
+        self.assertEqual(run(B.build({"case": setp(("issuer_jwk",), dict(good, alg="ES256", use="sig"))}))["verdict"], "verified")
+
+    def test_the_cart_the_token_and_the_exit_codes(self):
+        base, pay = "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913", {"network": "eip155:8453", "amount": "279990000"}
+        for x, why in ((dict(pay, asset=""), "x402.asset: not a non-empty string"), (dict(pay, asset=base, network=""), "x402.network: not a non-empty string"), (dict(pay, asset=base, amount="1.0"), "x402.amount: not a well-formed string")):
+            self.says(why, {"case": setp(("x402",), x)})
+        self.assertEqual(run(B.build({"case": setp(("x402",), dict(pay, asset=base, zz="x"))}))["verdict"], "refused")
+        self.says("expected.l2_aud: not a non-empty string", {"case": setp(("expected", "l2_aud"), "")})
+        two = lambda m: (m["constraints"][1].update(match_mode="exact"), m["constraints"][1]["items"].append({"id": "b", "acceptable_items": [{"id": "HEA23102", "title": "t"}], "quantity": 1}), m)[2]       # noqa: E731
+        cart = [{"id": "BAB86345", "quantity": 1}, {"id": "HEA23102", "quantity": 1}]
+        for items, want in ((cart, None), (cart[:1], "failed:exact_entry_not_fulfilled")):
+            got = run(B.build({"co_mandate": two, "fco": setp(("line_items",), items)}))
+            self.assertEqual([v for v in got["checks"].values() if v.startswith("failed")], [want] if want else [], got)
+        for most, good in ((27999, True), (27998, False)):
+            hooks = {"pa_mandate": lambda m, most=most: (m["constraints"][0].update(min=most, max=most), m)[1]}
+            self.assertEqual(run(B.build(hooks))["verdict"], "verified") if good else self.says("failed:amount_above_max", hooks)
+        spent = {"pa_mandate": lambda m: (m["constraints"].append({"type": "mandate.payment.budget", "currency": "USD", "max": 28000}), m)[1]}
+        for n, good in ((1, True), (2, False)):
+            hooks = dict(spent, case=setp(("spend",), {"cumulative_spent": n, "occurrence_count": 0}))
+            self.assertEqual(run(B.build(hooks))["verdict"], "verified") if good else self.says("failed:budget_exceeded", hooks)
+        good = B.build()
+        with tempfile.TemporaryDirectory() as d:
+            for i, (doc, code) in enumerate(((good, 0), (dict(good, at=good["at"] + 10 ** 7), 1), ({k: v for k, v in good.items() if k != "l3a"}, 2), (dict(good, zz=1), 3), (dict(good, case_version="x"), 3), (None, 64), ("two", 64))):
+                p = os.path.join(d, str(i))
+                if isinstance(doc, dict):
+                    with open(p, "w", encoding="utf-8") as fh:
+                        json.dump(doc, fh)
+                out, err = io.StringIO(), io.StringIO()
+                with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+                    rc = vi.main([p] * (2 if doc == "two" else 1))
+                self.assertEqual((rc, err.getvalue()), (code, "" if code < 64 else "usage: apc_vi.py CASE.json\n" if doc == "two" else "apc_vi: nothing decided: the file cannot be read (FileNotFoundError)\n"))
+                if code < 64:
+                    self.assertEqual(out.getvalue(), json.dumps(json.loads(out.getvalue()), sort_keys=True) + "\n")
+
+    def test_the_edges_of_times_and_amounts(self):
+        year = 366 * 86400
+        for n, named in ((year, False), (year + 1, True)):
+            rep = run(B.build({"l1_payload": setp(("exp",), B.AT - 60 + n)}))
+            self.assertEqual((rep["verdict"], any("one year" in x for x in rep["conformance"])), ("verified", named))
+        for n, named in ((900, False), (901, True)):
+            rep = run(B.build_immediate({"l2_payload": setp(("exp",), B.AT - 30 + n)}))
+            self.assertEqual((rep["verdict"], any("15 minutes" in x for x in rep["conformance"])), ("verified", named))
+        self.assertEqual(run(B.build({"l3a_payload": setp(("exp",), B.AT - 10 + 3600)}))["verdict"], "verified")
+        self.says("failed:exp_more_than_one_hour_after_iat", {"l3a_payload": setp(("exp",), B.AT - 10 + 3601)})
+        for n in (0, 1):
+            rep = run(B.build({"l3a_payload": setp(("iat",), B.AT + vi.SKEW + n)}))
+            self.assertEqual(rep["verdict"], "failed" if n else "verified", rep)
+        for n in (0, 1):
+            rep = run(B.build({"l3a_payload": lambda p, n=n: (p.update(iat=B.AT - 1000, exp=B.AT - vi.SKEW - n), p)[1]}))
+            self.assertEqual((rep["verdict"], rep["checks"].get("V3a")), ("failed", "failed:expired") if n else ("verified", "verified"), rep)
+        for least, good in ((27999, True), (28000, False)):
+            hooks = {"pa_mandate": setp(("constraints", 0, "min"), least)}
+            self.assertEqual(run(B.build(hooks))["verdict"], "verified") if good else self.says("failed:amount_below_min", hooks)
+        spend = setp(("spend",), {"cumulative_spent": 0, "occurrence_count": 0})
+        day = "2026-12-18"
+        for lo, start, end, want in ((27999, day, day, None), (28000, day, day, "failed:amount_below_budget_min"), (1, "2026-12-19", "2026-12-31", "failed:agent_recurrence_outside_its_period"),
+                                     (1, "2026-12-01", "2026-12-17", "failed:agent_recurrence_outside_its_period")):
+            more = [{"type": "mandate.payment.budget", "currency": "USD", "min": lo, "max": 50000}, {"type": "mandate.payment.agent_recurrence", "frequency": "ON_DEMAND", "start_date": start, "end_date": end, "max_occurrences": 1}]
+            hooks = {"pa_mandate": lambda m, more=more: (m["constraints"].extend(more), m)[1], "case": spend}
+            self.says(want, hooks) if want else self.assertEqual(run(B.build(hooks))["verdict"], "verified")
+
     def test_hostile_input_never_raises(self):
         """random edits of every presentation and of the case: a report, never a traceback, never `verified`"""
         import random
