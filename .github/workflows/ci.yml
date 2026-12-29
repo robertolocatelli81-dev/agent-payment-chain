@@ -77,7 +77,7 @@ jobs:
         with:
           node-version: "24"      # js/apc_read.mjs (SPEC 32.44); its OpenSSL verifies ML-DSA-65
           package-manager-cache: false
-      - name: "macOS: OpenSSL 3 first on PATH (macos-15 on ARM64 comes with 1.1.1, and /usr/bin/openssl is LibreSSL)"
+      - name: "macOS: OpenSSL 3 first on PATH (/usr/bin/openssl is LibreSSL; the macOS 15 image on ARM64, no longer run here, came with 1.1.1)"
         if: runner.os == 'macOS'
         shell: bash
         run: |
@@ -122,6 +122,7 @@ jobs:
         shell: bash
     strategy:
       fail-fast: false
+      max-parallel: 3        # with the two Macs of `package`: five at a time in one run (the account's limit)
       matrix:
         os: [macos-latest]
         python: ["3.9", "3.14"]

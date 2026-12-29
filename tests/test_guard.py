@@ -383,6 +383,8 @@ class Guard(unittest.TestCase):
             r = g.release(doc, proof, U.final(proof), db, NOW)
             self.assertEqual((r["decision"], r["unpaid"]["outcome"]), want)
             self.assertEqual(db.execute("SELECT released_at FROM attempts").fetchone(), (NOW if want[0] == "released" else None,))
+            g.release(doc, proof, U.final(proof), db, NOW + 5)                                                 # shown again later: the time of the release is the first
+            self.assertEqual(db.execute("SELECT released_at FROM attempts").fetchone(), (NOW if want[0] == "released" else None,))
 
     def test_the_release_on_the_command_line(self):
         import apc_unpaid

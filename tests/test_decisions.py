@@ -390,7 +390,7 @@ class Revocation(unittest.TestCase):
             with contextlib.redirect_stdout(io.StringIO()):
                 self.assertEqual(sp.main(["apc_spend.py", "--user-key", os.path.join(d, "user.json"), "--status-key", os.path.join(d, "status_key.json"), "--budget-unit", "minor", *more]
                                          + [x for n in ("node1", "node2") for x in ("--statement", os.path.join(d, n + ".json"))] + [os.path.join(d, "paid_3.json")]), rc)
-        # a risk accepted for the decision, signed before it: the decision stays refused, the breach stays a breach (SPEC 32.46 (e))
+        # a risk accepted for the decision, signed before it: the decision stays refused; given to apc_spend.py it is a file that cannot be used (SPEC 32.46 (e))
         import apc_risk
         who = {"organisation": "o", "role": "r"}
         risk = {"format": apc_risk.FORMAT, "bearer": who, "authority": {"act": "a", "act_sha256": None}, "limits": dict.fromkeys(("suspend", "restrict", "approve_beyond"), who),

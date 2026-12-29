@@ -427,6 +427,8 @@ def p3868(doc, rep, trust, taken):
             key = trust["keys"].get(a["notary_fp"]) if trust is not None else None
             try:
                 sig = base64.b64decode(a["signature"], validate=True)
+                if base64.b64encode(sig).decode("ascii") != a["signature"]:         # one spelling: spare bits are zero (SPEC 24 (g))
+                    sig = b""
             except ValueError:
                 sig = b""
             if key is None:

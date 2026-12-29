@@ -69,6 +69,22 @@ class Spelling(unittest.TestCase):
         for other in other_spellings(key)[1:]:
             self.assertEqual(au(other), ("failed:mandate_invalid:version_or_issuer", None))
 
+    def test_bonded_verdict(self):
+        """The record of PR 3868 has its signature in base64 with padding: spare bits that are not zero were read as the canonical spelling."""
+        pre = '{"tx":"0xab"}'
+        digest = hashlib.sha256(pre.encode()).hexdigest()
+        s = base64.b64encode(sol.ed25519_sign(SEED, digest.encode())).decode()
+        abc = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
+
+        def bv(signature):
+            art = {"preimage": pre, "receipt_hash": digest, "signature": signature, "notary_fp": "f" * 16}
+            out = d3.p3868({"bundle_version": "apc-0.1", "payment_payload": {}}, {"checks": {}}, {"keys": {"f" * 16: ("EdDSA", sol.ed25519_public(SEED))}},
+                           {"draft_artifacts": [{"profile": d3.P3868, "artifact": art}]})
+            return out["BV1[0]"], out["BV2[0]"]
+        self.assertEqual((len(s), s[-2:], bv(s)), (88, "==", ("verified", "verified")))
+        for other in (s[:85] + abc[abc.index(s[85]) + 1] + "==", s + "=", s[:-1], s[:-2], s + "\n", " " + s):
+            self.assertEqual(bv(other), ("verified", "failed:record_signature_invalid"), other[-6:])
+
 
 if __name__ == "__main__":
     unittest.main()

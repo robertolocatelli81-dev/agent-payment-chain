@@ -755,6 +755,29 @@ class Terms(unittest.TestCase):
             self.assertEqual([x["reasons"] for x in r["by_payment"] if x["state"] == "counted"], [["mandate_status_invalid"]])
         r = ask([(0, 0)], 15, max_age=14)
         self.assertEqual((r["verdict"], r["reason"], r["by_payment"][0]["status"][0]["age"]), ("not_established", "mandate_status_too_old:" + tx, 15))
+        r = ask([(0, 1)], 200)
+        self.assertEqual((r["verdict"], r["reason"]), ("mandate_exceeded", "paid_after_the_revocation"))      # positive control of what follows
+        read, verify, given = sp.apc_v1.read, sp.apc_verify.verify_bundle, []                        # the verifier is asked both times of the bundle as given: an x402 v1 one has rules of its own (SPEC 32.42 (c))
+        with mock.patch.object(sp.apc_v1, "read", lambda d, *a, **k: dict(read(d, *a, **k), as_read=1)), \
+                mock.patch.object(sp.apc_verify, "verify_bundle", lambda d, *a, **k: given.append("as_read" not in d) or verify(d, *a, **k)):
+            r = ask([(0, 1)], 200)
+            self.assertEqual((r["verdict"], r["reason"]), ("mandate_exceeded", "paid_after_the_revocation"))
+        self.assertEqual(given, [True, True])
+        o = G.names_a_list(T.open_content([RANGE, budget(100), again(), self.only]))                 # two payments that claim one transaction are not one payment with two lists
+        two = [self.pay(o), self.pay(o)]
+        for x, value in zip(two, (0, 1)):
+            x["mandate"]["pack"] = G.sealed_pack(o, x["mandate"]["chain"].split("~~")[1], T.NOW, value)
+        two[1]["settlement"] = two[0]["settlement"]
+        for docs in (two, two[::-1]):
+            r = spend(copy.deepcopy(docs), T.USER.jwk, self.said([(two[0], T.NOW + 200)]) + self.said(asset=SECOND), "major", T.OTHER.jwk)
+            self.assertEqual((r["verdict"], r["reason"], r["payments"]), ("not_established", "a_payment_is_given_twice", 1))
+        for lists, also in (([(0, 1), (100, 0)], []), ([(100, 0), (0, 1)], []), ([(0, 1), (0, 0)], []),         # a list as late, or later, says valid: the draft does not say that INVALID is for good (SPEC 32.46 (c))
+                            ([(0, 1), (250, 0)], ["mandate_status_later_than_the_payment:" + tx])):
+            r = ask(lists, 200)
+            self.assertEqual((r["verdict"], sorted([r["reason"]] + r["also"]), r["by_payment"][0]["over"]), ("not_established", sorted([stop] + also), []), lists)
+        for lists in ([(100, 1), (0, 0)], [(0, 0), (100, 1)], [(0, 1), (100, 0, {"signer": T.AGENT})]):         # valid before it, or by another key: still proven
+            r = ask(lists, 200)
+            self.assertEqual((r["verdict"], r["reason"]), ("mandate_exceeded", "paid_after_the_revocation"), lists)
         r = ask([(0, 0)], 15, key=None)                                                              # nobody's word on the list: no age
         self.assertEqual((r["verdict"], r["reason"], r["by_payment"][0]["status"]),
                          ("not_established", "mandate_status_key_not_given:" + tx, [{"artifact": "open_payment", "status_as_of": None, "age": None}]))
@@ -776,7 +799,7 @@ class Terms(unittest.TestCase):
             return {"open": "wrong", "closed": "mandate_status_invalid"}[names[0]]
         with mock.patch.object(sp.apc_guard, "status_unknown", hop):
             for tolerance, stopped, why in ((2, True, ["wrong"]), (3, False, ["wrong", "mandate_status_invalid"])):      # a stop proven by one hop is not hidden by the other
-                got = sp._status({"status": [(None, None, ("open", "closed"))]}, 10, None, 300, tolerance)
+                got = sp._status({"status": [(None, None, (("open", "o"), ("closed", "c")))]}, 10, None, 300, tolerance)
                 self.assertEqual(([x["age"] for x in got[0]], got[1:]), ([None, 3], (stopped, why)))
 
     def test_every_order_of_list_stop_and_block(self):
@@ -859,6 +882,37 @@ class Terms(unittest.TestCase):
             self.assertEqual((r["verdict"], [x.split(":")[0] for x in r["also"]]), (want, also), (first, second, r.get("reason")))
             self.assertEqual([len(x["status"]) for x in r["by_payment"] if x["state"] == "counted"], [2] * (want != "not_established"))
 
+    def test_the_names_in_a_pack_are_nobody_s_word(self):
+        """SPEC 32.46 (c): two bundles of one payment, the second with the names of its two hops exchanged. A hop is the bytes its signer signed:
+        a list that says valid of the closed mandate, under the name the other pack gives the open one, undoes no revocation."""
+        lists = {"o": "https://status.example/o", "c": "https://status.example/c"}
+        o = T.issue(T.open_content([RANGE, budget(100), again(), self.only]), top={"status": {"status_list": {"idx": 3, "uri": lists["o"]}}})
+        d = T.disc(T.closed_content(1000, payment_instrument=self.inst))
+        hop = T.AGENT.jws({"alg": "ES256", "typ": "kb+sd-jwt"}, {
+            "_sd_alg": "sha-256", "delegate_payload": [{"...": T.digest(d)}], "iat": T.NOW, "aud": "a", "nonce": "n", "sd_hash": T.b64u(hashlib.sha256(o.encode("ascii")).digest()),
+            "status": {"status_list": {"idx": 3, "uri": lists["c"]}}}) + "~" + d + "~"
+        chain = o[:-1] + "~~" + hop
+
+        def doc(names, said):
+            """`names`: what the pack calls the open and the closed hop; `said`: (value, seconds after NOW) of the list of each."""
+            tokens = {n: T.OTHER.jws({"alg": "ES256", "typ": "statuslist+jwt"}, {"sub": lists[k], "iat": T.NOW + at, "status_list": {"bits": 2, "lst": T.b64u(zlib.compress(bytes([v << 6])))}})
+                      for n, k, (v, at) in zip(names, "oc", said)}
+            with tempfile.TemporaryDirectory() as t:
+                f = os.path.join(t, "p.json")
+                T.AP2.build_evidence([{"name": n, "sd_jwt": x} for n, x in zip(names, (o, hop))], f, keys=dict(zip(names, (T.USER.jwk, T.AGENT.jwk))),
+                                     status_keys=dict.fromkeys(names, T.OTHER.jwk), status_tokens=tokens)
+                with open(f, encoding="utf-8") as fh:
+                    pack = json.load(fh)
+            return {"bundle_version": "apc-0.1", "payment_payload": T.payload(chain, 1000 * 10000), "mandate": {"profile": am.PROFILE, "pack": pack, "chain": chain}, "settlement": {"transaction": "0x%064x" % 7}}
+        usual, exchanged = ("open_payment", "closed_payment"), ("closed_payment", "open_payment")
+        for docs, want in (([doc(usual, ((1, 0), (0, 0)))], "paid_after_the_revocation"),                                               # positive control
+                           ([doc(usual, ((1, 0), (0, 0))), doc(exchanged, ((1, 0), (0, 150)))], "paid_after_the_revocation"),           # the closed one valid later, under the open one's name
+                           ([doc(exchanged, ((1, 0), (0, 150))), doc(usual, ((1, 0), (0, 0)))], "paid_after_the_revocation"),
+                           ([doc(usual, ((1, 0), (0, 0))), doc(exchanged, ((0, 150), (0, 0)))], "mandate_status_invalid"),              # the open one valid later, under the closed one's name: no proof
+                           ([doc(exchanged, ((0, 150), (0, 0))), doc(usual, ((1, 0), (0, 0)))], "mandate_status_invalid")):
+            r = spend(docs, T.USER.jwk, self.said([(docs[0], T.NOW + 200)]) + self.said(asset=SECOND), "major", T.OTHER.jwk)
+            self.assertEqual(r.get("reason", r["verdict"]).split(":")[0], want, [x["status"] for x in r["by_payment"]])
+
     def bundle(self, o, purchase, cents=1000, sent=True, payee=None, pid=None, before=T.NOW + 600):
         """One payment, or with sent=False one attempt, for `purchase`; `pid` is x402's payment-identifier, which nobody signs."""
         self.n += 1
@@ -870,27 +924,39 @@ class Terms(unittest.TestCase):
         return dict(d, settlement={"transaction": "0x%064x" % self.n}) if sent else d
 
     def test_two_payments_for_one_purchase(self):
-        """SPEC 32.48 (b): the name of the purchase that the agent signed; the amounts, the order and the bundles beside them change nothing."""
+        """SPEC 32.48 (b): the name of the purchase that the agent signed; the amounts, the order and the bundles beside them change nothing.
+        Two payments for one purchase are a gap and never a limit: paid in two parts, or paid, refunded and paid again, is no breach of the mandate."""
         o, other = self.opened(), dict(T.MERCHANT, id="other-merchant", name="Other", website="https://other.example")
         a, tx = self.bundle(o, "one"), lambda d: d["settlement"]["transaction"]
-        for b, over, why in ((self.bundle(o, "one"), True, []), (self.bundle(o, "one", 700), True, []), (self.bundle(o, "two"), False, []),
+        for b, twice, why in ((self.bundle(o, "one"), True, []), (self.bundle(o, "one", 700), True, []), (self.bundle(o, "two"), False, []),
                              (self.bundle(o, "one", payee=dict(T.MERCHANT, name="another name")), True, []),
                              (self.bundle(o, "one", payee=other), False, ["one_purchase_with_two_payees"])):
             for docs in ([a, b], [b, a]):
-                for more in ([], [("0xhidden", T.NOW + 9, -5)]):
-                    r = self.ask(docs, self.said([(a, T.NOW + 1), (b, T.NOW + 2)] + more), whole=True)
-                    gaps = ["payments_not_shown:0xhidden"] * len(more) + [w + ":" + tx(b) for w in why]
-                    want = ("mandate_exceeded", ["one_purchase_paid_twice"] + gaps) if over else ("not_established", gaps) if gaps else ("mandate_respected", [None])
+                for more in ([], [("0xhidden", T.NOW + 9, -5)], [("0xback", T.NOW + 2, 10 ** 7)]):      # the last: the first payment came back before the second
+                    r = self.ask(docs, self.said([(a, T.NOW + 1), (b, T.NOW + 3)] + more), whole=True)
+                    why = ["one_purchase_paid_twice"] * twice + why
+                    gaps = ["payments_not_shown:0xhidden"] * (more[:1] == [("0xhidden", T.NOW + 9, -5)]) + [w + ":" + tx(b) for w in why]
+                    want = ("not_established", gaps) if gaps else ("mandate_respected", [None])
                     self.assertEqual((r["verdict"], [r.get("reason")] + r["also"]), want)
                     rows = [x for x in r["by_payment"] if x["state"] == "counted"]
-                    self.assertEqual([(x["over"], x["reasons"]) for x in rows], [([], []), (["one_purchase_paid_twice"] * over, why)])
+                    self.assertEqual([(x["over"], x["reasons"]) for x in rows], [([], []), ([], why)])
                     self.assertEqual([x["purchase"]["transaction_id"] for x in rows], [apc_purchase(d) for d in (a, b)])
-                    self.assertEqual(sp.PURCHASES in r.get("does_not_show", []), over or not gaps)
+                    self.assertEqual(sp.PURCHASES in r.get("does_not_show", []), not gaps)
+                    self.assertEqual(len(r["received"]), more[:1] == [("0xback", T.NOW + 2, 10 ** 7)])
+                    why = why[twice:]
         r = self.ask([a], self.said([(a, T.NOW + 1)]), whole=True)
         self.assertNotIn(sp.PURCHASES, r["does_not_show"])
         three = [self.bundle(o, p) for p in ("one", "two", "one")]                        # not only the one before
         r = self.ask(three, self.said([(d, T.NOW + i) for i, d in enumerate(three)]), whole=True)
-        self.assertEqual([x["over"] for x in r["by_payment"]], [[], [], ["one_purchase_paid_twice"]])
+        self.assertEqual([(x["over"], x["reasons"]) for x in r["by_payment"]], [([], []), ([], []), ([], ["one_purchase_paid_twice"])])
+        four = three + [self.bundle(o, "one")]                                            # said once in its row, whatever the number of payments before it
+        r = self.ask(four, self.said([(d, T.NOW + i) for i, d in enumerate(four)]), whole=True)
+        self.assertEqual((r["verdict"], r["by_payment"][3]["reasons"], len(r["also"])), ("not_established", ["one_purchase_paid_twice"], 1))
+        o = self.opened([RANGE, budget(90), again(), self.only])
+        over = [self.bundle(o, "big", 5000), self.bundle(o, "big", 5000)]                 # with a limit that is past, the limit is the reason and this is beside it
+        r = self.ask(over, self.said([(d, T.NOW + i) for i, d in enumerate(over)]), whole=True)
+        self.assertEqual((r["verdict"], r["reason"], r["also"], r["by_payment"][1]["over"]), ("mandate_exceeded", "budget", ["one_purchase_paid_twice:" + tx(over[1])], ["budget"]))
+        self.assertNotIn("one_purchase_paid_twice", sp.LIMITS)
         nameless = [self.bundle(o, "") for _ in range(2)]                                 # an empty name names nothing
         r = self.ask(nameless, self.said([(d, T.NOW + i) for i, d in enumerate(nameless)]), whole=True)
         self.assertEqual((r["verdict"], r["reason"], r["also"]), ("not_established", "a_payment_names_no_purchase:" + tx(nameless[0]), ["a_payment_names_no_purchase:" + tx(nameless[1])]))
@@ -905,7 +971,7 @@ class Terms(unittest.TestCase):
             self.assertEqual((r.get("reason") or r["verdict"]).split(":")[0], want, ids)
             self.assertEqual([x["purchase"]["payment_identifier"] for x in r["by_payment"]], list(ids))
         d = [self.bundle(o, "same", pid=p) for p in (one, one)]                           # both names: the signed one decides
-        self.assertEqual(self.ask(d, self.said([(x, T.NOW + i) for i, x in enumerate(d)])), "one_purchase_paid_twice")
+        self.assertEqual(self.ask(d, self.said([(x, T.NOW + i) for i, x in enumerate(d)])).split(":")[0], "one_purchase_paid_twice")
 
     def test_an_attempt_holds_its_amount_until_it_is_known(self):
         """SPEC 32.48 (c): signed and not shown sent. It can be paid up to the second before `validBefore`."""
@@ -1008,12 +1074,12 @@ class Terms(unittest.TestCase):
             twice = any(a[0] == b[0] for a, b in itertools.combinations([s for s in specs if s[2]], 2))
             alike = any(a[0] != b[0] and a[1] and a[1] == b[1] for a, b in itertools.combinations([s for s in specs if s[2]], 2))
             held = sum(10 * (i + 1) for i, s in enumerate(specs) if not s[2] and end <= s[3] - 1)
-            want = "mandate_exceeded" if twice else "not_established" if alike or held else "mandate_respected"
+            want = "not_established" if twice or alike or held else "mandate_respected"
             shuffled = r.sample(docs, len(docs))
             got = self.ask(shuffled, self.said(paid, end=end) + self.said(asset=SECOND, start=0, end=end), whole=True)
             self.assertEqual((got["verdict"], got["held"], got["payments"]), (want, held, len(paid)), (specs, end))
             seen[want, bool(held)] = seen.get((want, bool(held)), 0) + 1
-        self.assertEqual(len(seen), 5, seen)
+        self.assertEqual(len(seen), 3, seen)
 
     def test_the_row_of_a_payment_that_cannot_be_used(self):
         """SPEC 32.37 (a): shown, so never `payments_not_shown`; the statements say what it moved, by its transaction as each network writes it."""

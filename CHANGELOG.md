@@ -56,13 +56,15 @@ The rules and the measurements behind each entry are in `SPEC.md`; each entry na
   payment does not show what was asked for and what was delivered. Both raised by chanathepb-netizen (x402 issue 3500).
 - Changed: a payment whose block is later than a status list that says revoked, signed by `--status-key`, is a breach: `apc_spend.py` answers `mandate_exceeded`, exit 1, `paid_after_the_revocation`. It was
   `not_established`. The two clocks may differ by `--clock-tolerance` seconds, 60 unless given: within them, with a suspended mandate, with a list by another key, issued after the block or too old, it stays not established.
-  Such a payment counts in the total and in the uses too: a mandate for one use, used again after its revocation, is `used_more_than_once`.
+  Such a payment counts in the total and in the uses too: a mandate for one use, used again after its revocation, is `used_more_than_once`. A later list of the same mandate, by the same key, that says valid leaves the revocation unproven.
 - Changed: `apc_spend.py` without `--statement` answers `not_established`, exit 2, `needs_the_statements_of_two_nodes`. It was a usage error, exit 64.
-- Changed: two payments for one purchase, by the closed mandate's `transaction_id`, are a breach in `apc_spend.py`: `one_purchase_paid_twice`, exit 1, also within the total. It was `mandate_respected`. The same x402
-  `payment-identifier` on two purchases is only a gap: nobody signs it. New: a payment signed and never sent can be given too; its amount is `held` until the statements show that it was not paid.
+- Changed: two payments for one purchase, by the closed mandate's `transaction_id` and one payee, are named by `apc_spend.py`: gap `one_purchase_paid_twice`, `not_established`, exit 2, also within the total. It was `mandate_respected`. It is not
+  a breach: a purchase can be paid in parts or again after a refund, AP2 lets an agent sign again after a rejection receipt, and no receipt is read. The same x402
+  `payment-identifier` on two purchases is a gap too: nobody signs it. New: a payment signed and never sent can be given too; its amount is `held` until the statements show that it was not paid.
 - Changed, look at your commands: `apc_guard.py` approves one payment for each purchase; another is `stop`, `this_purchase_has_an_earlier_attempt`, until `--release PROOF --final-block HASH` shows, with the proof of
-  `apc_unpaid.py`, that the first one expired unpaid. If your agent writes the same `transaction_id` in every mandate, its second payment is now stopped. State files of before are read (SPEC 32.48).
-- Fixed: with `--drafts`, the profiles of the x402 pull requests 3682 and 3220 read a signature or a key with spare bits that are not zero, and the first one with spaces or other characters
+  `apc_unpaid.py`, that the first one expired unpaid. That proof is for EIP-3009 tokens: on Solana, on Hedera and on other tokens an approval never sent holds its purchase, as it already held its amount, for good.
+  A closed mandate with an empty `transaction_id` is `stop`, `mandate_names_no_purchase`. If your agent writes the same `transaction_id` in every mandate, its second payment is now stopped. State files of before are read (SPEC 32.48).
+- Fixed: with `--drafts`, the profiles of the x402 pull requests 3682, 3220 and 3868 read a signature or a key with spare bits that are not zero, and the first one with spaces or other characters
   inside, as if it were the canonical one. Now `failed`. The bytes signed are the same: no signature could be forged, and the verdict of a bundle does not depend on these profiles (SPEC 24 (g)).
 - CI: on macOS the suite runs with Python 3.9 and 3.14 on Arm and on Intel, no longer with the versions between them nor on macOS 15 on Arm; the author runs
   3.9 to 3.14 on a Mac before a release. Linux and Windows are unchanged.

@@ -19,7 +19,7 @@ this key and at most --status-max-age seconds old (300 unless given).
 it, by name, or `no_rule_found` if you looked and found none. It is written beside the decision and never changes it; without the option it
 is `not_stated` (SPEC 32.33).
 --release: BUNDLE was approved here and never paid; PROOF and HASH as in apc_unpaid.py. Shown expired and not executed, it no longer counts and its
-purchase can be tried again: exit 0, `released`. Otherwise it is still held: exit 1. Nothing is approved by it (SPEC 32.48 (d)).
+purchase can be tried again: exit 0, `released`. Otherwise it is still held: exit 1. Nothing is approved by it. EIP-3009 only: an approval on Solana, on Hedera or of another token is held for good (SPEC 32.48 (d)).
 Exit 0: approved AND recorded, send it. Exit 1: do not send. Exit 64: usage or a failure, nothing decided and nothing stored.
 Every "stop" is recorded there too. Moving the file away stops every payment. An approved payment counts even if it is never sent. It binds only a payer that asks before sending: a payment sent without asking, or
 against a "stop", is not counted, so a "pay" does not show that the payment was within the mandate's total (apc_spend.py checks that)."""

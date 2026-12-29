@@ -1,7 +1,7 @@
 """apc_spend.py: ALL the payments of one AP2 mandate, against the whole movement of the account that pays (SPEC 32.30 (f)).
 One payment cannot show what was spent before it. The account can: the user's mandate names the account, or the accounts, it may be paid
 from, the statement lists every movement of that account, and each payment out of it must be one of the bundles given. Two payments for one
-purchase are a breach, and a bundle signed and never sent holds its amount until the statements show that it was not paid (SPEC 32.48).
+purchase are named, and a bundle signed and never sent holds its amount until the statements show that it was not paid (SPEC 32.48).
 
   python3 apc_spend.py --user-key JWK.json --asked NODE --asked NODE --statement FILE --statement FILE [--budget-unit major|minor]
                        [--status-key JWK.json] [--status-max-age SECONDS] [--clock-tolerance SECONDS] BUNDLE.json ...
@@ -46,6 +46,7 @@ STOPPED = "when a payment past `paid_after_the_revocation` was signed or sent: w
 CLOCK_TOLERANCE = 60        # seconds
 PURCHASES = "that payments of different purchases are not for one: the names of a purchase in `purchase` are the word of who pays"      # SPEC 32.48 (e)
 SENT = {"settlement", "chain_tx", "inclusion", "canonical", "facilitator"}       # a bundle with none of them is an attempt
+SAYS_VALID = (None, "mandate_status_later_than_the_payment")      # what apc_guard.status_unknown answers of a list that says valid
 
 
 class Open(Exception):
@@ -146,7 +147,7 @@ def _usable(doc, user_key, status_key, status_max_age):
     return {"tx": low(doc["settlement"]["transaction"]) if sent else None, "until": None if sent else apc_guard._window(doc),
             "purchase": cc["transaction_id"], "payee": cc["payee"], "operation": (apc_payid.operation(doc) or (None,))[0], "use": use, "mandate": ident, "terms": oc, "time": m["time"], "amount": amount, "currency": currency,
             "place": (acc["network"], payer, low(acc["asset"])), "signed_at": signed if type(signed) is int else None, "stopped": stopped,
-            "status": [(mod, doc["mandate"], (m["open"], m["closed"]))], "hides": _hides_an_instrument(mod, doc["mandate"], m["open"])}
+            "status": [(mod, doc["mandate"], ((m["open"], ident), (m["closed"], use)))], "hides": _hides_an_instrument(mod, doc["mandate"], m["open"])}
 
 
 def _account(instrument):
@@ -158,7 +159,7 @@ def _account(instrument):
 
 
 ROW = ("transaction", "network", "account", "asset", "units", "amount", "signed_at", "settled_at", "state", "over", "reasons", "total_so_far", "status", "purchase")
-LIMITS = ("paid_after_the_revocation", "one_purchase_paid_twice", "used_more_than_once", "max_occurrences", "too_soon_for_the_frequency", "budget")
+LIMITS = ("paid_after_the_revocation", "used_more_than_once", "max_occurrences", "too_soon_for_the_frequency", "budget")
 
 
 def _row(state, tx=None, place=(None, None, None), over=(), reasons=(), **known):
@@ -173,17 +174,20 @@ def _bought(u):
 def _status(u, t, key, max_age, tolerance):
     """(what each hop that names a status list showed of it and how old that was at the payment's block (SPEC 32.37 (g)), whether one of them
     was revoked by then, beyond the tolerance of the clocks (SPEC 32.46), what is not shown valid)."""
-    out, stopped, why = [], False, []
+    out, revoked, valid, why = [], [], [], []
     for mod, member, names in u["status"]:
-        for n in names:         # one at a time: the first one that does not hold would end the reading
+        for n, hop in names:    # one at a time: the first one that does not hold would end the reading. `hop`: the bytes signed, for its name in a pack is nobody's word
             seen = []
             r = apc_guard.status_unknown(mod, member, (n,), t, key, max_age, seen)
             out += [{"artifact": s["artifact"], "status_as_of": s["status_as_of"], "age": None if s["status_as_of"] is None else t - s["status_as_of"]} for s in seen]
+            if r in SAYS_VALID and seen and out[-1]["status_as_of"] is not None:
+                valid.append((hop, out[-1]["status_as_of"]))
             if r == "mandate_status_invalid" and tolerance < out[-1]["age"] <= max_age:
-                stopped = True
+                revoked.append((hop, out[-1]["status_as_of"]))
             elif r:
                 why.append("mandate_status_too_old" if r == "mandate_status_invalid" and out[-1]["age"] > max_age else r)
-    return out, stopped, list(dict.fromkeys(why))
+    proven = [(hop, at) for hop, at in revoked if not any(hop == other and since >= at for other, since in valid)]       # a list as late or later says valid: no proof (SPEC 32.46 (c))
+    return out, bool(proven), list(dict.fromkeys(why + ["mandate_status_invalid"] * (len(proven) < len(revoked))))
 
 
 def spend(docs, user_key, statements, budget_unit=None, status_key=None, status_max_age=apc_guard.STATUS_MAX_AGE, asked=(), tolerance=CLOCK_TOLERANCE):
@@ -340,11 +344,13 @@ def spend(docs, user_key, statements, budget_unit=None, status_key=None, status_
             elif b is not None and budget_unit is None and total > b[0]:
                 why.append("budget_unit_ambiguous")
         for v in bought if u["purchase"] else ():
-            if u["purchase"] == v["purchase"] and apc_mandate._merchant_matches(u["payee"], v["payee"]):
-                over.add("one_purchase_paid_twice")
-            elif u["purchase"] == v["purchase"] or u["operation"] is not None and u["operation"] == v["operation"]:
-                why.append("one_purchase_with_two_payees" if u["purchase"] == v["purchase"] else "one_payment_identifier_on_two_payments")
-                gaps.append(why[-1] + ":" + tx)
+            if u["purchase"] == v["purchase"]:      # a gap, not a limit: AP2 lets an agent sign again after a rejection receipt, and none is read (SPEC 32.48 (b))
+                same = "one_purchase_paid_twice" if apc_mandate._merchant_matches(u["payee"], v["payee"]) else "one_purchase_with_two_payees"
+            else:
+                same = "one_payment_identifier_on_two_payments" if u["operation"] is not None and u["operation"] == v["operation"] else None
+            if same and same not in why:
+                why.append(same)
+                gaps.append(same + ":" + tx)
         if not u["purchase"] and len(counted) > 1:
             why.append("a_payment_names_no_purchase")
             gaps.append(why[-1] + ":" + tx)

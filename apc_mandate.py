@@ -181,7 +181,7 @@ def _tsa_rechecked(check):
         try:
             gen = datetime.datetime.strptime(out["gen_time"].split(".")[0].rstrip("Z"), "%Y%m%d%H%M%S").replace(
                 tzinfo=datetime.timezone.utc)
-            why = apc_registry.openssl_verify(base64.b64decode(tsr_b64, validate=True), expected_digest_hex, tsa_cert, gen)
+            why = apc_registry.openssl_verify(base64.b64decode(tsr_b64, validate=True), expected_digest_hex, tsa_cert, gen)  # classe-ok: C184 a second check of a token the pack has read: no name is made of its spelling
         except apc_registry.NotRun as e:
             return dict(out, tsa_verified=None, tsa_note="check not run here: %s" % e, _not_run=str(e))
         except (ValueError, TypeError, AttributeError) as e:

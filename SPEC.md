@@ -1907,9 +1907,9 @@ As sections 17 and 23. Status 2026-10-26: open, no maintainer review.
   settlement transaction (the PR's rule 5). The bond, the adjudicator's endpoint and verdict correctness are outside
   evidence (live data). Real data: the kit's 12 receipts (stillmarcus24/notary-x402-reference-kit @e6e17a2, MIT,
   sources/notary_x402_kit_e6e17a2) verify; their fingerprint is the first 16 hex of SHA-256 over the .pub file text.
-- (g) Amendment 0.26.0: the signature and the key of `x402-pr3682` and of `x402-pr3220` are read in canonical base64url without padding, the form of
-  the two PRs' own vectors; another spelling of the same bytes (spare bits that are not zero, padding, characters outside the alphabet) is
-  `failed:evidence_signature_invalid` or `failed:mandate_signature`. Before, one record could have two spellings, so two hashes, and both verified.
+- (g) Amendment 0.26.0: the signature and the key of `x402-pr3682` and of `x402-pr3220` are read in canonical base64url without padding, and the signature of `x402-pr3868` in canonical base64. PR 3220 (72c3704, section 4) says "without padding" and names RFC 4648, whose 3.5 has the spare bits "set to zero by conforming encoders"; PR 3682 (23b5c21) has no rule, and its one example has no padding: there the reading is ours.
+  Another spelling of the same bytes (spare bits that are not zero; for the first two also padding and characters outside the alphabet) is
+  `failed:evidence_signature_invalid`, `failed:mandate_signature` or `failed:record_signature_invalid`. Before, one record could have two spellings, so two hashes, and both verified.
 Tests: tests/test_drafts3.py, tests/test_drafts_spelling.py.
 
 ## 25. SPEC 0.15 (draft, 2026-10-26, local; apc_authcap.py) — scheme `auth-capture` on EVM, the client's collect payload (EIP-3009), bundle `apc-0.15`
@@ -5457,13 +5457,18 @@ MP2 stays `not_evaluated:mandate_status_invalid` there, for a bundle alone has n
 
 `--clock-tolerance SECONDS`, 60 unless given, is by how much the clock of who signs the lists and the clock of the chain may differ. The figure is ours: no source gives one. 0 says that the two are the same clock; a smaller
 one accuses sooner, and is for the reader to answer for. The answer holds it, `clock_tolerance`. The tolerance never makes a list better: one that says `valid` is judged as before.
+It is less than the "few minutes" of RFC 7519, and a chain's clock need not be exact: on Solana the time of a block is "the approximate real world time of the current slot" (anza-xyz/solana-sdk 938fca9, `clock/src/lib.rs`, read on 2026-12-29).
+Who does not know both clocks gives more; a tolerance of `--status-max-age` or more never finds this limit past.
 Each hop is judged alone, and all of them are named: a revocation that one proves is not hidden by what the other lacks. A revoked payment counts in the total, in the uses and in their spacing: it was paid.
 (c) Two bundles of one payment, with two lists, one of which says INVALID by the reader's key: they are one payment, and both lists are read (up to 0.25.0 the second one could not be used). The verdict does not depend on the order they are given in.
 Two bundles of one payment with no such list are still `a_payment_is_given_twice`.
+A list for the same hop, by the reader's key, that says `valid` and is issued in the same second as the one that says INVALID, or later (before the block or after it), leaves the revocation unproven: the gap is `mandate_status_invalid`.
+The draft does not say that INVALID is for good, and (b) itself lets a later list say otherwise. A `valid` list issued before the one that says INVALID changes nothing.
+The same hop is the same signed bytes (the SHA-256 of what its signer signed): the name that a pack gives to a hop is the word of who built the pack, and two packs may exchange them.
 (d) What it does not say. When the payment was signed or sent: one signed before the revocation and settled after it is past it all the same, for what counts is the block (32.37 (b)). `does_not_show` says so when the limit is past.
 Nor when the user asked for the revocation: the list says that the mandate was revoked at its `iat`, not since when.
-(e) A risk that somebody accepted (32.38) changes nothing here. `apc_spend.py` reads no risk record: one given among the bundles is not a payment, and what the others prove is still named in `also`. `apc_decisions.py` prints an acceptance beside a decision, whose verdict
-stays what it was; so does a time stamp over it.
+(e) A risk that somebody accepted (32.38) is read by no rule here. `apc_spend.py` reads no risk record: one given among the bundles is a file that cannot be used, like any other that is not a payment (32.34 (b)): the answer is `not_established`, exit 2, also when
+the others prove a breach, which is then named in `also`; leave it out and ask again. `apc_decisions.py` prints an acceptance beside a decision, whose verdict stays what it was; so does a time stamp over it.
 tests/fixtures_revocation holds such a payment: its block is 4 seconds after the list, and its mandate was for one use. With the 60 seconds of (b) it counts, so the answer is `mandate_exceeded`, `used_more_than_once`, with `mandate_status_invalid`
 in `also`; with `--clock-tolerance 3` the reason is `paid_after_the_revocation`. Up to 0.25.0 it was `not_established`: a payment with a revoked list was left out of the uses.
 
@@ -5475,7 +5480,8 @@ mandate can be paid in, `as_of` null and every payment shown under `not_counted`
 ### 32.48 Amendment 0.26.0 (sections 15, 32.30 (c) and (f), 32.34, 32.37): one purchase, more than one attempt
 
 Up to 0.25.0 two payments for one purchase, each with its own closed mandate and both within the total, were `mandate_respected`, and `apc_guard.py` approved both. D4 of `apc_batch.py` (15) sees them only under
-x402's identifier. AP2 (e1ea56d, read on 2026-12-29): an agent "MUST NOT present any subsequent open ... Mandates without receiving a rejection receipt" and "MUST avoid signing multiple, overlapping closed Mandates".
+x402's identifier. AP2 (e1ea56d, read on 2026-12-29): an agent "MUST NOT present any subsequent open ... Mandates without receiving a rejection receipt" (specification.md) and "MUST avoid signing multiple, overlapping closed Mandates for the same open
+Mandate without receiving Receipts rejecting the previously released Mandates" (security_and_privacy_considerations.md). With such a receipt a second closed mandate is within AP2, and nothing there says that a checkout is paid once.
 (a) What names a purchase. The closed mandate's `transaction_id`: AP2 requires it, as the hash of the checkout it uniquely identifies, and it is signed by the agent and bound to the payment (31). x402's `payment-identifier`, with its merchant
 (network, `payTo`, origin of the resource; as in D4): nobody signs it, so whoever holds a bundle can write one in. The first proves; the second only asks. `by_payment` has one more member, `purchase`: `transaction_id`, `payment_identifier`
 (null when absent) and `closed_mandate_sha256`.
@@ -5483,12 +5489,14 @@ x402's identifier. AP2 (e1ea56d, read on 2026-12-29): an agent "MUST NOT present
 
 | two payments with | what follows |
 |---|---|
-| the same `transaction_id`, and one payee as AP2's `merchant_matches` reads it | the later one is past the limit `one_purchase_paid_twice`: `mandate_exceeded`, exit 1 |
+| the same `transaction_id`, and one payee as AP2's `merchant_matches` reads it | gap `one_purchase_paid_twice`, on the later one |
 | the same `transaction_id`, two payees | gap `one_purchase_with_two_payees` |
 | two `transaction_id`, the same x402 identifier and merchant | gap `one_payment_identifier_on_two_payments` |
 | an empty `transaction_id`, beside another payment | gap `a_payment_names_no_purchase` |
 
-As for the total (32.33 (e)), money that came back is told and not subtracted: a purchase paid, refunded and paid again is paid twice, with `received` beside it.
+None of the four is a limit: alone they give `not_established`, exit 2, and beside a limit that is past (32.37 (a), 32.46) they are in `also`. Two payments for one purchase are not a breach that this evidence proves. A purchase can be paid in parts, or
+paid, refunded and paid again: money that came back is in `received` and is not subtracted (32.33 (e)). An agent that got a rejection receipt for its first closed mandate may sign a second, and the first can still settle: no receipt is read here.
+Under a mandate without `payment.agent_recurrence` a second payment is `used_more_than_once` whatever it is for.
 (c) An attempt is a bundle with none of `settlement`, `chain_tx`, `inclusion`, `canonical`, `facilitator`: signed, and not shown sent. It was `payment_not_shown_executed_under_the_mandate`. It is held to the mandate like a payment, whatever its
 status list says, for a revocation does not stop the token. It is `held`: its amount is in `held`, never in `total`, and the gap `an_attempt_can_still_be_paid` names its closed mandate. It becomes `not_paid`, and holds nothing, when all of this is so: the last
 second at which it can execute (`validBefore` less one; the clock or the window that a Solana or Hedera transaction states; without one, never) is before `as_of`; two nodes agree on its account and token; every debit there, from the start of the mandate, is a payment counted.
