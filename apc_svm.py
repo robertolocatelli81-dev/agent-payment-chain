@@ -289,7 +289,8 @@ def verify(doc, http_keys=None, signer_trust=None, exact=False):
         return {"accounts": ix["accounts"], "program": prog, "mint": a[1], "destination": a[2], "authority": a[3],
                 "amount": int.from_bytes(ix["data"][1:9], "little"), "decimals": ix["data"][9]}
 
-    transfers = [t for t in (tc(ix) for ix in ixs + [x for _, x in inner]) if t]
+    top = [t for t in map(tc, ixs) if t]
+    transfers = top + [t for t in (tc(x) for _, x in inner) if t]
     atas = {prog: sol.ata(acc["pay_to"], acc["asset"], prog) for prog in (sol.SPL_TOKEN, sol.TOKEN_2022)}
     match = [t for t in transfers if t["mint"] == acc["asset"] and t["destination"] == atas[t["program"]]
              and t["amount"] >= acc["amount"]]
@@ -305,6 +306,14 @@ def verify(doc, http_keys=None, signer_trust=None, exact=False):
             notes.append("S2: the transfer pays %d, more than the %d required: tolerated only for a smart wallet the facilitator accepts (SVM "
                          "1.4, 3.2); that %s is one is not in the bundle"
                          % (match[0]["amount"], acc["amount"], ", ".join(sorted(set(unknown_top) - {sol.ATA_PROGRAM}))))
+        if match[0]["authority"] not in keys[:hdr[0]]:
+            # SPEC 32.49 (b): S1 verifies the signers, and this account is not one of them. The token program runs such a transfer only for a
+            # multisig account or a program's own address, and which of the two it is nothing here shows
+            res["S2"] = "not_evaluated:transfer_authority_did_not_sign"
+            notes.append("S2: %s, out of whose account the transfer goes, is not a signer of the transaction: that it agreed is not shown (SPEC 32.49)" % match[0]["authority"])
+        elif match[0] not in top:
+            notes.append("S2: the transfer is read from the inner instructions that chain_tx declares: the payer signed the call of the program, "
+                         "and what it moved is the bundle's word (SPEC 32.49)")
     elif match:
         res["S2"] = "failed:more_than_one_matching_transfer"
     elif unknown_top and ct is None:

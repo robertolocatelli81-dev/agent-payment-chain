@@ -10,7 +10,7 @@ import apc_block
 import apc_solana as sol
 from apc_siglib import bare_name
 from apc_verify import (Refusal, Unsupported, _int_json, _json_eq, _obj, _str, builder_code_checks, exchange_checks, no_splits, offer_receipt_checks,
-                        payment_required_obj, provenance, resource_info)
+                        payment_required_obj, provenance, read_bundle_bytes, resource_info, strict_json)
 
 HBAR = "0.0.0"
 NUM = r"(?:0|[1-9][0-9]{0,18})"
@@ -197,6 +197,14 @@ def payer_keys(v, path):
     return out
 
 
+READER_KEYS = [None]        # SPEC 32.49 (c): --payer-keys, the reader's own, never read from the bundle
+
+
+def read_payer_keys(path):
+    """The file of --payer-keys, the array that a bundle carries as `payer_keys`, or None without one."""
+    return None if path is None else payer_keys(strict_json(read_bundle_bytes(path).decode("utf-8")), "--payer-keys")
+
+
 def _ecdsa(pub, msg, sig):
     from lib.secp256k1 import recover_public_key
     r, s = int.from_bytes(sig[:32], "big"), int.from_bytes(sig[32:], "big")
@@ -336,15 +344,17 @@ def verify(doc, http_keys=None, signer_trust=None):
     payer = debited[0] if len(debited) == 1 else None
 
     # H1: scheme rule 6, "the inferred payer actually signed the frozen transaction body", for every account debited
-    left = [MAX_CHECKS]
+    own, left = READER_KEYS[0] or {}, [MAX_CHECKS]
+    declared, keys = keys, {**keys, **own}
     if not debited:
         res["H1"] = "failed:no_payer"
     elif any(not all([_signed_by(keys[a], body, pairs, left) for body, pairs in tx["signed"]]) for a in debited if a in keys):
         res["H1"] = "failed:payer_signature_invalid"
     else:
-        res["H1"] = "verified" if set(debited) <= set(keys) else "not_evaluated:payer_key_not_given"
-    if keys:
-        notes.append("H1: that a key of payer_keys is the key of its account is the word of the mirror node, declared")
+        # an account number says nothing of its key: by a key that the bundle names, whoever wrote the bundle can sign (SPEC 32.49)
+        res["H1"] = "verified" if set(debited) <= set(own) else "not_evaluated:payer_key_declared" if set(debited) <= set(keys) else "not_evaluated:payer_key_not_given"
+    if set(declared) - set(own):
+        notes.append("H1: that a key of payer_keys is the key of its account is the bundle's word: verified only with the reader's --payer-keys (SPEC 32.49)")
     if len(debited) > 1:
         notes.append("the transaction debits %d accounts (scheme rule 4 allows it): no single payer is reported" % len(debited))
     # H2: scheme rules 1 to 3
