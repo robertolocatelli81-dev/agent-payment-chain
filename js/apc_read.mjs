@@ -15,7 +15,7 @@ import fs from "node:fs";
 import { pathToFileURL } from "node:url";
 
 const MAX_DEPTH = 64, MAX_BYTES = 64 * 2 ** 20, MAX_DIGITS = 4300;
-const RECORD = "apc-guard-decision/2", OLD = "apc-guard-decision/1", RISK = "apc-risk-acceptance/1", HEAD = "apc-decision-head/1", PROOF = "apc-decision-proof/1";
+const RECORD = "apc-guard-decision/3", RISK = "apc-risk-acceptance/1", HEAD = "apc-decision-head/1", PROOF = "apc-decision-proof/1";
 const PAY_DOES_NOT_SHOW = "that the payment was within the mandate's total: only what this guard allowed is counted";
 
 export class Bad extends Error {}
@@ -189,6 +189,9 @@ export function verifyTwo(signed, key, mlKey) {
 
 // ---------------------------------------------------------------- the decisions (apc_decisions.py)
 const FACTS = ["format", "n", "previous_sha256", "decision", "bundle_sha256", "evaluated_at", "mandate_sha256", "status", "status_max_age"];
+const NEW = ["budget_unit", "payment_sha256", "evidence"], ADDED = { "apc-guard-decision/1": [], "apc-guard-decision/2": ["gap_loss"], [RECORD]: ["gap_loss", ...NEW] };
+const EVIDENCE_DOES_NOT_SHOW = "that nothing else was available, that a record named is true, or that it was read at that time: it is what the signer of this record declared";
+const ENTRY = ["record", "record_sha256", "source", "method", "verifier", "outcome", "observed_at", "time_token_sha256", "payment_sha256"];
 const MORE = { pay: ["amount", "currency", "executable_until"], stop: ["reason"] };
 const nullOr = (test) => (v) => v === null || test(v);
 const filled = (v) => typeof v === "string" && v !== "";
@@ -196,14 +199,40 @@ const filled = (v) => typeof v === "string" && v !== "";
 const words = (v, start = 0) => typeof v === "string" && v.length > start && [...v].length <= 300 && !/[\p{C}\p{Zl}\p{Zp}]|(?! )\p{Zs}/u.test(v)
   && !v.slice(start).startsWith(" ") && !v.endsWith(" ");
 
+/** SPEC 32.57: apc_guard.evidence and the checks beside it in apc_decisions.read. */
+function readEvidence(g, d) {
+  const had = g("evidence"), payment = g("payment_sha256"), why = `not ${RECORD}: evidence`;
+  need(["major", "minor", "not_given"].includes(g("budget_unit")) && (isHash(payment) || payment === null && d === "stop"), why);
+  if (had === "none" || had === "not_stated") return;
+  need(closed(had, ["authorization_nonce", "records"]) && Array.isArray(had.get("records")), why);
+  const nonce = had.get("authorization_nonce"), list = had.get("records");
+  need((nonce === null || typeof nonce === "string" && nonce.startsWith("0x") && isHash(nonce.slice(2)) && payment !== null) && list.length >= 1 && list.length <= 16, why);
+  for (const e of list) {
+    need(closed(e, ENTRY) && ["record", "source", "method", "verifier"].every((k) => words(e.get(k))) && ["verified", "failed", "not_checked", "not_found"].includes(e.get("outcome"))
+      && ["record_sha256", "time_token_sha256", "payment_sha256"].every((k) => e.get(k) === "none" || isHash(e.get(k))) && (e.get("record_sha256") === "none") === (e.get("outcome") === "not_found")
+      && whole(e.get("observed_at")) && e.get("observed_at") >= 0 && e.get("observed_at") <= g("evaluated_at") && ["none", payment].includes(e.get("payment_sha256")), why);
+  }
+  need(new Set(list.map((e) => e.get("record_sha256") + e.get("record"))).size === list.length, why);
+}
+
+function shownEvidence(r) {
+  const out = Object.fromEntries(NEW.map((k) => [k, r.has(k) ? r.get(k) : "not_in_format_" + r.get("format").at(-1)]));
+  if (out.evidence instanceof Map) {
+    out.evidence = map({ authorization_nonce: out.evidence.get("authorization_nonce"),
+      records: out.evidence.get("records").map((e) => new Map([...e, ["time_is", e.get("time_token_sha256") === "none" ? "the_signer_s_word" : "a_time_stamp_is_named_and_not_checked_here"]])) });
+  }
+  return r.has("evidence") && r.get("evidence") !== "not_stated" ? { ...out, evidence_does_not_show: EVIDENCE_DOES_NOT_SHOW } : out;
+}
+
 function readRecord(r) {
   const d = r instanceof Map ? r.get("decision") : null, f = d === "pay" || d === "stop" ? r.get("format") : null;
-  need((f === OLD || f === RECORD) && closed(r, [...FACTS, ...(f === OLD ? [] : ["gap_loss"]), ...MORE[d]]), "not " + RECORD);
+  need(typeof f === "string" && Object.hasOwn(ADDED, f) && closed(r, [...FACTS, ...ADDED[f], ...MORE[d]]), "not " + RECORD);
   const g = (k) => r.get(k);
   need(["n", "evaluated_at", "status_max_age"].every((k) => whole(g(k))) && g("n") >= 1 && g("status_max_age") >= 0 && g("evaluated_at") >= 0
     && isHash(g("bundle_sha256")) && [g("previous_sha256"), g("mandate_sha256")].every(nullOr(isHash)) && (g("n") === 1) === (g("previous_sha256") === null) && Array.isArray(g("status"))
     && (d === "stop" ? filled(g("reason")) : whole(g("amount")) && g("amount") >= 1 && filled(g("currency")) && g("mandate_sha256") !== null && nullOr(whole)(g("executable_until"))), "not " + RECORD);
-  if (f === RECORD) need(["not_stated", "no_rule_found"].includes(g("gap_loss")) || words(g("gap_loss"), 5) && g("gap_loss").startsWith("rule:"), "gap_loss");
+  if (r.has("evidence")) readEvidence(g, d);
+  if (r.has("gap_loss")) need(["not_stated", "no_rule_found"].includes(g("gap_loss")) || words(g("gap_loss"), 5) && g("gap_loss").startsWith("rule:"), "gap_loss");
   for (const h of g("status")) need(closed(h, ["artifact", "status_as_of", "status_snapshot_sha256"]) && filled(h.get("artifact")) && nullOr(whole)(h.get("status_as_of"))
     && nullOr(isHash)(h.get("status_snapshot_sha256")), `not ${RECORD}: status`);
   need(new Set(g("status").map((h) => h.get("artifact"))).size === g("status").length, `not ${RECORD}: status names a hop twice`);
@@ -240,7 +269,7 @@ function decisions(docs, key, risks, mlKey) {
       n: r.get("n"), verdict, reason, bundle_sha256: r.get("bundle_sha256"), status_named: r.get("status").length > 0,
       status: r.get("status").map((h) => map({ artifact: h.get("artifact"), age: h.get("status_as_of") === null ? null : r.get("evaluated_at") - h.get("status_as_of"),
         snapshot_named: h.get("status_snapshot_sha256") !== null })),
-      gap_loss: r.get("gap_loss") ?? "not_in_format_1", record_sha256: last[1], ml_dsa_65: ml, ...(r.get("decision") === "pay" ? { pay_does_not_show: PAY_DOES_NOT_SHOW } : {}),
+      gap_loss: r.get("gap_loss") ?? "not_in_format_1", record_sha256: last[1], ml_dsa_65: ml, ...shownEvidence(r), ...(r.get("decision") === "pay" ? { pay_does_not_show: PAY_DOES_NOT_SHOW } : {}),
       ...(risks === undefined ? {} : beside(last[1], r.get("bundle_sha256"), r.get("evaluated_at"), guards, risks)),
     }));
   }

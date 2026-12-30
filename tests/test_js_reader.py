@@ -46,9 +46,14 @@ def record(r, n, previous):
     out = {"format": g.RECORD, "n": n, "previous_sha256": previous, "decision": "pay", "bundle_sha256": "cd" * 32, "evaluated_at": NOW, "mandate_sha256": H,
            "status": r.choice([[], [hop], [hop, dict(hop, artifact="agent", status_as_of=NOW - 5)]]), "status_max_age": 300, "gap_loss": r.choice(["not_stated", "no_rule_found", "rule:Règle 7"])}
     out.update({"amount": 5, "currency": "EUR", "executable_until": r.choice([None, NOW - 1, NOW, NOW + 60])} if r.random() < .7 else {"decision": "stop", "reason": "mandate_status_invalid"})
-    if r.random() < .2:
-        del out["gap_loss"]
-        out["format"] = ad.OLD
+    fit = {"record": "acceptance", "record_sha256": "ef" * 32, "source": "register", "method": "policy 3", "verifier": "risk office", "outcome": r.choice(["verified", "failed", "not_checked"]), "observed_at": r.choice([0, NOW]),
+           "time_token_sha256": r.choice(["none", H]), "payment_sha256": r.choice(["none", "0d" * 32])}
+    out.update({"budget_unit": r.choice(["major", "minor", "not_given"]), "payment_sha256": "0d" * 32, "evidence": r.choice(["none", "not_stated", {"authorization_nonce": r.choice([None, "0x" + H]), "records": r.choice([
+        [fit], [fit, dict(fit, record="société \U0001f600"), dict(fit, record_sha256="none", outcome="not_found")]])}])})
+    if r.random() < .4:
+        out["format"] = r.choice(sorted(ad.OLD))
+        for k in ad.OLD[out["format"]]:
+            del out[k]
     return out
 
 
@@ -230,6 +235,8 @@ class Js(unittest.TestCase):
         base = record(r, 1, None)
         base.update(status=[{"artifact": "a", "status_as_of": NOW, "status_snapshot_sha256": H}, {"artifact": "b", "status_as_of": NOW, "status_snapshot_sha256": H}])
         base = {k: v for k, v in base.items() if k != "reason"}
+        entry = {"record": "a", "record_sha256": H, "source": "b", "method": "c", "verifier": "d", "outcome": "failed", "observed_at": 5, "time_token_sha256": H, "payment_sha256": H}
+        base.update(payment_sha256=H, budget_unit="minor", evidence={"authorization_nonce": "0x" + H, "records": [entry, dict(entry, record="e", record_sha256="none", outcome="not_found")]})
         base.update(format=g.RECORD, gap_loss="rule:x", decision="pay", amount=5, currency="EUR", executable_until=NOW)
         stop = {k: v for k, v in base.items() if k not in ("amount", "currency", "executable_until")}
         stop.update(decision="stop", reason="x")
@@ -301,7 +308,7 @@ class Js(unittest.TestCase):
         self.assertEqual((got.returncode, got.stdout.split(":")[0], got.stdout.count("\n") > 9), (0, "apc_read.mjs", True))
         for want, argv in ((0, ["decisions", KEY, p]), (1, ["decisions", KEY, p, "--head", H]), (64, ["decisions", KEY, empty])):
             with open(p, "w", encoding="utf-8") as fh:
-                fh.write(one(rep.sign({"format": ad.OLD, "n": 1, "previous_sha256": None, "decision": "stop", "bundle_sha256": H, "evaluated_at": 1, "mandate_sha256": None,
+                fh.write(one(rep.sign({"format": "apc-guard-decision/1", "n": 1, "previous_sha256": None, "decision": "stop", "bundle_sha256": H, "evaluated_at": 1, "mandate_sha256": None,
                                                                                                                      "status": [], "status_max_age": 1, "reason": "é"}, SEED)))
             got = subprocess.run([NODE, READER, *argv], capture_output=True, text=True, encoding="utf-8")
             self.assertEqual((got.returncode, got.stdout), (want, self.python(argv)[1]))

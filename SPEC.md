@@ -5844,3 +5844,29 @@ Asked by 0xelligator in AP2 issue 424: an account pays for more than one reason;
 Exit 0, `payments_within_the_mandate`, speaks of the time up to `as_of`, the time of the last block asked.
 (g) Measured on its public example, seven blocks of a local chain: blocks 11, 13 and 16, 0.03 USDC each, are of the mandate; blocks 12 (0.05) and 15 (0.02) are not. These are the lines that WITNESS prints. Our exit is 2: that mandate is valid from about a minute before the first block of the file. Without the receipts of block 12 there is no list.
 Tests: tests/test_witness.py.
+
+### 32.57 Amendment 0.27.0 (2026-12-30; sections 32.31, 32.33, 32.44): what the signer says was available when it signed, `apc-guard-decision/3`
+
+Asked in FG-TIDA/use-cases 92 (gouda11-11, 2026-12-30): what a risk owner states afterwards cannot show what the one who signed had at that moment. The guard writes it in its own record, before the payment.
+(a) A record of format 3 has the members of format 2 and three more. `budget_unit`: `major`, `minor` or `not_given`, the option of that run. `payment_sha256`: the SHA-256 of the canonical JSON of the bundle's `payment_payload.payload`, computed by the guard; null when there is none.
+`evidence`: `not_stated` (the guard was not told: the default), `none` (whoever runs the guard states that there was no such record), or an object with `authorization_nonce` and `records`. The guard writes the nonce, the EIP-3009 nonce of this payment in lower case or null, and only here, because it names the payment on the chain.
+(b) `records` is a list of 1 to 16 entries, no two with the same `record` and `record_sha256`. An entry has nine members, all required:
+
+| member | value |
+|---|---|
+| `record` | the identifier of the record, a text |
+| `record_sha256` | its SHA-256; `none` when and only when `outcome` is `not_found` |
+| `source` | where it was read, a text |
+| `method` | the rules and their version used to check it, a text |
+| `verifier` | the role of whoever checked it, a text; a role and not the name of a person |
+| `outcome` | `verified`, `failed`, `not_checked` or `not_found` |
+| `observed_at` | when it was looked at, Unix seconds, not after `evaluated_at` |
+| `time_token_sha256` | the SHA-256 of a time stamp over the record, or `none` |
+| `payment_sha256` | the payment that the record itself names, or `none`; when given it must be that of the decision |
+
+A text has 1 to 300 printable characters and no space at either end. Anything else is refused: by the guard with exit 64, nothing decided; by the readers as a malformed record. The mandate, and so its version, is `mandate_sha256`.
+(c) `apc_guard.py --evidence FILE` takes the JSON of `evidence`: `"none"`, or the list of entries. It changes no decision, and is written beside a "stop" too.
+(d) The readers, `apc_decisions.py` and `js/apc_read.mjs`, print `evidence`, `payment_sha256` and `budget_unit` beside the verdict and never in it; for an older record each is `not_in_format_1` or `not_in_format_2`. To each entry they add `time_is`: `the_signer_s_word`, or `a_time_stamp_is_named_and_not_checked_here`. Neither is an independent time.
+Beside an answer other than `not_stated` stands `evidence_does_not_show`: that nothing else was available, that a record named is true, or that it was read at that time. It is what the signer of the record declared.
+(e) The guard now always writes format 3; formats 1 and 2 are read as before, and one file may hold all three. A reader of 0.26.1 refuses format 3. No verdict changes. There is no record of how a case was closed: this program does not know it.
+Tests: tests/test_decisions.py, `test_what_was_available_when_it_signed`; tests/test_js_reader.py.

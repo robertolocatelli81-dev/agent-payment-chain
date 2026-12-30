@@ -116,7 +116,7 @@ class Decisions(unittest.TestCase):
                     if v == good[k] or (k in ("mandate_sha256", "executable_until") and v is None) or (k, v) in (
                             ("status", []), ("reason", "x"), ("currency", "x"), ("executable_until", -1)):
                         continue
-                    if k == "previous_sha256" and v is None:
+                    if v is None and (k == "previous_sha256" or k == "payment_sha256" and good is stop):       # a stop may have no payment to name
                         continue
                     self.assertRaises(ValueError, ad.read, dict(good, **{k: v}))
             self.assertRaises(ValueError, ad.read, dict(good, extra=1))
@@ -165,15 +165,60 @@ class Decisions(unittest.TestCase):
                 self.assertEqual((out["verdict"], out["gap_loss"]), (want, v))
         for v in ("", "rule:", "rule: x", "rule:x ", "rule:a\nb", "rule:" + "x" * 296, "Rule:x", "rules:x", "rule x", "none", None, 1, [], {}):
             self.assertRaises(ValueError, ad.read, dict(r, gap_loss=v))
-        old = dict({k: v for k, v in r.items() if k != "gap_loss"}, format="apc-guard-decision/1")
+        old = dict({k: v for k, v in r.items() if k not in ("gap_loss", "budget_unit", "payment_sha256", "evidence")}, format="apc-guard-decision/1")
         self.assertEqual(ad.check([signed(old)], KEY)[0][0]["gap_loss"], "not_in_format_1")
         self.assertRaises(ValueError, ad.read, dict(r, format="apc-guard-decision/1"))
         self.assertRaises(ValueError, ad.read, dict(old, format="apc-guard-decision/2"))
-        self.assertRaises(ValueError, ad.read, dict(r, format="apc-guard-decision/3"))
+        self.assertRaises(ValueError, ad.read, dict(r, format="apc-guard-decision/4"))
         db = G.state()
         for doc in (G.listed(), G.listed(value=1)):         # the guard writes it, and decides the same
             self.assertEqual([g.decide(copy.deepcopy(doc), T.USER.jwk, G.state(), NOW, status_key=T.OTHER.jwk, gap=v)["gap_loss"] for v in ("no_rule_found", "rule:x")], ["no_rule_found", "rule:x"])
         db.close()
+
+    def test_what_was_available_when_it_signed(self):
+        """SPEC 32.57, asked by gouda11-11 in FG-TIDA/use-cases 92: beside the verdict, never in it; the records named here are invented."""
+        doc, sha = G.listed(NOW - 300), lambda v: ad.hashlib.sha256(json.dumps(v, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+        inner = doc["payment_payload"]["payload"]
+        payment, nonce, h = sha(inner), inner["authorization"]["nonce"].lower(), "ab" * 32
+        e = {"record": "acceptance 7", "record_sha256": h, "source": "the risk register", "method": "policy 3.1", "verifier": "risk office", "outcome": "verified", "observed_at": NOW, "time_token_sha256": "none", "payment_sha256": payment}
+        lost = dict(e, record_sha256="none", outcome="not_found", payment_sha256="none", observed_at=0)
+
+        def ask(had, d=doc, unit=None):
+            db, lines = G.state(), []
+            with contextlib.closing(db):
+                db.execute("CREATE TABLE decisions (n INTEGER PRIMARY KEY, record TEXT NOT NULL)")
+                out = g.decide(copy.deepcopy(d), T.USER.jwk, db, NOW, unit, T.OTHER.jwk, 300, lambda o: lines.append(g.sign_next(db, SEED, o)), "not_stated", had)
+            return out["decision"], ad.check(lines, KEY)[0][0]
+        plain = ask("not_stated")[1]
+        self.assertEqual((plain["verdict"], plain["evidence"], plain["payment_sha256"], plain["budget_unit"], "evidence_does_not_show" in plain), ("allowed", "not_stated", payment, "not_given", False))
+        new = ("evidence", "evidence_does_not_show", "record_sha256", "budget_unit")
+        rest = lambda x: {k: v for k, v in x.items() if k not in new}
+        for had, time_is in (("none", None), ([e], "the_signer_s_word"), ([dict(e, time_token_sha256=h), lost], "a_time_stamp_is_named_and_not_checked_here"), ([dict(e, outcome="failed")] * 1, "the_signer_s_word")):
+            d, x = ask(had, unit="minor")
+            self.assertEqual((d, rest(x), x["evidence_does_not_show"], x["budget_unit"]), ("pay", rest(plain), ad.EVIDENCE_DOES_NOT_SHOW, "minor"))     # a record that failed changes no decision either: the guard is told, it does not judge it
+            self.assertEqual(x["evidence"], "none" if had == "none" else {"authorization_nonce": nonce, "records": [dict(r, time_is=time_is if i == 0 else "the_signer_s_word") for i, r in enumerate(had)]})
+        d, x = ask([dict(e, payment_sha256="none")], G.listed(value=1))         # beside a "stop" too
+        self.assertEqual((d, x["verdict"], len(x["evidence"]["records"])), ("stop", "refused", 1))
+        bad = [None, 1, "", "None", {}, [], [None], [{}], [e, e], [e, dict(e, observed_at=1)], [dict(e, record_sha256="%064x" % i) for i in range(17)], [dict(e, x=1)], [{k: v for k, v in e.items() if k != "source"}],
+               [dict(e, observed_at=NOW + 1)], [dict(e, payment_sha256=h)], [dict(e, record_sha256="none")], [dict(e, outcome="not_found")], [dict(e, outcome="ok")]] \
+            + [[dict(e, **{k: v})] for k in e for v in (None, "", 1.5, True, -1, [], "x ", "x\n", "x" * 301)] + [[dict(e, **{k: h.upper()})] for k in ("record_sha256", "time_token_sha256", "payment_sha256")]
+        for had in bad:
+            with self.assertRaises(ValueError, msg=had):
+                ask(had)
+        r = json.loads(self.records([doc])[0])["report"]
+        fine = {"authorization_nonce": nonce, "records": [e]}
+        ad.read(dict(r, evidence=fine))
+        for change in [dict(evidence=v) for v in (None, 1, [], [e], "x", {}, dict(fine, x=1), dict(fine, authorization_nonce=nonce[2:]), dict(fine, authorization_nonce=1), dict(fine, records="none"), dict(fine, records="not_stated"))] \
+                + [dict(evidence=dict(fine, records=v)) for v in bad] + [dict(payment_sha256=v) for v in (None, 1, "x", "none")] + [dict(budget_unit=v) for v in (None, "", "x", [])] + [dict(evidence=fine, payment_sha256="cd" * 32)]:
+            with self.assertRaises(ValueError, msg=change):
+                ad.read(dict(r, **change))
+        stop = dict({k: v for k, v in r.items() if k not in ("amount", "currency", "executable_until")}, decision="stop", reason="x", payment_sha256=None)
+        ad.read(dict(stop, evidence=dict(fine, authorization_nonce=None, records=[lost])))
+        self.assertRaises(ValueError, ad.read, dict(stop, evidence=dict(fine, records=[lost])))
+        for n, lacks in ad.OLD.items():
+            x = ad.check([signed(dict({k: v for k, v in r.items() if k not in lacks}, format=n))], KEY)[0][0]
+            self.assertEqual((x["verdict"], x["evidence"], x["payment_sha256"], x["budget_unit"]), ("allowed", *["not_in_format_" + n[-1]] * 3))
+            self.assertRaises(ValueError, ad.read, dict(r, format=n))
 
     def test_a_payment_that_can_no_longer_execute(self):
         """The guard stops it; a "pay" whose own record says the window had closed is not relied on."""
@@ -195,7 +240,7 @@ class Decisions(unittest.TestCase):
         db.execute("CREATE TABLE decisions (n INTEGER PRIMARY KEY, record TEXT NOT NULL)")
         pay = json.loads(g.sign_next(db, SEED, g.decide(copy.deepcopy(doc), T.USER.jwk, db, NOW, status_key=T.OTHER.jwk, status_max_age=301)))["report"]
         token = doc["mandate"]["pack"]["status_snapshots"][0]["token"]
-        self.assertEqual((pay["format"], pay["bundle_sha256"], pay["status_max_age"], pay["status"]), ("apc-guard-decision/2", sha(doc), 301, [
+        self.assertEqual((pay["format"], pay["bundle_sha256"], pay["status_max_age"], pay["status"]), ("apc-guard-decision/3", sha(doc), 301, [
             {"artifact": "open_payment", "status_as_of": NOW - 10, "status_snapshot_sha256": ad.hashlib.sha256(token.encode("ascii")).hexdigest()}]))
         stop = g.decide(copy.deepcopy(bad), T.USER.jwk, db, NOW, status_key=T.OTHER.jwk)
         self.assertEqual((stop["bundle_sha256"], stop["status"][0]["status_as_of"], db.execute("SELECT bundle_sha256 FROM stops").fetchall()), (sha(bad), NOW - 10, [(sha(bad),)]))
@@ -320,6 +365,9 @@ class Decisions(unittest.TestCase):
             for v, want in (("rule:PSD2 Art. 73", 0), ("rule:", 64), ("", 64)):        # SPEC 32.33 (b)
                 rc, out = run(g.main, "g", f("d0", G.listed()), "--user-key", user, "--status-key", key, "--state", db, "--sign", seed, "--gap-loss", v)
                 self.assertEqual((rc, out and json.loads(out)["report"]["gap_loss"]), (want, v if want == 0 else ""))
+            for v, want in (("none", 0), ([], 64), ("not_stated", 64), (None, 64), ("{", 64)):        # SPEC 32.57 (c)
+                rc, out = run(g.main, "g", f("d0", G.listed()), "--user-key", user, "--status-key", key, "--state", db, "--sign", seed, "--evidence", f("e", "{" if v == "{" else json.dumps(v)))
+                self.assertEqual((rc, out and json.loads(out)["report"]["evidence"]), (want, "none" if want == 0 else ""))
             self.assertEqual(run(ad.main, "d", KEY, f("r", lines.replace('"n":2', '"n":3')))[0], 1)
             for a in ((KEY,), ("x", f("r1", lines)), (KEY, f("r2", "")), (KEY, f("r3", "{}")), (KEY, os.path.join(t, "none")), (KEY, f("r4", lines), "more")):
                 self.assertEqual(run(ad.main, "d", *a)[0], 64, a)

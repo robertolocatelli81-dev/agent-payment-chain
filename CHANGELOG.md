@@ -31,6 +31,10 @@ The rules and the measurements behind each entry are in `SPEC.md`; each entry na
 - New: `apc_witness.py` (`agent-payment-chain witness`). A mandate that names its purchases (WITNESS, `rwe-1`) gives each copy one payment number;
   the program computes the numbers, finds them in the blocks, and reports the payments of the mandate against its limits, apart from every
   other payment of the account, which stays open (SPEC 32.56).
+- New: the guard's records are `apc-guard-decision/3`. They hold `evidence`, what whoever runs the guard says was available at the signature
+  (`apc_guard.py --evidence FILE`: each record with its hash, source, method, verifier, outcome and time; or `none`), the SHA-256 of the signed
+  payment, and the budget unit of the run. The two readers print them beside the verdict and never in it. Formats 1 and 2 are read as before;
+  apc 0.26.1 and earlier cannot read format 3 (SPEC 32.57).
 
 ## 0.26.1 (2026-12-30; SPEC 32.49)
 

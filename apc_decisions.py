@@ -14,7 +14,7 @@ among the records shown (exit 1 and a line on standard error when it is not): a 
 whether its snapshot is named: an age beside a snapshot that is not named is the age of nothing that can be looked up.
 A record is the guard's word, fixed when it was made: it does not prove that the check was run well, nor that earlier or later
 records exist. `gap_loss` is what the record states on who bears the loss of a revocation after the status shown, or that
-it states nothing: it changes no verdict. `pay_does_not_show`, beside a "pay": the guard counts only what it allowed itself, so its "pay" does
+it states nothing: it changes no verdict. `evidence`, beside it, is what the guard was told was available when it signed (SPEC 32.57). `pay_does_not_show`, beside a "pay": the guard counts only what it allowed itself, so its "pay" does
 not show that the payment was within the mandate's total; apc_spend.py checks the total on the account. The bundle and the status token are named by their hashes: whoever holds them can compare; apc_guard.py run again
 answers for the time of the new run, not for the time of the record.
 `risk_acceptance` and `loss_allocation` are apart from all this: whether an organisation accepted, in a record of its own (apc_risk.py, --risk, one on a
@@ -35,8 +35,9 @@ import apc_report  # noqa: E402
 import apc_risk  # noqa: E402
 import apc_verify  # noqa: E402
 
-FACTS = {"format", "n", "previous_sha256", "decision", "bundle_sha256", "evaluated_at", "mandate_sha256", "status", "status_max_age", "gap_loss"}
-OLD = "apc-guard-decision/1"        # 0.24.0: the same without gap_loss
+FACTS = {"format", "n", "previous_sha256", "decision", "bundle_sha256", "evaluated_at", "mandate_sha256", "status", "status_max_age", "gap_loss", "budget_unit", "payment_sha256", "evidence"}
+OLD = {"apc-guard-decision/1": {"gap_loss", "budget_unit", "payment_sha256", "evidence"}, "apc-guard-decision/2": {"budget_unit", "payment_sha256", "evidence"}}     # 0.24.0 and 0.25.0: what they do not have
+EVIDENCE_DOES_NOT_SHOW = "that nothing else was available, that a record named is true, or that it was read at that time: it is what the signer of this record declared"
 MORE = {"pay": {"amount", "currency", "executable_until"}, "stop": {"reason"}}
 HOP = {"artifact", "status_as_of", "status_snapshot_sha256"}
 
@@ -52,7 +53,7 @@ def _hash(v):
 def read(r):
     """The record, closed at every level, or ValueError."""
     d = r.get("decision") if isinstance(r, dict) else None
-    if d not in ("pay", "stop") or r.get("format") not in (OLD, apc_guard.RECORD) or set(r) != (FACTS - {"gap_loss"} if r["format"] == OLD else FACTS) | MORE[d] \
+    if d not in ("pay", "stop") or r.get("format") not in (*OLD, apc_guard.RECORD) or set(r) != FACTS - OLD.get(r["format"], set()) | MORE[d] \
             or not all(_whole(r[k]) for k in ("n", "evaluated_at", "status_max_age")) or r["n"] < 1 or r["status_max_age"] < 0 or r["evaluated_at"] < 0 \
             or not _hash(r["bundle_sha256"]) or not all(r[k] is None or _hash(r[k]) for k in ("previous_sha256", "mandate_sha256")) \
             or (r["n"] == 1) != (r["previous_sha256"] is None) or not isinstance(r["status"], list) \
@@ -60,8 +61,20 @@ def read(r):
             or (d == "pay" and (not _whole(r["amount"]) or r["amount"] < 1 or not isinstance(r["currency"], str) or not r["currency"]
                                 or r["mandate_sha256"] is None or not (r["executable_until"] is None or _whole(r["executable_until"])))):
         raise ValueError("not %s" % apc_guard.RECORD)
-    if r["format"] != OLD:
+    if "gap_loss" in r:
         apc_guard.gap_loss(r["gap_loss"])
+    if "evidence" in r:
+        had, nonce = r["evidence"], None
+        if isinstance(had, dict):
+            if set(had) != {"authorization_nonce", "records"} or not isinstance(had["records"], list):
+                raise ValueError("not %s: evidence" % apc_guard.RECORD)
+            had, nonce = had["records"], had["authorization_nonce"]
+        elif not isinstance(had, str):
+            raise ValueError("not %s: evidence" % apc_guard.RECORD)
+        apc_guard.evidence(had, r["payment_sha256"], r["evaluated_at"])
+        if r["budget_unit"] not in ("major", "minor", "not_given") or not (r["payment_sha256"] is None or _hash(r["payment_sha256"])) or r["payment_sha256"] is None and d == "pay" \
+                or not (nonce is None or isinstance(nonce, str) and nonce[:2] == "0x" and _hash(nonce[2:])) or nonce is not None and r["payment_sha256"] is None:
+            raise ValueError("not %s: evidence" % apc_guard.RECORD)
     for h in r["status"]:
         if not isinstance(h, dict) or set(h) != HOP or not isinstance(h["artifact"], str) or not h["artifact"] or not (h["status_as_of"] is None or _whole(h["status_as_of"])) \
                 or not (h["status_snapshot_sha256"] is None or _hash(h["status_snapshot_sha256"])):
@@ -91,6 +104,16 @@ def judge(r):
     return "allowed", None
 
 
+def _evidence(r):
+    """SPEC 32.57 (d): the new members as the answer shows them, and what they are worth."""
+    old = {k: "not_in_format_" + r["format"][-1] for k in ("budget_unit", "payment_sha256", "evidence")}
+    out = {k: r.get(k, old[k]) for k in old}
+    if isinstance(out["evidence"], dict):
+        named = {True: "the_signer_s_word", False: "a_time_stamp_is_named_and_not_checked_here"}
+        out["evidence"] = dict(out["evidence"], records=[dict(e, time_is=named[e["time_token_sha256"] == "none"]) for e in out["evidence"]["records"]])
+    return dict(out, **({"evidence_does_not_show": EVIDENCE_DOES_NOT_SHOW} if r.get("evidence", "not_stated") != "not_stated" else {}))
+
+
 def check(lines, key, risks=None, ml_key=None, stamped=None):
     """(answers, every record holds and follows the one before). risks: what apc_risk.records gave; it changes two members and nothing else."""
     out, good, last = [], True, None
@@ -109,7 +132,7 @@ def check(lines, key, risks=None, ml_key=None, stamped=None):
                     "status": [{"artifact": h["artifact"], "age": None if h["status_as_of"] is None else r["evaluated_at"] - h["status_as_of"],
                                 "snapshot_named": h["status_snapshot_sha256"] is not None} for h in r["status"]],
                     "gap_loss": r.get("gap_loss", "not_in_format_1"), "record_sha256": last[1], "ml_dsa_65": ml,
-                    **({"pay_does_not_show": apc_guard.PAY_DOES_NOT_SHOW} if r["decision"] == "pay" else {}),
+                    **_evidence(r), **({"pay_does_not_show": apc_guard.PAY_DOES_NOT_SHOW} if r["decision"] == "pay" else {}),
                     **apc_risk.beside(last[1], r["bundle_sha256"], r["evaluated_at"], held == "verified", risks, stamped)})
     return out, good
 

@@ -3,7 +3,7 @@ payment and its AP2 mandate; then what only the payer's side can know: the time 
 
   python3 apc_guard.py BUNDLE.json --user-key JWK.json --state FILE [--new-state] [--budget-unit major|minor]
                        [--status-key JWK.json] [--status-max-age SECONDS] [--sign SEED_FILE [--sign-ml-dsa SEED_FILE]]
-                       [--gap-loss no_rule_found|rule:NAME] [--payer-keys KEYS.json]
+                       [--gap-loss no_rule_found|rule:NAME] [--evidence FILE] [--payer-keys KEYS.json]
   python3 apc_guard.py BUNDLE.json --state FILE --release PROOF.json --final-block HASH
 
 BUNDLE: a bundle with `mandate` and no settlement (apc-0.1 or apc-0.2 with an EIP-3009 authorization, or apc-0.5 on Solana).
@@ -19,6 +19,8 @@ this key and at most --status-max-age seconds old (300 unless given).
 --gap-loss: who bears the loss when the mandate is revoked after the status shown and before the payment: the law or scheme rule that says
 it, by name, or `no_rule_found` if you looked and found none. It is written beside the decision and never changes it; without the option it
 is `not_stated` (SPEC 32.33).
+--evidence: what was available at the signature, for whoever reads the decision later: the JSON text "none", or a list of records, each with its hash, source, method,
+verifier, outcome and time (SPEC 32.57). It is your word, written beside the decision, and never changes it; without the option it is `not_stated`.
 --release: BUNDLE was approved here and never paid; PROOF and HASH as in apc_unpaid.py. Shown expired and not executed, it no longer counts and its
 purchase can be tried again: exit 0, `released`. Otherwise it is still held: exit 1. Nothing is approved by it. EIP-3009 only: an approval on Solana, on Hedera or of another token is held for good (SPEC 32.48 (d)).
 Exit 0: approved AND recorded, send it. Exit 1: do not send. Exit 64: usage or a failure, nothing decided and nothing stored.
@@ -39,6 +41,7 @@ import apc_siglib
 apc_siglib.guard("apc_guard", __name__ == "__main__")  # SPEC 32.12 (f): without the signature library one line, exit 64, no traceback
 import apc_mandate  # noqa: E402
 import apc_payid  # noqa: E402
+import apc_risk  # noqa: E402
 import apc_block  # noqa: E402
 import apc_svm  # noqa: E402
 import apc_verify  # noqa: E402
@@ -52,7 +55,7 @@ NEEDS_STATE = ("not_evaluated:budget_needs_past_spend", "not_evaluated:budget_un
 
 
 STATUS_MAX_AGE = 300        # seconds
-RECORD = "apc-guard-decision/2"
+RECORD = "apc-guard-decision/3"
 PAY_DOES_NOT_SHOW = "that the payment was within the mandate's total: only what this guard allowed is counted"     # SPEC 32.34 (f)
 
 
@@ -62,6 +65,41 @@ def gap_loss(text):
                                                    and text.isprintable() and text[5:] == text[5:].strip()):
         return text
     raise ValueError(text)
+
+
+ENTRY = {"record", "record_sha256", "source", "method", "verifier", "outcome", "observed_at", "time_token_sha256", "payment_sha256"}
+
+
+def evidence(v, payment, now):
+    """SPEC 32.57 (b): the entries, or one of the two words; closed, about this payment, and not later than the decision."""
+    if v in ("not_stated", "none"):
+        return v
+    digest = lambda x: isinstance(x, str) and re.fullmatch("[0-9a-f]{64}", x)       # noqa: E731
+    if not isinstance(v, list) or not 1 <= len(v) <= 16:
+        raise ValueError("evidence: not \"none\", nor a list of 1 to 16 records")
+    for e in v:
+        if not isinstance(e, dict) or set(e) != ENTRY or not all(apc_risk._text(e[k]) for k in ("record", "source", "method", "verifier")) or e["outcome"] not in ("verified", "failed", "not_checked", "not_found") \
+                or not all(e[k] == "none" or digest(e[k]) for k in ("record_sha256", "time_token_sha256", "payment_sha256")) or (e["record_sha256"] == "none") != (e["outcome"] == "not_found") \
+                or type(e["observed_at"]) is not int or e["observed_at"] < 0:
+            raise ValueError("evidence: a record is not in the form of SPEC 32.57")
+        if e["observed_at"] > now:
+            raise ValueError("evidence: a record was observed after the decision")
+        if e["payment_sha256"] not in ("none", payment):
+            raise ValueError("evidence: a record names another payment")
+    if len({(e["record"], e["record_sha256"]) for e in v}) != len(v):
+        raise ValueError("evidence: a record is given twice")
+    return v
+
+
+def _payment(doc):
+    """(the SHA-256 of the signed payment, its EIP-3009 nonce), each None when there is none to name."""
+    p = doc.get("payment_payload") if isinstance(doc, dict) else None
+    p = p.get("payload") if isinstance(p, dict) else None
+    if not isinstance(p, dict):
+        return None, None
+    a = p.get("authorization")
+    n = a.get("nonce") if isinstance(a, dict) else None
+    return hashlib.sha256(json.dumps(p, sort_keys=True, separators=(",", ":")).encode("utf-8")).hexdigest(), n.lower() if isinstance(n, str) and re.fullmatch("0[xX][0-9a-fA-F]{64}", n) else None
 
 
 def seconds(text):
@@ -152,12 +190,14 @@ def _rollback(db):
         db.execute("ROLLBACK")
 
 
-def decide(doc, user_key, db, now, budget_unit=None, status_key=None, status_max_age=STATUS_MAX_AGE, record=None, gap="not_stated"):
+def decide(doc, user_key, db, now, budget_unit=None, status_key=None, status_max_age=STATUS_MAX_AGE, record=None, gap="not_stated", had="not_stated"):
     """{"decision": "pay" | "stop", ...}; "pay" is returned only after the payment is in `db` (an open sqlite3 connection).
     `record`, when given, is called with the decision inside the transaction that stores it: both are stored, or neither (SPEC 32.31 (b))."""
     bundle = hashlib.sha256(json.dumps(doc, sort_keys=True, separators=(",", ":")).encode("utf-8")).hexdigest()
-    ident, seen = None, []
-    facts = lambda: {"bundle_sha256": bundle, "evaluated_at": now, "mandate_sha256": ident, "status": seen, "status_max_age": status_max_age, "gap_loss": gap}  # noqa: E731
+    ident, seen, (payment, nonce) = None, [], _payment(doc)
+    had = evidence(had, payment, now)
+    had = had if isinstance(had, str) else {"authorization_nonce": nonce, "records": had}
+    facts = lambda: {"budget_unit": budget_unit or "not_given", "evidence": had, "payment_sha256": payment, "bundle_sha256": bundle, "evaluated_at": now, "mandate_sha256": ident, "status": seen, "status_max_age": status_max_age, "gap_loss": gap}  # noqa: E731
     try:
         if not isinstance(doc, dict) or doc.get("bundle_version") not in ("apc-0.1", "apc-0.2", "apc-0.5", "apc-0.13", "apc-0.26") or "mandate" not in doc \
                 or {"settlement", "chain_tx"} & set(doc):
@@ -347,6 +387,7 @@ def main(argv):
     p.add_argument("--sign")
     p.add_argument("--sign-ml-dsa")
     p.add_argument("--gap-loss", type=gap_loss, default="not_stated")
+    p.add_argument("--evidence")
     p.add_argument("--release")
     p.add_argument("--final-block")
     opts = [a.split("=", 1)[0] for a in argv[1:] if a.startswith("--")]
@@ -369,10 +410,12 @@ def main(argv):
             return 0 if out["decision"] == "released" else 1
         if a.user_key is None:
             raise ValueError("--user-key: not given")
-        doc, key, status = (None if f is None else apc_verify.strict_json(apc_verify.read_bundle_bytes(f).decode("utf-8"))
-                            for f in (a.bundle, a.user_key, a.status_key))
+        doc, key, status, had = (None if f is None else apc_verify.strict_json(apc_verify.read_bundle_bytes(f).decode("utf-8"))
+                            for f in (a.bundle, a.user_key, a.status_key, a.evidence))
         if not apc_mandate._p256(key):
             raise ValueError("--user-key: not a P-256 public key in JWK form")
+        if a.evidence is not None and had != "none" and not isinstance(had, list):
+            raise ValueError("--evidence: not \"none\", nor a list of records")
         if a.status_key is not None and not apc_mandate._p256(status):
             raise ValueError("--status-key: not a P-256 public key in JWK form")
         apc_hedera.READER_KEYS[0] = apc_hedera.read_payer_keys(a.payer_keys)
@@ -389,7 +432,7 @@ def main(argv):
         with contextlib.closing(open_state(a.state, a.new_state)) as db:
             lines = []
             out = decide(doc, key, db, int(time.time()), a.budget_unit, status, a.status_max_age,
-                         None if a.sign is None else lambda o: lines.append(sign_next(db, seed, o, ml_seed)), a.gap_loss)
+                         None if a.sign is None else lambda o: lines.append(sign_next(db, seed, o, ml_seed)), a.gap_loss, "not_stated" if a.evidence is None else had)
             more = {"pay_does_not_show": PAY_DOES_NOT_SHOW} if out["decision"] == "pay" else {}
             text = json.dumps(dict(out, **more), sort_keys=True) if a.sign is None else lines[0]
     except (OSError, ValueError, sqlite3.Error, apc_verify.Refusal, apc_block.BlockRefusal) as e:
