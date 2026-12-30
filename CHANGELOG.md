@@ -23,6 +23,11 @@ The rules and the measurements behind each entry are in `SPEC.md`; each entry na
   agent's own word. Signed before, or not shown when, it is `not_established`, exit 2, with its times in the row (`stop`). It was
   `mandate_exceeded`, exit 1. `--stop-cancels-signed`, for a mandate whose terms say so, gives that answer again (SPEC 32.54).
 - New: `budget_unit` in the answers of `apc_spend.py` and of the two bank readers: the unit is the reader's word.
+- New: `apc-spend-statement/2`, written by `apc_statement.py` on EVM: one movement for each Transfer event, with its log index and the other
+  address. Two transfers in one transaction are two movements. `apc_spend.py` and `apc_klobos.py` read both formats; a file of before gives the
+  answer of before. Two nodes must answer in one format: ask both again with this version (SPEC 32.55).
+- Fixed, the reason only: two payments in one transaction were `a_payment_is_given_twice`. They are told apart by their index, or, with a statement
+  of format 1, named `two_payments_in_one_transaction_and_no_index` (SPEC 32.55).
 
 ## 0.26.1 (2026-12-30; SPEC 32.49)
 

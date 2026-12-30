@@ -24,6 +24,7 @@ nothing decided. The statements are the word of the nodes: two that lie together
 signature: ask the nodes yourself, a file from whoever pays is that party's word."""
 import hashlib
 import json
+import re
 import sys
 
 import apc_siglib
@@ -36,6 +37,7 @@ import apc_verify  # noqa: E402
 import apc_v1  # noqa: E402
 
 FORMAT = "apc-spend-statement/1"
+FORMAT2 = "apc-spend-statement/2"       # EVM: one movement for each Transfer event, with its log index and the other address (SPEC 32.55)
 KEYS = {"format", "source", "network", "asset", "account", "from_time", "to_time", "accounts"}
 
 
@@ -65,12 +67,15 @@ def _int(v, what):
 
 
 def read_statement(d):
-    """Closed at every level; the opening balance and the movements must give the closing one."""
-    if not isinstance(d, dict) or set(d) != KEYS or d["format"] != FORMAT or not isinstance(d["accounts"], list) \
+    """Closed at every level; the opening balance and the movements must give the closing one. {name: (time, change)}, or in format 2
+    {"TRANSACTION#INDEX": (time, change, the other address)}."""
+    if not isinstance(d, dict) or set(d) != KEYS or d["format"] not in (FORMAT, FORMAT2) or not isinstance(d["accounts"], list) \
             or any(not isinstance(d[k], str) or not d[k] for k in ("source", "network", "asset", "account")):
         raise ValueError("statement: not %s" % FORMAT)
     if _int(d["from_time"], "from_time") > _int(d["to_time"], "to_time"):
         raise ValueError("statement: from_time after to_time")
+    if d["format"] == FORMAT2:
+        return _events(d)
     moves, seen = {}, set()
     for a in d["accounts"]:
         if not isinstance(a, dict) or set(a) != {"address", "opening", "closing", "movements"} or not isinstance(a["address"], str) \
@@ -95,6 +100,47 @@ def read_statement(d):
     if not d["network"].startswith("solana:") and len({t.lower() for t in moves}) != len(moves):
         raise ValueError("statement: one transaction under two spellings")
     return moves
+
+
+HEX32, ADDRESS = re.compile("0x[0-9a-f]{64}").fullmatch, re.compile("0x[0-9a-f]{40}").fullmatch
+
+
+def _events(d):
+    """Format 2: a movement is a Transfer event, named by its transaction and its log index."""
+    if not re.fullmatch("eip155:[1-9][0-9]{0,31}", d["network"]) or len(d["accounts"]) != 1:
+        raise ValueError("statement: format 2 is of one account on an EVM network")
+    a, moves, times = d["accounts"][0], {}, {}
+    if not isinstance(a, dict) or set(a) != {"address", "opening", "closing", "movements"} or not isinstance(a["address"], str) or a["address"] != d["account"].lower() or not isinstance(a["movements"], list):
+        raise ValueError("statement: an account is malformed or is not the statement's")
+    total = _int(a["opening"], "opening")
+    for m in a["movements"]:
+        if not isinstance(m, dict) or set(m) != {"transaction", "index", "counterparty", "time", "change"} or type(m["change"]) is not int or m["change"] == 0 \
+                or any(not isinstance(m[k], str) or not good(m[k]) for k, good in (("transaction", HEX32), ("counterparty", ADDRESS))):
+            raise ValueError("statement: a movement is malformed")
+        name, t = "%s#%d" % (m["transaction"], _int(m["index"], "index")), _int(m["time"], "time")
+        if name in moves:
+            raise ValueError("statement: one event is listed twice")
+        if not d["from_time"] <= t <= d["to_time"]:
+            raise ValueError("statement: a movement is outside its time")
+        if times.setdefault(m["transaction"], t) != t:
+            raise ValueError("statement: one transaction at two times")
+        moves[name] = (t, m["change"], m["counterparty"])
+        total += m["change"]
+    if total != _int(a["closing"], "closing"):
+        raise Open("the_movements_do_not_give_the_balance:%s" % a["address"])
+    return moves
+
+
+def _index(doc):
+    """The log index of the payment's Transfer event, as its bundle carries it, None without one."""
+    log = (doc.get("chain_tx") if isinstance(doc.get("chain_tx"), dict) else {}).get("log_transfer")
+    i = log.get("logIndex") if isinstance(log, dict) else None
+    return int(i, 16) if isinstance(i, str) and re.fullmatch("0x[0-9a-fA-F]{1,16}", i) else None
+
+
+def _known(d, name):
+    """What `d` holds of a movement: under its own name, or under its transaction alone, which stands for all its events."""
+    return d.get(name) or d.get(name.split("#")[0])
 
 
 def _hides_an_instrument(mod, member, name):
@@ -163,7 +209,7 @@ def _usable(doc, user_key, status_key, status_max_age):
     low = str if svm else str.lower
     payer, signed = rep["payer"] if svm else doc["payment_payload"]["payload"]["authorization"]["from"].lower(), (m.get("closed_hop") or {}).get("iat")
     amount, currency = apc_mandate._amount(cc["payment_amount"])
-    return {"tx": low(doc["settlement"]["transaction"]) if sent else None, "until": apc_guard._window(doc),
+    return {"tx": low(doc["settlement"]["transaction"]) if sent else None, "index": None if svm else _index(doc), "to": None if svm else doc["payment_payload"]["payload"]["authorization"]["to"].lower(), "until": apc_guard._window(doc),
             "purchase": cc["transaction_id"], "payee": cc["payee"], "operation": (apc_payid.operation(doc) or (None,))[0], "use": use, "mandate": ident, "terms": oc, "time": m["time"], "amount": amount, "currency": currency,
             "place": (acc["network"], payer, low(acc["asset"])), "signed_at": signed if type(signed) is int else None, "stopped": stopped,
             "stated": m["stated"], "past": past, "unread": unread,
@@ -178,12 +224,13 @@ def _account(instrument):
     return (kind.lower() + ":" + ref, who.lower() if kind.lower() == "eip155" else who)
 
 
-ROW = ("transaction", "network", "account", "asset", "units", "amount", "signed_at", "settled_at", "state", "over", "reasons", "total_so_far", "status", "purchase", "against_the_mandate", "stop")
+ROW = ("transaction", "index", "network", "account", "asset", "units", "amount", "signed_at", "settled_at", "state", "over", "reasons", "total_so_far", "status", "purchase", "against_the_mandate", "stop")
 LIMITS = ("paid_after_the_revocation", "another_payee", "amount_over_the_mandate", "used_more_than_once", "max_occurrences", "too_soon_for_the_frequency", "budget")
 
 
 def _row(state, tx=None, place=(None, None, None), over=(), reasons=(), **known):
-    return dict(dict.fromkeys(ROW), state=state, transaction=tx, network=place[0], account=place[1], asset=place[2], over=list(over), reasons=list(reasons), **known)
+    tx, _, index = (tx or "").partition("#")
+    return dict(dict.fromkeys(ROW), state=state, transaction=tx or None, index=int(index) if index else None, network=place[0], account=place[1], asset=place[2], over=list(over), reasons=list(reasons), **known)
 
 
 def _bought(u):
@@ -221,12 +268,16 @@ def spend(docs, user_key, statements, budget_unit=None, status_key=None, status_
     unusable, gaps, rows, uses, refused, doubted = [], [], [], {}, {}, {}     # what cannot be used, and what is missing or in dispute: SPEC 32.34 (b)
 
     def answer(verdict, reason, also, **more):
-        rows.sort(key=lambda r: (r["settled_at"] is None, r["settled_at"] or 0, r["transaction"] or "", r["asset"] or "", r["account"] or ""))
+        rows.sort(key=lambda r: (r["settled_at"] is None, r["settled_at"] or 0, r["transaction"] or "", r["index"] or 0, r["asset"] or "", r["account"] or ""))
         return dict(more, budget_unit=budget_unit or "not_given", stop_cancels_signed=stop_cancels_signed or "not_stated", verdict=verdict, also=[x for x in dict.fromkeys(also) if x != reason], by_payment=rows, **({} if reason is None else {"reason": reason}))
     head, read = None, []
+    netted = {s.get("network") for s in statements if isinstance(s, dict) and s.get("format") != FORMAT2 and isinstance(s.get("network"), str)}      # there a movement is a whole transaction
     for doc in docs:
         try:
-            read.append((doc, _usable(doc, user_key, status_key, status_max_age), None))
+            u = _usable(doc, user_key, status_key, status_max_age)
+            if u["tx"] and u["index"] is not None and u["place"][0] not in netted:
+                u["tx"] += "#%d" % u["index"]
+            read.append((doc, u, None))
         except Open as e:
             read.append((doc, None, e))
     stopped, tries = {(u["place"][0], u["tx"]) for _, u, _ in read if u and u["stopped"]}, {}
@@ -241,6 +292,8 @@ def spend(docs, user_key, statements, budget_unit=None, status_key=None, status_
             if key in stopped and key in uses and u["use"] == uses[key]["use"]:       # one payment, and another list that speaks of it (SPEC 32.46 (c))
                 uses[key]["status"] += u["status"]
                 continue
+            if key in uses and u["use"] != uses[key]["use"]:
+                raise Open("two_payments_claim_one_movement" if "#" in key[1] else "two_payments_in_one_transaction_and_no_index")
             if key in uses or u["use"] in tries or any(u["use"] == x["use"] for x in uses.values()):
                 raise Open("a_payment_is_given_twice")
             if head and u["currency"] != head["currency"]:
@@ -251,6 +304,9 @@ def spend(docs, user_key, statements, budget_unit=None, status_key=None, status_
             rows.append(_row("cannot_be_used", tx if isinstance(tx, str) else None, reasons=[str(e)]))
             if isinstance(tx, str):
                 tx = tx.lower() if tx[:2] in ("0x", "0X") else tx        # base58 has no 0
+                net = (doc.get("chain_tx") if isinstance(doc.get("chain_tx"), dict) else {}).get("network")
+                if tx[:2] == "0x" and _index(doc) is not None and not (isinstance(net, str) and net in netted):
+                    rows[-1]["index"], tx = _index(doc), "%s#%d" % (tx, _index(doc))
                 refused.setdefault(tx, rows[-1])
                 doubted.setdefault(tx, []).append(str(e))
             continue
@@ -305,18 +361,20 @@ def spend(docs, user_key, statements, budget_unit=None, status_key=None, status_
             told, key = [m.get(tx) for _, m, _ in got], (p[0], tx)
             mine = key in uses and uses[key]["place"] == p
             if few or any(x != told[0] for x in told):      # one node's word, or two that differ: nothing to count (SPEC 32.34 (a))
-                if not mine and tx not in refused and any(x and x[1] < 0 and x[0] >= start for x in told):
+                if not mine and not _known(refused, tx) and any(x and x[1] < 0 and x[0] >= start for x in told):
                     rows.append(_row("not_agreed", tx, p, reasons=[doubt[p]]))
                 continue
-            t, change = agreed[p, tx] = told[0]
+            agreed[p, tx] = told[0]
+            t, change = told[0][:2]
             if change > 0 and t >= start:
-                received.append({"transaction": tx, "time": t, "network": p[0], "account": p[1], "asset": p[2], "units": change})
-            elif change < 0 and t >= start and key not in uses and tx in refused:      # shown, so not `payments_not_shown`: its row says what it moved
+                received.append({**dict(zip(("transaction", "index", "from"), (tx.split("#")[0], int(tx.split("#")[1]), told[0][2]) if "#" in tx else (tx, None, None))), "time": t, "network": p[0], "account": p[1], "asset": p[2], "units": change})
+            elif change < 0 and t >= start and key not in uses and _known(refused, tx):      # shown, so not `payments_not_shown`: its row says what it moved
                 here = dict(network=p[0], account=p[1], asset=p[2], units=-change, settled_at=t)
-                if refused[tx]["settled_at"] is None:
-                    refused[tx].update(here)
+                row = _known(refused, tx)
+                if row["settled_at"] is None:
+                    row.update(here)
                 else:
-                    rows.append(dict(refused[tx], **here))
+                    rows.append(dict(row, **here))
             elif change < 0 and t >= start and not mine:
                 after = exp is not None and t > exp
                 if after:
@@ -331,10 +389,10 @@ def spend(docs, user_key, statements, budget_unit=None, status_key=None, status_
     for key, u in uses.items():
         p, tx = u["place"], u["tx"]
         units = u["amount"] * 10 ** (decimals[p] - apc_mandate.ISO4217_EXPONENT[currency])
-        t, change = agreed.get((p, tx), (None, None))
+        t, change, *to = agreed.get((p, tx), (None, None))
         if (p, tx) in agreed:
             why = "a_payment_is_not_in_the_statement_within_the_mandate" if change > 0 or t < start else "a_payment_settled_after_the_mandate" if exp is not None and t > exp \
-                else "the_statement_moves_another_amount" if -change != units else None
+                else "the_statement_moves_another_amount" if -change != units else "the_statement_pays_another_address" if to and to[0] != u["to"] else None
         else:                   # with two nodes or more that all lack it nobody is in dispute on it, whatever else they differ on
             why = "no_node_reports_a_payment_shown" if len({s for s, _, _ in found[p]}) > 1 and not any(tx in m for _, m, _ in found[p]) else doubt[p]
         if why is None:
@@ -350,7 +408,8 @@ def spend(docs, user_key, statements, budget_unit=None, status_key=None, status_
                      ("the_account_paid_after_the_mandate", late),      # signed in time and settled after, or another use of the account: a statement cannot say which
                      ("one_transaction_pays_in_two_tokens", {tx for tx, same in other if same}),
                      ("one_transaction_pays_from_two_accounts", {tx for tx, same in other if not same}),
-                     ("the_statement_moves_another_amount", left.get("the_statement_moves_another_amount"))):
+                     ("the_statement_moves_another_amount", left.get("the_statement_moves_another_amount")),
+                     ("the_statement_pays_another_address", left.get("the_statement_pays_another_address"))):
         if txs:
             gaps.append(why + ":" + ",".join(sorted(txs)))
     budgets, last = [apc_mandate._budget_readings(b["max"], b["currency"]) for b in cons["budget"]], []
@@ -394,13 +453,13 @@ def spend(docs, user_key, statements, budget_unit=None, status_key=None, status_
             gaps.append(why[-1] + ":" + tx)
         gaps += ["%s:%s" % (x, tx) for x in stale]
         why = stale + why
-        why += [x for x in doubted.get(tx, ()) if x != "a_payment_is_given_twice"]      # another bundle of it shows, for one, a stop
+        why += [x for x in _known(doubted, tx) or () if x != "a_payment_is_given_twice"]      # another bundle of it shows, for one, a stop
         last = why
         rows.append(_row("counted", tx, u["place"], [x for x in LIMITS if x in over], why, units=units, amount=u["amount"], signed_at=u["signed_at"], settled_at=t, total_so_far=total,
                          status=lists, stop=stop, purchase=_bought(u), against_the_mandate=u["stated"]))
     as_of, held = min((d["to_time"] for d in used), default=None), 0
     explained = {(u["place"], u["tx"]) for _, _, _, u in counted}
-    moves_unexplained = {p for (p, tx), (t, change) in agreed.items() if change < 0 and t >= start and (p, tx) not in explained}
+    moves_unexplained = {p for (p, tx), (t, change, *_) in agreed.items() if change < 0 and t >= start and (p, tx) not in explained}
     for use, u in sorted(tries.items()):
         p, open_ = u["place"], None
         if p in doubt or p in moves_unexplained or u["until"] is None or as_of <= u["until"]:      # it was paid, or can still be, for all that is shown (SPEC 32.48 (c))
@@ -422,7 +481,7 @@ def spend(docs, user_key, statements, budget_unit=None, status_key=None, status_
     told = {"mandate_sha256": head["mandate"], "payments": len(counted), "total": total, "held": held, "clock_tolerance": tolerance, "currency": currency, "as_of": as_of,
             "network": accounts[0][0] if len({n for n, _ in accounts}) == 1 else None, "accounts": [":".join(a) for a in accounts],
             "by_token": [{"network": p[0], "account": p[1], "asset": p[2], "paid": paid.get(p, 0), "received": came[p], "net": paid.get(p, 0) - came[p]} for p in found],
-            "received": sorted(received, key=lambda r: (r["time"], r["transaction"], r["network"], r["account"], r["asset"])),
+            "received": sorted(received, key=lambda r: (r["time"], r["transaction"], r["index"] or 0, r["network"], r["account"], r["asset"])),
             "not_counted": sorted(tx for txs in left.values() for tx in txs), "nodes": nodes, "nodes_asked": sorted(asked),
             "statements": sorted([d["source"], d["asset"], hashlib.sha256(json.dumps(d, sort_keys=True, separators=(",", ":")).encode("utf-8")).hexdigest()] for d in used)}
     if unusable:

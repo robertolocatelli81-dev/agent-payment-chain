@@ -104,7 +104,7 @@ def _payment(doc):
         return None
     au, acc = doc["payment_payload"]["payload"]["authorization"], doc["payment_payload"]["accepted"]
     return {"network": acc["network"], "asset": acc["asset"].lower(), "payer": au["from"].lower(), "payee": au["to"].lower(), "units": int(au["value"]), "nonce": au["nonce"].lower(),
-            "transaction": doc["settlement"]["transaction"].lower(), "accepted": acc}
+            "transaction": doc["settlement"]["transaction"].lower(), "index": apc_spend._index(doc), "accepted": acc}
 
 
 def _asked(files, asked):
@@ -126,9 +126,10 @@ def _limits(m, p, statements, asked):
         if (d["network"], d["account"].lower(), d["asset"].lower()) != (p["network"], p["payer"], p["asset"]):
             raise ValueError("a statement is of another account or token")
         said.append({t.lower(): x for t, x in moves.items()})
-    rows = [s.get(p["transaction"]) for s in said]
+    own = [p["transaction"] + ("#%s" % p["index"] if d["format"] == apc_spend.FORMAT2 else "") for d in statements]      # SPEC 32.55
+    rows = [s.get(n) for s, n in zip(said, own)]
     few = len({d["source"] for d in statements}) < 2
-    shown = not few and all(x == rows[0] for x in rows) and rows[0] is not None and rows[0][1] == -p["units"]
+    shown = not few and all(x == rows[0] for x in rows) and rows[0] is not None and rows[0][1] == -p["units"] and rows[0][2:] in ((), (p["payee"],))
     if shown and not start <= rows[0][0] < int(m["validBefore"]):
         fails.append("outside_the_time_of_the_mandate")
     for why, there in (("payer_not_dedicated", not m["payerDedicated"]), ("needs_the_statements_of_two_nodes", few),
@@ -138,7 +139,7 @@ def _limits(m, p, statements, asked):
             open_.append(why)
     total = None
     if not open_ and limit is not None:
-        out = [(t, -c) for tx, (t, c) in said[0].items() if c < 0 and t >= start and tx != p["transaction"]]
+        out = [(t, -c) for tx, (t, c, *_) in said[0].items() if c < 0 and t >= start and tx != own[0]]
         total = p["units"] + sum(c for t, c in out if t < rows[0][0])
         if total > int(limit["cumulativeCap"]):
             fails.append("over_the_cumulative_cap")

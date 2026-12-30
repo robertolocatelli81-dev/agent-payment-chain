@@ -771,7 +771,7 @@ class Terms(unittest.TestCase):
         two[1]["settlement"] = two[0]["settlement"]
         for docs in (two, two[::-1]):
             r = spend(copy.deepcopy(docs), T.USER.jwk, self.said([(two[0], T.NOW + 200)]) + self.said(asset=SECOND), "major", T.OTHER.jwk)
-            self.assertEqual((r["verdict"], r["reason"], r["payments"]), ("not_established", "a_payment_is_given_twice", 1))
+            self.assertEqual((r["verdict"], r["reason"], r["payments"]), ("not_established", "two_payments_in_one_transaction_and_no_index", 1))
         for lists, also in (([(0, 1), (100, 0)], []), ([(100, 0), (0, 1)], []), ([(0, 1), (0, 0)], []),         # a list as late, or later, says valid: the draft does not say that INVALID is for good (SPEC 32.46 (c))
                             ([(0, 1), (250, 0)], ["mandate_status_later_than_the_payment:" + tx])):
             r = ask(lists, 200)
@@ -1140,6 +1140,82 @@ class Terms(unittest.TestCase):
         self.assertEqual((r["reason"], r["also"]), ("a_payment_is_given_twice", ["one_transaction_pays_in_two_tokens:" + good["settlement"]["transaction"]]))
         self.assertEqual([(x["state"], x["settled_at"]) for x in r["by_payment"]], [("counted", T.NOW), ("cannot_be_used", None)])
 
+    def events(self, moves, asset=T.USDC, account=None, start=T.NOW, end=T.NOW + 3600):
+        """Two nodes' statements in format 2. moves: (bundle or transaction, index, time[, change[, the other address]])."""
+        mv = [{"transaction": m[0]["settlement"]["transaction"] if isinstance(m[0], dict) else m[0], "index": m[1], "time": m[2],
+               "change": m[3] if len(m) > 3 else -int(m[0]["payment_payload"]["payload"]["authorization"]["value"]), "counterparty": m[4] if len(m) > 4 else T.PAYEE.lower()} for m in moves]
+        st = {"format": sp.FORMAT2, "network": NET, "asset": asset.lower(), "account": account or self.payer, "from_time": start, "to_time": end, "accounts": [
+            {"address": (account or self.payer).lower(), "opening": 10 ** 12, "closing": 10 ** 12 + sum(m["change"] for m in mv), "movements": mv}]}
+        return [dict(st, source=s) for s in "ab"]
+
+    def at(self, doc, index, tx=None):
+        """The payment with the place of its Transfer event, and in another payment's transaction when `tx` is that payment."""
+        return dict(doc, settlement=(tx or doc)["settlement"], chain_tx={"network": NET, "log_transfer": {"logIndex": hex(index)}})
+
+    def test_a_movement_is_a_chain_a_transaction_and_an_index(self):
+        """SPEC 32.55, on the table that AMEP published for AP2 issue 424 (stafordtituss, 2026-12-30): what is given, what the account shows, the answer."""
+        real, o = sp.apc_verify.verify_bundle, self.opened()
+        with mock.patch.object(sp.apc_verify, "verify_bundle", lambda doc: real({k: v for k, v in doc.items() if k != "chain_tx"})):
+            a, b, c = self.pay(o, 700), self.pay(o, 700), self.pay(o, 700)
+            a, b, c = self.at(a, 0), self.at(b, 1, a), self.at(c, 7)
+            tx, none = a["settlement"]["transaction"], self.events([], asset=SECOND, start=0)
+
+            def ask(docs, sts):
+                return self.ask(docs, sts + none, whole=True)
+            for docs in ([a, b], [b, a]):                                                   # A and B in one transaction, each with its index: both kept
+                r = ask(docs, self.events([(a, 0, T.NOW), (b, 1, T.NOW)]))
+                self.assertEqual((r["verdict"], r["payments"], r["total"], [(x["transaction"], x["index"], x["state"]) for x in r["by_payment"]]), ("mandate_respected", 2, 1400, [(tx, 0, "counted"), (tx, 1, "counted")]))
+            r = ask([a], self.events([(a, 0, T.NOW), (b, 1, T.NOW)]))                       # A, and its transaction moved twice the amount: the second transfer is named
+            self.assertEqual((r["verdict"], r["reason"], r["also"], r["total"]), ("not_established", "payments_not_shown:%s#1" % tx, [], 700))
+            self.assertEqual([(x["index"], x["state"]) for x in r["by_payment"]], [(0, "counted"), (1, "not_shown")])
+            r = ask([a, a], self.events([(a, 0, T.NOW), (c, 7, T.NOW + 5)]))                # A twice: and what it left out is still named
+            self.assertEqual((r["verdict"], r["reason"], r["also"]), ("not_established", "a_payment_is_given_twice", ["payments_not_shown:%s#7" % c["settlement"]["transaction"]]))
+            r = ask([a], self.events([(b, 1, T.NOW), (c, 7, T.NOW + 5)]))                   # A against two others of the same amount: neither is taken for it
+            self.assertEqual((r["verdict"], r["reason"], r["also"]), ("not_established", "payments_not_shown:" + ",".join(sorted(("%s#1" % tx, "%s#7" % c["settlement"]["transaction"]))), ["no_node_reports_a_payment_shown:%s#0" % tx]))
+            self.assertEqual(ask([a, self.at(b, 0, a)], self.events([(a, 0, T.NOW)]))["reason"], "two_payments_claim_one_movement")
+            self.assertEqual(self.ask([a, b], self.said([(a, T.NOW, -14 * 10 ** 6)])), "two_payments_in_one_transaction_and_no_index")       # format 1 has the net alone
+            self.assertEqual(ask([a], [self.events([(a, 0, T.NOW)])[0], self.said([(a, T.NOW)])[1]])["reason"].split(":")[0], "the_nodes_disagree")
+            self.assertEqual(self.ask([a], self.said([(a, T.NOW)])), "mandate_respected")   # and the statements of before are read as before
+            r = ask([a], self.events([(a, 0, T.NOW, -7 * 10 ** 6, "0x" + "ab" * 20)]))      # the right amount, at the right place, to somebody else
+            self.assertEqual((r["verdict"], r["reason"], r["not_counted"]), ("not_established", "the_statement_pays_another_address:%s#0" % tx, [tx + "#0"]))
+            self.assertEqual(ask([a], self.events([(a, 0, T.NOW, -7 * 10 ** 6 + 1)]))["reason"], "the_statement_moves_another_amount:%s#0" % tx)
+            two = self.events([(a, 0, T.NOW), (tx, 3, T.NOW, -5)])                          # another event of its own transaction, in this token and in the other
+            self.assertEqual(ask([a], two)["reason"], "payments_not_shown:%s#3" % tx)
+            self.assertEqual(self.ask([a], self.events([(a, 0, T.NOW)]) + self.events([(tx, 3, T.NOW, -5)], asset=SECOND, start=0)), "payments_not_shown:%s#3" % tx)
+            r = ask([a], self.events([(a, 0, T.NOW), (tx, 2, T.NOW, 5, "0x" + "cd" * 20)]))     # what came in in the same transaction hides nothing and is subtracted from nothing
+            self.assertEqual((r["verdict"], r["total"], [(x["transaction"], x["index"], x["from"], x["units"]) for x in r["received"]]), ("mandate_respected", 700, [(tx, 2, "0x" + "cd" * 20, 5)]))
+
+            def inside(doc):
+                rep = real({k: v for k, v in doc.items() if k != "chain_tx"})
+                rep["checks"]["C1"] = "not_applicable:indirect_call"
+                return rep
+            with mock.patch.object(sp.apc_verify, "verify_bundle", inside):                 # on the chain two payments in one transaction need a contract that makes both calls (32.34 (d))
+                r = ask([a, b], self.events([(a, 0, T.NOW), (b, 1, T.NOW), (tx, 5, T.NOW, -9)]))
+                self.assertEqual((r["verdict"], r["reason"], "total" in r), ("not_established", "payment_inside_another_call:" + tx, False))
+                self.assertEqual([(x["index"], x["state"]) for x in r["by_payment"]], [(0, "cannot_be_used"), (1, "cannot_be_used")])
+
+    def test_the_grammar_of_format_2(self):
+        x = self.at(self.pay(self.opened()), 4)
+        good = self.events([(x, 4, T.NOW), (x, 5, T.NOW, 3)])[0]
+        self.assertEqual(sorted(v[:2] for v in sp.read_statement(good).values()), [(T.NOW, -10 ** 7), (T.NOW, 3)])
+
+        def bad(f):
+            d = copy.deepcopy(good)
+            f(d, d["accounts"][0], d["accounts"][0]["movements"])
+            with self.assertRaises(ValueError):
+                sp.read_statement(d)
+        for f in (lambda d, a, m: m.append(dict(m[0])), lambda d, a, m: m[1].update(index=4), lambda d, a, m: m[0].pop("index"), lambda d, a, m: m[0].update(index=None), lambda d, a, m: m[0].update(index=True),
+                  lambda d, a, m: m[0].update(index=-1), lambda d, a, m: m[0].update(index="4"), lambda d, a, m: m[0].update(x=1), lambda d, a, m: m[0].pop("counterparty"),
+                  lambda d, a, m: m[0].update(counterparty="0x" + "AB" * 20), lambda d, a, m: m[0].update(transaction=m[0]["transaction"][:-1]), lambda d, a, m: m[0].update(transaction="0x" + "AB" * 32),
+                  lambda d, a, m: m[0].update(change=0), lambda d, a, m: m[0].update(change=1.0), lambda d, a, m: m[1].update(time=T.NOW + 1), lambda d, a, m: m[1].update(time=T.NOW - 1),
+                  lambda d, a, m: d["accounts"].append(copy.deepcopy(a)), lambda d, a, m: d["accounts"].clear(), lambda d, a, m: a.update(address="0x" + "11" * 20), lambda d, a, m: a.update(x=1),
+                  lambda d, a, m: d.update(network="solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp"), lambda d, a, m: d.update(format=sp.FORMAT), lambda d, a, m: d.update(format="apc-spend-statement/3"), lambda d, a, m: d.update(x=1)):
+            bad(f)
+        short = copy.deepcopy(good)
+        short["accounts"][0]["closing"] += 1
+        with self.assertRaisesRegex(sp.Open, "the_movements_do_not_give_the_balance"):
+            sp.read_statement(short)
+
     def test_a_payment_inside_another_call_beside_the_others(self):
         """Neither respected nor exceeded, alone and with others: the limit the others are past is named after it, never in its place."""
         o, real, inside = self.opened([RANGE, budget(80), again(), self.only]), sp.apc_verify.verify_bundle, []
@@ -1234,7 +1310,7 @@ class Terms(unittest.TestCase):
         self.assertEqual(self.ask(d[:2], self.said([(d[0], T.NOW), (d[1], T.NOW + 1)])), "mandate_respected")
         self.assertEqual(self.ask(d, two), "two_mandates")
         self.assertEqual(self.ask([d[0], dict(d[0], settlement={"transaction": "0x" + "cd" * 32})], two), "a_payment_is_given_twice")      # one use, two transactions
-        self.assertEqual(self.ask([d[0], dict(d[1], settlement=d[0]["settlement"])], two), "a_payment_is_given_twice")                    # two uses, one transaction
+        self.assertEqual(self.ask([d[0], dict(d[1], settlement=d[0]["settlement"])], two), "two_payments_in_one_transaction_and_no_index")     # two uses, one transaction
         plain = dict(T.INSTRUMENT, payee_address=T.PAYEE)
         other = dict(self.inst, id="%s:0x%s" % (NET, "77" * 20))
         for allowed, reason in (([self.inst, plain], "the_mandate_does_not_name_one_account"), ([plain], "the_mandate_does_not_name_one_account"),
@@ -1516,7 +1592,7 @@ class Statement(unittest.TestCase):
         self.assertEqual(self.evm(EvmNode(logs, final=3501)), whole)
         for back in (15, 10):                                           # a payment out, covered by one in, in one transaction
             self.assertEqual(self.evm(EvmNode(logs + [(400, "0xmix", o, m, 10), (400, "0xmix", x, o, back)])),
-                             "0xmix moves the token into the account and out of it: not a statement")
+                             (1000, 977 + back, [*whole[2], ("0xmix", -10), ("0xmix", back)]))             # each its own movement since format 2 (SPEC 32.55)
         self.assertEqual(self.evm(EvmNode(logs + [(400, "0xself", o, o, 10)])), whole)
 
     def test_evm_range_as_wide_as_the_node_takes(self):
@@ -1555,7 +1631,8 @@ class Statement(unittest.TestCase):
                 self.assertEqual(ss.main(argv), 0)
             d = json.loads(out.getvalue())
             self.assertEqual(d["to_time"], T0 + 2 * 4000 - 1)
-            self.assertEqual([m["transaction"] for m in d["accounts"][0]["movements"]], ["0xa", "0xb"])   # the final block itself is not in
+            self.assertEqual((d["format"], d["accounts"][0]["movements"]), (sp.FORMAT2, [{"transaction": t, "index": i, "counterparty": far, "time": T0 + 2 * b, "change": -v}
+                                                                                         for i, (b, t, v) in enumerate(((100, "0xa", 10), (3999, "0xb", 5)))]))   # the final block itself is not in
             with self.assertRaises(SystemExit) as e:        # a TO the caller gives is held as before
                 ss.main(argv + [str(T0 + 2 * 4000)])
             self.assertEqual(str(e.exception), "TO is not yet in a block this node holds final")

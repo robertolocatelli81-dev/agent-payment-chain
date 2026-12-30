@@ -122,6 +122,26 @@ class Klobos(unittest.TestCase):
         sts = [dict(statement(n, big(doc["settlement"]["transaction"])), account=big(self.m["payer"]), asset=big(USDC)) for n in "ab"]
         self.assertEqual(self.said(loud, doc, sts=sts), self.said())
 
+    def test_statements_by_event(self):
+        """SPEC 32.55: the payment is the Transfer event that its bundle carries, and another one of its transaction is another payment."""
+        i = int(self.doc["chain_tx"]["log_transfer"]["logIndex"], 16)
+
+        def said(more=(), index=i, to=PAYEE):
+            out = []
+            for n in "ab":
+                d = statement(n, self.tx)
+                a = d["accounts"][0]
+                a["movements"] = [dict(a["movements"][0], index=index, counterparty=to.lower())] + [{"transaction": self.tx, "index": k, "counterparty": "0x" + "77" * 20, "time": WHEN, "change": c} for k, c in more]
+                a["closing"] = a["opening"] + sum(m["change"] for m in a["movements"])
+                out.append(dict(d, format="apc-spend-statement/2"))
+            return self.said(sts=out)
+        self.assertEqual(said(), self.said())
+        cap = int(self.m["assets"][0]["cumulativeCap"])
+        self.assertEqual(said([(i + 5, -(cap - 10000))])["limits"], ("holds", []))
+        self.assertEqual(said([(i + 5, -(cap - 10000) - 1)])["limits"], ("unverified", ["payments_of_the_same_second"]))
+        for kw in ({"index": i + 1}, {"to": "0x" + "77" * 20}):
+            self.assertEqual(said(**kw)["limits"], ("unverified", ["the_statement_does_not_show_the_payment"]))
+
     def test_not_of_this_mandate(self):
         no = {k: ("unverified", ["the_mandate_is_not_of_this_payment"]) for k in ("limits", "not_revoked")}
         N, S, A = "the_nonce_is_not_of_this_mandate", "not_signed_by_the_principal", "accepted_is_not_what_was_paid"

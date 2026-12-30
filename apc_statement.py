@@ -1,14 +1,14 @@
 """apc_statement.py RPC_URL SOURCE NETWORK ASSET ACCOUNT FROM [TO] > FILE: every movement of ASSET in ACCOUNT, as one node tells it
-(apc-spend-statement/1, SPEC 32.30 (f)). FROM and TO are Unix times; read-only JSON-RPC. TO must be at least two minutes ago; on
+(apc-spend-statement/1, SPEC 32.30 (f); on EVM apc-spend-statement/2, SPEC 32.55). FROM and TO are Unix times; read-only JSON-RPC. TO must be at least two minutes ago; on
 EVM it must be in a block the node holds final. Without TO: two minutes ago, on EVM the second before the node's final block. Ask the node yourself: the file carries no signature.
 Solana: the finalized transactions that name the owner or one of its token accounts of this mint (the associated ones and those
 these transactions show), each account from its balance before FROM to its balance now, with no gap. Nothing leaves without the
 owner's signature, a delegate's aside: another account of the owner that only a delegate moves is not seen,
 nor one closed since, or given to another owner, of which the node lists nothing.
-EVM: the token's Transfer events, and balanceOf at both ends.
+EVM: the token's Transfer events, each a movement with its log index and the other address, and balanceOf at both ends.
 Hedera: RPC_URL is a mirror node (https://mainnet-public.mirrornode.hedera.com); the movements between its balance snapshots around FROM and TO must give the
 difference between them. TO: at most its last snapshot (one about every 15 minutes), which is taken when no TO is given.
-A movement is the net of one transaction: where the token both enters and leaves the account in one transaction, no statement is
+On Solana and Hedera a movement is the net of one transaction: where the token both enters and leaves the account in one transaction, no statement is
 made. An answer that does not add up, or a node whose history does not go back to FROM, is an error, not a statement. What a
 node leaves out of every list, and leaves the balance as it was, is not seen: ask two nodes."""
 import json
@@ -223,18 +223,16 @@ def evm(url, network, asset, owner, start, end):
         logs.update({(int(x["blockNumber"], 16), int(x["logIndex"], 16)): x for x in got})
         lo += size
     balance = lambda n: int(rpc(url, "eth_call", [{"to": asset, "data": "0x70a08231" + topic[2:]}, hex(n)]), 16)
-    net, times, ways = {}, {}, {}
-    for (n, _), x in sorted(logs.items()):
-        way = (x["topics"][2] == topic) - (x["topics"][1] == topic)
+    times, moves = {}, []
+    for (n, i), x in sorted(logs.items()):
+        way = (x["topics"][2] == topic) - (x["topics"][1] == topic)        # 0: the account pays itself
         v = int(x["data"], 16) * way
-        if {1, -1} <= ways.setdefault(x["transactionHash"], set()) | {way}:
-            raise SystemExit("%s moves the token into the account and out of it: not a statement" % x["transactionHash"])
-        ways[x["transactionHash"]].add(way)
-        net[x["transactionHash"]] = net.get(x["transactionHash"], 0) + v
-        times.setdefault(x["transactionHash"], when(n))
-    out = {"address": owner.lower(), "opening": balance(a - 1), "closing": balance(b),
-           "movements": [{"transaction": t, "time": times[t], "change": v} for t, v in net.items() if v]}
-    if out["opening"] + sum(net.values()) != out["closing"]:
+        if v:
+            if n not in times:
+                times[n] = when(n)
+            moves.append({"transaction": x["transactionHash"].lower(), "index": i, "counterparty": "0x" + x["topics"][2 if way < 0 else 1][-40:].lower(), "time": times[n], "change": v})
+    out = {"address": owner.lower(), "opening": balance(a - 1), "closing": balance(b), "movements": moves}
+    if out["opening"] + sum(m["change"] for m in moves) != out["closing"]:
         raise SystemExit("the movements do not give the balance")
     return [out]
 
@@ -262,7 +260,7 @@ def main(argv):
         accounts = hedera(url, asset, account, start, end)
     else:
         accounts = evm(url, network, asset, account, start, end)
-    print(json.dumps({"format": "apc-spend-statement/1", "source": source, "network": network, "asset": asset, "account": account,
+    print(json.dumps({"format": "apc-spend-statement/%d" % (2 if network.startswith("eip155:") else 1), "source": source, "network": network, "asset": asset, "account": account,
                       "from_time": start, "to_time": end, "accounts": accounts}, indent=1, sort_keys=True))
     return 0
 

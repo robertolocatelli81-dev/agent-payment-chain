@@ -5809,3 +5809,23 @@ Up to 0.26.1 all four were `mandate_exceeded`, exit 1. That was a rule of ours a
 (e) `budget_unit` is in every answer of `apc_spend.py` and of the two bank readers: `major`, `minor` or `not_given`. The unit is the reader's, AP2 gives none, and the verdict depends on it.
 (f) `apc_bank.py` is as before: the bank dates the order that it accepts, and an order accepted after the stop is `paid_after_the_revocation` (32.50 (g)).
 tests/fixtures_revocation: with `--clock-tolerance 3` its payment 3 is now `the_clocks_can_differ`; with `--stop-cancels-signed` too it is `paid_after_the_revocation`.
+
+### 32.55 Amendment 0.27.0 (2026-12-30; sections 32.30 (f), 32.34, 32.41): a movement is a chain, a transaction and an index
+
+Asked by holistis in AP2 issue 424: one transaction can hold two equal transfers, and a statement of format 1 holds the net of each transaction. AMEP names a movement in the same way (stafordtituss, its pull request 297; its table was read on 2026-12-30 and the cases below were run again here).
+(a) `apc-spend-statement/2`, for EVM networks: the members of format 1; one entry in `accounts`, whose `address` is the `account` in lower case; each movement is one Transfer event, `transaction` (0x and 64 lower-case hexadecimal digits), `index` (the event's log index in its block, a whole number), `counterparty` (the other address, lower case),
+`time` and `change` (not 0). Any other member, one event twice, one transaction at two times, or a time outside the statement is malformed: exit 64. `apc_statement.py` writes this format on EVM, and no longer refuses a transaction in which the token enters and leaves the account: both events are there. On Solana and Hedera it writes format 1, as before. Format 1 is still read, on every network.
+(b) The payment's own index is the `logIndex` of its bundle's `log_transfer`, which C3 has verified. In an answer a movement is named `TRANSACTION#INDEX`, and each row has `index`. A payment is counted when the statements agree on the event with its transaction and its index, for its amount, and to the address that the payer signed; to another address it is the gap `the_statement_pays_another_address`.
+When a statement of format 1 is given for a network, the payments there are named by their transaction alone, as before; two nodes that answer in two formats are `the_nodes_disagree`.
+(c) Run on the cases of that table, with payments built for the test:
+
+| shown | the account | answer |
+|---|---|---|
+| A and B, one transaction, each with its index | A, B | both counted |
+| A | A, and a second transfer of the same amount in its transaction | `not_established`, `payments_not_shown:TRANSACTION#1` |
+| A twice | A, C | `not_established`, `a_payment_is_given_twice`; C is named in `payments_not_shown` |
+| A | B, C of the same amount | `not_established`, `payments_not_shown` with B and C; and `no_node_reports_a_payment_shown` with A |
+
+(d) Two payments in one transaction, where the statement has only the net of the transaction, are `two_payments_in_one_transaction_and_no_index`; two that claim one event are `two_payments_claim_one_movement`. Both were `a_payment_is_given_twice` up to 0.26.1, a wrong reason. One payment given twice is that still.
+(e) What does not change: 32.34 (d). On a chain, two payments in one transaction need a contract that makes both calls; each is then `payment_inside_another_call`, with its index in its row, and the answer is `not_established`. The first row of the table is reached only by payments whose C1 is verified.
+Tests: tests/test_spend.py, `test_a_movement_is_a_chain_a_transaction_and_an_index` and `test_the_grammar_of_format_2`; tests/test_klobos.py, `test_statements_by_event`.
