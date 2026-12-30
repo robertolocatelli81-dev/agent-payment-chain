@@ -171,6 +171,17 @@ class Spend(unittest.TestCase):
                     self.assertEqual(self.ask([{k: v for k, v in docs[0].items() if k not in (part, "inclusion")}] + docs[1:], key, sts),
                                      "payment_not_shown_executed_under_the_mandate")
 
+    def test_the_round_of_base_sepolia_event_by_event(self):
+        """SPEC 32.55, on the chain: the two nodes asked again on 2026-12-30 with format 2. The same movements, each with its index; and one payment left out is named by it."""
+        docs, user = [load("base_sepolia_%d" % i) for i in (0, 2, 4)], load("base_sepolia_user")
+        old, new = ([load("base_sepolia_node%d%s" % (i, x)) for i in (1, 2)] for x in ("", "_format2"))
+        for a, b in zip(old, new):
+            self.assertEqual([(m["transaction"], m["time"], m["change"]) for x in a["accounts"] for m in x["movements"]], [(m["transaction"], m["time"], m["change"]) for m in b["accounts"][0]["movements"]])
+        r = spend(docs, user, new)
+        self.assertEqual((r["verdict"], r["total"], [x["index"] for x in r["by_payment"]]), ("mandate_respected", 20, [int(d["chain_tx"]["log_transfer"]["logIndex"], 16) for d in docs]))
+        left = new[0]["accounts"][0]["movements"][-1]
+        self.assertEqual(spend(docs[:2], user, new)["reason"], "payments_not_shown:%s#%d" % (left["transaction"], left["index"]))
+
     def test_the_reading_that_ends_at_the_expiry(self):
         """Asked by XFuel-Lab: the same three payments, read by two nodes up to the mandate's last second, and after it."""
         docs, key, sts = self.all["base_sepolia"]

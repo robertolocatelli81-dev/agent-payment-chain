@@ -24,6 +24,9 @@ python3 ../../apc_spend.py --user-key base_sepolia_user.json --asked base --aske
 - With `base_sepolia_node1_at_expiry.json` and `base_sepolia_node2_at_expiry.json`: `mandate_respected` again, but `final` false. The same two
   nodes, asked on 2026-12-28 for the movements up to the mandate's last second (`exp`, 1798384234) and no further: `final` is true only when the statements end after it.
 
+- With `base_sepolia_node1_format2.json` and `base_sepolia_node2_format2.json`: `mandate_respected`, the same total. The two nodes, asked again on
+  2026-12-30 with the `apc_statement.py` of 0.27.0, which lists each Transfer event with its index (SPEC 32.55).
+
 ## What is real, what is a test, what is made up
 
 | | where | money | what was tried | can you check it? |

@@ -5828,7 +5828,8 @@ When a statement of format 1 is given for a network, the payments there are name
 
 (d) Two payments in one transaction, where the statement has only the net of the transaction, are `two_payments_in_one_transaction_and_no_index`; two that claim one event are `two_payments_claim_one_movement`. Both were `a_payment_is_given_twice` up to 0.26.1, a wrong reason. One payment given twice is that still.
 (e) What does not change: 32.34 (d). On a chain, two payments in one transaction need a contract that makes both calls; each is then `payment_inside_another_call`, with its index in its row, and the answer is `not_established`. The first row of the table is reached only by payments whose C1 is verified.
-Tests: tests/test_spend.py, `test_a_movement_is_a_chain_a_transaction_and_an_index` and `test_the_grammar_of_format_2`; tests/test_klobos.py, `test_statements_by_event`.
+(f) On the chain: the public round of 2026-12-27 on Base Sepolia (tests/fixtures_spend), asked again of the same two nodes on 2026-12-30 in format 2, is `mandate_respected` with the same total and movements.
+Tests: tests/test_spend.py, `test_a_movement_is_a_chain_a_transaction_and_an_index`, `test_the_grammar_of_format_2` and `test_the_round_of_base_sepolia_event_by_event`; tests/test_klobos.py, `test_statements_by_event`.
 
 ### 32.56 Amendment 0.27.0 (2026-12-30): payments that belong to a mandate because of their number (`apc_witness.py`)
 
