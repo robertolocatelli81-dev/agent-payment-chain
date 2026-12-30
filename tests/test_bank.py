@@ -306,10 +306,13 @@ class Bank(unittest.TestCase):
         for n, long in ((31, False), (32, True), (35, True), (36, False)):      # of 36 it is no reference at all
             m = mandate(transaction_id="t" * n)
             self.assertEqual("a_transaction_id_is_longer_than_31_characters" in ask([m], responses=[body(m)])["notices"], long, n)
+        o = T.issue(T.open_content([{"type": "payment.amount_range", "currency": "EUR", "max": 5000}]))
+        self.assertEqual(ask([mandate(o=o), mandate(o=o, transaction_id="t" * 32)])["notices"], ["a_transaction_id_is_longer_than_31_characters"])          # one of two is enough
 
     def test_accounts_of_the_united_kingdom(self):
         """Every form of the mandate's account beside every form the bank can show: a breach only between two account numbers that differ."""
         self.assertEqual(gb("309617", "00709943", "LOYD"), "GB19LOYD30961700709943")      # the example of the Pay.UK standard
+        self.assertEqual(ab.uk(gb("000001", "00000002", "AZZZ")), "00000100000002")              # the letters to the last of them
         sort, number = "000001", "00000002"
         good = gb(sort, number)
         named = {"good": good, "wrong_check": gb(sort, number, check=0), "letters": gb("00000A", number), "long": gb(sort, number + "0"), "elsewhere": "ZZ22TEST" + sort + number}
@@ -335,6 +338,8 @@ class Bank(unittest.TestCase):
             r = ask([m], [camt([entry(e, payee=written)])], [body(m, payee=digits)])
             self.assertEqual(first_reason(r), want, (written, digits))
             self.assertEqual("the_documents_disagree" in [r.get("reason"), *r["also"]], written == theirs or digits != "00000100000002", (written, digits))
+        r = ask([m], [camt([entry(e, payee=mine)], account=ELSE)], [body(m, payee=mine)])          # the payer's account is looked at too
+        self.assertEqual((r["verdict"], first_reason(r)), ("not_established", "the_documents_disagree"))
         for written, want in ((theirs, "another_payee"), (gb("000009", "00000002"), "the_payee_account_has_another_sort_code"), (gb("000001", "00000002", "TSTB"), "the_payee_account_cannot_be_compared"), (mine, "the_statement_is_not_signed")):
             self.assertEqual(first_reason(ask([m], [camt([entry(e, payee=written)])])), want)          # one rule, whichever way the bank writes the account
 
