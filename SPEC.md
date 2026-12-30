@@ -5893,3 +5893,24 @@ A cap that is past, with no limit of the mandate past, has a verdict of its own,
 in the same block, any difference; a read of `true` and a zero proved in a later block; a read of `false` and a word that is set proved in an earlier one. Every other pair can be right, and changes nothing. Two hashes at one number are `two_blocks_at_one_height`. The names, and the first three of these rules, are those of x402-foundation/wg-tax 10 (minikwave, 2026-12-29); its `applies: false` is this: no rule about expiry decides the case.
 (c) Every answer of `apc_unpaid.py` that rests on a proof has `holds_while`: that a word is set and never cleared holds only while the token's code is the one measured. The proof shows which implementation the proxy names in the final block; it does not show that it named the same one in every block between that one and another block of the answer, nor afterwards.
 Tests: tests/test_spend.py, `test_a_cap_of_the_reader`; tests/test_unpaid.py, `test_a_read_beside_the_proof`.
+
+### 32.60 Amendment 0.27.0 (2026-12-30; sections 30, 31.4, 32.53): eleven checks of a published study, and mandates to try with
+
+(a) `apc_profile.py --user-key JWK.json BUNDLE.json` reports one payment against the eleven obligations of the candidate profile in section 10 of "SoK: Trust Boundaries Between Agent Commerce Protocols and Crypto Wallets" (arXiv 2612.03456v1, 2026-12-02, read at the source on 2026-12-30). The names O1 to O11 are the study's; the words, the reading and any error in it are ours.
+A fact is anchored, there and here, when the person who pays stated it in what they signed. So a mandate that names no address does not meet O1, although nothing is wrong with the payment.
+
+| | the question | what it is answered from |
+|---|---|---|
+| O1 | paid to the address that the user approved | an instrument that the user's own mandate allows, with the `id` of the one used and a `payee_address` equal to `to`. AP2 matches an instrument by its `id` alone: an address that only the agent wrote is `only_the_agent_names_the_address` |
+| O2 | the amount that the user approved, in the token's units | `mandate.stated.amount` `equal` (32.53), and MP4a. A cap is `a_cap_is_stated_and_not_an_amount` |
+| O3 | the token and the chain that the user approved | the chain, by an instrument whose `id` is an account on it; the token never: AP2 names a currency |
+| O4 | the payment's signature commits to the order | MP4n, and a `transaction_id` that is not empty |
+| O5 | the signature expires, and the ones still open can be listed | it expires; they cannot be listed when the nonce is not derived from what the user signed |
+| O8 | settlement, with its finality and the state of the token's issuer | `evidence_level`; the state of the issuer is not read |
+| O6, O7, O9, O10, O11 | what the signer refuses; what the contract checks while it executes; how a payment is reversed; a witness of the records; screening | `out_of_scope`: nothing in a bundle says it |
+
+(b) Each has one `result`, with its `reason`: `met`; `not_met`, the evidence shows that the obligation is not fulfilled; `not_shown`, evidence is missing; `out_of_scope`. When the open mandate is not signed by the key given, or the pack or the payer's signature does not verify, O1 to O5 are `not_shown`.
+Exit 1 when one is `not_met`, exit 2 otherwise: O5 and O8 cannot be met by what a bundle holds, so there is no exit 0, and no answer says that a payment conforms. `does_not_show` repeats the study's own limit: a payment that meets all eleven, to a merchant who is authentic and dishonest, is still a bad payment. The report changes no verdict of `apc_verify.py`.
+(c) `apc_sample.py DIRECTORY` writes a mandate and a signed payment to try the programs with: `bundle.json` and `user.json`. `--amount`, `--max`, `--budget` and `--price` (cents; `--price` states the exact amount) and `--no-address` change the terms. Its function `sample()` returns the same two objects. All of it is invented, and the signed text says so.
+The keys are made for each run and are not written, the network is Base Sepolia, a test network, and the account that pays has nothing. The files show no payment that was made. Directories that hold one of the two names are refused: nothing is written over.
+Tests: tests/test_profile.py.

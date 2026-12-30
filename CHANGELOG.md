@@ -44,6 +44,10 @@ The rules and the measurements behind each entry are in `SPEC.md`; each entry na
   `over_the_reader_s_cap`, exit 1, and never `mandate_exceeded` (SPEC 32.59 (a)).
 - New: `apc_unpaid.py --state-read` puts a node's own answer beside the proof: when the two cannot both be right the outcome is
   `could_not_be_checked`, `state_read_and_proof_disagree`. Each answer now has `holds_while`, the condition on the proxy's code (SPEC 32.59 (b), (c)).
+- New: `apc_profile.py` (`agent-payment-chain profile`) reports a payment against the eleven checks of the candidate profile of arXiv 2612.03456v1: met,
+  not met, not shown, or out of scope, each with its reason. It tells what the user signed from what only the agent wrote (SPEC 32.60).
+- New: `apc_sample.py` (`agent-payment-chain sample`) writes an invented mandate and a signed payment to try the programs with, on a test network, with
+  keys made for the run (SPEC 32.60 (c)).
 
 ## 0.26.1 (2026-12-30; SPEC 32.49)
 

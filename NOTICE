@@ -96,6 +96,8 @@ agent-intent/verifiable-intent @356c296 (Verifiable Intent, spec 0.1-draft of 20
   Verifiable Intent Contributors), Apache-2.0 (sources/verifiable_intent_356c296/LICENSE; the repository has no NOTICE file):
   sources/verifiable_intent_356c296 holds spec/*.md, examples/helpers.py and seven files of the reference SDK, copied without modification.
   tests/fixtures_vi/vectors_356c296.json holds chains built on 2026-12-18 by tools/gen_vi_vectors.py with that SDK. Used by apc_vi.py (SPEC 32.51).
+"SoK: Trust Boundaries Between Agent Commerce Protocols and Crypto Wallets", arXiv 2612.03456v1 (arXiv's non-exclusive licence): the numbers O1 to O11 of its candidate
+  profile and what each asks, in our words, in apc_profile.py (SPEC 32.60). No text, table or file of it is copied.
 0xelligator/witness @b7ddcf0 (WITNESS, "runtime-witness"), Apache-2.0; the repository has no NOTICE file: tests/fixtures_witness holds mandate.json, trust.json and
   payments.witness of its evidence/2026-12-30-named-purchases, copied without modification. The form of the mandate and of the payment number, and the way of
   finding payments in blocks, are its own; apc_witness.py (SPEC 32.56) is written anew from its description, and none of its code is copied.
