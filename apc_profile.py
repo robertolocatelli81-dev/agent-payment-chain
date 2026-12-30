@@ -64,7 +64,7 @@ def _facts(rep, doc, user_key):
     four = ("not_met", "the_signature_is_not_of_this_mandate") if x["nonce"].startswith("failed") else ("not_shown", "the_signature_cannot_be_tied") if x["nonce"] != "verified" \
         else ("met", "the_nonce_is_the_hash_of_the_mandate_that_names_the_order") if order else ("not_met", "the_mandate_names_no_order")
     return {"O1": one, "O2": two, "O3": ("not_met", "the_mandate_names_the_chain_and_no_token" if chain else "the_mandate_names_neither_the_chain_nor_the_token"), "O4": four,
-            "O5": ("not_met", "it_expires_and_the_ones_still_open_cannot_be_listed")}
+            "O5": ("not_met", "the_ones_still_open_cannot_be_listed")}
 
 
 def profile(doc, user_key):
