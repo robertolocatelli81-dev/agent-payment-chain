@@ -205,7 +205,8 @@ class Cancelled(unittest.TestCase):
                     r = u.unpaid(NEVER, proof, final(proof), read=read)
                     self.assertEqual((r.get("reason") or r["outcome"], r["holds_while"]), (plain if fits else "state_read_and_proof_disagree", u.HOLDS), (word, at - now, result))
         fork = {"format": u.READ, "result": True, "block": {"number": now, "hash": "0x" + "11" * 32}}
-        self.assertEqual(u.unpaid(NEVER, proof, final(proof), read=fork)["reason"], "two_blocks_at_one_height")
+        r = u.unpaid(NEVER, proof, final(proof), read=fork)
+        self.assertEqual((r["outcome"], r["reason"]), ("could_not_be_checked", "two_blocks_at_one_height"))
         for bad in (1, [], {}, dict(fork, x=1), dict(fork, format=u.FORMAT), dict(fork, result=1), dict(fork, result="true"), dict(fork, result=None), dict(fork, block=None), dict(fork, block=dict(fork["block"], x=1)),
                     dict(fork, block=dict(fork["block"], number=str(now))), dict(fork, block=dict(fork["block"], number=True)), dict(fork, block=dict(fork["block"], hash="0x11"))):
             with self.assertRaises((ValueError, ab.BlockRefusal), msg=bad):

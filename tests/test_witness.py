@@ -181,7 +181,7 @@ class Witness(unittest.TestCase):
         w.read_mandate([d], pub)
         self.assertEqual(w.read_mandate(signed(allowed_hosts=["shop.example"]), pub)["gaps"], ["a_term_of_the_mandate_is_not_read:allowed_hosts"])
         self.assertEqual(w.read_mandate(resign(dict(d, revocation_endpoint="https://u.example")), pub)["gaps"], ["a_revocation_is_not_read"])
-        for bad in (None, [], {}, 0, "", [d, d], dict(d, x=1), {k: v for k, v in d.items() if k != "purpose"}, dict(d, purpose="another"), dict(d, signature=signed(purchases={"x": 1})["signature"]), dict(d, signature="ed25519:!"),
+        for bad in (None, [], {}, 0, "", [d, d], dict(d, x=1), {k: v for k, v in d.items() if k != "purpose"}, dict(d, purpose="another"), dict(d, signature=signed(purchases={"x": 1})["signature"]), dict(d, signature="ed25519:!"), dict(d, signature=d["signature"][:-3] + chr(ord(d["signature"][-3]) + 1) + "=="),
                     dict(d, signature=d["signature"][8:]), dict(d, signature=None), signed(key=bytes(32)), dict(d, authority_ref=d["authority_ref"].upper()), resign(dict(d, version="rwe-2")), resign(dict(d, delegation_depth=1)),
                     resign(dict(d, delegation_depth=False)), resign(dict(d, parent_authority_ref="sha256:0")), resign(dict(d, valid_from="2026-12-23T04:26:40Z")), resign(dict(d, valid_from="2026-13-23T04:26:40+00:00")), resign(dict(d, valid_until=None)),
                     resign(dict(d, scopes=[])), resign(dict(d, scopes=d["scopes"] * 2)), resign(dict(d, scopes=[dict(d["scopes"][0], x=1)])), resign(dict(d, budget={})), resign(dict(d, created_by=1)),

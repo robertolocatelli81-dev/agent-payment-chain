@@ -180,7 +180,8 @@ class Spend(unittest.TestCase):
         r = spend(docs, user, new)
         self.assertEqual((r["verdict"], r["total"], [x["index"] for x in r["by_payment"]]), ("mandate_respected", 20, [int(d["chain_tx"]["log_transfer"]["logIndex"], 16) for d in docs]))
         left = new[0]["accounts"][0]["movements"][-1]
-        self.assertEqual(spend(docs[:2], user, new)["reason"], "payments_not_shown:%s#%d" % (left["transaction"], left["index"]))
+        r = spend(docs[:2], user, new)
+        self.assertEqual((r["verdict"], r["reason"]), ("not_established", "payments_not_shown:%s#%d" % (left["transaction"], left["index"])))
 
     def test_the_reading_that_ends_at_the_expiry(self):
         """Asked by XFuel-Lab: the same three payments, read by two nodes up to the mandate's last second, and after it."""
@@ -1166,7 +1167,7 @@ class Terms(unittest.TestCase):
     def test_a_movement_is_a_chain_a_transaction_and_an_index(self):
         """SPEC 32.55, on the table that AMEP published for AP2 issue 424 (stafordtituss, 2026-12-30): what is given, what the account shows, the answer."""
         real, o = sp.apc_verify.verify_bundle, self.opened()
-        with mock.patch.object(sp.apc_verify, "verify_bundle", lambda doc: real({k: v for k, v in doc.items() if k != "chain_tx"})):
+        with mock.patch.object(sp.apc_verify, "verify_bundle", lambda doc, *a, **k: real({k: v for k, v in doc.items() if k != "chain_tx"})):
             a, b, c = self.pay(o, 700), self.pay(o, 700), self.pay(o, 700)
             a, b, c = self.at(a, 0), self.at(b, 1, a), self.at(c, 7)
             tx, none = a["settlement"]["transaction"], self.events([], asset=SECOND, start=0)
@@ -1191,7 +1192,8 @@ class Terms(unittest.TestCase):
             self.assertEqual((r["verdict"], r["reason"], r["not_counted"]), ("not_established", "the_statement_pays_another_address:%s#0" % tx, [tx + "#0"]))
             self.assertEqual(ask([a], self.events([(a, 0, T.NOW, -7 * 10 ** 6 + 1)]))["reason"], "the_statement_moves_another_amount:%s#0" % tx)
             two = self.events([(a, 0, T.NOW), (tx, 3, T.NOW, -5)])                          # another event of its own transaction, in this token and in the other
-            self.assertEqual(ask([a], two)["reason"], "payments_not_shown:%s#3" % tx)
+            r = ask([a], two)
+            self.assertEqual((r["verdict"], r["reason"]), ("not_established", "payments_not_shown:%s#3" % tx))
             self.assertEqual(self.ask([a], self.events([(a, 0, T.NOW)]) + self.events([(tx, 3, T.NOW, -5)], asset=SECOND, start=0)), "payments_not_shown:%s#3" % tx)
             r = ask([a], self.events([(a, 0, T.NOW), (tx, 2, T.NOW, 5, "0x" + "cd" * 20)]))     # what came in in the same transaction hides nothing and is subtracted from nothing
             self.assertEqual((r["verdict"], r["total"], [(x["transaction"], x["index"], x["from"], x["units"]) for x in r["received"]]), ("mandate_respected", 700, [(tx, 2, "0x" + "cd" * 20, 5)]))
@@ -1246,7 +1248,7 @@ class Terms(unittest.TestCase):
     def test_what_came_back(self):
         """SPEC 32.58 (a): gross and returned apart, the total untouched; a payee is told from anybody else only where the statement names the sender."""
         real, o = sp.apc_verify.verify_bundle, self.opened()
-        with mock.patch.object(sp.apc_verify, "verify_bundle", lambda doc: real({k: v for k, v in doc.items() if k != "chain_tx"})):
+        with mock.patch.object(sp.apc_verify, "verify_bundle", lambda doc, *a, **k: real({k: v for k, v in doc.items() if k != "chain_tx"})):
             a, far, tx = self.at(self.pay(o, 700), 0), "0x" + "cd" * 20, lambda i: "0x%064x" % (1000 + i)
             none = self.events([], asset=SECOND, start=0)
             for more, want in (([(tx(1), 0, T.NOW + 5, 3 * 10 ** 6), (tx(2), 0, T.NOW + 6, 10 ** 6, far)], (4 * 10 ** 6, 3 * 10 ** 6, [True, False])), ([(tx(2), 0, T.NOW + 6, 10 ** 6, far)], (10 ** 6, 0, [False])), ([], (0, 0, [])),

@@ -85,6 +85,7 @@ def read_mandate(doc, user_key):
     try:
         _need(isinstance(doc["signature"], str) and doc["signature"].startswith("ed25519:"), "the signature is not in the form of rwe-1")
         sig = base64.b64decode(doc["signature"][8:], validate=True)
+        _need(base64.b64encode(sig).decode("ascii") == doc["signature"][8:], "the signature is not in the form of rwe-1")       # spare bits that are not zero: two spellings
     except binascii.Error:
         raise ValueError("mandate: the signature is not in the form of rwe-1") from None
     _need(apc_solana.ed25519_verify(user_key, _canon(dict(core, authority_ref=doc["authority_ref"])).encode("utf-8"), sig), "not signed by the user's key")
