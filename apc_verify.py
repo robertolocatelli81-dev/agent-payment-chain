@@ -151,7 +151,7 @@ def strict_json(text):
         raise Refusal("JSON nested deeper than %d (SPEC 29.1)" % MAX_JSON_DEPTH)
     try:
         return _no_surrogates(json.loads(text, object_pairs_hook=_no_dups, parse_constant=_no_const,
-                                                parse_int=apc_siglib.json_int))
+                                                parse_int=apc_siglib.json_int, parse_float=apc_siglib.json_float))
     except ValueError as e:
         if isinstance(e, Refusal):
             raise

@@ -4,7 +4,6 @@ C13 apc_registry.py:164 la grammatica chiusa UTC_T precede (0 o 6 decimali, cifr
 C112 apc_registry.py:1411 ramo non Windows, dove 0600 vale; su Windows create_private del nucleo mette la lista di accesso (SPEC 32.29 (e))
 C112 apc_guard.py:317 ramo non Windows, dove 0600 vale; su Windows create_private del nucleo mette la lista di accesso (SPEC 32.29 (e))
 C111 apc_registry.py:1413 os.fdopen su un descrittore appena aperto con modo costante; se fallisce il programma finisce e il sistema lo chiude
-C182 nucleo/openssl.py:270 copia fissata di omega-nucleo-comune 0.10.0 (non si modifica qui): apc la chiama solo da _signing_cas, dopo che openssl_verify ha letto lo stesso file con _load (file regolare, al massimo 4 MiB)
 C3 sources/l1proof_20261024/fetch_l1proof.py:134 copia fissata di sources/ (SHA256SUMS): non si modifica; json.dump scrive ASCII
 C115 tests/test_coverage_census.py:52 il record del censimento non ha un verdetto: lo stato e' «built», nella stessa riga o nel filtro
 C115 tests/test_coverage_census.py:103 il record del censimento non ha un verdetto: lo stato e' «built», nella stessa riga o nel filtro

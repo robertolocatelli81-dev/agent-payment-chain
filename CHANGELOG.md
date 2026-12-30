@@ -2,7 +2,7 @@
 
 The rules and the measurements behind each entry are in `SPEC.md`; each entry names its section.
 
-## 0.27.0 (unreleased; SPEC 32.50, 32.51)
+## 0.27.0 (unreleased; SPEC 32.50 to 32.61)
 
 - New: `apc_bank.py`, bank transfers and card receipts against an AP2 mandate: a camt.053 or camt.054 statement, a signed payment response of Open Banking
   UK 4.0.1, a signed AP2 receipt. Each answer says who signed what it rests on. A statement carries no signature: it is never exit 0. A receipt has no
@@ -12,6 +12,9 @@ The rules and the measurements behind each entry are in `SPEC.md`; each entry na
 - The reference of a transfer has 31 characters, what UK Faster Payments can read. A UK sort code and account number is compared with a GB IBAN of the
   mandate: a breach only when the account numbers differ. `notices` names a mandate without an expiry and a `transaction_id` that a scheme can cut.
 - New: `apc_vi.py`, the Verifiable Intent v0.1 chain of card mandates: what the user authorised and what the agent asked for. It never says that a card was charged.
+- Changed: `nucleo/` is omega-nucleo-comune 0.11.0. No verdict changes; two messages of the register name that version (SPEC 32.52).
+- Fixed: a reply of a time-stamping authority cut before its end is said to be so. Digits that are not 0 to 9 in a JSON number are refused on every
+  Python (SPEC 32.52).
 
 ## 0.26.1 (2026-12-30; SPEC 32.49)
 

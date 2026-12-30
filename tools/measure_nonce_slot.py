@@ -40,7 +40,7 @@ def post(url, calls):
         time.sleep(wait)
         try:
             with urllib.request.urlopen(urllib.request.Request(url, body, {"content-type": "application/json", "user-agent": "rpc-client"}), timeout=20) as r:
-                got = json.loads(r.read(1 << 24))
+                got = json.loads(apc_siglib.read_reply(r, 1 << 24))
             if isinstance(got, list) and len(got) == len(calls) and all("result" in x for x in got):
                 return [x["result"] for x in sorted(got, key=lambda x: x["id"])]
             why = json.dumps(got)[:120]

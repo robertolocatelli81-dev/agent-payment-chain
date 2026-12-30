@@ -5755,3 +5755,11 @@ is not compared here. It accepts a digest met twice (RFC 9901 7.1 step 4: reject
 `line_items` constraint (VI constraints 4.2 step 4: violated, and so here).
 On the 53 Verifiable Intent chains of kya-bench 689c379 that the program could be given, run on 2026-12-29: it refuses the five that kya-bench expects accepted, each for `card_id`. This reader accepts none of those kya-bench expects refused; of the five, four are refused
 here for a digest met twice (one disclosure of a merchant referenced from two lists) and one is `incomplete`, no expected audience or nonce being given.
+
+### 32.52 Amendment 0.27.0 (2026-12-30; sections 11, 19, 32.17, 32.25, 32.32): a reply cut short, digits, `nucleo/` at omega-nucleo-comune 0.11.0
+
+(a) A reply of an HTTP server that ends before its Content-Length, or inside a chunk, is an error with that name. The three programs that read a reply up to a limit did not look: the time stamp asked with `--tsa`
+(`the reply is not an RFC 3161 TimeStampResp`, or a traceback for a cut chunk) and the two measuring tools (an answer lost without a reason). A cut reply was not accepted by any of them: DER and JSON end where they say they end.
+(b) A JSON number is written with the digits 0 to 9. Python's own reader, where its C module is absent, takes the digits of any script up to Python 3.11 (`[1٢]` read as 12). Refused now by every reader of this verifier, integers and fractions.
+(c) `nucleo/` is omega-nucleo-comune at tag v0.11.0 (commit 22a86ad). It adds two modules that this tree does not call (`evidence_record.py`, `rfc3161.py`); the functions called here answer as before, and the messages of rules 5 and 6 name 0.11.0.
+Tests: tests/test_replies_0270.py.

@@ -76,7 +76,16 @@ def json_int(s):
     counted on the text, on every Python."""
     if len(s) - (s[:1] == "-") > MAX_INT_DIGITS:
         raise ValueError("an integer of more than %d digits" % MAX_INT_DIGITS)
+    if not s.isascii():         # SPEC 32.52 (b): without the C module _json, Python before 3.12 takes the digits of any script
+        raise ValueError("a digit that is not 0 to 9")
     return int(s)
+
+
+def json_float(s):
+    """parse_float of the same readers: float() takes the digits of any script too (SPEC 32.52 (b))."""
+    if not s.isascii():
+        raise ValueError("a digit that is not 0 to 9")
+    return float(s)
 
 
 def read_bounded(fh, limit):
@@ -90,6 +99,19 @@ def read_bounded(fh, limit):
             break
         out += b
     return bytes(out)
+
+
+def read_reply(resp, limit):
+    """At most limit + 1 bytes of an HTTP reply (SPEC 32.52 (a)): one that ends before its Content-Length, or inside a chunk, is an OSError.
+    read(n) of http.client says nothing of the first, and raises what is neither an OSError nor a ValueError for the second."""
+    import http.client
+    try:
+        out = read_bounded(resp, limit)
+    except http.client.HTTPException as e:
+        raise OSError("a reply cut before its end (%s)" % type(e).__name__) from None
+    if len(out) <= limit and resp.length:
+        raise OSError("a reply cut before its Content-Length")
+    return out
 
 
 def nameable(s):

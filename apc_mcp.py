@@ -203,7 +203,7 @@ def parse_line(text):
                 repeated.append(k)
             obj[k] = v
         return obj
-    value = json.loads(text, parse_constant=_not_json, object_pairs_hook=members, parse_int=apc_siglib.json_int)
+    value = json.loads(text, parse_constant=_not_json, object_pairs_hook=members, parse_int=apc_siglib.json_int, parse_float=apc_siglib.json_float)
     if repeated:
         name = min(repeated)        # SPEC 32.17 (c): a name longer than 32 characters is not repeated, its length is
         raise DuplicateMember("member repeated: %s" % (name if len(name) <= 32 else

@@ -36,9 +36,12 @@ def post(url, method, params):
         try:
             req = urllib.request.Request(url, body, {"content-type": "application/json", "user-agent": "curl/8"})
             with urllib.request.urlopen(req, timeout=15) as r:
-                raw = r.read(1 << 20)
+                raw = apc_siglib.read_reply(r, 1 << 20)
         except urllib.error.HTTPError as e:
-            raw = e.read(1 << 20)
+            try:
+                raw = apc_siglib.read_reply(e, 1 << 20)
+            except OSError:
+                continue
         except OSError:
             continue
         try:

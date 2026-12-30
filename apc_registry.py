@@ -49,7 +49,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import apc_solana as sol  # noqa: E402  (Ed25519, RFC 8032, standard library)
 import apc_siglib  # noqa: E402  (json_too_deep, nameable, bare_name: nothing runs at import, the library is not loaded)
 from nucleo import openssl as nucleo_openssl  # noqa: E402
-from nucleo.files import create_private, private_tmpdir  # noqa: E402  (omega-nucleo-comune 0.10.0, NOTICE)
+from nucleo.files import create_private, private_tmpdir  # noqa: E402  (omega-nucleo-comune 0.11.0, NOTICE)
 from nucleo.programs import which_absolute  # noqa: E402
 
 VERSION = "apc_registry 0.2.0"
@@ -114,7 +114,7 @@ def strict_json(text):
     if apc_siglib.json_too_deep(text, MAX_JSON_DEPTH):      # SPEC 29.1, counted before the parser: every Python alike
         raise Bad("not JSON: nested deeper than %d (SPEC 29.1)" % MAX_JSON_DEPTH)
     try:
-        doc = json.loads(text, object_pairs_hook=_no_dups, parse_constant=_no_const, parse_int=apc_siglib.json_int)
+        doc = json.loads(text, object_pairs_hook=_no_dups, parse_constant=_no_const, parse_int=apc_siglib.json_int, parse_float=apc_siglib.json_float)
     except json.JSONDecodeError as e:
         raise Bad("not JSON: %s" % e.msg)
     except ValueError as e:                 # e.g. an integer longer than int_max_str_digits
@@ -1211,7 +1211,7 @@ def _signing_cas(tsr, ca_file, at, t):
 
 def _check_day():
     """SPEC 32.25: the UTC day of the check, "YYYY-MM-DD", on which the digest of a token's signature and the keys of
-    its path are judged (rules 5 and 6 of omega-nucleo-comune 0.10.0), as ap2-evidence-pack 1.14.0 does: the token proves
+    its path are judged (rules 5 and 6 of omega-nucleo-comune 0.11.0), as ap2-evidence-pack 1.14.0 does: the token proves
     when the evidence existed, not that its own keys were still reliable later"""
     return datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%d")
 
@@ -1224,7 +1224,7 @@ def _left_out(left, day):
         why = "an RSA key that fails NIST SP 800-89 5.3.3 (rsa_key)"
     else:
         why = "a key not admitted on %s (%s)" % (day, ", ".join(sorted(set(left)))[:60])
-    return "a certificate given holds " + why + "; rule 6 of omega-nucleo-comune 0.10.0"
+    return "a certificate given holds " + why + "; rule 6 of omega-nucleo-comune 0.11.0"
 
 
 def openssl_verify(der, digest_hex, ca_file, gen):
@@ -1310,7 +1310,7 @@ def tsa_stamp(url, ca_path, digest_hex):
                                                   "User-Agent": VERSION})
         try:
             with urllib.request.urlopen(req, timeout=20) as resp:
-                der = resp.read(MAX_TOKEN + 1)
+                der = apc_siglib.read_reply(resp, MAX_TOKEN)
         except (OSError, ValueError) as e:
             raise Bad("--tsa: no reply: %s" % net_reason(e))
         ver = subprocess.run([o, "version"], capture_output=True, timeout=30).stdout.decode(errors="replace").strip()
