@@ -1,5 +1,6 @@
-"""SPEC 32.49 (0.26.1), Solana and Hedera: what the signed message does not say, and the key that only the bundle names, are not `verified`. Each
-bundle here is invented and was `chain_verified` up to 0.26.0. Needs neither the real corpus nor `cryptography`, so it runs on every job of the CI."""
+"""SPEC 32.49 (0.26.1), Solana and Hedera: what the signed message does not say, and the key that only the bundle names, are not `verified`. The
+bundles here are invented; those built as the cases (b) to (e) of that section, with `chain_tx`, were `chain_verified` in 0.26.0. Needs neither the real
+corpus nor `cryptography`, so it runs on every job of the CI."""
 import contextlib
 import io
 import json
