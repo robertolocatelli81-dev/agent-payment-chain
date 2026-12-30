@@ -17,7 +17,7 @@ apc_siglib.guard("tools/run_ordered", __name__ == "__main__")  # SPEC 32.12 (f):
 # Not the two that test the bench's own tools (bench_journal, bench_cert, tools/siglib_standin), which no mutant changes.
 MODS = sorted(f[:-3] for f in os.listdir("tests") if f.startswith("test_") and f.endswith(".py")
               and f not in ("test_bench_journal.py", "test_standin.py"))
-NEAR = {"apc_svm.py": ["test_declared_0261", "test_amend0213", "test_mandate", "test_hostile", "test_svm", "test_wycheproof", "test_review070", "test_review071",
+NEAR = {"apc_svm.py": ["test_declared_nets_0261", "test_amend0213", "test_mandate", "test_hostile", "test_svm", "test_wycheproof", "test_review070", "test_review071",
                        "test_integration"],
         "apc_solana.py": ["test_hostile", "test_wycheproof", "test_svm", "test_review070", "test_review071"],
         "apc_webauthn.py": ["test_webauthn", "test_hostile"],
@@ -34,14 +34,14 @@ NEAR = {"apc_svm.py": ["test_declared_0261", "test_amend0213", "test_mandate", "
         "apc_drafts.py": ["test_drafts"], "apc_intl.py": ["test_intl"],
         "apc_assets.py": ["test_world", "test_high_s"],
         "apc_stellar.py": ["test_xlm"], "apc_xlm.py": ["test_amend0213", "test_xlm", "test_wycheproof", "test_integration"],
-        "apc_v1.py": ["test_v1", "test_v1_all"], "apc_hedera.py": ["test_declared_0261", "test_hedera", "test_hedera_mandate"], "apc_statement.py": ["test_hedera"],
+        "apc_v1.py": ["test_v1", "test_v1_all"], "apc_hedera.py": ["test_declared_nets_0261", "test_hedera", "test_hedera_mandate"], "apc_statement.py": ["test_hedera"],
         "apc_drafts2.py": ["test_drafts2", "test_hostile"], "apc_drafts3.py": ["test_drafts3", "test_hostile"],
         "apc_dr3783.py": ["test_hostile", "test_drafts3"],
         "apc_authcap.py": ["test_amend0213", "test_authcap_block", "test_hostile", "test_authcap", "test_integration"], "apc_xrp.py": ["test_amend0213", "test_hostile", "test_xrp", "test_integration"],
         "apc_xrpl.py": ["test_hostile", "test_xrp", "test_wycheproof"], "tools/regress.py": ["test_regress"],
         "apc_mandate.py": ["test_mandate", "test_amend0212"], "apc_siglib.py": ["test_platforms_20261124", "test_amend0212", "test_standin", "test_hostile"],
         "apc_msca.py": ["test_msca", "test_msca_anchor", "test_review_msca", "test_evidence_level", "test_coverage_census"],
-        "apc_verify.py": ["test_declared_0261", "test_amend0213", "test_amend0212", "test_msca", "test_msca_anchor", "test_review_msca", "test_mandate", "test_evidence_level", "test_spec30_table", "test_hostile", "test_webauthn"], "tools/fuzz_bundles.py": ["test_hostile"],
+        "apc_verify.py": ["test_declared_nets_0261", "test_declared_0261", "test_amend0213", "test_amend0212", "test_msca", "test_msca_anchor", "test_review_msca", "test_mandate", "test_evidence_level", "test_spec30_table", "test_hostile", "test_webauthn"], "tools/fuzz_bundles.py": ["test_hostile"],
         "tools/make_bundles_negatives.py": ["test_negatives"], "tools/scan_negatives_evm.py": ["test_negatives"],
         "tools/rebuild_corpus.py": ["test_corpus_manifest"], "tools/make_corpus_manifest.py": ["test_corpus_manifest"],
         "tests/real_corpus.py": ["test_corpus_manifest"],
