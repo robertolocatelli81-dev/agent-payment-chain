@@ -5,7 +5,7 @@ and what the verdict rests on is said level by level below ("What exit 0 stands 
 AP2 mandate as an ap2-evidence-pack), the payment
 (x402 schemes: EIP-3009, Permit2, ERC-7710, auth-capture, Solana, XRPL, Stellar, Hedera), the acceptance record, and the links
 between them (amount, asset, payee, time windows, hashes), against the chain data carried in the bundle (headers,
-transactions, receipts, inclusion proofs, state proofs). The specification is `SPEC.md` (0.21, amended up to 32.51); the verifier is
+transactions, receipts, inclusion proofs, state proofs). The specification is `SPEC.md` (0.21, amended up to 32.61); the verifier is
 `apc_verify.py` (0.27.0) with its modules `apc_*.py`; the tools that built and measured it are in `tools/`; the tests in
 `tests/`. Code identifiers and docstrings are in English.
 
@@ -128,7 +128,7 @@ own code imports is now hashed and run from those bytes (on 0.21.13 and 0.21.14 
 by name from the folder, unhashed), and a pack whose Ed25519 producer signature is under a key of mixed order, or has
 an R of small order, is MP1 `failed:ap2_pack_not_valid` (SPEC 32.28).
 
-## 0.27.0, SPEC 32.50 and 32.51 (not released)
+## 0.27.0, SPEC 32.50 to 32.61 (not released)
 
 Bank transfers and cards leave nothing on a chain. `apc_bank.py` compares an AP2 mandate with what a bank or a payment processor wrote, and says who signed it:
 
@@ -146,8 +146,19 @@ python3 apc_vi.py CHAIN.json                                                    
 
 The transfer carries `AP2` and 28 digits of the mandate's hash as its EndToEndId, 31 characters because UK Faster Payments reads no more: a rule of this repository and not of AP2 or ISO 20022, or the mandate's own `transaction_id`. No account, name or card number is printed.
 Accounts are IBANs in the mandate; a UK sort code and account number in the bank's answer is compared with the end of a GB IBAN. A mandate without an expiry is said in `notices`, and changes no answer.
-`mandate_exceeded` compares documents and is not a judgment of law: it does not mean "not authorised". Nothing here shows a strong customer authentication, and the answer does not replace the file of a dispute. The variable recurring payments (VRP) of Open Banking UK are not read.
+`mandate_exceeded` compares documents and is not a judgment of law: it does not mean "not authorised". `apc_bank.py` shows no strong customer authentication, and its answer does not replace the file of a dispute. The variable recurring payments (VRP) of Open Banking UK are not read.
 A card payment is never established here: no document read has both the amount and the signature of an issuer, a network or a processor. All test data of banks and cards is invented.
+
+Also in 0.27.0: what a mandate does not state is `not_stated` and never a match. Two verdicts of `apc_spend.py` change: read the CHANGELOG before you update.
+
+```
+python3 apc_sample.py DIRECTORY                              # an invented mandate and payment to try with; needs `cryptography`
+python3 apc_profile.py --user-key USER.jwk BUNDLE.json       # the eleven checks of arXiv 2612.03456v1: a report, not a verdict
+python3 apc_witness.py --help                                # the payments of a mandate that names its purchases (WITNESS)
+python3 apc_sca.py --presentation VP.txt --transaction-data DATA.txt --issuer-key ISSUER.jwk --statement STATEMENT.xml      # an EU wallet's payment and the bank's
+```
+
+`apc_sca.py` was tried on presentations that its tests build from the European Commission's TS12 1.0.1, never on one of a real wallet. How the wallet says it recognised the user is printed beside the answer, and is no proof of who the person was.
 
 ## 0.26.1, SPEC 32.49, security (released 2026-12-30)
 

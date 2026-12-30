@@ -259,6 +259,20 @@
       "ref": "https://developers.circle.com/stablefx/references/supported-currencies.md",
       "pinned": "33c7649b4aad3aafdf03bf741d9738df76db874e86a86d2b2683f1d083ec7002",
       "why": "token addresses published by Circle, measured by tools/measure_assets.py (SPEC 32.29 (g))"
+    },
+    {
+      "id": "eudi-ts12",
+      "kind": "github-commit",
+      "ref": "eu-digital-identity-wallet/eudi-doc-standards-and-technical-specifications@main:docs/technical-specifications/ts12-electronic-payments-SCA-implementation-with-wallet.md",
+      "pinned": "9090fe29d715d9818b0189fd60cee7f14fc5bb68",
+      "why": "the payment that a user confirms with an EU wallet, read by apc_sca.py (SPEC 32.61): a member added there is refused until it is read here"
+    },
+    {
+      "id": "eudi-ts12-payment-schema",
+      "kind": "github-commit",
+      "ref": "eu-digital-identity-wallet/eudi-doc-standards-and-technical-specifications@main:docs/technical-specifications/api/ts12-urn-eudi-sca-payment-1-data-model.json",
+      "pinned": "b78f82c6cece9c06631039c1e030c57fbb98d08b",
+      "why": "the JSON schema of that payment (SPEC 32.61)"
     }
   ]
 }

@@ -48,6 +48,9 @@ The rules and the measurements behind each entry are in `SPEC.md`; each entry na
   not met, not shown, or out of scope, each with its reason. It tells what the user signed from what only the agent wrote (SPEC 32.60).
 - New: `apc_sample.py` (`agent-payment-chain sample`) writes an invented mandate and a signed payment to try the programs with, on a test network, with
   keys made for the run (SPEC 32.60 (c)).
+- New: `apc_sca.py` (`agent-payment-chain sca`) compares the amount, the currency and the payee that a person confirmed with an EU Digital Identity Wallet
+  (TS12 1.0.1 of the European Commission) with the bank's movement: three answers, `as_authorised` only on a payment signed by the bank. How the
+  wallet says it recognised the user stands beside, and never changes the verdict (SPEC 32.61).
 
 ## 0.26.1 (2026-12-30; SPEC 32.49)
 

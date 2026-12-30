@@ -101,6 +101,9 @@ agent-intent/verifiable-intent @356c296 (Verifiable Intent, spec 0.1-draft of 20
 0xelligator/witness @b7ddcf0 (WITNESS, "runtime-witness"), Apache-2.0; the repository has no NOTICE file: tests/fixtures_witness holds mandate.json, trust.json and
   payments.witness of its evidence/2026-12-30-named-purchases, copied without modification. The form of the mandate and of the payment number, and the way of
   finding payments in blocks, are its own; apc_witness.py (SPEC 32.56) is written anew from its description, and none of its code is copied.
+European Commission, "Specification of Strong Customer Authentication (SCA) Implementation with the Wallet" (TS12) 1.0.1 of 2026-01-30, (c) European Union, 2025-2026,
+  CC BY 4.0 (eu-digital-identity-wallet/eudi-doc-standards-and-technical-specifications @9090fe2): the member names of the payment object and the methods of `amr`,
+  in apc_sca.py (SPEC 32.61); what a payment `id` may be, and which hash is read, are rules of this repository. No file of it is copied.
 Open Banking UK Read/Write API 4.0.1 (OpenBankingUK/read-write-api-specs @484a179, payment-initiation-openapi.json; Copyright 2023 Open Banking
   Limited, MIT Open Licence, openbanking.org.uk/open-licence read on 2026-12-29): the member names, the status codes and which members are
   required, in apc_bank.py and js/apc_bank.mjs (SPEC 32.50 (e)). No file of it is copied.

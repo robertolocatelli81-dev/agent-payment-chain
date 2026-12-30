@@ -722,6 +722,43 @@ def rsa_key(k):
     return k
 
 
+def read_file(what, path):
+    try:
+        return apc_verify.read_bundle_bytes(path)
+    except (OSError, ValueError, apc_verify.Refusal) as e:
+        raise ValueError("%s: a file cannot be read (%s)" % (what, type(e).__name__)) from None
+
+
+def read_json(what, path):
+    try:
+        return _json(read_file(what, path), "")
+    except Refused:
+        raise ValueError("%s: not JSON, or a member given twice" % what) from None
+
+
+def documents(groups):
+    """({kind: [what its reader returned]}, the refusals, the files) of [(kind, [paths], reader)]."""
+    refused, got, files = [], {k: [] for k, _, _ in groups}, []
+    for kind, given, reader in groups:
+        for n, paths in enumerate(given, 1):
+            raw = [read_file("--" + kind, f) for f in paths]
+            digest = hashlib.sha256(raw[0]).hexdigest()
+            if (kind, digest) in {(f["kind"], f["sha256"]) for f in files}:
+                raise ValueError("--%s: a document is given twice" % kind)
+            files.append({"kind": kind, "sha256": digest})
+            try:
+                got[kind].append(reader(*raw))
+            except Refused as e:
+                refused.append("refused:%s_%d:%s" % (kind, n, e))
+    return got, refused, files
+
+
+def of_a_bank(statements, responses, key, iss, tan, now):
+    """The groups of `documents` for --statement and --response."""
+    return [("statement", [(f,) for f in statements], read_statement),
+            ("response", responses, lambda b, s: read_response(b, s.decode("latin-1").strip(" \r\n"), key, iss, tan, now))]
+
+
 def main(argv):
     import argparse
     p = argparse.ArgumentParser(prog="apc_bank.py", allow_abbrev=False, description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -737,18 +774,6 @@ def main(argv):
         a = p.parse_args(argv[1:])
     except SystemExit as e:
         return 64 if e.code else 0
-
-    def read(what, path):
-        try:
-            return apc_verify.read_bundle_bytes(path)
-        except (OSError, ValueError, apc_verify.Refusal) as e:
-            raise ValueError("%s: a file cannot be read (%s)" % (what, type(e).__name__)) from None
-
-    def read_json(what, path):
-        try:
-            return _json(read(what, path), "")
-        except Refused:
-            raise ValueError("%s: not JSON, or a member given twice" % what) from None
     try:
         one = {}
         for k in ("user_key", "bank_key", "bank_iss", "bank_tan", "receipt_key", "status_key", "budget_unit", "status_max_age"):
@@ -766,20 +791,8 @@ def main(argv):
         if keys["bank_key"] is not None:
             rsa_key(keys["bank_key"])
         mandates = [read_mandate(read_json("MANDATE", f), keys["user_key"]) for f in a.mandates]
-        now, refused, got, files = int(time.time()), [], {"statement": [], "response": [], "receipt": []}, []
-        for kind, given, reader in (("statement", [(f,) for f in a.statement], read_statement),
-                                    ("response", a.response, lambda b, s: read_response(b, s.decode("latin-1").strip(" \r\n"), keys["bank_key"], one["bank_iss"], one["bank_tan"], now)),
-                                    ("receipt", [(f,) for f in a.receipt], lambda b: read_receipt(b, keys["receipt_key"]))):
-            for n, paths in enumerate(given, 1):
-                raw = [read("--" + kind, f) for f in paths]
-                digest = hashlib.sha256(raw[0]).hexdigest()
-                if (kind, digest) in {(f["kind"], f["sha256"]) for f in files}:
-                    raise ValueError("--%s: a document is given twice" % kind)
-                files.append({"kind": kind, "sha256": digest})
-                try:
-                    got[kind].append(reader(*raw))
-                except Refused as e:
-                    refused.append("refused:%s_%d:%s" % (kind, n, e))
+        got, refused, files = documents(of_a_bank(a.statement, a.response, keys["bank_key"], one["bank_iss"], one["bank_tan"], int(time.time()))
+                                        + [("receipt", [(f,) for f in a.receipt], lambda b: read_receipt(b, keys["receipt_key"]))])
         out = judge(mandates, got["statement"], got["response"], got["receipt"], refused, one["budget_unit"], keys["status_key"],
                     apc_guard.STATUS_MAX_AGE if one["status_max_age"] is None else one["status_max_age"])
     except (ValueError, apc_verify.Refusal) as e:
