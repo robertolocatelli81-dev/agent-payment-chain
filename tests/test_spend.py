@@ -1205,6 +1205,44 @@ class Terms(unittest.TestCase):
                 self.assertEqual((r["verdict"], r["reason"], "total" in r), ("not_established", "payment_inside_another_call:" + tx, False))
                 self.assertEqual([(x["index"], x["state"]) for x in r["by_payment"]], [(0, "cannot_be_used"), (1, "cannot_be_used")])
 
+    def test_a_cap_of_the_reader(self):
+        """SPEC 32.59 (a): a limit that the mandate does not state, in a window that ends with each payment; never called a breach of the mandate."""
+        o, h = self.opened(), 1800
+        d = [self.pay(o, c) for c in (3000, 2000, 1000, 2500)]
+        sts = self.said([(d[0], T.NOW), (d[1], T.NOW + h - 1), (d[2], T.NOW + h), (d[3], T.NOW + h + 1)], end=T.NOW + 2 * h) + self.said(asset=SECOND, start=0, end=T.NOW + 2 * h)
+
+        def ask(period, docs=d, sts=sts, key=T.USER.jwk):
+            r = spend(copy.deepcopy(docs), key, sts, "major", period=period)
+            return r["verdict"], r.get("reason"), r["also"], r["period_cap"] and tuple(r["period_cap"][k] for k in ("highest", "reached_at", "outcome")), r
+        self.assertEqual(ask(None)[:4], ("mandate_respected", None, [], None))
+        # 3000+2000 at the second one; exactly half an hour after the first it is outside: 2000+1000, then 2000+1000+2500
+        self.assertEqual(ask((5500, h))[:4], ("mandate_respected", None, [], (5500, T.NOW + h + 1, "within")))
+        got = ask((5499, h))
+        self.assertEqual(got[:4], ("over_the_reader_s_cap", "period_cap", [], (5500, T.NOW + h + 1, "over")))
+        self.assertEqual((got[4]["total"], [x["over"] for x in got[4]["by_payment"]]), (8500, [[]] * 4))
+        self.assertEqual(ask((5500, h + 1))[3], (6000, T.NOW + h, "over"))
+        self.assertEqual(ask((3000, 1))[3], (3000, T.NOW, "within"))
+        self.assertEqual(ask((2999, 1))[3], (3000, T.NOW, "over"))
+        self.assertEqual(ask((5000, h), d[:2], sts[2:] + self.said([(d[0], T.NOW), (d[1], T.NOW)]))[3], (5000, T.NOW, "within"))       # two in one second
+        # beside each other kind of answer
+        tx = d[3]["settlement"]["transaction"]
+        self.assertEqual(ask((5000, h), d[:3])[:4], ("not_established", "payments_not_shown:" + tx, [], (5000, T.NOW + h - 1, "not_established")))
+        self.assertEqual(ask((4999, h), d[:3])[:4], ("over_the_reader_s_cap", "period_cap", ["payments_not_shown:" + tx], (5000, T.NOW + h - 1, "over")))
+        tight = self.opened([RANGE, budget(20), again(), self.only])
+        e = [self.pay(tight, 1500) for _ in range(2)]
+        both = self.said([(e[0], T.NOW), (e[1], T.NOW + 1)]) + sts[2:]
+        self.assertEqual(ask((2999, h), e, both)[:4], ("mandate_exceeded", "budget", [], (3000, T.NOW + 1, "over")))
+        self.assertEqual(ask((3000, h), e, both)[3], (3000, T.NOW + 1, "not_established"))                      # beside a breach of the mandate it is not said to be respected
+        self.assertEqual(ask((1, h), d, sts, T.OTHER.jwk)[:4], ("not_established", "open_mandate_not_signed_by_the_user_key", [], (0, None, "not_established")))
+        self.assertEqual(ask((1, h), d, [])[3], (0, None, "not_established"))
+        for text, want in (("5500/3600", (5500, 3600)), ("1/1", (1, 1))):
+            self.assertEqual(sp.period_cap(text), want)
+        for text in ("", "0/1", "1/0", "-1/1", "1", "1/", "/1", "1/1/1", "1.5/1", " 1/1", "1/1 ", "1/1\n", "01/1", "\u0661/1", "1" * 16 + "/1", "1/" + "1" * 10):
+            self.assertRaises(ValueError, sp.period_cap, text)
+        with contextlib.redirect_stderr(io.StringIO()):
+            self.assertEqual(sp.main(["x", "--user-key", "a", "--period-cap", "0/1", "b"]), 64)
+            self.assertEqual(sp.main(["x", "--user-key", "a", "--period-cap", "1/1", "--period-cap", "1/1", "b"]), 64)
+
     def test_what_came_back(self):
         """SPEC 32.58 (a): gross and returned apart, the total untouched; a payee is told from anybody else only where the statement names the sender."""
         real, o = sp.apc_verify.verify_bundle, self.opened()

@@ -2,12 +2,13 @@
 authorization that expires leaves nothing on chain. The token's own state does: it keeps one word for each (payer, nonce), zero
 until that authorization is executed or cancelled, and it executes none from `validBefore` on.
 
-  python3 apc_unpaid.py PAYMENT.json --proof PROOF.json --final-block HASH [--cancelled CANCEL.json --cancel-block HASH]
+  python3 apc_unpaid.py PAYMENT.json --proof PROOF.json --final-block HASH [--cancelled CANCEL.json --cancel-block HASH] [--state-read READ.json]
 
 PAYMENT: the x402 v2 PaymentPayload that was signed (`exact`, EIP-3009). PROOF: apc-nonce-proof/1 (apc_nonce_proof.py asks a node
 for it): a block header, and the Merkle proofs of that word and of the token's implementation under its state root. HASH: the block
 you know to be final, from nodes of yours: with it the node that gave the proof need not be believed. Offline.
 CANCEL: apc-cancel-proof/1, the receipt that holds the token's AuthorizationCanceled event, under the header of its block, whose hash you know too (SPEC 32.58).
+READ: apc-state-read/1, what a node answered to authorizationState and in which block: when it and the proof cannot both be right, no outcome (SPEC 32.59).
 Exit 0: `expired_unsettled`: not executed up to that block, whose time is `validBefore` or later; or `cancelled`: the payer cancelled it, and it was never executed. Exit 1: `used_or_cancelled`: the
 word is set; which of the two only the event tells. Exit 2: `open` (not executed up to that block, and still can be), or
 `could_not_be_checked` with the reason. Exit 64: usage. Exit 70: an error of this program, nothing decided.
@@ -23,7 +24,8 @@ import apc_l1proof as lp  # noqa: E402
 import apc_nonce_slots  # noqa: E402
 import apc_verify  # noqa: E402
 
-FORMAT, CANCEL = "apc-nonce-proof/1", "apc-cancel-proof/1"
+FORMAT, CANCEL, READ = "apc-nonce-proof/1", "apc-cancel-proof/1", "apc-state-read/1"
+HOLDS = "the token's code is the one measured: a word once set is never cleared by it; the proof shows which implementation the proxy names in the block of the proof, not in the blocks before or after"
 CANCELED = apc_block.keccak256(b"AuthorizationCanceled(address,bytes32)")
 KEYS = {"format", "block_header", "account", "nonce", "implementation"}
 
@@ -73,7 +75,19 @@ def cancelled(cancel, block, asset, payer, nonce):
     return at
 
 
-def unpaid(payment, proof, final_block, cancel=None, cancel_block=None):
+def disagree(read, word, block):
+    """SPEC 32.59 (b): a node's answer and a proved word that cannot both be right."""
+    if not isinstance(read, dict) or set(read) != {"format", "result", "block"} or read["format"] != READ or type(read["result"]) is not bool or not isinstance(read["block"], dict) \
+            or set(read["block"]) != {"number", "hash"} or type(read["block"]["number"]) is not int or read["block"]["number"] < 0:
+        raise ValueError("state read: not %s" % READ)
+    n, at = read["block"]["number"], "0x" + apc_block._hexbytes(read["block"]["hash"], "state read: hash", 32).hex()
+    if n == block["number"] and at != block["hash"]:
+        raise Unknown("two_blocks_at_one_height")
+    if read["result"] != bool(word) and (n == block["number"] or read["result"] == (n < block["number"])):
+        raise Unknown("state_read_and_proof_disagree")
+
+
+def unpaid(payment, proof, final_block, cancel=None, cancel_block=None, read=None):
     pp = apc_verify.parse_payload(payment)
     acc, au = pp["accepted"], pp["auth"]
     if not isinstance(proof, dict) or set(proof) != KEYS or proof["format"] != FORMAT:
@@ -94,6 +108,9 @@ def unpaid(payment, proof, final_block, cancel=None, cancel_block=None):
         if lp.storage(root, where[1], paths["implementation"]) != where[2]:
             raise Unknown("token_implementation_not_the_measured_one")
         word, time = lp.storage(root, where[0], paths["nonce"]), block["timestamp"]
+        facts["holds_while"] = HOLDS
+        if read is not None:
+            disagree(read, word, block)
         gone = None if cancel is None else cancelled(cancel, cancel_block, acc["asset"], au["from"], au["nonce"])
         if gone and gone["number"] > block["number"]:
             raise Unknown("the_final_block_is_before_the_cancellation")
@@ -125,16 +142,19 @@ def main(argv):
     p.add_argument("--final-block", required=True, action="append")
     p.add_argument("--cancelled", action="append")
     p.add_argument("--cancel-block", action="append")
+    p.add_argument("--state-read", action="append")
     try:
         a = p.parse_args(argv[1:])
     except SystemExit as e:
         return 64 if e.code else 0
     try:
-        if any(len(x or ()) > 1 for x in (a.proof, a.final_block, a.cancelled, a.cancel_block)):
+        if any(len(x or ()) > 1 for x in (a.proof, a.final_block, a.cancelled, a.cancel_block, a.state_read)):
             raise ValueError("an option is given twice")
         final = "0x" + apc_block._hexbytes(a.final_block[0], "--final-block", 32).hex()
-        payment, proof = (apc_verify.strict_json(apc_verify.read_bundle_bytes(f).decode("utf-8")) for f in (a.payment, a.proof[0]))
-        out = unpaid(payment, proof, final, *read_cancel(a.cancelled and a.cancelled[0], a.cancel_block and a.cancel_block[0]))
+        payment, proof, *read = (apc_verify.strict_json(apc_verify.read_bundle_bytes(f).decode("utf-8")) for f in (a.payment, a.proof[0], *(a.state_read or [])))
+        if read == [None]:
+            raise ValueError("state read: not %s" % READ)
+        out = unpaid(payment, proof, final, *read_cancel(a.cancelled and a.cancelled[0], a.cancel_block and a.cancel_block[0]), read=read[0] if read else None)
     except (OSError, ValueError, apc_verify.Refusal, apc_block.BlockRefusal) as e:
         print("apc_unpaid: nothing decided: %s" % e, file=sys.stderr)
         return 64

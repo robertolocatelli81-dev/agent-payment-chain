@@ -190,6 +190,37 @@ class Cancelled(unittest.TestCase):
                 u.cancelled(bad, final(c), KEY[1], AU["from"], AU["nonce"])
         self.assertNotEqual(self.ask(dict(c, receipt_proof=["0x8"])), "cancelled")
 
+    def test_a_read_beside_the_proof(self):
+        """SPEC 32.59 (b): every answer of a node, before, in and after the block of the proof, beside every word."""
+        now = int(NEVER_PROOF["block_header"]["number"], 16)
+        for word in (0, 1):
+            proof = built(word)
+            plain = outcome(NEVER, proof)
+            for at in (now - 1, now, now + 1):
+                for result in (False, True):
+                    read = {"format": u.READ, "result": result, "block": {"number": at, "hash": final(proof) if at == now else "0x" + "11" * 32}}
+                    # once set, never cleared: over time an answer goes from no to yes and never back
+                    told = sorted([(at, result), (now, bool(word))], key=lambda x: x[0])
+                    fits = result == bool(word) if at == now else told[0][1] <= told[1][1]
+                    r = u.unpaid(NEVER, proof, final(proof), read=read)
+                    self.assertEqual((r.get("reason") or r["outcome"], r["holds_while"]), (plain if fits else "state_read_and_proof_disagree", u.HOLDS), (word, at - now, result))
+        fork = {"format": u.READ, "result": True, "block": {"number": now, "hash": "0x" + "11" * 32}}
+        self.assertEqual(u.unpaid(NEVER, proof, final(proof), read=fork)["reason"], "two_blocks_at_one_height")
+        for bad in (1, [], {}, dict(fork, x=1), dict(fork, format=u.FORMAT), dict(fork, result=1), dict(fork, result="true"), dict(fork, result=None), dict(fork, block=None), dict(fork, block=dict(fork["block"], x=1)),
+                    dict(fork, block=dict(fork["block"], number=str(now))), dict(fork, block=dict(fork["block"], number=True)), dict(fork, block=dict(fork["block"], hash="0x11"))):
+            with self.assertRaises((ValueError, ab.BlockRefusal), msg=bad):
+                u.disagree(bad, 1, {"number": now, "hash": ""})
+        with tempfile.TemporaryDirectory() as t:
+            def f(name, v):
+                with open(os.path.join(t, name), "w", encoding="utf-8") as fh:
+                    json.dump(v, fh)
+                return os.path.join(t, name)
+            base = ["x", os.path.join(D, "never_paid.json"), "--proof", f("p", built(0)), "--final-block", final(built(0)), "--state-read"]
+            fine = f("r", dict(fork, result=False, block={"number": now - 1, "hash": "0x" + "11" * 32}))
+            for a, want in ((base + [fine], 0), (base + [f("r2", dict(fork, block={"number": now - 1, "hash": "0x" + "11" * 32}))], 2), (base + [f("r3", None)], 64), (base + [fine, "--state-read", fine], 64)):
+                with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+                    self.assertEqual(u.main(a), want, a[7:])
+
     def test_the_program_and_the_question_to_a_node(self):
         c, proof = cancel(), built(1)
         with tempfile.TemporaryDirectory() as t:

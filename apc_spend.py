@@ -5,13 +5,15 @@ purchase are named, and a bundle signed and never sent holds its amount until th
 
   python3 apc_spend.py --user-key JWK.json --asked NODE --asked NODE --statement FILE --statement FILE [--budget-unit major|minor]
                        [--status-key JWK.json] [--status-max-age SECONDS] [--clock-tolerance SECONDS] [--stop-cancels-signed]
-                       [--payer-keys KEYS.json] BUNDLE.json ...
+                       [--period-cap AMOUNT/SECONDS] [--payer-keys KEYS.json] BUNDLE.json ...
 
 --statement: what one node says of one token of that account (apc_statement.py asks it); at least two nodes for each
 token the mandate can be paid in; with none the answer is `not_established`, never a usage error (SPEC 32.47). Offline.
 --asked: the name of each node you asked, also of one that did not answer or answered otherwise. A statement is tied to it by its `source`.
 Without it, or with one of them silent, no answer is `mandate_respected` (SPEC 32.36).
 --payer-keys: the keys of the Hedera accounts that pay, as in apc_verify.py; without it a payment on Hedera cannot be used (SPEC 32.49).
+--period-cap: a limit of yours, which the mandate does not state: at most AMOUNT, in the unit of `total`, in any SECONDS that end with a payment. When it alone is
+past the answer is `over_the_reader_s_cap`, exit 1, and never `mandate_exceeded` (SPEC 32.59).
 --status-key, --status-max-age: as in apc_guard.py, at the time of each payment's block. A payment whose block is later than a list, signed by that key, that
 says revoked, by more than --clock-tolerance (60 seconds unless given), and that its agent signed after that list too, is a breach: `paid_after_the_revocation`
 (SPEC 32.46). One signed before the stop and settled after it is in its row, `stop`, and the answer is `not_established`: AP2 has no term that says what a stop
@@ -264,12 +266,16 @@ def _stop(u, t, at, tolerance):
     return {"stopped_at": at, "signed_at": s, "settled_at": t, "settled_after": t - at, "signed": signed, "executable_until": u["until"], "clock_tolerance": tolerance}
 
 
-def spend(docs, user_key, statements, budget_unit=None, status_key=None, status_max_age=apc_guard.STATUS_MAX_AGE, asked=(), tolerance=CLOCK_TOLERANCE, stop_cancels_signed=False):
+def spend(docs, user_key, statements, budget_unit=None, status_key=None, status_max_age=apc_guard.STATUS_MAX_AGE, asked=(), tolerance=CLOCK_TOLERANCE, stop_cancels_signed=False, period=None):
+    window = 0, None
     unusable, gaps, rows, uses, refused, doubted = [], [], [], {}, {}, {}     # what cannot be used, and what is missing or in dispute: SPEC 32.34 (b)
 
     def answer(verdict, reason, also, **more):
         rows.sort(key=lambda r: (r["settled_at"] is None, r["settled_at"] or 0, r["transaction"] or "", r["index"] or 0, r["asset"] or "", r["account"] or ""))
-        return dict(more, budget_unit=budget_unit or "not_given", stop_cancels_signed=stop_cancels_signed or "not_stated", verdict=verdict, also=[x for x in dict.fromkeys(also) if x != reason], by_payment=rows, **({} if reason is None else {"reason": reason}))
+        cap = None if period is None else dict(zip(("amount", "seconds", "highest", "reached_at"), (*period, *window)), outcome={"mandate_respected": "within"}.get(verdict, "not_established"))
+        if cap and cap["highest"] > cap["amount"] and not unusable:
+            cap["outcome"] = "over"
+        return dict(more, period_cap=cap, budget_unit=budget_unit or "not_given", stop_cancels_signed=stop_cancels_signed or "not_stated", verdict=verdict, also=[x for x in dict.fromkeys(also) if x != reason], by_payment=rows, **({} if reason is None else {"reason": reason}))
     head, read = None, []
     netted = {s.get("network") for s in statements if isinstance(s, dict) and s.get("format") != FORMAT2 and isinstance(s.get("network"), str)}      # there a movement is a whole transaction
     for doc in docs:
@@ -476,6 +482,9 @@ def spend(docs, user_key, statements, budget_unit=None, status_key=None, status_
     else:
         gaps += ["a_statement_of_a_node_not_declared:" + s for s in nodes if s not in asked]
         gaps += ["a_node_asked_gives_no_statement:%s:%s" % (s, label(p)) for p in found for s in sorted(asked) if s not in {x for x, _, _ in found[p]}]
+    if period:          # the payments counted in the seconds that end with each one, and the largest of those sums
+        window = max(((sum(u["amount"] for t, _, _, u in counted if end - period[1] < t <= end), -end) for end, *_ in counted), default=(0, None))
+        window = window[0], window[1] and -window[1]
     breaches = [x for x in LIMITS if any(x in r["over"] for r in rows)]
     payees = {(u["place"], u["to"]) for _, _, _, u in counted}
     for r in received:          # SPEC 32.58 (a): who sent it, when the statement says so; never why
@@ -495,9 +504,17 @@ def spend(docs, user_key, statements, budget_unit=None, status_key=None, status_
     stop = [s for s, there in zip(STOP_NOT_SHOWN, (True, False)) if any(r["state"] == "counted" and r not in after and bool(r["status"]) is there for r in rows)] + [STOPPED] * bool(after) + [PURCHASES] * (len(counted) > 1)
     if breaches:
         return answer("mandate_exceeded", breaches[0], breaches[1:] + gaps, does_not_show=[DOES_NOT_SHOW[0], NOT_DELIVERED] + stop, **told)
+    if window[0] > (period or window)[0]:
+        return answer("over_the_reader_s_cap", "period_cap", gaps, does_not_show=[DOES_NOT_SHOW[0], NOT_DELIVERED] + stop, **told)
     if gaps:
         return answer("not_established", gaps[0], gaps[1:], **told)
     return answer("mandate_respected", None, [], does_not_show=[*DOES_NOT_SHOW, NOT_DELIVERED] + stop, final=exp is not None and as_of > exp, **told)
+
+
+def period_cap(text):
+    if not re.fullmatch("[1-9][0-9]{0,14}/[1-9][0-9]{0,8}", text):
+        raise ValueError(text)
+    return tuple(map(int, text.split("/")))
 
 
 def main(argv):
@@ -512,6 +529,7 @@ def main(argv):
     p.add_argument("--payer-keys", action="append")
     p.add_argument("--status-max-age", type=apc_guard.seconds, action="append")
     p.add_argument("--clock-tolerance", type=apc_guard.seconds, action="append")
+    p.add_argument("--period-cap", type=period_cap, action="append")
     p.add_argument("--stop-cancels-signed", action="append_const", const=True)
     try:
         a = p.parse_args(argv[1:])
@@ -519,7 +537,7 @@ def main(argv):
         return 64 if e.code else 0
     import apc_hedera
     try:
-        if any(len(x or []) > 1 for x in (a.user_key, a.budget_unit, a.status_key, a.payer_keys, a.status_max_age, a.clock_tolerance, a.stop_cancels_signed)):
+        if any(len(x or []) > 1 for x in (a.user_key, a.budget_unit, a.status_key, a.payer_keys, a.status_max_age, a.clock_tolerance, a.stop_cancels_signed, a.period_cap)):
             raise ValueError("an option is given twice")
         if "" in a.asked or len(set(a.asked)) != len(a.asked):
             raise ValueError("--asked: an empty name, or the same node twice")
@@ -530,7 +548,7 @@ def main(argv):
             raise ValueError("--status-key: not a P-256 public key in JWK form")
         apc_hedera.READER_KEYS[0] = apc_hedera.read_payer_keys((a.payer_keys or [None])[0])
         out = spend(docs, key, sts, (a.budget_unit or [None])[0], (status or [None])[0], (a.status_max_age or [apc_guard.STATUS_MAX_AGE])[0], a.asked, (a.clock_tolerance or [CLOCK_TOLERANCE])[0],
-                    bool(a.stop_cancels_signed))
+                    bool(a.stop_cancels_signed), (a.period_cap or [None])[0])
     except (OSError, ValueError, apc_verify.Refusal) as e:
         print("apc_spend: nothing decided: %s" % e, file=sys.stderr)
         return 64
@@ -540,7 +558,7 @@ def main(argv):
     finally:
         apc_hedera.READER_KEYS[0] = None        # the keys of one run are not those of the next
     print(json.dumps(out, sort_keys=True))
-    return {"mandate_respected": 0, "mandate_exceeded": 1}.get(out["verdict"], 2)
+    return {"mandate_respected": 0, "mandate_exceeded": 1, "over_the_reader_s_cap": 1}.get(out["verdict"], 2)
 
 
 if __name__ == "__main__":

@@ -40,6 +40,10 @@ The rules and the measurements behind each entry are in `SPEC.md`; each entry na
 - New: `apc_unpaid.py --cancelled` tells an authorization that its payer cancelled from one that was executed, by the token's own
   `AuthorizationCanceled` event under a block you know to be final: `cancelled`, exit 0. `apc_nonce_proof.py --cancelled` asks a node for the
   proof, and `apc_guard.py --release` accepts it (SPEC 32.58 (b) to (d)).
+- New: `apc_spend.py --period-cap AMOUNT/SECONDS`, a limit of whoever checks, over any window that ends with a payment. Past it alone the answer is
+  `over_the_reader_s_cap`, exit 1, and never `mandate_exceeded` (SPEC 32.59 (a)).
+- New: `apc_unpaid.py --state-read` puts a node's own answer beside the proof: when the two cannot both be right the outcome is
+  `could_not_be_checked`, `state_read_and_proof_disagree`. Each answer now has `holds_while`, the condition on the proxy's code (SPEC 32.59 (b), (c)).
 
 ## 0.26.1 (2026-12-30; SPEC 32.49)
 
