@@ -44,6 +44,13 @@
       "why": "Verifiable Intent v0.1, read by apc_vi.py (SPEC 32.51; copy in sources/verifiable_intent_356c296)"
     },
     {
+      "id": "witness-payment-number",
+      "kind": "github-commit",
+      "ref": "0xelligator/witness@main:src/runtime_witness/pay_once.py",
+      "pinned": "dfcfb4f4fd2c6471416363cc14e6c24a10725aa3",
+      "why": "the payment number of a purchase, computed by apc_witness.py (SPEC 32.56; its public example is in tests/fixtures_witness)"
+    },
+    {
       "id": "open-banking-uk-rw",
       "kind": "github-commit",
       "ref": "OpenBankingUK/read-write-api-specs@master:dist/openapi/payment-initiation-openapi.json",

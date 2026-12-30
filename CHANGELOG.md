@@ -28,6 +28,9 @@ The rules and the measurements behind each entry are in `SPEC.md`; each entry na
   answer of before. Two nodes must answer in one format: ask both again with this version (SPEC 32.55).
 - Fixed, the reason only: two payments in one transaction were `a_payment_is_given_twice`. They are told apart by their index, or, with a statement
   of format 1, named `two_payments_in_one_transaction_and_no_index` (SPEC 32.55).
+- New: `apc_witness.py` (`agent-payment-chain witness`). A mandate that names its purchases (WITNESS, `rwe-1`) gives each copy one payment number;
+  the program computes the numbers, finds them in the blocks, and reports the payments of the mandate against its limits, apart from every
+  other payment of the account, which stays open (SPEC 32.56).
 
 ## 0.26.1 (2026-12-30; SPEC 32.49)
 

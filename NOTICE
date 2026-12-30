@@ -96,6 +96,9 @@ agent-intent/verifiable-intent @356c296 (Verifiable Intent, spec 0.1-draft of 20
   Verifiable Intent Contributors), Apache-2.0 (sources/verifiable_intent_356c296/LICENSE; the repository has no NOTICE file):
   sources/verifiable_intent_356c296 holds spec/*.md, examples/helpers.py and seven files of the reference SDK, copied without modification.
   tests/fixtures_vi/vectors_356c296.json holds chains built on 2026-12-18 by tools/gen_vi_vectors.py with that SDK. Used by apc_vi.py (SPEC 32.51).
+0xelligator/witness @b7ddcf0 (WITNESS, "runtime-witness"), Apache-2.0; the repository has no NOTICE file: tests/fixtures_witness holds mandate.json, trust.json and
+  payments.witness of its evidence/2026-12-30-named-purchases, copied without modification. The form of the mandate and of the payment number, and the way of
+  finding payments in blocks, are its own; apc_witness.py (SPEC 32.56) is written anew from its description, and none of its code is copied.
 Open Banking UK Read/Write API 4.0.1 (OpenBankingUK/read-write-api-specs @484a179, payment-initiation-openapi.json; Copyright 2023 Open Banking
   Limited, MIT Open Licence, openbanking.org.uk/open-licence read on 2026-12-29): the member names, the status codes and which members are
   required, in apc_bank.py and js/apc_bank.mjs (SPEC 32.50 (e)). No file of it is copied.
