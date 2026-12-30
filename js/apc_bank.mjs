@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-/* apc_bank.mjs: a second reader, in JavaScript, of what apc_bank.py reads (SPEC 32.49 (k)). Offline, Node alone, no package.
+/* apc_bank.mjs: a second reader, in JavaScript, of what apc_bank.py reads (SPEC 32.50 (k)). Offline, Node alone, no package.
 
   node js/apc_bank.mjs --user-key JWK.json [--statement CAMT.xml] [--response BODY.json SIGNATURE.txt --bank-key JWK.json --bank-iss ISS --bank-tan TAN]
                        [--receipt RECEIPT.jwt --receipt-key JWK.json] [--budget-unit major|minor] MANDATE.json ...
@@ -176,7 +176,7 @@ function uk(v) {
   const digits = /^GB[0-9]{2}[A-Z]{4}([0-9]{14})$/.exec(v)?.[1];
   return digits && BigInt([...v.slice(4) + v.slice(0, 4)].map((c) => parseInt(c, 36)).join("")) % 97n === 1n ? digits : null;
 }
-/** "" the same account, "is_another" certainly not the same, else why that cannot be told (SPEC 32.49 (c)). */
+/** "" the same account, "is_another" certainly not the same, else why that cannot be told (SPEC 32.50 (c)). */
 function apart(a, b) {
   if (a === b) return "";
   const x = uk(a), y = uk(b), domestic = DOMESTIC.test(a) || DOMESTIC.test(b);

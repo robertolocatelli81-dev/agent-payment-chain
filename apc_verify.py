@@ -4,7 +4,7 @@ hashes, apc_siglib, SPEC 32.12).
 
   python3 apc_verify.py BUNDLE.json [--json] [--l1-checkpoint L1_BLOCK_HASH] [--http-keys KEYS.json]
       [--signer-trust TRUST.json] [--drafts] [--require-level LEVEL] [--ap2-tsa-cert TSA.pem]
-      [--require-http-signature] [--http-clock-skew SECONDS] [--payment-required REQUIRED.json]
+      [--require-http-signature] [--http-clock-skew SECONDS] [--payment-required REQUIRED.json] [--payer-keys KEYS.json]
       (the report is always JSON; --json is accepted and changes nothing; --l1-checkpoint: the hash of an L1 block the
       reader trusts, from which canonical.l1_state is proven, SPEC 0.4; --http-keys: the keys the reader trusts for
       the RFC 9421 signatures of exchange, SPEC 0.8 and 10.2 (ed25519, ecdsa-p256-sha256; ml-dsa-44/65/87 only with the
@@ -20,6 +20,8 @@ hashes, apc_siglib, SPEC 32.12).
       --http-clock-skew (with --http-keys only): the margin, 0 to 300 seconds (default 0), around the block time an
       X7 signature window is read at, SPEC 10.1 (b); --ap2-tsa-cert: the TSA certificate the reader trusts for the
       RFC 3161 anchors of a mandate pack, SPEC 31.7;
+      --payer-keys: the keys of the Hedera accounts that pay, asked by the reader (the array `payer_keys` that tools/fetch_hedera.py
+      writes); by the keys the bundle itself names a signature is never verified, SPEC 32.49;
       a mandate pack is verified by ap2-evidence-pack v1.15.1 from the directory APC_AP2EV names, or from
       ../ap2-evidence-pack beside this folder when the variable is unset, SPEC 31 and 32.11; it needs `cryptography`)
 
@@ -486,7 +488,7 @@ def check_signature_1271(pp, pw, tx_block, has_chain_tx=False):
                     + keccak256(b"Coinbase Smart Wallet") + keccak256(b"1") + acc["chain_id"].to_bytes(32, "big")
                     + bytes(12) + bytes.fromhex(frm[2:]))
     h = keccak256(b"\x19\x01" + dom + keccak256(keccak256(b"CoinbaseSmartWalletMessage(bytes32 hash)") + d))
-    notes = ["payer is a %s (ERC-1271); its owner and implementation are chain state at block %s, read by RPC"
+    notes = ["payer is a %s (ERC-1271); its owner and implementation, the state at block %s, are the bundle's word"
              % (name, blk.lower())]
     if len(owner) == 64:        # SPEC 28.3: a P-256 key, WebAuthn.verify(abi.encode(h), requireUV false)
         try:
@@ -577,7 +579,13 @@ def _l2_sig(doc, pp, tx_block, res, v02, v03):
         r, n = check_signature_1271(pp, doc.get("payer_wallet"), tx_block, "chain_tx" in doc)
         if r == "not_evaluated:contract_wallet_needs_payer_wallet":
             n = n + ["L2.sig: a signature of %d bytes is a contract wallet's; the bundle carries neither payer_wallet "
-                     "(section 3) nor payer_state (SPEC 32.4)" % len(sig)]
+                     "(section 3) nor payer_state (SPEC 32.4); only payer_state, anchored, can make it verified (SPEC 32.49)" % len(sig)]
+        if r.startswith("verified ("):
+            # SPEC 32.49, the twin of 32.10: the owner that signed is the one the bundle says, so whoever writes the
+            # bundle can name a key of their own; payer_wallet has no proof form, so nothing anchors it
+            n = n + ["L2.sig: the rule of section 3 ends in %s, by the owner and the code that payer_wallet declares: whoever "
+                     "wrote the bundle may have put their own key there, so the payer's signature is not verified (SPEC 32.49)" % r]
+            r = "not_evaluated:payer_wallet_declared"
     else:
         r, n = check_signature(pp)
         if r.startswith("failed:recovers_") and executed and measured:
@@ -1961,13 +1969,12 @@ NO_SETTLEMENT = "not_evaluated:absent:no_settlement"
 # SPEC 30.4 (ii), a closed list: bundle version -> check -> the qualified outcomes `verified (...)` that count, each
 # matched whole; a qualified outcome outside it does not count and is named in a note
 _K3_EVM = {"K3": (r"verified \(by L2\.sig\)",)}
-_L2_CBSW = {"L2.sig": (r"verified \(ERC-1271 CoinbaseSmartWallet\)", r"verified \(ERC-1271 CoinbaseSmartWallet, passkey\)",
-                       r"verified \(ERC-1271 Circle_SingleOwnerMSCA 1\.0\.0\)")}     # SPEC 32.7
+_L2_MSCA = {"L2.sig": (r"verified \(ERC-1271 Circle_SingleOwnerMSCA 1\.0\.0\)",)}     # SPEC 32.7; the Coinbase wallet left it with 32.49
 EVIDENCE_QUALIFIED = {
     "apc-0.1": dict(_K3_EVM),
-    "apc-0.2": dict(_K3_EVM, **_L2_CBSW),
-    "apc-0.3": dict(_K3_EVM, **_L2_CBSW),
-    "apc-0.13": dict(_K3_EVM, K2=(r"verified \(v1: value [0-9]+ exceeds maxAmountRequired [0-9]+\)",), **_L2_CBSW),
+    "apc-0.2": dict(_K3_EVM, **_L2_MSCA),
+    "apc-0.3": dict(_K3_EVM, **_L2_MSCA),
+    "apc-0.13": dict(_K3_EVM, K2=(r"verified \(v1: value [0-9]+ exceeds maxAmountRequired [0-9]+\)",), **_L2_MSCA),
     "apc-0.10": {"L2.sig": (r"verified \(ERC-1271 Kernel 0\.3\.3 by EIP-7702\)",
                             r"verified \(ERC-1271 EIP7702StatelessDeleGator by EIP-7702\)"),
                  "K3": (r"verified \(token; chainId by L2\.sig\)",)},
@@ -2245,6 +2252,14 @@ def main(argv):
         if ap2ev is not None and not ap2ev._holds_pem_certificate(AP2_TSA_CERT[0]):
             print(__doc__)
             return 64
+    payer_keys_path = None
+    if "--payer-keys" in args:                          # SPEC 32.49 (e): the keys of Hedera accounts, asked by the reader
+        i = args.index("--payer-keys")
+        payer_keys_path = args[i + 1] if i + 1 < len(args) else ""
+        del args[i:i + 2]
+        if not payer_keys_path or payer_keys_path.startswith("-"):
+            print(__doc__)
+            return 64
     skew = 0
     if "--http-clock-skew" in args:                     # SPEC 10.1 (b): the reader's margin for the X7 windows
         i = args.index("--http-clock-skew")
@@ -2298,7 +2313,15 @@ def main(argv):
                 raise Refusal("cannot read %s: %s" % (required_path, e.strerror or e))
             if required is None:            # a JSON null is not "no option": verify_bundle reads None as that
                 raise Refusal("--payment-required: not an object")
-        rep = verify_bundle(doc, checkpoint, keys, trust, drafts, skew, level, required)
+        import apc_hedera
+        try:
+            apc_hedera.READER_KEYS[0] = apc_hedera.read_payer_keys(payer_keys_path)
+        except OSError as e:
+            raise Refusal("cannot read %s: %s" % (payer_keys_path, e.strerror or e))
+        try:
+            rep = verify_bundle(doc, checkpoint, keys, trust, drafts, skew, level, required)
+        finally:
+            apc_hedera.READER_KEYS[0] = None        # the keys of one run are not those of the next, nor of a caller of verify_bundle
         if need_sig:
             rep = require_http_signature(rep)
     except Unsupported as e:

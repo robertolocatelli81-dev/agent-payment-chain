@@ -1,4 +1,4 @@
-"""SPEC 32.49: bank transfers and card receipts against an AP2 mandate (apc_bank.py). Synthetic test data. Invented; no real person, account or card.
+"""SPEC 32.50: bank transfers and card receipts against an AP2 mandate (apc_bank.py). Synthetic test data. Invented; no real person, account or card.
 The IBANs begin with ZZ, a code ISO 3166-1 leaves to its users and gives to no country; the keys are made at each run."""
 import contextlib
 import copy

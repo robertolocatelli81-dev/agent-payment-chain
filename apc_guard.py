@@ -3,7 +3,7 @@ payment and its AP2 mandate; then what only the payer's side can know: the time 
 
   python3 apc_guard.py BUNDLE.json --user-key JWK.json --state FILE [--new-state] [--budget-unit major|minor]
                        [--status-key JWK.json] [--status-max-age SECONDS] [--sign SEED_FILE [--sign-ml-dsa SEED_FILE]]
-                       [--gap-loss no_rule_found|rule:NAME]
+                       [--gap-loss no_rule_found|rule:NAME] [--payer-keys KEYS.json]
   python3 apc_guard.py BUNDLE.json --state FILE --release PROOF.json --final-block HASH
 
 BUNDLE: a bundle with `mandate` and no settlement (apc-0.1 or apc-0.2 with an EIP-3009 authorization, or apc-0.5 on Solana).
@@ -12,6 +12,7 @@ BUNDLE: a bundle with `mandate` and no settlement (apc-0.1 or apc-0.2 with an EI
 forget what was spent).
 --status-key: whose Token Status Lists say if the mandate is revoked. A mandate that names one needs its token in the pack, signed by
 this key and at most --status-max-age seconds old (300 unless given).
+--payer-keys: the keys of the Hedera accounts that pay, as in apc_verify.py; without it a payment on Hedera is a "stop" (SPEC 32.49).
 --sign: print the decision, "stop" too, as a record signed by this Ed25519 seed, numbered and holding the hash of the one before
 (SPEC 32.31); apc_decisions.py checks them. The decision and its record are stored together or not at all.
 --sign-ml-dsa: a second signature, ML-DSA-65, by another seed (SPEC 32.39; the package cryptography).
@@ -341,6 +342,7 @@ def main(argv):
     p.add_argument("--new-state", action="store_true")
     p.add_argument("--budget-unit", choices=("major", "minor"))
     p.add_argument("--status-key")
+    p.add_argument("--payer-keys")
     p.add_argument("--status-max-age", type=seconds, default=STATUS_MAX_AGE)
     p.add_argument("--sign")
     p.add_argument("--sign-ml-dsa")
@@ -352,6 +354,7 @@ def main(argv):
         a = p.parse_args(argv[1:])
     except SystemExit as e:
         return 64 if e.code else 0
+    import apc_hedera
     try:
         if len(opts) != len(set(opts)):
             raise ValueError("an option is given twice")
@@ -372,6 +375,7 @@ def main(argv):
             raise ValueError("--user-key: not a P-256 public key in JWK form")
         if a.status_key is not None and not apc_mandate._p256(status):
             raise ValueError("--status-key: not a P-256 public key in JWK form")
+        apc_hedera.READER_KEYS[0] = apc_hedera.read_payer_keys(a.payer_keys)
         if a.sign_ml_dsa is not None and a.sign is None:
             raise ValueError("--sign-ml-dsa: only beside --sign")
         if a.sign is not None:
@@ -391,6 +395,8 @@ def main(argv):
     except (OSError, ValueError, sqlite3.Error, apc_verify.Refusal, apc_block.BlockRefusal) as e:
         print("apc_guard: nothing decided, do not send: %s" % e, file=sys.stderr)
         return 64
+    finally:
+        apc_hedera.READER_KEYS[0] = None        # the keys of one run are not those of the next
     print(text)
     return 0 if out["decision"] == "pay" else 1
 

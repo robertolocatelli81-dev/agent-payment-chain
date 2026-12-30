@@ -95,10 +95,10 @@ Replies of public JSON-RPC endpoints and of other services (the saved reads in l
 agent-intent/verifiable-intent @356c296 (Verifiable Intent, spec 0.1-draft of 2026-02-18, "Verifiable Intent Working Group"; Copyright 2026
   Verifiable Intent Contributors), Apache-2.0 (sources/verifiable_intent_356c296/LICENSE; the repository has no NOTICE file):
   sources/verifiable_intent_356c296 holds spec/*.md, examples/helpers.py and seven files of the reference SDK, copied without modification.
-  tests/fixtures_vi/vectors_356c296.json holds chains built on 2026-12-18 by tools/gen_vi_vectors.py with that SDK. Used by apc_vi.py (SPEC 32.50).
+  tests/fixtures_vi/vectors_356c296.json holds chains built on 2026-12-18 by tools/gen_vi_vectors.py with that SDK. Used by apc_vi.py (SPEC 32.51).
 Open Banking UK Read/Write API 4.0.1 (OpenBankingUK/read-write-api-specs @484a179, payment-initiation-openapi.json; Copyright 2023 Open Banking
   Limited, MIT Open Licence, openbanking.org.uk/open-licence read on 2026-12-29): the member names, the status codes and which members are
-  required, in apc_bank.py and js/apc_bank.mjs (SPEC 32.49 (e)). No file of it is copied.
+  required, in apc_bank.py and js/apc_bank.mjs (SPEC 32.50 (e)). No file of it is copied.
 ISO 20022 camt.053.001.08 and camt.054.001.08: element names and codes only, in the same two programs; no schema file is copied.
 
 omega-nucleo-comune v0.10.0 (github.com/robertolocatelli81-dev/omega-nucleo-comune, commit 4794457), Apache-2.0, same

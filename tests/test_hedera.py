@@ -23,7 +23,8 @@ CASES = int(os.environ.get("APC_HEDERA_CASES", "400"))
 
 def verdict(d):
     try:
-        return av.verify_bundle(copy.deepcopy(d))
+        with H.reader(d):
+            return av.verify_bundle(copy.deepcopy(d))
     except av.Unsupported as e:
         return {"verdict": "unsupported", "checks": {}, "reason": str(e)}
     except av.Refusal as e:

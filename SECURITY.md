@@ -15,7 +15,7 @@ There is no bug bounty.
 
 Supported versions: the latest release (see `CHANGELOG.md`) and the latest commit of the default branch.
 
-Platforms the CI tests (`.github/workflows/ci.yml`, read on 29 December 2026), each with and without `cryptography`:
+Platforms the CI tests (`.github/workflows/ci.yml`, read on 30 December 2026), each with and without `cryptography`:
 Linux (`ubuntu-24.04`) and Windows (`windows-latest`) with Python 3.9 to 3.14; with the oldest and the newest Python
-published for each, `ubuntu-24.04-arm`, `windows-11-arm` and macOS (`macos-latest`); `macos-15-intel` with 3.9 and
-`macos-26-intel` with 3.14. The author runs 3.9 to 3.14 on a Mac before a release. Other systems are not tested. What passed is in the runs of that workflow on the commit.
+published for each, `ubuntu-24.04-arm` and `windows-11-arm`; macOS on Intel, `macos-15-intel` with 3.9 and `macos-26-intel` with 3.14. What
+passed is in the runs of that workflow on the commit. macOS on Apple silicon is not in it: the author runs 3.9 to 3.14 there, on a Mac of his own, before a release. Other systems are not tested.

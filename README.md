@@ -5,7 +5,7 @@ and what the verdict rests on is said level by level below ("What exit 0 stands 
 AP2 mandate as an ap2-evidence-pack), the payment
 (x402 schemes: EIP-3009, Permit2, ERC-7710, auth-capture, Solana, XRPL, Stellar, Hedera), the acceptance record, and the links
 between them (amount, asset, payee, time windows, hashes), against the chain data carried in the bundle (headers,
-transactions, receipts, inclusion proofs, state proofs). The specification is `SPEC.md` (0.21, amended up to 32.50); the verifier is
+transactions, receipts, inclusion proofs, state proofs). The specification is `SPEC.md` (0.21, amended up to 32.51); the verifier is
 `apc_verify.py` (0.27.0) with its modules `apc_*.py`; the tools that built and measured it are in `tools/`; the tests in
 `tests/`. Code identifiers and docstrings are in English.
 
@@ -54,8 +54,8 @@ On Windows (Git for Windows sets `core.autocrlf=true`), or wherever that setting
 `git -c core.autocrlf=false clone ...`: a checkout that turns LF into CRLF changes the hashed bytes, and the refusal
 then says that the line ends are the cause. This repository keeps its own bytes through `.gitattributes` (`* -text`).
 The CI workflow (.github/workflows/ci.yml) runs the suite on Linux and Windows with Python 3.9 to 3.14 (Windows since
-0.21.8) and on macOS with 3.9 and 3.14 (the author runs the versions between on a Mac before a release), each with and without
-`cryptography`; a test that needs what a platform lacks skips with the reason.
+0.21.8) and on macOS on Intel with 3.9 and 3.14, each with and without `cryptography`. It does not run on Apple silicon: the
+author runs the suite there, on a Mac of his own with Python 3.9 to 3.14, before a release; a test that needs what a platform lacks skips with the reason.
 
 ```
 python3 apc_verify.py BUNDLE.json            # verdict on standard output, exit code by SPEC section 5 and 32.24
@@ -128,7 +128,7 @@ own code imports is now hashed and run from those bytes (on 0.21.13 and 0.21.14 
 by name from the folder, unhashed), and a pack whose Ed25519 producer signature is under a key of mixed order, or has
 an R of small order, is MP1 `failed:ap2_pack_not_valid` (SPEC 32.28).
 
-## 0.27.0, SPEC 32.49 and 32.50 (not released)
+## 0.27.0, SPEC 32.50 and 32.51 (not released)
 
 Bank transfers and cards leave nothing on a chain. `apc_bank.py` compares an AP2 mandate with what a bank or a payment processor wrote, and says who signed it:
 
@@ -149,7 +149,14 @@ Accounts are IBANs in the mandate; a UK sort code and account number in the bank
 `mandate_exceeded` compares documents and is not a judgment of law: it does not mean "not authorised". Nothing here shows a strong customer authentication, and the answer does not replace the file of a dispute. The variable recurring payments (VRP) of Open Banking UK are not read.
 A card payment is never established here: no document read has both the amount and the signature of an issuer, a network or a processor. All test data of banks and cards is invented.
 
-## 0.26.0, SPEC 32.34 to 32.48 (dated 2026-12-30; released when the tag v0.26.0 has its GitHub release)
+## 0.26.1, SPEC 32.49, security (released 2026-12-30)
+
+Use this version. Up to 0.26.0 whoever wrote a bundle could make a payment `chain_verified` in the name of somebody who had not signed it: for any EVM address, through `payer_wallet` and a key of their own
+(Coinbase Smart Wallet, passkeys included); on Solana, for an account that signed nothing, or with an amount, payee or token that the signed message does not hold; on Hedera (0.26.0 only), through `payer_keys`. No funds move with it: what is false is the
+verifier's answer. All five are now `not_evaluated`, and the bundle `chain_incomplete`, exit 2. What this costs: a payment from a Coinbase Smart Wallet, or made inside a program's call or through a lookup table on Solana, is no longer `chain_verified` even when it is real;
+a Hedera payment is, with the keys you asked a node for (`--payer-keys FILE`, in `apc_verify.py`, `apc_guard.py`, `apc_spend.py`). If you kept answers of an earlier version, run those bundles again.
+
+## 0.26.0, SPEC 32.34 to 32.48 (released 2026-12-29)
 
 `apc_spend.py` counts a payment only when every node asked reports its debit alike. When those alone are over the mandate the answer is
 `mandate_exceeded`, also when something is missing or in dispute (`also` names it: `the_nodes_disagree`, `payments_not_shown`, a status too old, ...);
@@ -173,7 +180,7 @@ Names, descriptions, conditions and notes are printed as quoted text and decide 
 `js/apc_read.mjs` reads the guard's records, the risk records and the proofs of `apc_log.py` in JavaScript, with Node alone: the same lines and exit codes as the Python programs, on generated records, altered ones and proofs. It reads no payment: that is in Python only. It is in this repository, not in the PyPI package.
 x402 version 1 payments, on EVM and now on Solana, are taken by the guard and by `apc_spend.py` as those of version 2 are. `apc_report.py policy` holds its cap to what is paid: in version 1 it was held to what was asked.
 Hedera: `apc_hedera.py` reads x402 `exact` payments signed as a plain transfer, in HBAR or in a token, and `apc_guard.py`, `apc_spend.py` and `apc_statement.py` work on them. **It has not seen a payment of its own on the network yet**:
-it gave the answers of the x402 reference facilitator on 300 payments made by the Hedera SDK with test keys (2026-12-28; 120 of them are in the tests), and reads public records of mainnet. The key of who pays and the record of the transfer are the word of a mirror node.
+it gave the answers of the x402 reference facilitator on 300 payments made by the Hedera SDK with test keys (2026-12-28; 120 of them are in the tests), and reads public records of mainnet. The record of the transfer is the word of a mirror node; the key of who pays must be yours to give, with `--payer-keys` (0.26.1).
 AP2 does not give the unit of a budget: `--budget-unit minor` or `major` is the reader's, and without it a total between the two readings is `budget_unit_ambiguous`.
 
 A guard's `pay` counts only the payments that guard allowed. It does not show that the payment was within the mandate's total: one

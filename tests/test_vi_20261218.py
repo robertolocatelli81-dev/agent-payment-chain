@@ -1,12 +1,12 @@
-"""apc_vi.py, the Verifiable Intent v0.1 chain (SPEC 32.50). Synthetic test data. Invented; no real person, account or card.
+"""apc_vi.py, the Verifiable Intent v0.1 chain (SPEC 32.51). Synthetic test data. Invented; no real person, account or card.
 
 1. The chains of the reference SDK (agent-intent/verifiable-intent 356c296, Apache-2.0), built by tools/gen_vi_vectors.py
    with the SDK itself and frozen in tests/fixtures_vi/vectors_356c296.json with the SDK's own verify_chain verdict: the
-   outcome SPEC 32.50 gives for each, and where it differs from the SDK, the VI or RFC rule that decides.
+   outcome SPEC 32.51 gives for each, and where it differs from the SDK, the VI or RFC rule that decides.
 2. A chain built to the letter of VI 0.1 (tools/vi_build.py): verified; then generative changes, each signed again
    downstream: an unknown member at every level, a wrong type at every leaf, duplicates, encodings (padding, characters
    outside base64url, non-canonical last character), signatures altered, keys exchanged, times, bindings, constraints
-   against the L3 values. None may end in `verified` unless SPEC 32.50 says the change is ignored (then the report names it).
+   against the L3 values. None may end in `verified` unless SPEC 32.51 says the change is ignored (then the report names it).
 On the tree before this commit these tests fail (no apc_vi module).
 """
 import contextlib
@@ -78,7 +78,7 @@ def paths(v, pre=()):
 
 @unittest.skipIf(WHY, WHY)
 class ReferenceVectors(unittest.TestCase):
-    """The SDK's chains, its verdict beside ours (SPEC 32.50)."""
+    """The SDK's chains, its verdict beside ours (SPEC 32.51)."""
 
     @classmethod
     def setUpClass(cls):
@@ -105,7 +105,7 @@ class ReferenceVectors(unittest.TestCase):
         self.assertIn("V1 claim 'aud'", rep["ignored"])       # the SDK's L1 carries aud, outside VI 3.3: named
 
     def test_the_program_says_no_charge_and_prints_no_number(self):
-        """SPEC 32.50 (9) and (10): the exit codes, `charge` beside `verified`, and a card or account number written where a name is."""
+        """SPEC 32.51 (9) and (10): the exit codes, `charge` beside `verified`, and a card or account number written where a name is."""
         c = [x for x in self.v["cases"] if x["id"] == "immediate"][0]
         case = {"case_version": "apc-vi-1", "at": self.v["at"], "issuer_jwk": self.v["issuer_jwk"], "l1": c["l1"], "l2": c["l2"],
                 "expected": {"l2_aud": "https://agent.verifiable-intent.example", "l2_nonce": "nonce-l2-imm"}}
@@ -241,7 +241,7 @@ class Built(unittest.TestCase):
             self.check({layer + "_sig": lambda s: s[:63]}, "failed:signature_invalid")
             self.check({layer + "_sig": lambda s: s[:32] + (0).to_bytes(32, "big")}, "failed:signature_invalid")
             self.check({layer + "_sig": lambda s: P256_N.to_bytes(32, "big") + s[32:]}, "failed:signature_invalid")
-            # (r, n - s) is a valid ECDSA signature too: no low-s rule in RFC 7518 3.4 (SPEC 32.50 (3) step 3)
+            # (r, n - s) is a valid ECDSA signature too: no low-s rule in RFC 7518 3.4 (SPEC 32.51 (3) step 3)
             self.check({layer + "_sig": lambda s: s[:32] + (P256_N - int.from_bytes(s[32:], "big")).to_bytes(32, "big")},
                        "verified")
             other = {"l1": "user", "l2": "agent", "l3a": "user", "l3b": "issuer"}[layer]
@@ -319,7 +319,7 @@ class Built(unittest.TestCase):
         self.check({"l1_payload": lambda p: (p.__setitem__("x_list", [{"...": p["_sd"][0]}]), p)[1]},
                    "failed:object_disclosure_as_array_element")
         # a 2-element disclosure in an _sd below the top level of L2, also referenced as an element: VI's index
-        # is accepted at the top only (SPEC 32.50 (3).5a)
+        # is accepted at the top only (SPEC 32.51 (3).5a)
         self.check({"pa_mandate": lambda m: (m.__setitem__("_sd", [m["constraints"][1]["allowed"][0]["..."]]), m)[1]},
                    "failed:array_disclosure_in_sd")
         # and in the top _sd of L1, where VI's index does not apply

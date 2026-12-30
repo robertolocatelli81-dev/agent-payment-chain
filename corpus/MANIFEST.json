@@ -2904,7 +2904,7 @@
     "signature": "2uWYEmBr2w3dDK75WYidWxUbP1SzW2WEfZhX7wpV1jHAfcm4njEB3fuqkG7CJGFnntxe9bFMB8kf9bSt6oeND4nP",
     "slot": 460368411
    },
-   "checks_sha256": "9864c05f06ac0727eebc72c4c91136e7df3b4396f74aad01d26d600ff05a99ca",
+   "checks_sha256": "c53486da80a7975ecd64d1d875d056223b53abb66fadfc567f2baeceaee83999",
    "content_sha256": "01f66481826751ab32fb5427748ba9df94f0f8af8cb3c931d54a034529f34b8d",
    "file": "real_negatives_20261026/svm_coinbase_2uWYEmBr2w3d.json",
    "network": "solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp",
@@ -2936,7 +2936,7 @@
     "signature": "4dgzPUuDJyY8MSka1wdcvrkf5WjQngVSmxzxaSNwxD2M29TRxx7p88aMcGB5mhHf5cjkjJVYhRrug2upnrjHHPeC",
     "slot": 460368416
    },
-   "checks_sha256": "9864c05f06ac0727eebc72c4c91136e7df3b4396f74aad01d26d600ff05a99ca",
+   "checks_sha256": "c53486da80a7975ecd64d1d875d056223b53abb66fadfc567f2baeceaee83999",
    "content_sha256": "400beea7635babda13a82f2a6c31f178f2351930f9191fdc578eae54a9b6090f",
    "file": "real_negatives_20261026/svm_coinbase_4dgzPUuDJyY8.json",
    "network": "solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp",
@@ -2968,7 +2968,7 @@
     "signature": "EuRCFnnsipKVsXCyeRtUZWosJUeWTCWaDhM49LdVWLKS6gA89r9t1WvmfWJBr2Srs83fnSLjryZTfp6dWBN8jUN",
     "slot": 460368416
    },
-   "checks_sha256": "9864c05f06ac0727eebc72c4c91136e7df3b4396f74aad01d26d600ff05a99ca",
+   "checks_sha256": "c53486da80a7975ecd64d1d875d056223b53abb66fadfc567f2baeceaee83999",
    "content_sha256": "c20ec5afa5a4af6546ee5c0d935b4c7d94297923c2685224a3832cb203ee93ac",
    "file": "real_negatives_20261026/svm_coinbase_EuRCFnnsipKV.json",
    "network": "solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp",
@@ -13851,7 +13851,7 @@
     "tx_hash": "0x43b1087a221e1c000b0cf2d0e6e68361de89d86fbd593b3778f18661c2b7965e",
     "tx_index": 79
    },
-   "checks_sha256": "62e33c9c1c6db8bf51f10115a4c94af597093eb48100653033893d2018f0ec67",
+   "checks_sha256": "5f7b30e67b6b111ac9674d52271f729ebe56a6f6f392f85157e039ba3c6e1642",
    "content_sha256": "3295fb71d91b513cb9727957cbebf11eb4ac23195a67832ebba97256d84d161a",
    "file": "real_v02_passkey/b001_indirect_envelope_reconstructed.json",
    "network": "eip155:8453",
@@ -13863,7 +13863,7 @@
    },
    "set": "real_v02_passkey",
    "sha256": "fae386687bbe657e88fb3a850a5ecc7fea64ac73b164bce111fcad43e82a71e6",
-   "verdict": "chain_verified"
+   "verdict": "chain_incomplete"
   },
   {
    "bundle_version": "apc-0.2",
@@ -13903,7 +13903,7 @@
     "tx_hash": "0x254c1d15ba3b79469f4ec3941c5ede1741f9b1840046d25946a3cfe1648c766f",
     "tx_index": 130
    },
-   "checks_sha256": "af04b840083f9ba82742e864140132981e163e8bccb416c23fad879377df7213",
+   "checks_sha256": "121d16f826f7c83d7a2f90a8f1632090b07f8d016955912c7f0c8303f05ecf67",
    "content_sha256": "112ea4406bb2d3819bd895bb7210df3ed84825f09aa960bfba3f15aa14e2ba3c",
    "file": "real_v02_wallet/w_7702_direct.json",
    "network": "eip155:8453",
@@ -13915,7 +13915,7 @@
    },
    "set": "real_v02_wallet",
    "sha256": "1e31ad91194bfadfdbd91e2675509841f6a27260d8fc713a7a19634e3e03b4ea",
-   "verdict": "chain_verified"
+   "verdict": "chain_incomplete"
   },
   {
    "bundle_version": "apc-0.2",
@@ -13932,7 +13932,7 @@
     "tx_hash": "0x25c20d893f9ae6041506a9241b172a7314277ffe7094a6138800991ee7f95183",
     "tx_index": 167
    },
-   "checks_sha256": "3269b00618bc3eb5142214f384689492fb27b07758ea843cdf22af9b5c550a77",
+   "checks_sha256": "5f7b30e67b6b111ac9674d52271f729ebe56a6f6f392f85157e039ba3c6e1642",
    "content_sha256": "d05974741a34a6c4113846589f8b2a39a394779a0b6e87bacd4c07da4790c4b7",
    "file": "real_v02_wallet/w_proxy_indirect.json",
    "network": "eip155:8453",
@@ -13944,7 +13944,7 @@
    },
    "set": "real_v02_wallet",
    "sha256": "8f6a8738706112d1dc67ef976a43f946e538c7589a889259b8e581e34c54f7f6",
-   "verdict": "chain_verified"
+   "verdict": "chain_incomplete"
   },
   {
    "bundle_version": "apc-0.3",
@@ -14225,7 +14225,7 @@
     "tx_hash": "0x4fc43667e88a8c8af996e295071a6d0fb32c440f4a3f1b7f6afedd0b96ef9d72",
     "tx_index": 143
    },
-   "checks_sha256": "aab70e28fe28c01c33830544b3c1ba5b7aa7865f9d4c7f63f1febdc07c848fc4",
+   "checks_sha256": "7bb36d546b75a8629ff4a93afb3a8f55ae5089ce0bf69ba6c9f593c7eb7af1ea",
    "content_sha256": "23edf273781a5730c003ea67704ffbd3edfe7365deb1da69712a80292034b321",
    "file": "real_v03/v012_b243_direct_envelope_reconstructed.json",
    "network": "eip155:8453",
@@ -14238,7 +14238,7 @@
    },
    "set": "real_v03",
    "sha256": "21e438fbccc822e966b66793e920cf92d5989aa2d41107fd9f3b0835358c27f1",
-   "verdict": "chain_verified"
+   "verdict": "chain_incomplete"
   },
   {
    "bundle_version": "apc-0.3",
@@ -14303,7 +14303,7 @@
     "tx_hash": "0x25c20d893f9ae6041506a9241b172a7314277ffe7094a6138800991ee7f95183",
     "tx_index": 167
    },
-   "checks_sha256": "1c434d3f007ebe0f48fa68380fd694d77428f936d04a9c138a5c7dcb1c2e2c9d",
+   "checks_sha256": "794a185f9f527a489dcdd58d7710e5b8f090fbfa82ced7791ed9de4fffe372ae",
    "content_sha256": "589986280b4d985cb9510a2b62688558109d3dbcee6533df3cdbde4774f31b46",
    "file": "real_v03/v015_b005_indirect_envelope_reconstructed.json",
    "network": "eip155:8453",
@@ -14316,7 +14316,7 @@
    },
    "set": "real_v03",
    "sha256": "e70fb7f2bbe8f53987e9c1aba099c651dcdfca4ea643cb234ec9901a8a8597e7",
-   "verdict": "chain_verified"
+   "verdict": "chain_incomplete"
   },
   {
    "bundle_version": "apc-0.3",
@@ -14357,7 +14357,7 @@
     "tx_hash": "0x254c1d15ba3b79469f4ec3941c5ede1741f9b1840046d25946a3cfe1648c766f",
     "tx_index": 130
    },
-   "checks_sha256": "aab70e28fe28c01c33830544b3c1ba5b7aa7865f9d4c7f63f1febdc07c848fc4",
+   "checks_sha256": "7bb36d546b75a8629ff4a93afb3a8f55ae5089ce0bf69ba6c9f593c7eb7af1ea",
    "content_sha256": "10f53db78d9a90601b15cb334718a2ba11c69962d81a2e0eeb7958a390e136ae",
    "file": "real_v03/v017_w_7702_direct.json",
    "network": "eip155:8453",
@@ -14370,7 +14370,7 @@
    },
    "set": "real_v03",
    "sha256": "10ccdfec26cb0c0ffcdaf8867bb51d47e6b5db254f46ccd2b77f43493f1a1515",
-   "verdict": "chain_verified"
+   "verdict": "chain_incomplete"
   },
   {
    "bundle_version": "apc-0.3",
@@ -14387,7 +14387,7 @@
     "tx_hash": "0x25c20d893f9ae6041506a9241b172a7314277ffe7094a6138800991ee7f95183",
     "tx_index": 167
    },
-   "checks_sha256": "1c434d3f007ebe0f48fa68380fd694d77428f936d04a9c138a5c7dcb1c2e2c9d",
+   "checks_sha256": "794a185f9f527a489dcdd58d7710e5b8f090fbfa82ced7791ed9de4fffe372ae",
    "content_sha256": "589986280b4d985cb9510a2b62688558109d3dbcee6533df3cdbde4774f31b46",
    "file": "real_v03/v018_w_proxy_indirect.json",
    "network": "eip155:8453",
@@ -14400,7 +14400,7 @@
    },
    "set": "real_v03",
    "sha256": "e70fb7f2bbe8f53987e9c1aba099c651dcdfca4ea643cb234ec9901a8a8597e7",
-   "verdict": "chain_verified"
+   "verdict": "chain_incomplete"
   },
   {
    "bundle_version": "apc-0.3",
@@ -14705,7 +14705,7 @@
     "tx_hash": "0x4fc43667e88a8c8af996e295071a6d0fb32c440f4a3f1b7f6afedd0b96ef9d72",
     "tx_index": 143
    },
-   "checks_sha256": "9a8cbe914304ecc9b7c9acf69aba4b999f71c1c4625b21056d1dba816c3b536d",
+   "checks_sha256": "5c1990c3a6e4ecf353428a034100b0f5e9591f2c6c30ec9eea8032e755b6cd67",
    "content_sha256": "897192870c36bf31dc84502852e2f37d5b6c777cf5a7038a77d60efbd2b586e2",
    "file": "real_v03_canonical/v012_b243_direct_envelope_reconstructed.json",
    "network": "eip155:8453",
@@ -14718,7 +14718,7 @@
    },
    "set": "real_v03_canonical",
    "sha256": "fe28e6285898fd5a1ec96532743a0b081abfbc663f89fcd02e55ecd240c2996d",
-   "verdict": "chain_verified"
+   "verdict": "chain_incomplete"
   },
   {
    "bundle_version": "apc-0.3",
@@ -14783,7 +14783,7 @@
     "tx_hash": "0x25c20d893f9ae6041506a9241b172a7314277ffe7094a6138800991ee7f95183",
     "tx_index": 167
    },
-   "checks_sha256": "5da680b4e55c2ac5ad2fac903503c39fe6c88f163c8b5980841738d5c074f7ba",
+   "checks_sha256": "17e4c79221da346ccb9897ab5435f0e14235d0e5ddd922635d557ca90f5cff14",
    "content_sha256": "5a63658a677ab42412bd7a7fe9403c789d32c7424c2e7bf20578983481685d2f",
    "file": "real_v03_canonical/v015_b005_indirect_envelope_reconstructed.json",
    "network": "eip155:8453",
@@ -14796,7 +14796,7 @@
    },
    "set": "real_v03_canonical",
    "sha256": "011213e1ea67e1e54af2a2ba6d8b6ee7a45fe6cbf31cefc5bf9b60ed9a03b844",
-   "verdict": "chain_verified"
+   "verdict": "chain_incomplete"
   },
   {
    "bundle_version": "apc-0.3",
@@ -14837,7 +14837,7 @@
     "tx_hash": "0x254c1d15ba3b79469f4ec3941c5ede1741f9b1840046d25946a3cfe1648c766f",
     "tx_index": 130
    },
-   "checks_sha256": "eb539342c6497034f2f97b2c4c58fe54effc77a9640e182b9e526326ce350eaa",
+   "checks_sha256": "7f9ce7e332422fcae423355614dec3d33e10c161fcca0b8d378f5a02633957a0",
    "content_sha256": "fcf18111ae3d8692ffce7c9f53a9df700ba92c3229087312869330f4cc19db9e",
    "file": "real_v03_canonical/v017_w_7702_direct.json",
    "network": "eip155:8453",
@@ -14850,7 +14850,7 @@
    },
    "set": "real_v03_canonical",
    "sha256": "e1214a285954ef58e02e39134bc125b49e64c874d65f7a09e83d6ada95d73094",
-   "verdict": "chain_verified"
+   "verdict": "chain_incomplete"
   },
   {
    "bundle_version": "apc-0.3",
@@ -14867,7 +14867,7 @@
     "tx_hash": "0x25c20d893f9ae6041506a9241b172a7314277ffe7094a6138800991ee7f95183",
     "tx_index": 167
    },
-   "checks_sha256": "5da680b4e55c2ac5ad2fac903503c39fe6c88f163c8b5980841738d5c074f7ba",
+   "checks_sha256": "17e4c79221da346ccb9897ab5435f0e14235d0e5ddd922635d557ca90f5cff14",
    "content_sha256": "c552815c0b4b9644f1c95367f58712c71f2629f5ec678adba52e70f9dcb3974c",
    "file": "real_v03_canonical/v018_w_proxy_indirect.json",
    "network": "eip155:8453",
@@ -14880,7 +14880,7 @@
    },
    "set": "real_v03_canonical",
    "sha256": "22dc3429b7f5de297ba37a1d6bd9dd83712791efe3e3eb5a0a828ad197b02c7e",
-   "verdict": "chain_verified"
+   "verdict": "chain_incomplete"
   },
   {
    "bundle_version": "apc-0.3",
@@ -18816,7 +18816,7 @@
     "signature": "866K88AGwf9YssKh1hQftc4J7LxdUGc6VUT5i4PsxEWWXSLS1dZ2vnEeEkqQYuWKopEaihhhng4k6abFr7buF4Y",
     "slot": 460723766
    },
-   "checks_sha256": "1400931b0030a6547ca522e6f1611f7074f6adfca1de8c2c3be76e8da55c2eea",
+   "checks_sha256": "a3262504c27e2f5d0eaf9043caa19f07339d6c232cd68e7ef7366ab4eebcf8f6",
    "content_sha256": "1bb7ca174efbbbc8b61cbd6effcd59efeb25305cfb2ae6cf1ef8ccbb1d783fe3",
    "file": "real_svm/s018_coinbase.json",
    "network": "solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp",
@@ -18876,7 +18876,7 @@
     "signature": "2TfVo3Vy8rBSe8Cj3bmVxGeyCQkBjaToRYFntSSCSYQUmhtXsHxwdJNWftCHCqZN4ag5t91qGv6d3MPH7g9PLGfx",
     "slot": 460715178
    },
-   "checks_sha256": "1400931b0030a6547ca522e6f1611f7074f6adfca1de8c2c3be76e8da55c2eea",
+   "checks_sha256": "a3262504c27e2f5d0eaf9043caa19f07339d6c232cd68e7ef7366ab4eebcf8f6",
    "content_sha256": "57c649808a4a613227fd99f02253fa4b7e0c528b0e9c8be770b4874909f5b8c2",
    "file": "real_svm/s022_coinbase.json",
    "network": "solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp",
@@ -18891,7 +18891,7 @@
     "signature": "27UiVu8Ahfr1bYs4QtqgKcmn5cRN7wKTSEwnU4KxMcvPE3HCTY3rSo82928u4Z2YhXxWbgmH4eje5ntRSiNfbSNs",
     "slot": 460715007
    },
-   "checks_sha256": "1400931b0030a6547ca522e6f1611f7074f6adfca1de8c2c3be76e8da55c2eea",
+   "checks_sha256": "a3262504c27e2f5d0eaf9043caa19f07339d6c232cd68e7ef7366ab4eebcf8f6",
    "content_sha256": "0c36e68c2b09c66d3a7980949cab65ae7c01b54701a3c004b7b784d94fbd866d",
    "file": "real_svm/s023_coinbase.json",
    "network": "solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp",
@@ -18966,7 +18966,7 @@
     "signature": "3L4pnWZ5PRzQcw6seutq9iiYFVEp7V4EgTFqGM3fdGZapE2sUjQnjJ9S5TXNeDxn5ahvpUfEtYqmwyhickJpvcZ",
     "slot": 460604709
    },
-   "checks_sha256": "1400931b0030a6547ca522e6f1611f7074f6adfca1de8c2c3be76e8da55c2eea",
+   "checks_sha256": "a3262504c27e2f5d0eaf9043caa19f07339d6c232cd68e7ef7366ab4eebcf8f6",
    "content_sha256": "268f6e13e9d130c2dced1d25979936e5761fe086c13bbbbec770b92925181eea",
    "file": "real_svm/s029_dexter.json",
    "network": "solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp",
@@ -18981,7 +18981,7 @@
     "signature": "3xiymTHyNXkwAoJBrMxNBTxtc6nNBRWRTBv2ewJWrwTmMR9Zwzu63dXRm4Eyqp4jq5hmKgbvUU6bx3XKC9mkZ2Aj",
     "slot": 460555513
    },
-   "checks_sha256": "1400931b0030a6547ca522e6f1611f7074f6adfca1de8c2c3be76e8da55c2eea",
+   "checks_sha256": "a3262504c27e2f5d0eaf9043caa19f07339d6c232cd68e7ef7366ab4eebcf8f6",
    "content_sha256": "d23b0a196e69fa93f6342ca262f8e3bdffb59fa2843d8d95198442d8e9fa51e0",
    "file": "real_svm/s030_dexter.json",
    "network": "solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp",

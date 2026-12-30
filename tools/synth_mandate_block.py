@@ -86,23 +86,30 @@ def make(out, btime, restriction_max, tsa, label, exp=None, batch=False):
     return path
 
 
-def settled(pp, payer, settler, btime, batch=False):
-    """The payment payload signed again by the key `payer` and settled in a block at `btime`: an apc-0.3 bundle without a mandate."""
+def settled(pp, payer, settler, btime, batch=False, wallet=None):
+    """The payment payload signed again by the key `payer` and settled in a block at `btime`: an apc-0.3 bundle without a mandate.
+    wallet: the EIP-3009 digest -> the bytes a contract wallet's payment carries; `payer` is then the wallet's address."""
     # re-sign the authorization with the payer key drawn above (T.payload signs with anvil key 0)
     au = pp["payload"]["authorization"]
-    au["from"] = addr(payer)
+    au["from"] = addr(payer) if wallet is None else payer
     au["validBefore"] = str(btime + 3600)
     msg = dict(au, value=int(au["value"]), validAfter=0, validBefore=int(au["validBefore"]))
     dg = av.signing_digest({"name": "USD Coin", "version": "2", "chainId": 8453, "verifyingContract": USDC},
                            "TransferWithAuthorization", av.TYPES, msg, av.DOMAIN4)
-    rr, ss, rec = sig65(dg, payer)
-    if ss > av.SECP_N // 2:          # low-s, as the token requires
-        ss, rec = av.SECP_N - ss, rec ^ 1
-    pp["payload"]["signature"] = "0x" + (rr.to_bytes(32, "big") + ss.to_bytes(32, "big") + bytes([27 + rec])).hex()
+    args = au["from"], au["to"], int(au["value"]), 0, int(au["validBefore"]), au["nonce"]
+    if wallet is None:
+        rr, ss, rec = sig65(dg, payer)
+        if ss > av.SECP_N // 2:          # low-s, as the token requires
+            ss, rec = av.SECP_N - ss, rec ^ 1
+        sig = rr.to_bytes(32, "big") + ss.to_bytes(32, "big") + bytes([27 + rec])
+        # the settlement transaction: transferWithAuthorization(from, to, value, validAfter, validBefore, nonce, v, r, s)
+        data = bytes.fromhex("e3ee160e") + b"".join(word(x) for x in args + (27 + rec, rr, ss))
+    else:
+        sig = wallet(dg)
+        # the same function with `bytes signature`
+        data = bytes.fromhex("cf092995") + b"".join(word(x) for x in args + (224, len(sig))) + sig + bytes(-len(sig) % 32)
+    pp["payload"]["signature"] = "0x" + sig.hex()
     target = "0x" + "ca" * 20 if batch else USDC
-    # the settlement transaction: transferWithAuthorization(from, to, value, validAfter, validBefore, nonce, v, r, s)
-    data = bytes.fromhex("e3ee160e") + b"".join(word(x) for x in (
-        au["from"], au["to"], int(au["value"]), 0, int(au["validBefore"]), au["nonce"], 27 + rec, rr, ss))
     tx = {"type": "0x2", "chainId": "0x2105", "nonce": "0x0", "gas": "0x186a0", "maxFeePerGas": "0x3b9aca00",
           "maxPriorityFeePerGas": "0x1", "to": target, "value": "0x0", "accessList": [], "input": "0x" + data.hex()}
     body = [ab._int_bytes(0x2105), ab._int_bytes(0), ab._int_bytes(1), ab._int_bytes(0x3b9aca00), ab._int_bytes(0x186a0),

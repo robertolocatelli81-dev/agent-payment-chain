@@ -342,7 +342,7 @@ class SvmAmount06279b2(unittest.TestCase):
             d = built(amount=paid, **shape)
             d["payment_payload"]["accepted"]["amount"] = str(asked)
             under = "failed:no_matching_transfer" if shape["chain"] or not shape["ata_create"] else "not_evaluated:transfer_may_be_inside_a_program_call"
-            want = under if asked > paid else "verified" if asked == paid or shape["inner"] else self.MORE
+            want = under if asked > paid else "not_evaluated:transfer_inside_a_program_call_declared" if shape["inner"] else "verified" if asked == paid else self.MORE
             got = run(d)
             self.assertEqual(got["checks"]["S2"], want, (shape, paid, asked))
             self.assertEqual(any("is not in the bundle" in n for n in got["notes"] if n.startswith("S2:")), asked < paid and shape["inner"])

@@ -18,11 +18,14 @@ FIRST = {v: sorted(p for p in glob.glob(os.path.join(ROOT, "bundles", d, "*.json
          for v, d in (("apc-0.1", "real"), ("apc-0.2", "real_v02"), ("apc-0.3", "real_v03"))}
 
 
+READ = "not_evaluated:payer_wallet_declared"      # the member was read and its owner signed (SPEC 32.49)
+
+
 class UpperX(unittest.TestCase):
     def test_wallet_control(self):
         self.assertEqual(len(WALLETS), 2)
         for p in WALLETS:
-            self.assertTrue(run(load(p))["checks"]["L2.sig"].startswith("verified"), p)
+            self.assertEqual(run(load(p))["checks"]["L2.sig"], READ, p)
 
     def test_upper_x_refused(self):
         edits = [lambda w: w["code"]["params"].__setitem__(0, "0X" + w["code"]["params"][0][2:]),
@@ -45,7 +48,7 @@ class UpperX(unittest.TestCase):
         for p in WALLETS:
             d = load(p)
             d["payer_wallet"]["code"]["params"][0] = "0x" + d["payer_wallet"]["code"]["params"][0][2:].upper()
-            self.assertTrue(run(d)["checks"]["L2.sig"].startswith("verified"), p)
+            self.assertEqual(run(d)["checks"]["L2.sig"], READ, p)
 
 
 class ZeroValueEveryVersion(unittest.TestCase):

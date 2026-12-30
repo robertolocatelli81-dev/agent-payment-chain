@@ -1,4 +1,4 @@
-"""Builds Verifiable Intent v0.1 chains (SPEC 32.50) in pure Python, for tests/test_vi_20261218.py and
+"""Builds Verifiable Intent v0.1 chains (SPEC 32.51) in pure Python, for tests/test_vi_20261218.py and
 tools/diff_vi_reference.py. The shape is VI 0.1 to the letter (credential-format 3-5, constraints 4): separate
 disclosures for the merchants of allowed_merchants and the payees of allowed_payees, `_sd` in every layer, the L3b
 line_items, a checkout_jwt naming its merchant. Every step takes a hook, so a test changes one thing and the chain is

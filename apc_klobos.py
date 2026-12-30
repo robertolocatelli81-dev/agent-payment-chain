@@ -100,7 +100,7 @@ def _payment(doc):
     if not isinstance(doc, dict) or doc.get("bundle_version") not in ("apc-0.2", "apc-0.3"):
         raise ValueError("bundle: not apc-0.2 or apc-0.3")
     rep = apc_verify.verify_bundle(doc)
-    if set(rep["failed"]) - {"K1", "K2"} or any(rep["checks"].get(k) != "verified" for k in ("T1", "C1", "C2", "C3")):
+    if set(rep["failed"]) - {"K1", "K2"} or not rep["checks"]["L2.sig"].startswith("verified") or any(rep["checks"].get(k) != "verified" for k in ("T1", "C1", "C2", "C3")):
         return None
     au, acc = doc["payment_payload"]["payload"]["authorization"], doc["payment_payload"]["accepted"]
     return {"network": acc["network"], "asset": acc["asset"].lower(), "payer": au["from"].lower(), "payee": au["to"].lower(), "units": int(au["value"]), "nonce": au["nonce"].lower(),

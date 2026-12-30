@@ -615,11 +615,13 @@ class WalletV02(unittest.TestCase):
     """SPEC 0.2 L2.sig-1271 on real smart-wallet payers (Coinbase Smart Wallet behind its ERC-1967 proxy and behind
     EIP-7702), each with its payer_wallet chain reads."""
 
-    def test_real_wallet_bundles_verify(self):
+    def test_real_wallet_bundles_are_declared(self):
+        # SPEC 32.49: the owner's signature is good, and the owner is the one the bundle says (`verified` up to 0.26.0)
         self.assertEqual(len(WALLET02), 2)
         for p in WALLET02:
             r = run(load(p))
-            self.assertEqual((r["verdict"], r["checks"]["L2.sig"]), ("chain_verified", "verified (ERC-1271 CoinbaseSmartWallet)"), p)
+            self.assertEqual((r["verdict"], r["checks"]["L2.sig"]), ("chain_incomplete", "not_evaluated:payer_wallet_declared"), p)
+            self.assertEqual(sum("ends in verified (ERC-1271 CoinbaseSmartWallet)," in n for n in r["notes"]), 1, p)
 
     def test_each_wallet_mutation(self):
         def res(k, f):
@@ -748,7 +750,8 @@ class ReviewV02(unittest.TestCase):
         del d["chain_tx"]
         d.pop("settlement", None)
         # without chain_tx there is no transaction block to tie to (the level `signature` accepted by name, SPEC 32.24 (a))
-        self.assertEqual(av.verify_bundle(d, level="signature")["verdict"], "chain_verified")
+        r = av.verify_bundle(d, level="signature")          # SPEC 32.49: read, and the owner is still the bundle's word
+        self.assertEqual((r["verdict"], r["checks"]["L2.sig"]), ("chain_incomplete", "not_evaluated:payer_wallet_declared"))
 
     def test_logs_must_claim_the_transaction_block(self):
         for p in KINDS02:

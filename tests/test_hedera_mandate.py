@@ -1,6 +1,12 @@
 """SPEC 32.43 (d): an AP2 mandate paid on Hedera, in the verifier, in the guard and in the spend. Built and signed by the tests: no payment was made on the network."""
+import contextlib
 import copy
+import io
+import json
+import os
+import tempfile
 import unittest
+from unittest import mock
 
 from tests import test_guard as G          # skips with its reason when the pack or openssl is absent
 from tests import test_spend as S
@@ -27,6 +33,11 @@ def said(docs, start=T.NOW, end=T.NOW + 7200):
 
 
 class Mandate(unittest.TestCase):
+    def setUp(self):
+        by = H.reader(H.built())
+        by.start()
+        self.addCleanup(by.stop)
+
     def test_the_checks(self):
         o = G.opened([G.RANGE, ONLY])
         r = av.verify_bundle(pay(o, 0))
@@ -54,13 +65,44 @@ class Mandate(unittest.TestCase):
         o, db = G.opened([G.RANGE, ONLY]), G.state()
         d = pay(o, 0, chain=False)
         self.assertEqual([ask(d, db), ask(d, db), ask(pay(o, 1, chain=False), db)], ["pay", "already_approved", "mandate_already_used"])
-        for x, want in ((pay(o, 0), "not_an_unsent_payment_with_a_mandate"), (dict(d, payer_keys=[]), None), ({k: v for k, v in d.items() if k != "payer_keys"}, "check_open:H1=not_evaluated:payer_key_not_given"), (pay(o, 0, chain=False, lasts=3600), "pay"),
+        for x, want in ((pay(o, 0), "not_an_unsent_payment_with_a_mandate"), (dict(d, payer_keys=[]), None), ({k: v for k, v in d.items() if k != "payer_keys"}, "pay"), (pay(o, 0, chain=False, lasts=3600), "pay"),
                         (pay(o, 0, chain=False, lasts=3601), "payment_can_execute_after_the_mandate_expires"), (pay(o, 0, chain=False, signed_at=-200), "payment_can_no_longer_execute"), (pay(o, 0, chain=False, memo=""), "check_failed:MP4=failed:memo_count_0")):
             if want is None:
                 with self.assertRaises(av.Refusal):
                     ask(x)
             else:
                 self.assertEqual(ask(x), want)
+
+    def test_without_the_keys_of_the_reader(self):
+        o = G.opened([G.RANGE, ONLY])
+        d = pay(o, 0, chain=False)
+        with H.reader({}):
+            for x, want in ((d, "declared"), ({k: v for k, v in d.items() if k != "payer_keys"}, "not_given")):
+                self.assertEqual(G.ask(x, unit="major"), "check_open:H1=not_evaluated:payer_key_" + want)
+            r = S.spend([pay(o, 0)], T.USER.jwk, said([pay(o, 0)]), "major")
+            self.assertEqual((r["verdict"], r["reason"]), ("not_established", "check_open:H1"))
+
+    def test_the_keys_of_the_reader_on_the_command_line(self):
+        o = G.opened([G.RANGE, ONLY])
+        paid = pay(o, 0)
+        with tempfile.TemporaryDirectory() as t:
+            def f(name, v):
+                with open(os.path.join(t, name), "w", encoding="utf-8") as fh:
+                    json.dump(v, fh)
+                return os.path.join(t, name)
+            unsent, sent, user, mine, wrong = f("u", pay(o, 0, chain=False)), f("s", paid), f("k", T.USER.jwk), f("m", paid["payer_keys"]), f("w", {"account": H.PAYER})
+            sts = [x for i, s in enumerate(said([paid])) for x in ("--statement", f("n%d" % i, s), "--asked", s["source"])]
+
+            def run(main, *a):
+                out, err = io.StringIO(), io.StringIO()
+                with H.reader({}) as own, mock.patch.object(g.time, "time", return_value=T.NOW), contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+                    rc = main(["x", *a, "--user-key", user, "--budget-unit", "major"])
+                    self.assertIsNone(own[0], a)            # the keys of one run are not kept for the next
+                return rc, json.loads(out.getvalue()).get("reason") if out.getvalue() else None
+            for more, guard, spend in (((), (1, "check_open:H1=not_evaluated:payer_key_declared"), (2, "check_open:H1")), (("--payer-keys", mine), (0, None), (0, None)),
+                                       (("--payer-keys", wrong), (64, None), (64, None)), (("--payer-keys", os.path.join(t, "none")), (64, None), (64, None)), (("--payer-keys", mine) * 2, (64, None), (64, None))):
+                self.assertEqual(run(g.main, unsent, "--state", os.path.join(t, "%d.db" % len(os.listdir(t))), "--new-state", *more), guard, more)
+                self.assertEqual(run(S.sp.main, sent, *sts, *more), spend, more)
 
     def test_all_the_payments_of_a_mandate(self):
         o = G.opened([G.RANGE, G.budget(30), G.again(), ONLY])

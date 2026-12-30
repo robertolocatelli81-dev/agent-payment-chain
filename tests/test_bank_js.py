@@ -1,4 +1,4 @@
-"""SPEC 32.49 (k): js/apc_bank.mjs gives the line and the exit code of apc_bank.py. Skips without Node 20 or later.
+"""SPEC 32.50 (k): js/apc_bank.mjs gives the line and the exit code of apc_bank.py. Skips without Node 20 or later.
 Synthetic test data. Invented; no real person, account or card."""
 import contextlib
 import copy

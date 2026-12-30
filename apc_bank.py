@@ -1,5 +1,5 @@
 """apc_bank.py: the payments of one AP2 mandate that leave no chain, bank transfers and cards, against what a bank or a payment processor
-wrote of them (SPEC 32.49). Offline.
+wrote of them (SPEC 32.50). Offline.
 
   python3 apc_bank.py --user-key JWK.json [--statement CAMT.xml] [--response BODY.json SIGNATURE.txt --bank-key JWK.json --bank-iss ISS --bank-tan TAN]
                       [--receipt RECEIPT.jwt --receipt-key JWK.json] [--budget-unit major|minor] [--status-key JWK.json] [--status-max-age SECONDS]
@@ -36,7 +36,7 @@ NS = "urn:iso:std:iso:20022:tech:xsd:camt.%s.001.08"
 SCHEMA_LOCATION = "http://www.w3.org/2001/XMLSchema-instance schemaLocation"
 KINDS = {"053": ("BkToCstmrStmt", "Stmt", "StmtPgntn", "AddtlStmtInf"), "054": ("BkToCstmrDbtCdtNtfctn", "Ntfctn", "NtfctnPgntn", "AddtlNtfctnInf")}
 SIGNED, STATED, RECEIPT, NONE = "signed_by_the_bank", "stated_not_signed", "signed_receipt_without_an_amount", "not_established"
-# SPEC 32.49 (d): the names of a grammar. A dict: read, and closed. TEXT: read as text. SKIP: known, not read, named in `not_read`. A `*` after the name: more than one
+# SPEC 32.50 (d): the names of a grammar. A dict: read, and closed. TEXT: read as text. SKIP: known, not read, named in `not_read`. A `*` after the name: more than one
 TEXT, SKIP = "text", "skip"
 
 
@@ -64,7 +64,7 @@ def _grammar(kind):
     return {"Document": {top: {"GrpHdr": SKIP, one + "*": part}}}
 
 
-# SPEC 32.49 (e): OBWriteDomesticResponse5 of the 4.0.1 file, additionalProperties false at each of these levels. A `!`: required
+# SPEC 32.50 (e): OBWriteDomesticResponse5 of the 4.0.1 file, additionalProperties false at each of these levels. A `!`: required
 _OB_AMOUNT, _OB_ACCOUNT = {"Amount!": TEXT, "Currency!": TEXT}, {"SchemeName!": TEXT, "Identification!": TEXT, "Name": SKIP, "SecondaryIdentification": SKIP, "Proxy": SKIP}
 OB_BODY = {"Data!": dict(_skip("ConsentId! StatusReason ExpectedExecutionDateTime ExpectedSettlementDateTime Refund Charges MultiAuthorisation Debtor"),
                          **{"DomesticPaymentId!": TEXT, "CreationDateTime!": TEXT, "Status!": TEXT, "StatusUpdateDateTime!": TEXT, "Initiation!": dict(
@@ -142,7 +142,7 @@ def uk(v):
 
 
 def apart(a, b):
-    """An empty text where two accounts are the same, `is_another` where they are certainly not, else why that cannot be told (SPEC 32.49 (c))."""
+    """An empty text where two accounts are the same, `is_another` where they are certainly not, else why that cannot be told (SPEC 32.50 (c))."""
     if a == b:
         return ""
     x, y, domestic = uk(a), uk(b), a.isdigit() or b.isdigit()
@@ -279,7 +279,7 @@ def _dated(node):
 
 
 def read_statement(raw):
-    """{"moves", "gaps", "not_read"}: every movement of the account that one document states (SPEC 32.49 (d))."""
+    """{"moves", "gaps", "not_read"}: every movement of the account that one document states (SPEC 32.50 (d))."""
     kind, tree, not_read = read_xml(raw)
     top, one, pages, _ = KINDS[kind]
     parts = _need(tree, "Document", top).get(one) or []
@@ -365,7 +365,7 @@ def closed(v, form, path, not_read):
 
 
 def read_response(body, header, key, iss, tan, now):
-    """One payment as the bank signed it (SPEC 32.49 (e)): RFC 7515 appendix F, PS256, over the bytes given."""
+    """One payment as the bank signed it (SPEC 32.50 (e)): RFC 7515 appendix F, PS256, over the bytes given."""
     from cryptography.exceptions import InvalidSignature      # the pack of the mandate needs it too: no dependency of its own
     from cryptography.hazmat.primitives import hashes
     from cryptography.hazmat.primitives.asymmetric import padding, rsa
@@ -536,7 +536,7 @@ def _merge(found, told):
 
 
 def judge(mandates, statements=(), responses=(), receipts=(), refused=(), budget_unit=None, status_key=None, status_max_age=apc_guard.STATUS_MAX_AGE):
-    """The answer of SPEC 32.49 (f) to (i), from what the readers above return."""
+    """The answer of SPEC 32.50 (f) to (i), from what the readers above return."""
     head, gaps, rows, breaches = mandates[0], list(refused), [], {}
     if len({m["open"] for m in mandates}) > 1 or len({m["currency"] for m in mandates}) > 1:
         raise ValueError("the mandates given are not of one open mandate and one currency")

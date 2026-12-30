@@ -1,5 +1,5 @@
 """the Verifiable Intent v0.1 delegation chain (L1 -> L2 -> L3a/L3b) read
-closed and verified offline. SPEC.md 32.50 is the rule; this file follows it.
+closed and verified offline. SPEC.md 32.51 is the rule; this file follows it.
 
 Sources in force (read 2026-12-18): agent-intent/verifiable-intent main 356c296 (Apache-2.0), spec/credential-format.md
 0.1-draft and spec/constraints.md; RFC 9901 (SD-JWT), RFC 7515/7517/7518/7519, RFC 7800. ES256 is apc_ap2's
@@ -98,7 +98,7 @@ def _json_bytes(b, path):
         raise Refusal("%s: %s" % (path, e))
 
 
-# ------------------------------------------------------------------ 32.50 (3) step 1: one presentation
+# ------------------------------------------------------------------ 32.51 (3) step 1: one presentation
 def parse_presentation(s, path):
     if not isinstance(s, str) or not s.endswith("~"):
         raise Refusal("%s: not an SD-JWT presentation ending with '~' (VI layers carry no Key Binding JWT)" % path)
@@ -144,7 +144,7 @@ def parse_jwk(v, path, need_kid=False):
     return pt
 
 
-# ------------------------------------------------------------------ 32.50 (3) steps 2-3: header and signature
+# ------------------------------------------------------------------ 32.51 (3) steps 2-3: header and signature
 def check_header(tok, layer, typ, ignored, terminal=False):
     h = tok["header"]                             # alg and crit: check_signature, called on every token
     if h.get("typ") != typ:
@@ -167,7 +167,7 @@ def check_signature(tok, key, layer):
         _fail(layer, "signature_invalid")
 
 
-# ------------------------------------------------------------------ 32.50 (3) step 5: disclosures
+# ------------------------------------------------------------------ 32.51 (3) step 5: disclosures
 def resolve(tok, layer, vi_top_sd):
     """The processed payload (RFC 9901 7.1, with VI's top-level _sd deviation when vi_top_sd)."""
     by = {}
@@ -236,9 +236,9 @@ def resolve(tok, layer, vi_top_sd):
     return claims
 
 
-# ------------------------------------------------------------------ 32.50 (3) steps 4 and 6: claims and time
+# ------------------------------------------------------------------ 32.51 (3) steps 4 and 6: claims and time
 def require(tok, layer, required):
-    """32.50 (3) step 4, before the disclosures are read: the grammar first"""
+    """32.51 (3) step 4, before the disclosures are read: the grammar first"""
     p = tok["payload"]
     for k in required:
         if k not in p:
@@ -670,7 +670,7 @@ def eval_payment(cons, fm, spend, at, out, prefix):
         elif t == "mandate.payment.recurrence":
             r = "not_evaluated:merchant_recurrence_metadata_not_defined"
         else:
-            r = "verified"                          # mandate.payment.reference: bound in V2 (32.50 (5))
+            r = "verified"                          # mandate.payment.reference: bound in V2 (32.51 (5))
         out[k] = r
 
 
@@ -851,13 +851,13 @@ def verify(case):
                "incomplete" if any(v.startswith("not_evaluated") for v in vals) else "verified")
     return {"verifier": VERSION, "verdict": verdict, "checks": ck, "mode": mode, "at": case["at"],
             "ignored": list(dict.fromkeys(ignored)), "conformance": sorted(set(conf)),
-            "charge": "not_established",       # SPEC 32.50 (10): no layer is signed by an issuer, a network or a processor for a charge made
+            "charge": "not_established",       # SPEC 32.51 (10): no layer is signed by an issuer, a network or a processor for a charge made
             "notes": ["the Issuer key is the caller's (JWKS resolution is outside the case); nonce replay, the "
-                      "checkout_jwt signature and multi-transaction pairs are not evaluated (SPEC 32.50 (9))"]}
+                      "checkout_jwt signature and multi-transaction pairs are not evaluated (SPEC 32.51 (9))"]}
 
 
 def _scrubbed(v):
-    """A name written by others can hold a card or an account number: no run of 8 digits or more, spaced or not, is printed (SPEC 32.50 (10))."""
+    """A name written by others can hold a card or an account number: no run of 8 digits or more, spaced or not, is printed (SPEC 32.51 (10))."""
     if isinstance(v, str):
         return re.sub(r"[A-Za-z]{0,4}(?:[0-9][ -]?){8,}[A-Za-z0-9]*", "[number]", v)
     if isinstance(v, dict):

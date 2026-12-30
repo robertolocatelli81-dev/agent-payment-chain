@@ -83,7 +83,7 @@ class RealInclusion(unittest.TestCase):
         self.assertEqual(len(REAL03), 19)
         for p in REAL03:
             r = run(load(p))
-            self.assertEqual((r["verdict"], r.get("block_bound")), ("chain_verified", True), p)
+            self.assertEqual((r["verdict"], r.get("block_bound")), ("chain_incomplete" if "payer_wallet" in load(p) else "chain_verified", True), p)       # SPEC 32.49
             for k in ("B1", "B2", "B3", "B4", "K6"):
                 self.assertEqual(r["checks"][k], "verified", (p, k))
 
@@ -385,8 +385,9 @@ class Canonical(unittest.TestCase):
         self.assertEqual(len(CANON), 19)
         seen = {}
         for p in CANON:
-            r = run(load(p))
-            self.assertEqual(r["verdict"], "chain_verified", p)
+            d = load(p)
+            r = run(d)
+            self.assertEqual(r["verdict"], "chain_incomplete" if "payer_wallet" in d else "chain_verified", p)          # SPEC 32.49
             self.assertIn(r["canonical"], ("final", "proposed"), (p, r["checks"]))
             for k in ("O1", "O2", "O3"):
                 self.assertEqual(r["checks"][k], "verified", (p, k))

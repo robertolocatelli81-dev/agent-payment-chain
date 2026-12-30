@@ -4,12 +4,13 @@ from, the statement lists every movement of that account, and each payment out o
 purchase are named, and a bundle signed and never sent holds its amount until the statements show that it was not paid (SPEC 32.48).
 
   python3 apc_spend.py --user-key JWK.json --asked NODE --asked NODE --statement FILE --statement FILE [--budget-unit major|minor]
-                       [--status-key JWK.json] [--status-max-age SECONDS] [--clock-tolerance SECONDS] BUNDLE.json ...
+                       [--status-key JWK.json] [--status-max-age SECONDS] [--clock-tolerance SECONDS] [--payer-keys KEYS.json] BUNDLE.json ...
 
 --statement: what one node says of one token of that account (apc_statement.py asks it); at least two nodes for each
 token the mandate can be paid in; with none the answer is `not_established`, never a usage error (SPEC 32.47). Offline.
 --asked: the name of each node you asked, also of one that did not answer or answered otherwise. A statement is tied to it by its `source`.
 Without it, or with one of them silent, no answer is `mandate_respected` (SPEC 32.36).
+--payer-keys: the keys of the Hedera accounts that pay, as in apc_verify.py; without it a payment on Hedera cannot be used (SPEC 32.49).
 --status-key, --status-max-age: as in apc_guard.py, at the time of each payment's block. A payment whose block is later than a list, signed by that key, that
 says revoked, by more than --clock-tolerance (60 seconds unless given), is a breach: `paid_after_the_revocation` (SPEC 32.46). Exit 0: `mandate_respected`, up to `as_of`; `final` when the mandate had expired by
 then. Exit 1: `mandate_exceeded`, by the payments shown that every node reports alike; what is missing or in dispute could only
@@ -411,14 +412,16 @@ def main(argv):
     p.add_argument("--asked", action="append", default=[])
     p.add_argument("--budget-unit", choices=("major", "minor"), action="append")
     p.add_argument("--status-key", action="append")
+    p.add_argument("--payer-keys", action="append")
     p.add_argument("--status-max-age", type=apc_guard.seconds, action="append")
     p.add_argument("--clock-tolerance", type=apc_guard.seconds, action="append")
     try:
         a = p.parse_args(argv[1:])
     except SystemExit as e:
         return 64 if e.code else 0
+    import apc_hedera
     try:
-        if any(len(x or []) > 1 for x in (a.user_key, a.budget_unit, a.status_key, a.status_max_age, a.clock_tolerance)):
+        if any(len(x or []) > 1 for x in (a.user_key, a.budget_unit, a.status_key, a.payer_keys, a.status_max_age, a.clock_tolerance)):
             raise ValueError("an option is given twice")
         if "" in a.asked or len(set(a.asked)) != len(a.asked):
             raise ValueError("--asked: an empty name, or the same node twice")
@@ -427,6 +430,7 @@ def main(argv):
             raise ValueError("--user-key: not a P-256 public key in JWK form")
         if status and not apc_mandate._p256(status[0]):
             raise ValueError("--status-key: not a P-256 public key in JWK form")
+        apc_hedera.READER_KEYS[0] = apc_hedera.read_payer_keys((a.payer_keys or [None])[0])
         out = spend(docs, key, sts, (a.budget_unit or [None])[0], (status or [None])[0], (a.status_max_age or [apc_guard.STATUS_MAX_AGE])[0], a.asked, (a.clock_tolerance or [CLOCK_TOLERANCE])[0])
     except (OSError, ValueError, apc_verify.Refusal) as e:
         print("apc_spend: nothing decided: %s" % e, file=sys.stderr)
@@ -434,6 +438,8 @@ def main(argv):
     except Exception as e:      # Python's own exit for a traceback is 1, which here reads `mandate_exceeded`
         print("apc_spend: nothing decided, an error of this program: %r" % e, file=sys.stderr)
         return 70
+    finally:
+        apc_hedera.READER_KEYS[0] = None        # the keys of one run are not those of the next
     print(json.dumps(out, sort_keys=True))
     return {"mandate_respected": 0, "mandate_exceeded": 1}.get(out["verdict"], 2)
 

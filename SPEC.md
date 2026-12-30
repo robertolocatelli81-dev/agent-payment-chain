@@ -118,7 +118,8 @@ each link, whether its two ends are signed (S) or declared (D). A link D–D pro
   other `not_evaluated:wallet_implementation_not_known`; the wrapper ABI-decoded strictly (offsets 0x20 and 0x40,
   length, zero padding, nothing after) and its ownerIndex == owner_index; owner bytes of length 32 (an address):
   ECDSA recovery of replaySafeHash(EIP-3009 digest) must be that address; length 64 (a passkey):
-  `not_evaluated:passkey_owner_webauthn` (not implemented). Result `verified (ERC-1271 CoinbaseSmartWallet)`.
+  `not_evaluated:passkey_owner_webauthn` (not implemented). Result `verified (ERC-1271 CoinbaseSmartWallet)`; from 0.26.1 that
+  outcome is said in a note and L2.sig is `not_evaluated:payer_wallet_declared` (32.49).
   What it rests on: the owner and implementation are chain state read by RPC (declared data, like chain_tx); the
   state is the one at the END of that block. Measured (Base, block 52899616+, tx 0x6ce1bacf…): both legs of a split
   payment recover the wallet's owner 0x69835329…; the signatures swapped between the legs recover other addresses.
@@ -503,7 +504,8 @@ Checks (each `verified`, `failed:<reason>`, `not_evaluated:<reason>`, as in sect
 - S2 exactly one `TransferChecked` (spl-token or token-2022, instruction 12) matches: mint = `asset`, destination = the
   associated token account of (`payTo`, that token program, `asset`), amount ≥ `accepted.amount` (SVM §1.1, §1.4), and
   equal to it without a program that can be a smart wallet (32.35).
-  Top-level instructions are read from the payload; inner instructions only from `chain_tx.meta.innerInstructions`.
+  Top-level instructions are read from the payload; inner instructions only from `chain_tx.meta.innerInstructions`. A match
+  whose authority did not sign, or that is read from what `chain_tx.meta` declares, is `not_evaluated` (32.49).
   Zero matches with only known programs (ComputeBudget, the two token programs, Memo, Lighthouse) at top level:
   `failed:no_matching_transfer`; zero matches with another program and no `chain_tx`: `not_evaluated:
   transfer_may_be_inside_a_program_call` (a smart wallet, SVM §3.2, needs the CPI trace); more than one:
@@ -2194,7 +2196,8 @@ the Cargo.lock checksums), sources/coinbase_smart_wallet_000100ab_libs and sourc
   reported in notes and never changes the verdict: the UV flag, clientDataJSON read as JSON under the rules of the
   bundle's own JSON (section 1 and 29.1: at most 64 deep, no NaN or Infinity, no unpaired surrogate; from 0.18.1) (not one object with unique
   members, a `type` or `challenge` member other than the substrings, crossOrigin, topOrigin, other members), the
-  origin (WebAuthn.sol 62-96 lists what it leaves out). Result `verified (ERC-1271 CoinbaseSmartWallet, passkey)`.
+  origin (WebAuthn.sol 62-96 lists what it leaves out). Result `verified (ERC-1271 CoinbaseSmartWallet, passkey)`; from
+  0.26.1 in a note only, as in section 3 (32.49).
 
 ### 28.4 Wycheproof (tests/test_wycheproof.py, tests/test_webauthn.py; measured 2026-10-26 on this tree)
 Every vector of five files of C2SP/wycheproof d17cc89 against our code; `valid` must verify and `invalid` must not,
@@ -2487,9 +2490,8 @@ a level read in silence; tests/test_evidence_level.py checks that the rows are e
 dispatches. (ii) The qualified outcomes that count are apc_verify.EVIDENCE_QUALIFIED, keyed by bundle version and
 check, each matched whole:
 - apc-0.1: K3 `verified (by L2.sig)`.
-- apc-0.2 and apc-0.3: L2.sig `verified (ERC-1271 CoinbaseSmartWallet)` and `verified (ERC-1271 CoinbaseSmartWallet,
-  passkey)` (the implementations of section 28.3) and `verified (ERC-1271 Circle_SingleOwnerMSCA 1.0.0)` (section 32,
-  from 0.21); K3 `verified (by L2.sig)`.
+- apc-0.2 and apc-0.3: L2.sig `verified (ERC-1271 Circle_SingleOwnerMSCA 1.0.0)` (section 32, from 0.21; the two forms
+  of the Coinbase wallet were here up to 0.26.0, 32.49); K3 `verified (by L2.sig)`.
 - apc-0.13: those of apc-0.3, and K2 `verified (v1: value N exceeds maxAmountRequired M)`, N and M decimal (section 21).
 - apc-0.10: L2.sig `verified (ERC-1271 Kernel 0.3.3 by EIP-7702)` and `verified (ERC-1271 EIP7702StatelessDeleGator
   by EIP-7702)` (12.5); K3 `verified (token; chainId by L2.sig)` (12.2).
@@ -2902,7 +2904,7 @@ transaction as executed; MP4a not evaluated (a throwaway mint, not USDC); MP6 no
   `risk_data`, 9 on a pre-set payee and 0 disagree; 744 apc not_evaluated and 0 SDK errors outside the comparison (33.14:
   until 2026-11-03 "0 disagreements on 13 549 pairs"). apc-0.10 keeps M1 of section 9; apc-0.12, apc-0.15 and apc-0.16 refuse the member.
 
-## 32. SPEC 0.21 (draft, 2026-11-01, local; apc_verify 0.21.0, 0.21.1 by Amendment 32.10, 0.21.2 by Amendment 32.11, 0.21.3 by Amendment 32.12, 0.21.4 by Amendment 32.13, 0.21.5 by Amendment 32.14, 0.21.6 by Amendment 32.15, 0.21.7 by Amendment 32.16, 0.21.8 by Amendment 32.17, 0.21.9 by Amendment 32.18, 0.21.10 by Amendment 32.19, 0.21.11 by Amendment 32.20, and 0.21.12 by Amendment 32.21, 0.21.13 by Amendment 32.22, 0.21.14 by Amendment 32.23, 0.22.0 by Amendment 32.24, 0.22.0 by Amendment 32.25, 0.22.0 by Amendment 32.26, 0.22.0 by Amendment 32.27, 0.22.0 by Amendment 32.28, 0.22.1 by Amendment 32.29, 0.23.0 by Amendment 32.30, 0.24.0 by Amendment 32.31, 0.25.0 by Amendment 32.32, 0.25.0 by Amendment 32.33, 0.26.0 by Amendment 32.34, 0.26.0 by Amendment 32.35, 0.26.0 by Amendment 32.36, 0.26.0 by Amendment 32.37, 0.26.0 by Amendment 32.38, 0.26.0 by Amendment 32.39, 0.26.0 by Amendment 32.40, 0.26.0 by Amendment 32.41, 0.26.0 by Amendment 32.42, 0.26.0 by Amendment 32.43, 0.26.0 by Amendment 32.44, 0.26.0 by Amendment 32.45, 0.26.0 by Amendment 32.46, 0.26.0 by Amendment 32.47, 0.26.0 by Amendment 32.48, 0.27.0 by Amendment 32.49, 0.27.0 by Amendment 32.50, apc_msca.py, apc_siglib.py; bundle versions apc-0.2 and apc-0.3, apc-0.13 read as v2; 32.2 in every bundle version this file reads) — a 65-byte signature of a payer with code: USDC's (v,r,s) path, and the ERC-1271 of Circle_SingleOwnerMSCA 1.0.0 proven from state
+## 32. SPEC 0.21 (draft, 2026-11-01, local; apc_verify 0.21.0, 0.21.1 by Amendment 32.10, 0.21.2 by Amendment 32.11, 0.21.3 by Amendment 32.12, 0.21.4 by Amendment 32.13, 0.21.5 by Amendment 32.14, 0.21.6 by Amendment 32.15, 0.21.7 by Amendment 32.16, 0.21.8 by Amendment 32.17, 0.21.9 by Amendment 32.18, 0.21.10 by Amendment 32.19, 0.21.11 by Amendment 32.20, and 0.21.12 by Amendment 32.21, 0.21.13 by Amendment 32.22, 0.21.14 by Amendment 32.23, 0.22.0 by Amendment 32.24, 0.22.0 by Amendment 32.25, 0.22.0 by Amendment 32.26, 0.22.0 by Amendment 32.27, 0.22.0 by Amendment 32.28, 0.22.1 by Amendment 32.29, 0.23.0 by Amendment 32.30, 0.24.0 by Amendment 32.31, 0.25.0 by Amendment 32.32, 0.25.0 by Amendment 32.33, 0.26.0 by Amendment 32.34, 0.26.0 by Amendment 32.35, 0.26.0 by Amendment 32.36, 0.26.0 by Amendment 32.37, 0.26.0 by Amendment 32.38, 0.26.0 by Amendment 32.39, 0.26.0 by Amendment 32.40, 0.26.0 by Amendment 32.41, 0.26.0 by Amendment 32.42, 0.26.0 by Amendment 32.43, 0.26.0 by Amendment 32.44, 0.26.0 by Amendment 32.45, 0.26.0 by Amendment 32.46, 0.26.0 by Amendment 32.47, 0.26.0 by Amendment 32.48, 0.26.1 by Amendment 32.49, 0.27.0 by Amendment 32.50, 0.27.0 by Amendment 32.51, apc_msca.py, apc_siglib.py; bundle versions apc-0.2 and apc-0.3, apc-0.13 read as v2; 32.2 in every bundle version this file reads) — a 65-byte signature of a payer with code: USDC's (v,r,s) path, and the ERC-1271 of Circle_SingleOwnerMSCA 1.0.0 proven from state
 
 **Sources, read 2026-11-01.** Circle stablecoin-evm fc85788 (sources/circle_stablecoin-evm_fc85788): `EIP3009.sol` 84-104
 (`transferWithAuthorization(…, uint8 v, bytes32 r, bytes32 s)` forwards `abi.encodePacked(r, s, v)` to the `bytes` form),
@@ -5149,7 +5151,7 @@ falls through to it. So S2 reads the programs called at the top level:
 | less than the amount | any | no match, as in section 7 |
 | equal | any | `verified` |
 | more | none | `failed:the_transfer_is_more_than_the_amount` |
-| more | one or more | `verified`, with a note that names them: that the facilitator accepts each of them as a wallet is not in the bundle |
+| more | one or more | `verified` (inside a call, 32.49), with a note that names them: that the facilitator accepts each of them as a wallet is not in the bundle |
 
 Read here, not said there: known programs out of the order of §3.1 are a layout Path 1 gives up on too, but the wallets Path 2 admits by default (§2.2.2) do
 not include the token programs, so more than the amount fails there as well. An operator that adds them to its own list is not covered.
@@ -5408,7 +5410,7 @@ hiero-ledger/hiero-consensus-node 3ea2d87 (`transaction.proto`, `transaction_con
 as `shard.realm.number`; asset `0.0.0` is HBAR. The method `transferExecutor`, accounts given as aliases, transfers that spend an allowance or call a hook, NFT transfers, fee limits and batch keys are `unsupported`: not read, never passed.
 The transaction is read as protobuf in its one spelling: an unknown field, a field given twice, a number not in its shortest form or bytes left over are refused. The SDK writes one copy for each node it may be sent to; the copies must differ in the node only.
 (b) Checks. H1: every account the transaction debits signed every copy, by the key in `payer_keys`. A key is written as the mirror node writes it (`{"_type","key"}`: ED25519, ECDSA_SECP256K1, or ProtobufEncoded for lists and thresholds); that it is the key of the account is the word of
-whoever asked the node. Without it H1 is `not_evaluated:payer_key_not_given`, which blocks the verdict. ECDSA is over Keccak-256 of the body, with s in the lower half.
+whoever asked the node, so only the reader's `--payer-keys` make H1 `verified` (32.49). Without it H1 is `not_evaluated:payer_key_not_given`, which blocks the verdict. ECDSA is over Keccak-256 of the body, with s in the lower half.
 H2: the transaction id names `extra.feePayer`, only the asset asked moves, each list sums to zero and the fee payer is debited nowhere (scheme rules 1 to 3). H3: `payTo` receives exactly `amount` and no one else receives (rules 4 and 5).
 K4 and T1 as in the other versions. The scheme's text names the settlement's transaction `transactionId` and the fee payer as `payer`; its code writes `transaction` and the paying account. Both are read; given together the two names must agree.
 (c) `chain_tx` is the record a mirror node gives (`tools/fetch_hedera.py` writes it), declared, not proven: `block_bound` is false. C1: same transaction id, type and memo, consensus time inside the validity the payer signed. C2: `SUCCESS`, and it is the transaction the settlement names.
@@ -5512,7 +5514,35 @@ A state file of before has no list of attempts: what it approved still counts in
 (e) What it does not show. An agent that gives one purchase two names is not seen: they are the word of who pays, and `does_not_show` says so when more than one payment is counted. The name is a hash of the merchant's checkout; without the checkout nobody has compared it.
 (f) A risk that somebody accepted changes none of this, as in 32.46 (e).
 
-### 32.49 Amendment 0.27.0 (2026-12-29; sections 5, 31, 32.24, 32.33, 32.48): bank transfers and card receipts
+### 32.49 Amendment 0.26.1 (2026-12-30; sections 3, 7, 28.3, 30.4, 32.10, 32.35, 32.43): what the bundle says of who signed is not a signature
+
+Security. The rule of 32.10, a `verified` read from the payer's state needs that state anchored, was applied to `payer_state` only. Tried on each kind of payment with bundles in which everything is made up, or everything but
+one real signature, five more outcomes were decided by a word of the bundle. Up to 0.26.0 each was `verified`, and the bundle `chain_verified`:
+
+| the bundle | up to 0.26.0 | from 0.26.1 |
+|---|---|---|
+| (a) `payer_wallet` (section 3) names a key of the forger's as the owner of any address: an address, the EIP-2098 form or a passkey, behind the proxy or EIP-7702 | L2.sig `verified (ERC-1271 CoinbaseSmartWallet)` or `(..., passkey)` | L2.sig `not_evaluated:payer_wallet_declared` |
+| (b) Solana: a `TransferChecked` whose authority is not among the accounts that sign | S2 `verified` | S2 `not_evaluated:transfer_authority_did_not_sign` |
+| (c) Solana: a transaction that the payer signed, a call of a program, with an amount declared in `meta.innerInstructions` | S2 `verified`, for any amount | S2 `not_evaluated:transfer_inside_a_program_call_declared` |
+| (d) Solana: a transfer that the payer signed, with its token or its payee in an address lookup table, and `meta.loadedAddresses` says which | S2 `verified`, for any payee and token | S2 `not_evaluated:transfer_accounts_in_a_declared_table` |
+| (e) Hedera: `payer_keys` in the bundle names a key of the forger's for any account | H1 `verified` | H1 `not_evaluated:payer_key_declared` |
+
+The verdict is then at most `chain_incomplete` (exit 2) and the level `none`: K3 follows L2.sig, `apc_guard.py` does not say `pay`, `apc_spend.py` answers `not_established`, and `apc_klobos.py`, which read K1 to K3 and not L2.sig, now reads it.
+A `failed` outcome stands as before: it is no gain to a forger. The proven level `finality_proven` was not reached by a made-up bundle, for it needs the reader's `--l1-checkpoint`; `inclusion_proof` was, with a made-up block, as section 30.2 says of that level.
+In (a) the note says what the rule of section 3 ends in, so an owner's signature that is good is still told from one that is not (`failed:owner_signature_recovers_...`). The two forms leave the closed list of 30.4.
+`payer_wallet` has no proof form: with it a payment from a Coinbase Smart Wallet is never `chain_verified`. A form proven from state, as 32.4 has for another wallet, is not written yet.
+In (b) the token program runs such a transfer for a multisig account or for a program's own address: nothing in the bundle shows which, or that it agreed. The signers are counted by their place in the signed message: an authority named through a lookup table is not one, also when `meta.loadedAddresses` says that the account there is a signer's. In (c) and (d) the signed message holds the program called, or the place in the table, and not the terms.
+S2 with (c) replaces `verified` in the rows of 32.35 for a transfer inside a call; a transfer at the top level beside a program outside the known ones is read as before.
+In (e) the key can come from the reader: `--payer-keys FILE` of `apc_verify.py`, `apc_guard.py` and `apc_spend.py`, a JSON file with the array alone, written like `payer_keys` (`tools/fetch_hedera.py` prints it under that name), asked by the reader to a node of their choice. The keys hold for that run only: a program that calls `verify_bundle` itself has none. For an account in it the reader's key is the one used, and H1 can be
+`verified`; `payer_key_not_given` stays for an account of which nobody gives a key. The MCP server, the register and `apc_report.py` have no such option: there a Hedera payment is `chain_incomplete`.
+
+Left as it was, because the outcome says whose word it is and no signature rests on it: the RPC record of an execution (`settlement_record`, 30.2), the mirror node's record of 32.43 (c), `inclusion_proof` with a block of the forger's, the trusted keys of a profile that names them (9), a list of a facilitator's signers (F2).
+Tried with a forgery and found closed: `payer_code` of 12.5 in its declared form (the signature must recover the payer itself), auth-capture (25: another's signature fails), and Stellar's other signers (20), `not_evaluated` without the ledger's state, as is XRPL's regular key (26).
+Measured: 1123 real bundles, 11 change, all with `payer_wallet` (`real_v02_wallet` 2, `real_v02_passkey` 1, `real_v03` 4, `real_v03_canonical` 4): `chain_verified` to `chain_incomplete`. None of the 114 on Solana changes: in each the authority signed, at the top level, with no table.
+The counts of a census written before (28, 32.8, 32.10) are of the version they name: a payment they count as `chain_verified` with `payer_wallet` is `chain_incomplete` now, and they were not run again.
+Versions: (a), (b), (c) and (d) are in every version published before this one, from the first tree (0.21.3) on; the forged bundles were run on 0.21.7, 0.21.14, 0.22.1, 0.25.0 and 0.26.0, all `chain_verified`. (e) is in 0.26.0 only. tests/test_declared_0261.py and tests/test_declared_nets_0261.py build them, with keys and accounts made for the test.
+
+### 32.50 Amendment 0.27.0 (2026-12-29; sections 5, 31, 32.24, 32.33, 32.48): bank transfers and card receipts
 
 `apc_bank.py`. What a chain proves of a USDC payment, no public record proves of a bank transfer or of a card payment. This section says what the documents of a bank and of a payment processor show of one open AP2 mandate, and by whose word.
 No network, no key of ours. In every example and in every test the accounts, names and payments are: Synthetic test data. Invented; no real person, account or card.
@@ -5534,7 +5564,7 @@ it, two are not told apart and none is called a second payment. The two document
 that profile, `iat`, `iss` and `tan`, each in `crit` and nothing else there; `typ` and `cty` may be absent. The key, its `kid`, the `iss` and the `tan` come from the reader. An unknown member is refused. `ACSC` and `ACCC` are settled; `RJCT` is refused; every other status is accepted and not settled, and holds the amount.
 Other banks' answers are not read. No signed form of a camt statement was found by a search on 2026-12-29: EBICS 3.0.2 signs orders of the customer, and calls the bank's own signature planned.
 (f) A receipt: the AP2 Payment Receipt at e1ea56d, ES256, with the key the reader gives; `reference` is the hash of the closed mandate as presented. Its schema has no amount and no currency (both of its occurrences read). So a card payment is never established here: at most `the_receipt_has_no_amount`. Two receipts
-of success with two `payment_id` for one closed mandate are `paid_twice`. The reader of card mandates before the payment is 32.50.
+of success with two `payment_id` for one closed mandate are `paid_twice`. The reader of card mandates before the payment is 32.51.
 (g) The breaches, in this order: `paid_after_the_revocation`, `paid_before_the_mandate`, `paid_after_the_mandate`, `another_payee`, `another_payer_account`, `another_currency`, `amount_over_the_mandate`, `a_term_of_the_mandate_is_broken`, `paid_twice`, `used_more_than_once`, `max_occurrences`, `budget`. Each has its `evidence`: a breach that only a
 file states is exit 1 and says so. A mandate with a member outside its AP2 type (a frequency that AP2 does not name, an `iat` that is not a number) breaks nothing: it cannot be read, and nothing is decided (exit 64). A count or a total has the evidence of its weakest payment. A breach shown is never hidden by a gap or by another document that is refused (`refused:<kind>_<n>:<code>` in `also`).
 (h) What is a gap and not a breach: less than the mandate; more, where the bank names charges; a debit in another currency without the instructed amount; a booking after the mandate's end (`the_order_is_not_shown_in_time`: a bank books days after the order) or without a date; a statement that says otherwise than a signed response,
@@ -5550,7 +5580,7 @@ It does not show that the payer passed a strong customer authentication. It does
 (n) `notices` says what the reader should know and that changes neither the verdict nor the exit code: `the_open_mandate_shows_no_expiry`, when no `exp` is read in the open mandate (AP2 does not require one, so it is no breach; a payment under it is never late), and the one of (b). An empty list when there is none.
 (o) Not read: the variable recurring payments of Open Banking UK (`domestic-vrps` and their consents). A body of theirs is refused as `member_not_known` or `member_missing`.
 
-### 32.50 Amendment 0.27.0 (new; input `apc-vi-1`): the Verifiable Intent v0.1 delegation chain, for card payments (apc_vi.py)
+### 32.51 Amendment 0.27.0 (new; input `apc-vi-1`): the Verifiable Intent v0.1 delegation chain, for card payments (apc_vi.py)
 
 The sources below were read on 2026-12-18 and `main` was again at 356c296 on 2026-12-29. No other section changes.
 

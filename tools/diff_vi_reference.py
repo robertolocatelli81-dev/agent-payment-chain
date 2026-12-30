@@ -1,4 +1,4 @@
-"""Differential of apc_vi.py (SPEC 32.50) against the reference verifier of Verifiable Intent (agent-intent/verifiable-intent
+"""Differential of apc_vi.py (SPEC 32.51) against the reference verifier of Verifiable Intent (agent-intent/verifiable-intent
 356c296, src/verifiable_intent/verification/chain.py verify_chain and constraint_checker.check_constraints; Apache-2.0).
 The same chains, built by tools/vi_build.py with one change each, go to both; one line per case.
 
