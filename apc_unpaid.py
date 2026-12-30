@@ -2,12 +2,13 @@
 authorization that expires leaves nothing on chain. The token's own state does: it keeps one word for each (payer, nonce), zero
 until that authorization is executed or cancelled, and it executes none from `validBefore` on.
 
-  python3 apc_unpaid.py PAYMENT.json --proof PROOF.json --final-block HASH
+  python3 apc_unpaid.py PAYMENT.json --proof PROOF.json --final-block HASH [--cancelled CANCEL.json --cancel-block HASH]
 
 PAYMENT: the x402 v2 PaymentPayload that was signed (`exact`, EIP-3009). PROOF: apc-nonce-proof/1 (apc_nonce_proof.py asks a node
 for it): a block header, and the Merkle proofs of that word and of the token's implementation under its state root. HASH: the block
 you know to be final, from nodes of yours: with it the node that gave the proof need not be believed. Offline.
-Exit 0: `expired_unsettled`: not executed up to that block, whose time is `validBefore` or later. Exit 1: `used_or_cancelled`: the
+CANCEL: apc-cancel-proof/1, the receipt that holds the token's AuthorizationCanceled event, under the header of its block, whose hash you know too (SPEC 32.58).
+Exit 0: `expired_unsettled`: not executed up to that block, whose time is `validBefore` or later; or `cancelled`: the payer cancelled it, and it was never executed. Exit 1: `used_or_cancelled`: the
 word is set; which of the two only the event tells. Exit 2: `open` (not executed up to that block, and still can be), or
 `could_not_be_checked` with the reason. Exit 64: usage. Exit 70: an error of this program, nothing decided.
 It says nothing of another payment for the same thing, nor of a token whose code is changed after that block."""
@@ -22,7 +23,8 @@ import apc_l1proof as lp  # noqa: E402
 import apc_nonce_slots  # noqa: E402
 import apc_verify  # noqa: E402
 
-FORMAT = "apc-nonce-proof/1"
+FORMAT, CANCEL = "apc-nonce-proof/1", "apc-cancel-proof/1"
+CANCELED = apc_block.keccak256(b"AuthorizationCanceled(address,bytes32)")
 KEYS = {"format", "block_header", "account", "nonce", "implementation"}
 
 
@@ -47,7 +49,31 @@ def _nodes(v, what):
     return [apc_block._hexbytes(x, what) for x in v]
 
 
-def unpaid(payment, proof, final_block):
+def _header(header, block, why):
+    if not isinstance(header, dict) or set(header) - set(apc_block.HEADER_BASE + apc_block.HEADER_OPT):
+        raise ValueError("proof: block_header has a member that is not of a header")
+    if apc_block.header_hash(header) != block:
+        raise Unknown(why)
+    return {"number": int(header["number"], 16), "hash": block, "timestamp": int(header["timestamp"], 16)}
+
+
+def cancelled(cancel, block, asset, payer, nonce):
+    """SPEC 32.58 (b): the block in which the token logged that this payer cancelled this nonce."""
+    if not isinstance(cancel, dict) or set(cancel) != {"format", "block_header", "transaction_index", "receipt_proof"} or cancel["format"] != CANCEL \
+            or type(cancel["transaction_index"]) is not int or not 0 <= cancel["transaction_index"] < 1 << 32:
+        raise ValueError("proof: not %s" % CANCEL)
+    nodes = _nodes(cancel["receipt_proof"], "receipt_proof")
+    at = _header(cancel["block_header"], block, "the_header_is_not_the_cancel_block")
+    root = bytes.fromhex(cancel["block_header"]["receiptsRoot"][2:])
+    raw = apc_block.verify_proof(root, apc_block.rlp(apc_block._int_bytes(cancel["transaction_index"])), nodes)
+    status, _, _, logs = apc_block.rlp_decode(raw if raw[:1] >= b"\xc0" else raw[1:])[:4]
+    want = [bytes.fromhex(asset[2:]), [CANCELED, bytes.fromhex(payer[2:]).rjust(32, b"\0"), bytes.fromhex(nonce[2:])], b""]
+    if status != b"\x01" or logs.count(want) != 1:
+        raise Unknown("no_cancellation_of_this_authorization_in_the_receipt")
+    return at
+
+
+def unpaid(payment, proof, final_block, cancel=None, cancel_block=None):
     pp = apc_verify.parse_payload(payment)
     acc, au = pp["accepted"], pp["auth"]
     if not isinstance(proof, dict) or set(proof) != KEYS or proof["format"] != FORMAT:
@@ -63,19 +89,32 @@ def unpaid(payment, proof, final_block):
             raise Unknown("token_storage_not_measured")
         if (acc["domain_name"], acc["domain_version"]) != apc_assets.ASSETS[acc["network"], acc["asset"]][2:4]:
             raise Unknown("signed_under_a_domain_that_is_not_the_token_s")
-        if not isinstance(header, dict) or set(header) - set(apc_block.HEADER_BASE + apc_block.HEADER_OPT):
-            raise ValueError("proof: block_header has a member that is not of a header")
-        if apc_block.header_hash(header) != final_block:
-            raise Unknown("the_header_is_not_the_final_block")
+        block = _header(header, final_block, "the_header_is_not_the_final_block")
         root = lp.account(bytes.fromhex(header["stateRoot"][2:]), bytes.fromhex(acc["asset"][2:]), paths["account"])[2]
         if lp.storage(root, where[1], paths["implementation"]) != where[2]:
             raise Unknown("token_implementation_not_the_measured_one")
-        word, time = lp.storage(root, where[0], paths["nonce"]), int(header["timestamp"], 16)
+        word, time = lp.storage(root, where[0], paths["nonce"]), block["timestamp"]
+        gone = None if cancel is None else cancelled(cancel, cancel_block, acc["asset"], au["from"], au["nonce"])
+        if gone and gone["number"] > block["number"]:
+            raise Unknown("the_final_block_is_before_the_cancellation")
+        if gone and gone["number"] == block["number"] and gone["hash"] != block["hash"]:
+            raise Unknown("two_blocks_at_one_height")
+        if gone and not word:
+            raise Unknown("the_event_and_the_state_disagree")
     except (Unknown, apc_block.BlockRefusal) as e:
         return dict(facts, outcome="could_not_be_checked", reason=str(e))
-    facts["block"] = {"number": int(header["number"], 16), "hash": final_block, "timestamp": time}
+    facts["block"] = block
+    if gone:
+        return dict(facts, outcome="cancelled", cancel_block=gone)
     # FiatTokenV2 requires block.timestamp < validBefore, and no later block has an earlier time
     return dict(facts, outcome="used_or_cancelled" if word else "expired_unsettled" if time >= au["validBefore"] else "open")
+
+
+def read_cancel(path, block):
+    """The two options of a cancellation, both or neither, as `unpaid` takes them."""
+    if (path is None) != (block is None):
+        raise ValueError("--cancelled and --cancel-block: both, or neither")
+    return () if path is None else (apc_verify.strict_json(apc_verify.read_bundle_bytes(path).decode("utf-8")), "0x" + apc_block._hexbytes(block, "--cancel-block", 32).hex())
 
 
 def main(argv):
@@ -84,16 +123,18 @@ def main(argv):
     p.add_argument("payment")
     p.add_argument("--proof", required=True, action="append")
     p.add_argument("--final-block", required=True, action="append")
+    p.add_argument("--cancelled", action="append")
+    p.add_argument("--cancel-block", action="append")
     try:
         a = p.parse_args(argv[1:])
     except SystemExit as e:
         return 64 if e.code else 0
     try:
-        if len(a.proof) > 1 or len(a.final_block) > 1:
+        if any(len(x or ()) > 1 for x in (a.proof, a.final_block, a.cancelled, a.cancel_block)):
             raise ValueError("an option is given twice")
         final = "0x" + apc_block._hexbytes(a.final_block[0], "--final-block", 32).hex()
         payment, proof = (apc_verify.strict_json(apc_verify.read_bundle_bytes(f).decode("utf-8")) for f in (a.payment, a.proof[0]))
-        out = unpaid(payment, proof, final)
+        out = unpaid(payment, proof, final, *read_cancel(a.cancelled and a.cancelled[0], a.cancel_block and a.cancel_block[0]))
     except (OSError, ValueError, apc_verify.Refusal, apc_block.BlockRefusal) as e:
         print("apc_unpaid: nothing decided: %s" % e, file=sys.stderr)
         return 64
@@ -101,7 +142,7 @@ def main(argv):
         print("apc_unpaid: nothing decided, an error of this program: %r" % e, file=sys.stderr)
         return 70
     print(json.dumps(out, sort_keys=True))
-    return {"expired_unsettled": 0, "used_or_cancelled": 1}.get(out["outcome"], 2)
+    return {"expired_unsettled": 0, "cancelled": 0, "used_or_cancelled": 1}.get(out["outcome"], 2)
 
 
 if __name__ == "__main__":

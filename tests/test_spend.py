@@ -1205,6 +1205,25 @@ class Terms(unittest.TestCase):
                 self.assertEqual((r["verdict"], r["reason"], "total" in r), ("not_established", "payment_inside_another_call:" + tx, False))
                 self.assertEqual([(x["index"], x["state"]) for x in r["by_payment"]], [(0, "cannot_be_used"), (1, "cannot_be_used")])
 
+    def test_what_came_back(self):
+        """SPEC 32.58 (a): gross and returned apart, the total untouched; a payee is told from anybody else only where the statement names the sender."""
+        real, o = sp.apc_verify.verify_bundle, self.opened()
+        with mock.patch.object(sp.apc_verify, "verify_bundle", lambda doc: real({k: v for k, v in doc.items() if k != "chain_tx"})):
+            a, far, tx = self.at(self.pay(o, 700), 0), "0x" + "cd" * 20, lambda i: "0x%064x" % (1000 + i)
+            none = self.events([], asset=SECOND, start=0)
+            for more, want in (([(tx(1), 0, T.NOW + 5, 3 * 10 ** 6), (tx(2), 0, T.NOW + 6, 10 ** 6, far)], (4 * 10 ** 6, 3 * 10 ** 6, [True, False])), ([(tx(2), 0, T.NOW + 6, 10 ** 6, far)], (10 ** 6, 0, [False])), ([], (0, 0, [])),
+                               ([(tx(1), 0, T.NOW + 5, 9 * 10 ** 6)], (9 * 10 ** 6, 9 * 10 ** 6, [True]))):       # more than was paid
+                r = self.ask([a], self.events([(a, 0, T.NOW), *more]) + none, whole=True)
+                row = next(x for x in r["by_token"] if x["asset"] == T.USDC.lower())
+                self.assertEqual((r["verdict"], r["total"], row["paid"], row["received"], row["returned_by_payees"], [x["from_a_payee"] for x in r["received"]]), ("mandate_respected", 700, 7 * 10 ** 6, *want))
+                self.assertEqual(row["net"], row["paid"] - row["received"])
+            r = self.ask([a], self.said([(a, T.NOW), ("0xback", T.NOW + 5, 5)]), whole=True)
+            self.assertEqual(([x["returned_by_payees"] for x in r["by_token"]], [x["from_a_payee"] for x in r["received"]]), (["not_stated", 0], ["not_stated"]))
+            small = self.opened([RANGE, budget(6), again(), self.only])                         # what came back opens no room under the total
+            b = self.at(self.pay(small, 700), 0)
+            r = self.ask([b], self.events([(b, 0, T.NOW), (tx(1), 0, T.NOW + 5, 7 * 10 ** 6)]) + none, whole=True)
+            self.assertEqual((r["verdict"], r["reason"], r["by_token"][0]["returned_by_payees"]), ("mandate_exceeded", "budget", 7 * 10 ** 6))
+
     def test_the_grammar_of_format_2(self):
         x = self.at(self.pay(self.opened()), 4)
         good = self.events([(x, 4, T.NOW), (x, 5, T.NOW, 3)])[0]

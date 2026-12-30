@@ -351,7 +351,7 @@ class Guard(unittest.TestCase):
         first, second = pay(o, 10, purchase="a"), pay(o, 10, purchase="a")
 
         def release(doc, outcome):
-            with mock.patch.object(apc_unpaid, "unpaid", lambda payment, proof, final: {"outcome": outcome, "nonce": payment["payload"]["authorization"]["nonce"]}):
+            with mock.patch.object(apc_unpaid, "unpaid", lambda payment, proof, final, *cancel: {"outcome": outcome, "nonce": payment["payload"]["authorization"]["nonce"]}):
                 r = g.release(copy.deepcopy(doc), {}, "0x", db, NOW + 9)
             self.assertEqual(r["unpaid"]["nonce"], doc["payment_payload"]["payload"]["authorization"]["nonce"])
             return r["decision"]
@@ -362,7 +362,7 @@ class Guard(unittest.TestCase):
             self.assertEqual(ask(pay(o, 10, purchase="b"), db, unit="minor"), "budget_exceeded")             # the amount is held
         with self.assertRaisesRegex(ValueError, "not approved here"):
             release(second, "expired_unsettled")
-        self.assertEqual([release(first, x) for x in ("expired_unsettled", "expired_unsettled")], ["released"] * 2)
+        self.assertEqual([release(first, x) for x in ("cancelled", "expired_unsettled")], ["released"] * 2)
         self.assertEqual(ask(first, db, unit="minor"), "already_approved")                                    # the same payment never again
         self.assertEqual(ask(second, db, unit="minor"), "pay")
         self.assertEqual(ask(pay(o, 10, purchase="a"), db, unit="minor"), "this_purchase_has_an_earlier_attempt")
@@ -385,6 +385,24 @@ class Guard(unittest.TestCase):
             self.assertEqual(db.execute("SELECT released_at FROM attempts").fetchone(), (NOW if want[0] == "released" else None,))
             g.release(doc, proof, U.final(proof), db, NOW + 5)                                                 # shown again later: the time of the release is the first
             self.assertEqual(db.execute("SELECT released_at FROM attempts").fetchone(), (NOW if want[0] == "released" else None,))
+
+    def test_a_release_by_a_cancellation(self):
+        """SPEC 32.58 (d): before its validBefore, on the command line; the same proof without the event leaves it held."""
+        from tests import test_unpaid as U
+        proof, c = U.built(1, time=U.UNTIL - 100), U.cancel()
+        doc = {"bundle_version": "apc-0.1", "payment_payload": U.NEVER}
+        with tempfile.TemporaryDirectory() as t:
+            def f(name, v):
+                with open(os.path.join(t, name), "w", encoding="utf-8") as fh:
+                    json.dump(v, fh)
+                return os.path.join(t, name)
+            s = os.path.join(t, "s.db")
+            with contextlib.closing(g.open_state(s, True)) as db:
+                db.execute("INSERT INTO attempts VALUES ('u', 'p', NULL, ?, NULL)", (hashlib.sha256(json.dumps(doc, sort_keys=True, separators=(",", ":")).encode()).hexdigest(),))
+            give, event = (f("d", doc), "--state", s, "--release", f("p", proof), "--final-block", U.final(proof)), ("--cancelled", f("c", c), "--cancel-block", U.final(c))
+            for a, want in ((give, 1), (give + event[:2], 64), (give + event[2:], 64), (give[:3] + event, 64), (give + event[:3] + (U.final(proof),), 1), (give + event, 0)):
+                with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+                    self.assertEqual(g.main(["apc_guard.py", *a]), want, a[7:])
 
     def test_the_release_on_the_command_line(self):
         import apc_unpaid

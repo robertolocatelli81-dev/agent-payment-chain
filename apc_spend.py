@@ -477,10 +477,15 @@ def spend(docs, user_key, statements, budget_unit=None, status_key=None, status_
         gaps += ["a_statement_of_a_node_not_declared:" + s for s in nodes if s not in asked]
         gaps += ["a_node_asked_gives_no_statement:%s:%s" % (s, label(p)) for p in found for s in sorted(asked) if s not in {x for x, _, _ in found[p]}]
     breaches = [x for x in LIMITS if any(x in r["over"] for r in rows)]
+    payees = {(u["place"], u["to"]) for _, _, _, u in counted}
+    for r in received:          # SPEC 32.58 (a): who sent it, when the statement says so; never why
+        r["from_a_payee"] = "not_stated" if r["from"] is None else ((r["network"], r["account"], r["asset"]), r["from"]) in payees
+    back = {p: [r for r in received if (r["network"], r["account"], r["asset"]) == p] for p in found}
     came = {p: sum(r["units"] for r in received if (r["network"], r["account"], r["asset"]) == p) for p in found}
     told = {"mandate_sha256": head["mandate"], "payments": len(counted), "total": total, "held": held, "clock_tolerance": tolerance, "currency": currency, "as_of": as_of,
             "network": accounts[0][0] if len({n for n, _ in accounts}) == 1 else None, "accounts": [":".join(a) for a in accounts],
-            "by_token": [{"network": p[0], "account": p[1], "asset": p[2], "paid": paid.get(p, 0), "received": came[p], "net": paid.get(p, 0) - came[p]} for p in found],
+            "by_token": [{"network": p[0], "account": p[1], "asset": p[2], "paid": paid.get(p, 0), "received": came[p],
+                          "returned_by_payees": "not_stated" if any(r["from"] is None for r in back[p]) else sum(r["units"] for r in back[p] if r["from_a_payee"]), "net": paid.get(p, 0) - came[p]} for p in found],
             "received": sorted(received, key=lambda r: (r["time"], r["transaction"], r["index"] or 0, r["network"], r["account"], r["asset"])),
             "not_counted": sorted(tx for txs in left.values() for tx in txs), "nodes": nodes, "nodes_asked": sorted(asked),
             "statements": sorted([d["source"], d["asset"], hashlib.sha256(json.dumps(d, sort_keys=True, separators=(",", ":")).encode("utf-8")).hexdigest()] for d in used)}

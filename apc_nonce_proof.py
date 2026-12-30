@@ -1,9 +1,11 @@
-"""apc_nonce_proof.py RPC_URL PAYMENT.json OTHER_RPC_URL ... > PROOF.json: asks a node for what apc_unpaid.py checks offline
+"""apc_nonce_proof.py RPC_URL PAYMENT.json OTHER_RPC_URL ... [--cancelled TRANSACTION] > PROOF.json: asks a node for what apc_unpaid.py checks offline
 (apc-nonce-proof/1, SPEC 32.32). Read-only JSON-RPC. RPC_URL must answer eth_getProof; the others say if the block is final.
 Few public nodes keep the proofs of a final block: where RPC_URL does not, the proof is taken at its latest block, and this program
 waits until every node named holds that block final with the same hash (on Base about twenty minutes, on Ethereum about fifteen).
+With --cancelled it writes apc-cancel-proof/1 instead (SPEC 32.58): the receipt of the transaction that cancelled the authorization; the hash is then for --cancel-block.
 The hash is printed on standard error, for --final-block: it is the word of those nodes, so name nodes that you trust."""
 import json
+import re
 import sys
 import time
 
@@ -33,6 +35,23 @@ def ask(url, payment, tag):
     return proof, block["hash"]
 
 
+def ask_cancel(url, payment, transaction):
+    pp = apc_verify.parse_payload(payment)
+    acc, au = pp["accepted"], pp["auth"]
+    if int(apc_statement.rpc(url, "eth_chainId", []), 16) != acc["chain_id"]:
+        raise SystemExit("the node is of another network")
+    receipt = apc_statement.rpc(url, "eth_getTransactionReceipt", [transaction])
+    block, at = apc_statement.rpc(url, "eth_getBlockByNumber", [receipt["blockNumber"], False]), int(receipt["transactionIndex"], 16)
+    pairs = [(apc_block.rlp(apc_block._int_bytes(i)), apc_block.encode_receipt(r, i)) for i, r in enumerate(apc_statement.rpc(url, "eth_getBlockReceipts", [receipt["blockNumber"]]))]
+    proof = {"format": apc_unpaid.CANCEL, "block_header": {k: block[k] for k in FIELDS if k in block}, "transaction_index": at,
+             "receipt_proof": ["0x" + x.hex() for x in apc_block.trie_proof(pairs, apc_block.rlp(apc_block._int_bytes(at)))]}
+    try:
+        apc_unpaid.cancelled(proof, block["hash"], acc["asset"], au["from"], au["nonce"])
+    except apc_unpaid.Unknown as e:
+        raise SystemExit("the proof does not hold: %s" % e) from None
+    return proof, block["hash"]
+
+
 def main(argv):
     try:
         return _main(argv)
@@ -45,18 +64,22 @@ def _main(argv):
     if len(argv) == 2 and argv[1] in ("-h", "--help"):
         print(__doc__)
         return 0
-    if len(argv) < 4 or len(set(argv[1:])) != len(argv) - 1:
+    cancel = argv[-1] if argv[-2:-1] == ["--cancelled"] else None
+    argv = argv if cancel is None else argv[:-2]
+    if len(argv) < 4 or len(set(argv[1:])) != len(argv) - 1 or any(x.startswith("-") for x in argv[1:]) or cancel is not None and not re.fullmatch("0x[0-9a-fA-F]{64}", cancel):
         print(__doc__.split(":")[0], file=sys.stderr)
         return 64
     url, others = argv[1], argv[3:]
     try:
         payment = apc_verify.strict_json(apc_verify.read_bundle_bytes(argv[2]).decode("utf-8"))
         try:
-            proof, final = ask(url, payment, "finalized")
+            proof, final = ask_cancel(url, payment, cancel) if cancel else ask(url, payment, "finalized")
         except SystemExit as e:
+            if cancel:
+                raise
             print("not at the final block (%s): at the latest one, then waiting" % e, file=sys.stderr)
             proof, final = ask(url, payment, "latest")
-        out = apc_unpaid.unpaid(payment, proof, final)          # a wrong answer is found before the wait
+        out = {"outcome": None} if cancel else apc_unpaid.unpaid(payment, proof, final)          # a wrong answer is found before the wait
     except (OSError, ValueError, apc_verify.Refusal, apc_block.BlockRefusal) as e:
         print("apc_nonce_proof: %s" % e, file=sys.stderr)
         return 64

@@ -147,6 +147,83 @@ class Built(unittest.TestCase):
             self.assertEqual(u.unpaid(NEVER, dict(NEVER_PROOF, block_header=h), final(NEVER_PROOF))["outcome"], "could_not_be_checked")
 
 
+def cancel(logs=None, status=b"\x01", number=None, index=1, others=2):
+    """A block made here whose receipt `index` holds these logs; by default the token's own event for NEVER."""
+    log = [bytes.fromhex(KEY[1][2:]), [u.CANCELED, bytes.fromhex(AU["from"][2:]).rjust(32, b"\0"), bytes.fromhex(AU["nonce"][2:])], b""]
+    rlp = lambda i: ab.rlp(ab._int_bytes(i))  # noqa: E731
+    pairs = [(rlp(i), b"\x02" + ab.rlp([status if i == index else b"\x01", b"\x05", bytes(256), ([log] if logs is None else logs(log)) if i == index else []])) for i in range(others + 1)]
+    h = dict(NEVER_PROOF["block_header"], receiptsRoot="0x" + ab.trie_root(pairs).hex(), number=hex(int(NEVER_PROOF["block_header"]["number"], 16) - 5 if number is None else number))
+    return {"format": u.CANCEL, "block_header": h, "transaction_index": index, "receipt_proof": ["0x" + x.hex() for x in ab.trie_proof(pairs, rlp(index))]}
+
+
+class Cancelled(unittest.TestCase):
+    """SPEC 32.58 (b): the event, beside the state. The blocks are made here."""
+    def ask(self, c, word=1, block=None, **kw):
+        proof = built(word, **kw)
+        r = u.unpaid(NEVER, proof, final(proof), c, block or final(c))
+        return r.get("reason") or r["outcome"]
+
+    def test_the_event_and_the_word(self):
+        now = int(NEVER_PROOF["block_header"]["number"], 16)
+        self.assertEqual(u.CANCELED.hex(), "1cdd46ff242716cdaa72d159d339a485b3438398348d68f09d7c8c0a59353d81")
+        for time in (UNTIL - 100, UNTIL, UNTIL + 100):              # cancelling has no time check
+            self.assertEqual(self.ask(cancel(), time=time), "cancelled")
+        self.assertEqual(self.ask(cancel(), implementation=5), "token_implementation_not_the_measured_one")
+        for c, word, want in ((cancel(), 0, "the_event_and_the_state_disagree"), (cancel(number=now + 1), 1, "the_final_block_is_before_the_cancellation"), (cancel(number=now + 1), 0, "the_final_block_is_before_the_cancellation"),
+                              (cancel(number=now), 1, "two_blocks_at_one_height")):
+            self.assertEqual(self.ask(c, word), want)
+        no = "no_cancellation_of_this_authorization_in_the_receipt"
+        used = ab.keccak256(b"AuthorizationUsed(address,bytes32)")
+        for logs in (lambda x: [], lambda x: [x, x], lambda x: [[b"\x11" * 20, *x[1:]]], lambda x: [[x[0], [used, *x[1][1:]], b""]], lambda x: [[x[0], [x[1][0], b"\x11" * 32, x[1][2]], b""]],
+                     lambda x: [[x[0], [*x[1][:2], b"\x11" * 32], b""]], lambda x: [[x[0], x[1], b"\x01"]]):
+            self.assertEqual(self.ask(cancel(logs)), no)
+        self.assertEqual(self.ask(cancel(status=b"")), no)
+        self.assertEqual(self.ask(cancel(lambda x: [[b"\x11" * 20, [], b"y"], x])), "cancelled")
+        c = cancel()
+        self.assertEqual(self.ask(c, block="0x" + "11" * 32), "the_header_is_not_the_cancel_block")
+        for i in (0, 2, 3, 200):
+            self.assertNotEqual(self.ask(dict(c, transaction_index=i)), "cancelled")
+        self.assertNotEqual(self.ask(dict(c, receipt_proof=c["receipt_proof"][:-1] or ["0x80"])), "cancelled")
+        for bad in (None, {}, dict(c, x=1), dict(c, format=u.FORMAT), dict(c, transaction_index="0x1"), dict(c, transaction_index=True), dict(c, transaction_index=-1), dict(c, receipt_proof=[]),
+                    dict(c, block_header=dict(c["block_header"], hash="0x")), {k: v for k, v in c.items() if k != "receipt_proof"}):
+            with self.assertRaises(ValueError):
+                u.cancelled(bad, final(c), KEY[1], AU["from"], AU["nonce"])
+        self.assertNotEqual(self.ask(dict(c, receipt_proof=["0x8"])), "cancelled")
+
+    def test_the_program_and_the_question_to_a_node(self):
+        c, proof = cancel(), built(1)
+        with tempfile.TemporaryDirectory() as t:
+            def f(name, v):
+                with open(os.path.join(t, name), "w", encoding="utf-8") as fh:
+                    json.dump(v, fh)
+                return os.path.join(t, name)
+            base = ["x", os.path.join(D, "never_paid.json"), "--proof", f("p", proof), "--final-block", final(proof)]
+            more = ["--cancelled", f("c", c), "--cancel-block", final(c)]
+            for a, want in ((base, 1), (base + more, 0), (base + more[:2], 64), (base + more[2:], 64), (base + more + more[:2], 64), (base + more[:3] + [final(proof)], 2)):
+                with contextlib.redirect_stdout(io.StringIO()) as out, contextlib.redirect_stderr(io.StringIO()):
+                    self.assertEqual(u.main(a), want)
+            self.assertEqual(json.loads(out.getvalue())["reason"], "the_header_is_not_the_cancel_block")
+        log = [{"address": KEY[1], "topics": ["0x" + u.CANCELED.hex(), "0x" + AU["from"][2:].rjust(64, "0"), AU["nonce"]], "data": "0x"}]
+        receipts = [{"type": "0x2", "status": "0x1", "cumulativeGasUsed": "0x5", "logsBloom": "0x" + "00" * 256, "logs": log if i == 1 else []} for i in range(3)]
+        block = dict(c["block_header"], hash=final(c))
+
+        def rpc(url, method, params):
+            return {"eth_chainId": hex(int(KEY[0].split(":")[1])), "eth_getTransactionReceipt": {"blockNumber": block["number"], "transactionIndex": self.at}, "eth_getBlockReceipts": receipts, "eth_getBlockByNumber": block}[method]
+        tx = "0x" + "cd" * 32
+
+        def go(*a):
+            with mock.patch.object(np.apc_statement, "rpc", rpc), contextlib.redirect_stdout(io.StringIO()) as out, contextlib.redirect_stderr(io.StringIO()) as err:
+                return np.main(["x", "a", os.path.join(D, "never_paid.json"), *a]), out.getvalue(), err.getvalue()
+        self.at = "0x1"
+        rc, out, err = go("b", "--cancelled", tx)
+        self.assertEqual((rc, json.loads(out), final(c) in err), (0, c, True))
+        for a in (("--cancelled", tx), ("b", "--cancelled"), ("b", "--cancelled", "x"), ("--cancelled", tx, "b"), ("b", "--cancelled", tx, "--cancelled", tx)):
+            self.assertEqual(go(*a)[:2], (64, ""), a)
+        self.at = "0x0"
+        with self.assertRaisesRegex(SystemExit, "does not hold: no_cancellation"):
+            go("b", "--cancelled", tx)
+
+
 class Table(unittest.TestCase):
     def test_rows(self):
         import apc_assets

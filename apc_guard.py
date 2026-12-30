@@ -4,7 +4,7 @@ payment and its AP2 mandate; then what only the payer's side can know: the time 
   python3 apc_guard.py BUNDLE.json --user-key JWK.json --state FILE [--new-state] [--budget-unit major|minor]
                        [--status-key JWK.json] [--status-max-age SECONDS] [--sign SEED_FILE [--sign-ml-dsa SEED_FILE]]
                        [--gap-loss no_rule_found|rule:NAME] [--evidence FILE] [--payer-keys KEYS.json]
-  python3 apc_guard.py BUNDLE.json --state FILE --release PROOF.json --final-block HASH
+  python3 apc_guard.py BUNDLE.json --state FILE --release PROOF.json --final-block HASH [--cancelled CANCEL.json --cancel-block HASH]
 
 BUNDLE: a bundle with `mandate` and no settlement (apc-0.1 or apc-0.2 with an EIP-3009 authorization, or apc-0.5 on Solana).
 --user-key: the P-256 public key (JWK) that must have signed the open mandate: without it an agent could sign its own.
@@ -21,7 +21,7 @@ it, by name, or `no_rule_found` if you looked and found none. It is written besi
 is `not_stated` (SPEC 32.33).
 --evidence: what was available at the signature, for whoever reads the decision later: the JSON text "none", or a list of records, each with its hash, source, method,
 verifier, outcome and time (SPEC 32.57). It is your word, written beside the decision, and never changes it; without the option it is `not_stated`.
---release: BUNDLE was approved here and never paid; PROOF and HASH as in apc_unpaid.py. Shown expired and not executed, it no longer counts and its
+--release: BUNDLE was approved here and never paid; PROOF, CANCEL and HASH as in apc_unpaid.py. Shown expired and not executed, or cancelled, it no longer counts and its
 purchase can be tried again: exit 0, `released`. Otherwise it is still held: exit 1. Nothing is approved by it. EIP-3009 only: an approval on Solana, on Hedera or of another token is held for good (SPEC 32.48 (d)).
 Exit 0: approved AND recorded, send it. Exit 1: do not send. Exit 64: usage or a failure, nothing decided and nothing stored.
 Every "stop" is recorded there too. Moving the file away stops every payment. An approved payment counts even if it is never sent. It binds only a payer that asks before sending: a payment sent without asking, or
@@ -295,14 +295,14 @@ def decide(doc, user_key, db, now, budget_unit=None, status_key=None, status_max
         return out
 
 
-def release(doc, proof, final_block, db, now):
+def release(doc, proof, final_block, db, now, *cancel):
     """SPEC 32.48 (d): an approved payment that the token's own state shows not executed, and too late to be, is not an attempt any more."""
     import apc_unpaid
     bundle = hashlib.sha256(json.dumps(doc, sort_keys=True, separators=(",", ":")).encode("utf-8")).hexdigest()
     if not db.execute("SELECT 1 FROM attempts WHERE bundle_sha256 = ?", (bundle,)).fetchone():
         raise ValueError("--release: this payment was not approved here")
-    out = apc_unpaid.unpaid(apc_v1.read(doc)["payment_payload"], proof, final_block)
-    done = out["outcome"] == "expired_unsettled"
+    out = apc_unpaid.unpaid(apc_v1.read(doc)["payment_payload"], proof, final_block, *cancel)
+    done = out["outcome"] in ("expired_unsettled", "cancelled")
     if done:
         db.execute("UPDATE attempts SET released_at = ? WHERE bundle_sha256 = ? AND released_at IS NULL", (now, bundle))
     return {"decision": "released" if done else "still_held", "bundle_sha256": bundle, "evaluated_at": now, "unpaid": out}
@@ -390,6 +390,8 @@ def main(argv):
     p.add_argument("--evidence")
     p.add_argument("--release")
     p.add_argument("--final-block")
+    p.add_argument("--cancelled")
+    p.add_argument("--cancel-block")
     opts = [a.split("=", 1)[0] for a in argv[1:] if a.startswith("--")]
     try:
         a = p.parse_args(argv[1:])
@@ -399,13 +401,15 @@ def main(argv):
     try:
         if len(opts) != len(set(opts)):
             raise ValueError("an option is given twice")
-        if a.release is not None or a.final_block is not None:
-            if set(opts) != {"--state", "--release", "--final-block"}:
-                raise ValueError("--release: with --state and --final-block, and nothing else")
+        if any(x is not None for x in (a.release, a.final_block, a.cancelled, a.cancel_block)):
+            import apc_unpaid
+            if set(opts) - {"--cancelled", "--cancel-block"} != {"--state", "--release", "--final-block"}:
+                raise ValueError("--release: with --state and --final-block, the two of a cancellation if there was one, and nothing else")
+            cancel = apc_unpaid.read_cancel(a.cancelled, a.cancel_block)
             final = "0x" + apc_block._hexbytes(a.final_block, "--final-block", 32).hex()
             doc, proof = (apc_verify.strict_json(apc_verify.read_bundle_bytes(f).decode("utf-8")) for f in (a.bundle, a.release))
             with contextlib.closing(open_state(a.state, False)) as db:
-                out = release(doc, proof, final, db, int(time.time()))
+                out = release(doc, proof, final, db, int(time.time()), *cancel)
             print(json.dumps(out, sort_keys=True))
             return 0 if out["decision"] == "released" else 1
         if a.user_key is None:

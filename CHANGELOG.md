@@ -35,6 +35,11 @@ The rules and the measurements behind each entry are in `SPEC.md`; each entry na
   (`apc_guard.py --evidence FILE`: each record with its hash, source, method, verifier, outcome and time; or `none`), the SHA-256 of the signed
   payment, and the budget unit of the run. The two readers print them beside the verdict and never in it. Formats 1 and 2 are read as before;
   apc 0.26.1 and earlier cannot read format 3 (SPEC 32.57).
+- New: `apc_spend.py` tells what came back from a payee that was paid (`returned_by_payees`, and `from_a_payee` in each entry of `received`). The
+  total stays what was paid: nothing that came in is taken from it. Where the statement does not name the sender both are `not_stated` (SPEC 32.58 (a)).
+- New: `apc_unpaid.py --cancelled` tells an authorization that its payer cancelled from one that was executed, by the token's own
+  `AuthorizationCanceled` event under a block you know to be final: `cancelled`, exit 0. `apc_nonce_proof.py --cancelled` asks a node for the
+  proof, and `apc_guard.py --release` accepts it (SPEC 32.58 (b) to (d)).
 
 ## 0.26.1 (2026-12-30; SPEC 32.49)
 
