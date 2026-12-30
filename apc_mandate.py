@@ -493,6 +493,27 @@ def _shown(terms, hidden, out):
     return _first(r for _, r in out), out
 
 
+def stated(oc, cc, out):
+    """SPEC 32.53: what the open Mandate Content states of a payment, three findings apart, from the outcomes `out` of its terms. A limit that it does not
+    state is `not_stated`, never a match; a budget is of the whole mandate, not of one payment."""
+    cons = oc.get("constraints") if isinstance(oc.get("constraints"), list) else []
+    kinds = {"constraints[%d]" % i: c.get("type") for i, c in enumerate(cons) if isinstance(c, dict) and isinstance(c.get("type"), str)}
+    said = {}
+    for at, r in out:
+        said.setdefault(kinds.get(at, at), []).append(r)
+    one = lambda names, good: next((w for w in ("differs", "not_read", good) if w in {  # noqa: E731
+        "differs" if r.startswith("failed") else good if r == "verified" else "not_read" for n in names for r in said.get(n, ())}), "not_stated")
+    exact, amount = one(("preset.payment_amount",), "equal"), one(("payment.amount_range",), "within")
+    if "differs" in (exact, amount):
+        a, tops = _amount(cc.get("payment_amount")), [_amount(oc["payment_amount"])] if exact == "differs" else []
+        tops += [(c.get("max"), c.get("currency")) for c in cons if isinstance(c, dict) and c.get("type") == "payment.amount_range"]
+        amount = "over" if a and any(t and _is_int(t[0]) and t[1] == a[1] and a[0] > t[0] for t in tops) else "differs"
+    elif exact != "not_stated":
+        amount = exact if amount != "not_read" else amount
+    return {"purchase": "names_an_open_checkout" if "payment.reference" in kinds.values() else "not_stated",
+            "payee": one(("preset.payee", "payment.allowed_payees"), "matches"), "amount": amount}
+
+
 def _first(outcomes):
     outcomes = list(outcomes)
     return next((x for x in outcomes if x.startswith("failed")), None) or \
@@ -631,6 +652,7 @@ def check(member, au, acc, btime, tsa_cert=None, svm=None):
     _, rep["constraints"] = evaluate_mp3(oc, cc, mod, arts, sd_alg, btime)
     res["MP3"], rep["constraints"] = _shown(oc, o["hidden"], rep["constraints"])
     rep["constraints"] = [list(x) for x in rep["constraints"]]
+    rep["stated"] = stated(oc, cc, rep["constraints"])
     # MP4 (SPEC 31.4; on Solana and Hedera, SPEC 31.9 and 32.43: the memo carries the chain's SHA-256, this specification's own binding)
     if svm is None:
         n = "verified" if au["nonce"] == _keccak_hex(member["chain"].encode("ascii")) else "failed:nonce_not_the_chain_hash"

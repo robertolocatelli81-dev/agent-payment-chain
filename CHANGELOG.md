@@ -15,6 +15,14 @@ The rules and the measurements behind each entry are in `SPEC.md`; each entry na
 - Changed: `nucleo/` is omega-nucleo-comune 0.11.0. No verdict changes; two messages of the register name that version (SPEC 32.52).
 - Fixed: a reply of a time-stamping authority cut before its end is said to be so. Digits that are not 0 to 9 in a JSON number are refused on every
   Python (SPEC 32.52).
+- New: the purchase, the payee and the amount are three findings, `against_the_mandate` in each row of `apc_spend.py` and `apc_bank.py` and
+  `mandate.stated` in the report of `apc_verify.py`. What the mandate does not state is `not_stated`, never a match (SPEC 32.53).
+- Changed, a verdict: a payment on the chain for more than the mandate allows for one payment, or to a payee it does not allow, is
+  `mandate_exceeded`, exit 1, from `apc_spend.py`: `amount_over_the_mandate`, `another_payee`. It was `not_established`, exit 2 (SPEC 32.53).
+- Changed, a verdict, look at your commands: a payment settled after a revocation is a breach only when its agent signed after it too, by the
+  agent's own word. Signed before, or not shown when, it is `not_established`, exit 2, with its times in the row (`stop`). It was
+  `mandate_exceeded`, exit 1. `--stop-cancels-signed`, for a mandate whose terms say so, gives that answer again (SPEC 32.54).
+- New: `budget_unit` in the answers of `apc_spend.py` and of the two bank readers: the unit is the reader's word.
 
 ## 0.26.1 (2026-12-30; SPEC 32.49)
 

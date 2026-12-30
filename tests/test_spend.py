@@ -92,7 +92,7 @@ class Spend(unittest.TestCase):
                                   ({"iat": T.NOW, "value": 1}, T.OTHER.jwk, "paid_after_the_revocation")):
             with self.subTest(want), tempfile.TemporaryDirectory() as d:
                 solana_round(d, listed)
-                r = spend([load("solana_%d" % i, d) for i in (0, 2, 4)], T.USER.jwk, [load("solana_node%d" % i, d) for i in (1, 2)], "minor", key)
+                r = spend([load("solana_%d" % i, d) for i in (0, 2, 4)], T.USER.jwk, [load("solana_node%d" % i, d) for i in (1, 2)], "minor", key, stop_cancels_signed=True)
                 self.assertEqual(r.get("reason", r["verdict"]).split(":")[0], want, r)
 
     def test_the_status_named_by_the_pack(self):
@@ -108,7 +108,7 @@ class Spend(unittest.TestCase):
             with tempfile.TemporaryDirectory() as d, mock.patch.object(sp.apc_verify, "verify_bundle", edited):
                 solana_round(d, listed)
                 docs = [load("solana_%d" % i, d) for i in (0, 2, 4)]
-                r = spend(docs, T.USER.jwk, [load("solana_node%d" % i, d) for i in (1, 2)], "minor", key)
+                r = spend(docs, T.USER.jwk, [load("solana_node%d" % i, d) for i in (1, 2)], "minor", key, stop_cancels_signed=True)
                 return r.get("reason", r["verdict"]).replace(docs[0]["settlement"]["transaction"], "TX")
 
         def two_bits(v):
@@ -707,9 +707,9 @@ class Terms(unittest.TestCase):
     def test_every_reason_and_what_cannot_be_used(self):
         """SPEC 32.37 (e), (f): one that cannot be used does not hide the rest, wherever it is given, and never lets the answer pass."""
         o = self.opened()
-        d, bad, other = [self.pay(o, 5000), self.pay(o, 4000), self.pay(o, 2000)], self.pay(o, 6000), self.pay(self.opened([RANGE, budget(50), again(), self.only]))
+        d, bad, other = [self.pay(o, 5000), self.pay(o, 4000), self.pay(o, 2000)], self.pay(self.opened([again(), self.only]), 6000), self.pay(self.opened([RANGE, budget(50), again(), self.only]))
         rows = [(x, T.NOW + i) for i, x in enumerate(d)]
-        why = "check_failed:MP3=failed:amount_out_of_range"
+        why = "check_failed:MP3=failed:recurrence_without_amount_range_or_budget"
         for docs in ([bad] + d, d + [bad], d[:1] + [bad] + d[1:]):
             r = self.ask(docs, self.said(rows + [("0xhidden", T.NOW + 9, -5)]), whole=True)
             self.assertEqual((r["verdict"], r["reason"], r["also"], r["total"]), ("not_established", why, ["budget", "payments_not_shown:0xhidden"], 11000))
@@ -737,8 +737,8 @@ class Terms(unittest.TestCase):
                 made[k] = dict(d, mandate=dict(d["mandate"], pack=pack))
             return made[k]
 
-        def ask(lists, block, max_age=300, key=T.OTHER.jwk, more=(), tolerance=sp.CLOCK_TOLERANCE):
-            return spend(copy.deepcopy([seal(*x[:2], **(x[2] if len(x) > 2 else {})) for x in lists]), T.USER.jwk, self.said([(d, T.NOW + block), *more]) + self.said(asset=SECOND), "major", key, max_age, tolerance=tolerance)
+        def ask(lists, block, max_age=300, key=T.OTHER.jwk, more=(), tolerance=sp.CLOCK_TOLERANCE, cancels=True):       # what a stop does to a payment already signed is tried apart, below
+            return spend(copy.deepcopy([seal(*x[:2], **(x[2] if len(x) > 2 else {})) for x in lists]), T.USER.jwk, self.said([(d, T.NOW + block), *more]) + self.said(asset=SECOND), "major", key, max_age, tolerance=tolerance, stop_cancels_signed=cancels)
         return ask, d["settlement"]["transaction"]
 
     def test_a_stop_between_the_list_and_the_block(self):
@@ -799,7 +799,7 @@ class Terms(unittest.TestCase):
             seen.append({"artifact": names[0], "status_as_of": {"open": None, "closed": 7}[names[0]], "status_snapshot_sha256": None})
             return {"open": "wrong", "closed": "mandate_status_invalid"}[names[0]]
         with mock.patch.object(sp.apc_guard, "status_unknown", hop):
-            for tolerance, stopped, why in ((2, True, ["wrong"]), (3, False, ["wrong", "mandate_status_invalid"])):      # a stop proven by one hop is not hidden by the other
+            for tolerance, stopped, why in ((2, 7, ["wrong"]), (3, None, ["wrong", "mandate_status_invalid"])):      # a stop proven by one hop is not hidden by the other
                 got = sp._status({"status": [(None, None, (("open", "o"), ("closed", "c")))]}, 10, None, 300, tolerance)
                 self.assertEqual(([x["age"] for x in got[0]], got[1:]), ([None, 3], (stopped, why)))
 
@@ -858,6 +858,48 @@ class Terms(unittest.TestCase):
         r = ask([(0, 1), (0, 1, {"signer": T.AGENT})], 100)                                          # what cannot be used must be left out: the breach is in `also` (32.34 (b))
         self.assertEqual((r["verdict"], "paid_after_the_revocation" in r["also"]), ("not_established", True))
 
+    def test_signed_before_the_stop_and_settled_after(self):
+        """SPEC 32.54: both rules on the same evidence. Without a word of the mandate on what is already signed the answer goes neither way; nobody's silence makes it respected."""
+        ask, tx = self.stopped()
+        real, at = sp.apc_verify.verify_bundle, [None]
+
+        def signed(doc):
+            rep = real(doc)
+            if rep["mandate"].get("closed_hop"):
+                rep["mandate"]["closed_hop"]["iat"] = at[0]
+            return rep
+        gap = {"before_the_stop": "signed_before_stop_settled_after"}
+        with mock.patch.object(sp.apc_verify, "verify_bundle", signed):
+            for at[0], tolerance, word in ((T.NOW - 61, 60, "before_the_stop"), (T.NOW - 60, 60, "the_clocks_can_differ"), (T.NOW, 60, "the_clocks_can_differ"), (T.NOW + 60, 60, "the_clocks_can_differ"),
+                                           (T.NOW + 61, 60, "after_the_stop"), (T.NOW - 1, 0, "before_the_stop"), (T.NOW, 0, "the_clocks_can_differ"), (T.NOW + 1, 0, "after_the_stop"), (None, 60, "not_stated"), ("x", 60, "not_stated")):
+                for cancels in (False, True):
+                    with self.subTest(at=at[0], tolerance=tolerance, cancels=cancels):
+                        r = ask([(0, 1)], 200, tolerance=tolerance, cancels=cancels)
+                        breach = cancels or word == "after_the_stop"
+                        why = gap.get(word, "settled_after_the_stop_and_not_shown_when_signed")
+                        self.assertEqual((r["verdict"], r["reason"], r["also"]), ("mandate_exceeded", "paid_after_the_revocation", []) if breach else ("not_established", why + ":" + tx, []))
+                        row, = [x for x in r["by_payment"] if x["state"] == "counted"]
+                        self.assertEqual((row["over"], row["reasons"]), (["paid_after_the_revocation"], []) if breach else ([], [why]))
+                        self.assertEqual(row["stop"], {"stopped_at": T.NOW, "signed_at": at[0] if type(at[0]) is int else None, "settled_at": T.NOW + 200, "settled_after": 200, "signed": word,
+                                                       "executable_until": T.NOW + 3599, "clock_tolerance": tolerance})
+                        self.assertEqual((r["stop_cancels_signed"], r["budget_unit"], r["clock_tolerance"]), (True if cancels else "not_stated", "major", tolerance))
+            at[0] = T.NOW - 900
+            r = ask([(0, 1)], 200, cancels=False, more=[("0xhidden", T.NOW + 20, -5)])                  # beside a payment nobody shows
+            self.assertEqual((r["verdict"], sorted(x.split(":")[0] for x in [r["reason"]] + r["also"])), ("not_established", ["payments_not_shown", "signed_before_stop_settled_after"]))
+            r = ask([(0, 1)], 60, cancels=False)                                                        # settled within the tolerance: not shown to be after the stop at all
+            self.assertEqual((r["reason"], r["by_payment"][0]["stop"]), ("mandate_status_invalid:" + tx, None))
+            self.assertIsNone(ask([(0, 0)], 15)["by_payment"][0]["stop"])
+
+    def test_a_limit_past_beside_a_payment_signed_before_the_stop(self):
+        o = G.names_a_list(T.open_content([RANGE, budget(30), again(), self.only]))
+        d = [self.pay(o, 2000), self.pay(o, 2000)]
+        for x in d:
+            x["mandate"]["pack"] = G.sealed_pack(o, x["mandate"]["chain"].split("~~")[1], T.NOW + 100, 1)
+        r = spend(d, T.USER.jwk, self.said([(d[0], T.NOW + 1), (d[1], T.NOW + 200)]) + self.said(asset=SECOND), None, T.OTHER.jwk)
+        tx = [x["settlement"]["transaction"] for x in d]
+        self.assertEqual((r["verdict"], r["reason"], r["budget_unit"]), ("mandate_exceeded", "budget", "not_given"))
+        self.assertEqual(r["also"], ["mandate_status_invalid:" + tx[0], "signed_before_stop_settled_after:" + tx[1]])
+
     def test_a_list_for_each_hop(self):
         """SPEC 32.46 (b): the open mandate names one list and the closed one another; what one proves is not hidden by the other."""
         lists = {n: "https://status.example/" + n for n in ("open_payment", "closed_payment")}
@@ -879,7 +921,7 @@ class Terms(unittest.TestCase):
                 with open(f, encoding="utf-8") as fh:
                     pack = json.load(fh)
             doc = {"bundle_version": "apc-0.1", "payment_payload": T.payload(chain, 1000 * 10000), "mandate": {"profile": am.PROFILE, "pack": pack, "chain": chain}, "settlement": {"transaction": "0x%064x" % 7}}
-            r = spend([doc], T.USER.jwk, self.said([(doc, T.NOW + 100)]) + self.said(asset=SECOND), "major", T.OTHER.jwk)
+            r = spend([doc], T.USER.jwk, self.said([(doc, T.NOW + 100)]) + self.said(asset=SECOND), "major", T.OTHER.jwk, stop_cancels_signed=True)
             self.assertEqual((r["verdict"], [x.split(":")[0] for x in r["also"]]), (want, also), (first, second, r.get("reason")))
             self.assertEqual([len(x["status"]) for x in r["by_payment"] if x["state"] == "counted"], [2] * (want != "not_established"))
 
@@ -911,7 +953,7 @@ class Terms(unittest.TestCase):
                            ([doc(exchanged, ((1, 0), (0, 150))), doc(usual, ((1, 0), (0, 0)))], "paid_after_the_revocation"),
                            ([doc(usual, ((1, 0), (0, 0))), doc(exchanged, ((0, 150), (0, 0)))], "mandate_status_invalid"),              # the open one valid later, under the closed one's name: no proof
                            ([doc(exchanged, ((0, 150), (0, 0))), doc(usual, ((1, 0), (0, 0)))], "mandate_status_invalid")):
-            r = spend(docs, T.USER.jwk, self.said([(docs[0], T.NOW + 200)]) + self.said(asset=SECOND), "major", T.OTHER.jwk)
+            r = spend(docs, T.USER.jwk, self.said([(docs[0], T.NOW + 200)]) + self.said(asset=SECOND), "major", T.OTHER.jwk, stop_cancels_signed=True)
             self.assertEqual(r.get("reason", r["verdict"]).split(":")[0], want, [x["status"] for x in r["by_payment"]])
 
     def bundle(self, o, purchase, cents=1000, sent=True, payee=None, pid=None, before=T.NOW + 600):
@@ -1226,12 +1268,62 @@ class Terms(unittest.TestCase):
     def test_a_check_that_is_not_verified(self):
         o = self.opened()
         bare = dict(T.INSTRUMENT, id=self.inst["id"])       # no payee_address: MP4 is not evaluated
-        for x, reason in ((self.pay(o, 6000), "check_failed:MP3=failed:amount_out_of_range"),
+        for x, reason in ((self.pay(o, 6000), "amount_over_the_mandate"),
                           (self.pay(self.opened([RANGE, budget(100), again(), {"type": "payment.allowed_payment_instruments", "allowed": [bare]}]), inst=bare),
                            "payment_not_shown_executed_under_the_mandate"),
                           (self.pay(o, extra=[("restriction", T.restriction(o, [dict(RANGE), {"type": "x.unknown"}]))]), "check_open:MP5,MP7"),
                           (self.pay(self.opened(self.usual + [{"type": "payment.reference", "conditional_transaction_id": "x"}])), "check_open:MP3")):
             self.assertEqual(self.ask([x], self.said([(x, T.NOW)])), reason)
+
+    def test_purchase_payee_and_amount_are_three_findings(self):
+        """SPEC 32.53 (a): what the mandate does not state is said, and never read as a match."""
+        shop, other = {"type": "payment.allowed_payees", "allowed": [dict(T.MERCHANT)]}, {"type": "payment.allowed_payees", "allowed": [dict(T.MERCHANT, id="other-merchant", name="Other")]}
+        exact = {"payment_amount": {"amount": 1000, "currency": "USD"}}
+        for cons, kw, cents, payee, amount, want in (
+                ([budget(100), self.only], {}, 1000, "not_stated", "not_stated", "mandate_respected"),            # a total is no limit of one payment
+                ([RANGE, self.only], {}, 1000, "not_stated", "within", "mandate_respected"), ([RANGE, self.only], {}, 5000, "not_stated", "within", "mandate_respected"),
+                ([self.only], exact, 1000, "not_stated", "equal", "mandate_respected"), ([RANGE, shop, self.only], exact, 1000, "matches", "equal", "mandate_respected"),
+                ([self.only], dict(exact, payee=dict(T.MERCHANT)), 1000, "matches", "equal", "mandate_respected"),
+                ([RANGE, self.only], {}, 5001, "not_stated", "over", "amount_over_the_mandate"), ([self.only], exact, 1001, "not_stated", "over", "amount_over_the_mandate"),
+                ([RANGE, self.only], exact, 6000, "not_stated", "over", "amount_over_the_mandate"), ([dict(RANGE, max=900), self.only], exact, 1000, "not_stated", "over", "amount_over_the_mandate"),
+                ([self.only], exact, 999, "not_stated", "differs", "check_failed:MP3=failed:preset_changed:payment_amount"),      # less than the price is not past a limit
+                ([dict(RANGE, min=2000), self.only], {}, 1000, "not_stated", "differs", "check_failed:MP3=failed:amount_out_of_range"),
+                ([dict(RANGE, currency="EUR"), self.only], {}, 6000, "not_stated", "differs", "check_failed:MP3=failed:currency_differs"),
+                ([RANGE, other, self.only], {}, 1000, "differs", "within", "another_payee"), ([RANGE, other, self.only], {}, 6000, "differs", "over", "another_payee"),
+                ([RANGE, shop, other, self.only], {}, 1000, "differs", "within", "another_payee"),
+                ([budget(5), self.only], {}, 1000, "not_stated", "not_stated", "budget")):
+            with self.subTest(want=want, cents=cents, payee=payee, amount=amount):
+                x = self.pay(self.opened(cons, **kw), cents)
+                rep = self.real({k: v for k, v in x.items() if k != "settlement"})
+                self.assertEqual(rep["mandate"]["stated"], {"purchase": "not_stated", "payee": payee, "amount": amount})
+                r = self.ask([x], self.said([(x, T.NOW)]), whole=True)
+                self.assertEqual(r.get("reason", r["verdict"]), want)
+                if not want.startswith("check_failed"):
+                    self.assertEqual((r["verdict"], r["by_payment"][0]["against_the_mandate"]), ("mandate_respected" if want == "mandate_respected" else "mandate_exceeded", rep["mandate"]["stated"]))
+                    self.assertEqual(set(r["by_payment"][0]["over"]), {k for k, there in (("another_payee", payee == "differs"), ("amount_over_the_mandate", amount == "over"), ("budget", want == "budget")) if there})
+        x = self.pay(self.opened(self.usual + [{"type": "payment.reference", "conditional_transaction_id": "x"}]))
+        self.assertEqual(self.real({k: v for k, v in x.items() if k != "settlement"})["mandate"]["stated"]["purchase"], "names_an_open_checkout")
+
+    def test_a_limit_past_beside_something_else_wrong(self):
+        """SPEC 32.53 (c), in pairs: what is proven past is said with what is missing beside it; a defect of the payment's own proof still keeps it out."""
+        unknown, hidden = {"type": "x.unknown"}, {"type": "payment.allowed_payees", "allowed": [{"...": T.digest(T.disc(dict(T.MERCHANT)))}]}
+        tx = lambda x: x["settlement"]["transaction"]
+        for more, also in ((unknown, "a_term_of_the_mandate_is_not_read"), (hidden, "a_term_of_the_mandate_is_not_read")):
+            x, y = (self.pay(self.opened([RANGE, more, self.only]), c) for c in (6000, 1000))
+            r = self.ask([x], self.said([(x, T.NOW)]), whole=True)
+            self.assertEqual((r["verdict"], r["reason"], r["also"], r["by_payment"][0]["reasons"]), ("mandate_exceeded", "amount_over_the_mandate", [also + ":" + tx(x)], [also]))
+            self.assertEqual(self.ask([y], self.said([(y, T.NOW)])), "check_open:MP3")                    # alone, what is not read is no breach and no respect
+        o = self.opened([RANGE, budget(100), again(), self.only])
+        x, y = self.pay(o, 6000), self.pay(o, 1000)
+        r = self.ask([x, y], self.said([(x, T.NOW), (y, T.NOW + 1), ("0xhidden", T.NOW + 9, -5)]), whole=True)
+        self.assertEqual((r["verdict"], r["reason"], r["also"], [a["over"] for a in r["by_payment"]]), ("mandate_exceeded", "amount_over_the_mandate", ["payments_not_shown:0xhidden"], [["amount_over_the_mandate"], [], []]))
+        r = self.ask([x], self.said(), whole=True)                                                         # signed past the limit, and paid according to nobody
+        self.assertEqual((r["verdict"], r["reason"]), ("not_established", "no_node_reports_a_payment_shown:" + tx(x)))
+        unsent = {k: v for k, v in x.items() if k != "settlement"}
+        with mock.patch.object(sp.apc_verify, "verify_bundle", self.real):                                  # never sent: nothing was paid
+            self.assertEqual(self.ask([unsent], self.said()), "check_failed:MP3=failed:amount_out_of_range")
+        out = self.pay(self.opened([RANGE, {"type": "payment.allowed_payment_instruments", "allowed": [dict(T.INSTRUMENT, id="another", payee_address=T.PAYEE)]}]), 6000)
+        self.assertEqual(self.ask([out], self.said([(out, T.NOW)])), "check_failed:MP3=failed:amount_out_of_range")       # one failure of another kind beside it: out, as before
 
     def test_every_token_of_the_currency(self):
         x = self.pay(self.opened())

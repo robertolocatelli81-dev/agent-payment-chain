@@ -375,16 +375,22 @@ function readMandate(member, userKey) {
   need(amt instanceof Map && amt.size === 2 && isWhole(amt.get("amount")) && amt.get("amount") >= 0 && EXPONENT.has(amt.get("currency")), "an amount or a time of a mandate cannot be read");
   need(isText(cc.get("transaction_id")) && isMerchant(cc.get("payee")) && isInstrument(pi) && Array.isArray(cons) && [oc, cc].every((x) => !x.has("iat") || isWhole(x.get("iat"))) && !["pisp", "execution_date", "risk_data"].some((k) => oc.has(k) || cc.has(k)), ONLY_PYTHON);
   const value = BigInt(amt.get("amount")), currency = amt.get("currency"), types = cons.map((c) => c instanceof Map ? c.get("type") : null);
-  let broken = false;
+  let broken = false, payee = "not_stated", amount = "not_stated";      // SPEC 32.53: the three findings apart
+  const price = oc.get("payment_amount"), named = (good) => { if (payee !== "differs") payee = good ? "matches" : "differs"; };
+  if (oc.has("payment_amount")) amount = same(price, amt) ? "equal" : price instanceof Map && price.get("currency") === currency && isWhole(price.get("amount")) && value > BigInt(price.get("amount")) ? "over" : "differs";
+  if (oc.has("payee")) named(same(oc.get("payee"), cc.get("payee")));
   for (const k of ["payee", "payment_amount", "payment_instrument"]) if (oc.has(k)) { need(k === "payee" ? isMerchant(oc.get(k)) : k !== "payment_instrument" || isInstrument(oc.get(k)), ONLY_PYTHON); broken ||= !same(oc.get(k), cc.get(k)); }
   for (const c of cons) {
     const type = c instanceof Map ? c.get("type") : null, max = c?.get?.("max"), min = c?.get?.("min");
     if (type === "payment.amount_range") {
       need(only(c, ["type", "currency", "max", "min"]) && isText(c.get("currency")) && isWhole(max) && (!c.has("min") || isWhole(min)), ONLY_PYTHON);
-      broken ||= c.get("currency") !== currency || value > BigInt(max) || c.has("min") && value < BigInt(min);
+      const past = c.get("currency") === currency && value > BigInt(max), out = c.get("currency") !== currency || past || c.has("min") && value < BigInt(min);
+      broken ||= out;
+      amount = past || amount === "over" ? "over" : out || amount === "differs" ? "differs" : amount === "equal" ? "equal" : "within";
     } else if (type === "payment.allowed_payees") {
       need(only(c, ["type", "allowed"]) && Array.isArray(c.get("allowed")) && c.get("allowed").every(isMerchant), ONLY_PYTHON);
       const to = cc.get("payee"), like = (a) => a.get("id") && to.get("id") ? a.get("id") === to.get("id") : Boolean(a.get("name")) && a.get("name") === to.get("name") && Boolean(a.get("website")) && a.get("website") === to.get("website");
+      named(c.get("allowed").some(like));
       broken ||= !c.get("allowed").some(like);
     } else if (type === "payment.allowed_payment_instruments") {
       need(only(c, ["type", "allowed"]) && Array.isArray(c.get("allowed")) && c.get("allowed").every(isInstrument), ONLY_PYTHON);
@@ -400,7 +406,7 @@ function readMandate(member, userKey) {
   const times = (k) => { const all = [open.whole, oc].filter((x) => x.has(k)).map((x) => x.get(k)); need(all.every((x) => typeof x === "number"), ONLY_PYTHON); return all; }, exp = times("exp"), nbf = times("nbf"), tid = cc.get("transaction_id");
   const refs = new Set(["AP2" + sha(chain).toString("hex").slice(0, 28).toUpperCase()]);
   if (tid && [...tid].length <= 35 && tid !== "NOTPROVIDED") refs.add(tid);
-  return { open: open.id, use: close.id, long: [...tid].length > 31 && [...tid].length <= 35, terms: oc, cons, amount: value, currency, broken, refs, reference: b64u(sha(hops[1])), payee: payto(pi.get("payee_address")), payer: payto(pi.get("id")), exp: exp.length ? Math.min(...exp) : null, nbf: nbf.length ? Math.max(...nbf) : null };
+  return { open: open.id, use: close.id, long: [...tid].length > 31 && [...tid].length <= 35, terms: oc, cons, amount: value, currency, broken, stated: new Map(Object.entries({ purchase: "not_stated", payee, amount })), refs, reference: b64u(sha(hops[1])), payee: payto(pi.get("payee_address")), payer: payto(pi.get("id")), exp: exp.length ? Math.min(...exp) : null, nbf: nbf.length ? Math.max(...nbf) : null };
 }
 const readings = (b) => { const m = BigInt(b.get("max")), major = m * 10n ** BigInt(EXPONENT.get(b.get("currency"))); return major === m ? [m] : [m, major].sort((x, y) => (x < y ? -1 : 1)); };
 
@@ -525,8 +531,8 @@ function judge(mandates, statements, responses, receipts, refused, unit) {
   const found = BREACHES.filter((b) => breaches.has(b)), said = [...found, ...new Set(gaps)], map = (o) => new Map(Object.entries(o));
   return map({
     verdict: found.length ? "mandate_exceeded" : gaps.length ? "not_established" : "payment_within_the_mandate", also: said.slice(1), breaches: found.map((b) => map({ breach: b, evidence: breaches.get(b) })),
-    by_payment: rows.map((r) => map({ closed_mandate_sha256: r.m.use, state: r.state, evidence: r.proof, amount: r.m.amount, paid: r.paid, net: r.net, over: r.over, reasons: r.reasons })),
-    open_mandate_sha256: head.open, currency: head.currency, total, net, held, movements_of_no_mandate_given: loose,
+    by_payment: rows.map((r) => map({ closed_mandate_sha256: r.m.use, state: r.state, evidence: r.proof, amount: r.m.amount, paid: r.paid, net: r.net, over: r.over, against_the_mandate: r.m.stated, reasons: r.reasons })),
+    open_mandate_sha256: head.open, budget_unit: unit ?? "not_given", currency: head.currency, total, net, held, movements_of_no_mandate_given: loose,
     notices: [...(mandates.some((m) => m.long) ? ["a_transaction_id_is_longer_than_31_characters"] : []), ...(head.exp === null ? ["the_open_mandate_shows_no_expiry"] : [])], not_read: [...new Set([...statements, ...responses].flatMap((s) => s.notRead))].sort(),
     does_not_show: [...NOT_SHOWN, ...(statements.length ? [NOT_SIGNED] : [])], ...(said.length ? { reason: said[0] } : {}),
   });

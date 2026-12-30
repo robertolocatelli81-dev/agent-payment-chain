@@ -372,8 +372,8 @@ class Revocation(unittest.TestCase):
                              (r["decision"], r["bundle_sha256"], r.get("reason", ""), r["status"]), i)
         paid, nodes = [doc["paid_0"], doc["paid_3"]], [doc["node1"], doc["node2"]]
         tx = paid[1]["settlement"]["transaction"]
-        def spend(docs, tolerance=sp.CLOCK_TOLERANCE):
-            return sp.spend(copy.deepcopy(docs), user, nodes, "minor", status, asked=[s["source"] for s in nodes], tolerance=tolerance)
+        def spend(docs, tolerance=sp.CLOCK_TOLERANCE, cancels=True):
+            return sp.spend(copy.deepcopy(docs), user, nodes, "minor", status, asked=[s["source"] for s in nodes], tolerance=tolerance, stop_cancels_signed=cancels)
         stop = "mandate_status_invalid:" + tx                                   # the block is 4 seconds after the list (SPEC 32.46)
         for docs, tolerance, want, total, row in ((paid, 60, ("mandate_exceeded", "used_more_than_once", [stop]), 7, ("counted", ["used_more_than_once"], [stop.split(":")[0]])),
                                                   (paid, 4, ("mandate_exceeded", "used_more_than_once", [stop]), 7, ("counted", ["used_more_than_once"], [stop.split(":")[0]])),
@@ -384,10 +384,13 @@ class Revocation(unittest.TestCase):
             r = spend(docs, tolerance)
             self.assertEqual((r["verdict"], r["reason"], r["also"], r["total"]), (*want, total))
             self.assertEqual([(x["state"], x["over"], x["reasons"]) for x in r["by_payment"] if x["transaction"] == tx], [row])
+        r = spend(paid[1:], 3, False)                       # signed about when the list was issued, and the mandate does not say what a stop does to it (SPEC 32.54)
+        self.assertEqual((r["verdict"], r["also"], r["by_payment"][1]["stop"]["signed"]), ("not_established", ["settled_after_the_stop_and_not_shown_when_signed:" + tx], "the_clocks_can_differ"))
         spend(paid)
         self.assertEqual(sp.apc_verify.verify_bundle(copy.deepcopy(paid[1]))["checks"]["MP2"], "not_evaluated:mandate_status_invalid")       # alone the bundle is judged as before
-        for more, rc in ((["--clock-tolerance", "3"], 1), (["--clock-tolerance", "4"], 2), ([], 2)):
-            with contextlib.redirect_stdout(io.StringIO()):
+        for more, rc in ((["--clock-tolerance", "3", "--stop-cancels-signed"], 1), (["--clock-tolerance", "3"], 2), (["--clock-tolerance", "4", "--stop-cancels-signed"], 2), ([], 2),
+                         (["--stop-cancels-signed", "--stop-cancels-signed"], 64), (["--stop-cancels-signed=1"], 64)):
+            with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
                 self.assertEqual(sp.main(["apc_spend.py", "--user-key", os.path.join(d, "user.json"), "--status-key", os.path.join(d, "status_key.json"), "--budget-unit", "minor", *more]
                                          + [x for n in ("node1", "node2") for x in ("--statement", os.path.join(d, n + ".json"))] + [os.path.join(d, "paid_3.json")]), rc)
         # a risk accepted for the decision, signed before it: the decision stays refused; given to apc_spend.py it is a file that cannot be used (SPEC 32.46 (e))

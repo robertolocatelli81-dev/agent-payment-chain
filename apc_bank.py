@@ -477,7 +477,7 @@ def read_mandate(member, user_key):
         gaps.append("the_mandate_can_name_an_account_not_shown")
     text, tid = member["chain"].encode("ascii"), cc.get("transaction_id")
     pi = cc["payment_instrument"] if isinstance(cc.get("payment_instrument"), dict) else {}
-    return {"open": ident, "use": use, "terms": oc, "amount": amount[0], "currency": amount[1], "broken": any(r.startswith("failed") for r in out), "gaps": gaps,
+    return {"open": ident, "use": use, "terms": oc, "amount": amount[0], "currency": amount[1], "broken": any(r.startswith("failed") for r in out), "gaps": gaps, "stated": rep["stated"],
             "refs": {"AP2" + hashlib.sha256(text).hexdigest()[:28].upper()} | ({tid} if isinstance(tid, str) and 0 < len(tid) <= 35 and tid != "NOTPROVIDED" else set()),
             "reference": apc_ap2.sha_b64u(member["chain"].split("~~")[-1]), "payee": payto(pi.get("payee_address")), "payer": payto(pi.get("id")),
             "long": isinstance(tid, str) and 31 < len(tid) <= 35, "exp": rep["time"]["exp"], "nbf": rep["time"]["nbf"], "status": [(mod, member, ((rep["open"], ident), (rep["closed"], use)))]}
@@ -612,7 +612,7 @@ def judge(mandates, statements=(), responses=(), receipts=(), refused=(), budget
                 elif d is not False and d > 0:
                     why.append("the_clocks_can_differ")
             _, revoked, stale = apc_spend._status(m, x["created"], status_key, status_max_age, apc_spend.CLOCK_TOLERANCE)
-            broke(["paid_after_the_revocation"] * revoked, SIGNED)
+            broke(["paid_after_the_revocation"] * (revoked is not None), SIGNED)
             why += stale
         told = []
         for x in outs:
@@ -665,7 +665,7 @@ def judge(mandates, statements=(), responses=(), receipts=(), refused=(), budget
         elif waiting:
             why.append("another_payment_can_still_be_settled")
         why += m["gaps"] * (state != "refused") + ["the_statement_is_not_signed"] * (proof == STATED)
-        rows.append({"closed_mandate_sha256": m["use"], "state": state, "evidence": proof, "amount": m["amount"], "paid": paid, "net": net, "over": [b for b in BREACHES if b in over],
+        rows.append({"closed_mandate_sha256": m["use"], "state": state, "evidence": proof, "amount": m["amount"], "paid": paid, "net": net, "over": [b for b in BREACHES if b in over], "against_the_mandate": m["stated"],
                      "reasons": list(dict.fromkeys(why)), "live": bool(good) if not count else count > len(backs), "proof": proof})
         gaps += why
     # the open mandate as a whole
@@ -707,7 +707,7 @@ def judge(mandates, statements=(), responses=(), receipts=(), refused=(), budget
     for r in rows:
         del r["live"], r["proof"]
     notices = ["a_transaction_id_is_longer_than_31_characters"] * any(m["long"] for m in mandates) + ["the_open_mandate_shows_no_expiry"] * (head["exp"] is None)
-    return dict({"verdict": verdict, "also": said[1:], "breaches": [{"breach": b, "evidence": breaches[b]} for b in found], "by_payment": rows, "open_mandate_sha256": head["open"],
+    return dict({"verdict": verdict, "also": said[1:], "breaches": [{"breach": b, "evidence": breaches[b]} for b in found], "by_payment": rows, "open_mandate_sha256": head["open"], "budget_unit": budget_unit or "not_given",
                  "currency": head["currency"], "total": total, "net": net, "held": held, "movements_of_no_mandate_given": loose, "notices": notices,
                  "not_read": sorted({p for s in (*statements, *responses) for p in s["not_read"]}), "does_not_show": list(DOES_NOT_SHOW) + [NOT_SIGNED] * bool(statements)}, **({"reason": said[0]} if said else {}))
 

@@ -5763,3 +5763,49 @@ here for a digest met twice (one disclosure of a merchant referenced from two li
 (b) A JSON number is written with the digits 0 to 9. Python's own reader, where its C module is absent, takes the digits of any script up to Python 3.11 (`[1٢]` read as 12). Refused now by every reader of this verifier, integers and fractions.
 (c) `nucleo/` is omega-nucleo-comune at tag v0.11.0 (commit 22a86ad). It adds two modules that this tree does not call (`evidence_record.py`, `rfc3161.py`); the functions called here answer as before, and the messages of rules 5 and 6 name 0.11.0.
 Tests: tests/test_replies_0270.py.
+
+### 32.53 Amendment 0.27.0 (2026-12-30; sections 31.3, 32.30 (f), 32.34 (b), 32.37 (a), 32.50): the purchase, the payee and the amount are three findings
+
+Asked in x402 issue 3500 on 2026-12-30 (XFuel-Lab, VoiceScapee): a limit that a mandate does not state must not read as a match.
+(a) The report of `apc_verify.py` has `mandate.stated`, and each row of `apc_spend.py` and `apc_bank.py` has `against_the_mandate`: the closed mandate against what the user's open mandate states, three findings apart.
+
+| finding | values |
+|---|---|
+| `purchase` | `not_stated`; `names_an_open_checkout` when the open mandate has a `payment.reference`. Never a match: nothing here compares what was bought |
+| `payee` | `not_stated` without a `payee` and without `payment.allowed_payees`; `matches`; `differs`; `not_read` when an element of the list is not disclosed and none shown admits the payee |
+| `amount` | `not_stated` without a `payment_amount` and without `payment.amount_range`, also under a budget: a total says nothing of one payment; `equal` to the price; `within` a range; `over` the price or the top of a range, in the same currency; `differs` in any other way (less than the price, under the minimum, another currency); `not_read` |
+
+With a price and a range, `over` one of the two wins, then `differs`, then `equal`.
+(b) They change no check: MP3 and its reasons are those of 31.3. What a payment is compared with stays the signed closed mandate (MP4).
+(c) `apc_spend.py`: a payment shown on the chain whose closed mandate is past a limit of the open one is a breach that the evidence proves. Up to 0.26.1 it was a payment that "cannot be used", `check_failed:MP3=...`, and the answer `not_established`, exit 2. Now, when MP3 is the only check that fails and each of its failures is one of these, the payment is read like the others, and counted when the nodes report it:
+
+| MP3 | limit in `over` |
+|---|---|
+| `failed:payee_not_allowed`, `failed:preset_changed:payee` | `another_payee` |
+| `failed:amount_out_of_range`, `failed:preset_changed:payment_amount`, with `amount` `over` | `amount_over_the_mandate` |
+| `failed:amount_exceeds_budget` | `budget` |
+
+The answer is then `mandate_exceeded`, exit 1. The two new limits come after `paid_after_the_revocation` and before `used_more_than_once`. A term that is not read beside a limit past is the gap `a_term_of_the_mandate_is_not_read`, in `also`; alone it is `check_open:MP3`, as before.
+Every other failure, alone or beside one of these, keeps the payment out as before. A payment never sent, or one that the nodes do not report, is no breach.
+Tests: tests/test_spend.py, `test_purchase_payee_and_amount_are_three_findings` and `test_a_limit_past_beside_something_else_wrong`; tests/test_bank_js.py for the two bank readers.
+
+### 32.54 Amendment 0.27.0 (2026-12-30; sections 32.46, 32.37): signed before the stop, settled after it
+
+Asked in x402 issue 3500 and in wg-identity issue 63 on 2026-12-30 (XFuel-Lab, AcidJinx76). A signed authorization can be settled by whoever holds it until it ends, also after the user has revoked the mandate. AP2 at e1ea56d has no term that says whether a stop cancels a payment already signed. This section replaces 32.46 (d).
+(a) The row of a payment settled after a stop, as 32.46 (b) and (c) show it (by more than `--clock-tolerance`), has `stop`: `stopped_at`, the `iat` of the first list that shows the revocation; `signed_at`, the `iat` of the closed mandate; `settled_at`, the block's time; `settled_after`, the seconds between the stop and the block;
+`executable_until`, the last second at which the payment could settle; `clock_tolerance`; and `signed`:
+
+| `signed_at` | `signed` |
+|---|---|
+| earlier than the stop by more than the tolerance | `before_the_stop` |
+| later than the stop by more than the tolerance | `after_the_stop` |
+| nearer than that | `the_clocks_can_differ` |
+| no whole number | `not_stated` |
+
+(b) `after_the_stop` is `paid_after_the_revocation`, `mandate_exceeded`, as before: the agent's own signed word is against it. The other three go neither way: the gap `signed_before_stop_settled_after` for the first, `settled_after_the_stop_and_not_shown_when_signed` for the others, and the answer is at most `not_established`, exit 2.
+Up to 0.26.1 all four were `mandate_exceeded`, exit 1. That was a rule of ours and not of the mandate.
+(c) `--stop-cancels-signed`: the reader says that the mandate, or the contract it stands on, has that term. Then all four are `paid_after_the_revocation`. The answer holds it: `stop_cancels_signed`, `true` or `not_stated`. There is no option for the contrary: that a payment was signed before the stop rests on the agent's word, and a respected mandate does not.
+(d) `signed_at` is written by the agent that signs. One that writes an earlier time gets `not_established` in place of `mandate_exceeded`, and never `mandate_respected`. A time stamp of an authority on the signed payment would show it; none is read here. `does_not_show` says it.
+(e) `budget_unit` is in every answer of `apc_spend.py` and of the two bank readers: `major`, `minor` or `not_given`. The unit is the reader's, AP2 gives none, and the verdict depends on it.
+(f) `apc_bank.py` is as before: the bank dates the order that it accepts, and an order accepted after the stop is `paid_after_the_revocation` (32.50 (g)).
+tests/fixtures_revocation: with `--clock-tolerance 3` its payment 3 is now `the_clocks_can_differ`; with `--stop-cancels-signed` too it is `paid_after_the_revocation`.
