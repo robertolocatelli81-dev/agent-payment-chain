@@ -13,14 +13,15 @@ import json
 import os
 import re
 import secrets
+import shutil
 import sys
-import tempfile
 import time
 
 import apc_siglib
 apc_siglib.guard("apc_sample", __name__ == "__main__")  # SPEC 32.12 (f)
 import apc_mandate  # noqa: E402
 import apc_verify as av  # noqa: E402
+from nucleo.files import private_tmpdir  # noqa: E402
 from lib.secp256k1 import N, public_key_to_address, recover_public_key, sign  # noqa: E402
 
 NETWORK, TOKEN, DOMAIN = "eip155:84532", "0x036cbd53842c5426634e7929541ec2318f3dcf7e", ("USDC", "2")      # test USDC on Base Sepolia: no value
@@ -74,11 +75,14 @@ def sample(now, amount=1250, top=5000, budget=None, price=None, address=True):
     closed = _token(agent, "kb+sd-jwt", {"vct": "mandate.payment.1", "transaction_id": "invented-order-" + secrets.token_hex(8), "payee": SHOP, "payment_amount": {"amount": amount, "currency": "USD"},
                                          "payment_instrument": used}, iat=now, aud="invented-credential-provider", nonce=secrets.token_hex(8), sd_hash=_b64(hashlib.sha256(opened.encode("ascii")).digest()))
     chain = opened[:-1] + "~~" + closed
-    with tempfile.TemporaryDirectory(prefix="apc-sample-") as t:
+    t = private_tmpdir("apc-sample-")
+    try:
         path = os.path.join(t, "pack.json")
         mod.build_evidence([{"name": "open_payment", "sd_jwt": opened}, {"name": "closed_payment", "sd_jwt": closed}], path, keys={"open_payment": jwks[0], "closed_payment": jwks[1]})
         with open(path, encoding="utf-8") as fh:
             pack = json.load(fh)
+    finally:
+        shutil.rmtree(t, ignore_errors=True)
     units = amount * 10 ** 4
     au = {"from": payer, "to": PAYEE, "value": str(units), "validAfter": "0", "validBefore": str(now + 3600), "nonce": "0x" + av.keccak256(chain.encode("ascii")).hex()}
     digest = av.signing_digest({"name": DOMAIN[0], "version": DOMAIN[1], "chainId": int(NETWORK.split(":")[1]), "verifyingContract": TOKEN}, "TransferWithAuthorization", av.TYPES,

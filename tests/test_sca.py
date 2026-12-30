@@ -64,7 +64,8 @@ class Sca(unittest.TestCase):
         r = ask(statements=[B.camt([entry("12.60")])], responses=[body()])
         self.assertEqual((r["verdict"], r["reasons"], r["amount"]), ("not_established", ["the_documents_disagree"], "equal"))
         for e, why in ((entry("12.60", more="<Chrgs><TtlChrgsAndTaxAmt Ccy='EUR'>0.10</TtlChrgsAndTaxAmt></Chrgs>"), "charges_can_be_in_the_amount"), (entry(payee=None), "the_payee_account_is_not_shown"),
-                       (entry(day="2020-01-01"), "not_shown_after_the_authorisation")):
+                       (entry("99.00", day="2020-01-01"), "a_payment_before_the_authorisation_has_the_reference"),
+                       (entry().replace("<BookgDt><Dt>%s</Dt></BookgDt>" % B.DAY, ""), "the_booking_is_not_dated")):
             r = ask(statements=[B.camt([e])])
             self.assertEqual((r["verdict"], why in r["reasons"]), ("not_established", True), (why, r["reasons"]))
 
@@ -184,6 +185,8 @@ class Sca(unittest.TestCase):
                 if out and args != ["--help"]:
                     r = json.loads(out)
                     self.assertEqual((r["tied_by"], r["recognition"]["result"], len(r["documents"])), ("the_reader" if "--end-to-end-id" in args else "the_transaction_id", "one_category" if "one" in args else "two_categories_or_more", len({"r", "s", "bad"} & set(args))))
+        rc, out, _ = self.run_main(other, f)
+        self.assertEqual((rc, json.loads(out)["reasons"]), (2, ["the_reference_of_the_payment_is_not_given"]))      # 36 characters: no reference of a bank
         with mock.patch.object(sca, "judge", side_effect=KeyError(B.PAYEE)):
             self.assertEqual(self.run_main(base, f), (70, "", "apc_sca: nothing decided, an error of this program: KeyError\n"))
 

@@ -94,6 +94,10 @@ class Measure(unittest.TestCase):
         self.assertEqual(ma.measure(row, {}, ask=token())["outcome"], "no_endpoint")
         self.assertEqual(ma.measure(row, {NET: ["u"]}, ask=lambda u, m, p: ok("0x6"))["outcome"], "no_endpoint")
 
+    def whole(self, raw):
+        r = io.BytesIO(raw)
+        return mock.MagicMock(read=r.read, length=0, __enter__=lambda s: s)        # what http.client gives: `length`, the bytes still to come
+
     def test_only_a_revert_is_an_answer(self):
         self.assertTrue(ma.reverted(revert))
         self.assertTrue(ma.reverted({"error": {"code": -32000, "message": "execution reverted: x"}}))
@@ -101,7 +105,7 @@ class Measure(unittest.TestCase):
             self.assertFalse(ma.reverted(d), d)
         reply = {"error": {"code": -32005, "message": "rate limit exceeded"}}
         with mock.patch.object(ma.time, "sleep"), \
-                mock.patch.object(ma.urllib.request, "urlopen", side_effect=lambda *a, **k: io.BytesIO(json.dumps(reply).encode())):
+                mock.patch.object(ma.urllib.request, "urlopen", side_effect=lambda *a, **k: self.whole(json.dumps(reply).encode())):
             self.assertIsNone(ma.post("https://rpc.invalid", "eth_call", []))
             reply = revert
             self.assertEqual(ma.post("https://rpc.invalid", "eth_call", []), revert)

@@ -44,6 +44,10 @@ class Profile(unittest.TestCase):
             doc = T.scenario([T.BASE[0]] + cons, closed_kw={"payment_instrument": agent})[0]
             self.assertEqual((ask(doc, T.USER.jwk)["O1"], av.verify_bundle(copy.deepcopy(doc))["checks"]["MP3"]), (("not_met", want), "verified"))
 
+        two = [{"type": "payment.allowed_payment_instruments", "allowed": [inst, dict(theirs, id="another")]}]          # the address paid is allowed, for another instrument
+        self.assertEqual(ask(T.scenario([T.BASE[0]] + two, closed_kw={"payment_instrument": theirs})[0], T.USER.jwk)["O1"], ("not_met", "paid_to_another_address"))
+        self.assertEqual(ask(T.scenario(nonce="0x" + "22" * 32)[0], T.USER.jwk)["O4"], ("not_met", "the_signature_is_not_of_this_mandate"))
+
     def test_no_anchor_without_the_user_s_key(self):
         doc, key = s.sample(NOW, price=1250)
         five = lambda r: {r["O%d" % i] for i in range(1, 6)}
@@ -52,7 +56,7 @@ class Profile(unittest.TestCase):
         self.assertEqual(five(ask(bare, key)), {("not_shown", "no_ap2_mandate_that_verifies")})
         forged = copy.deepcopy(doc)
         forged["payment_payload"]["payload"]["authorization"]["value"] = "1"
-        self.assertEqual({x[0] for x in five(ask(forged, key))}, {"not_shown"})
+        self.assertEqual(five(ask(forged, key)), {("not_shown", "the_signature_of_the_payer_is_not_verified")})
         asked = copy.deepcopy(doc)
         asked["payment_payload"]["accepted"]["payTo"] = "0x" + "11" * 20            # what was asked is not what was signed
         self.assertEqual(five(ask(asked, key)), {("not_shown", "a_check_of_the_payment_failed")})

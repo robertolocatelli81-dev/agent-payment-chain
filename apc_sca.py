@@ -14,8 +14,8 @@ import hashlib
 import json
 import os
 import re
+import shutil
 import sys
-import tempfile
 import time
 
 import apc_siglib
@@ -24,6 +24,7 @@ import apc_ap2  # noqa: E402
 import apc_bank as ab  # noqa: E402
 import apc_mandate  # noqa: E402
 import apc_spend  # noqa: E402
+from nucleo.files import private_tmpdir  # noqa: E402
 
 URN = "urn:eudi:sca:"
 BREACHES = ("another_amount", "another_currency", "another_payee", "paid_twice")
@@ -110,13 +111,15 @@ def read_presentation(text, data, issuer_key):
         kb = None
     if type(kb) is not dict or type(kb.get("iat")) is not int:
         raise ValueError("--presentation: there is no KB-JWT that can be read")
+    t = private_tmpdir("apc-sca-")
     try:
-        with tempfile.TemporaryDirectory(prefix="apc-sca-") as t:
-            path = os.path.join(t, "pack.json")
-            mod.build_evidence([{"name": "sca", "sd_jwt": text}], path, keys={"sca": issuer_key})
-            r = mod.verify_evidence(path, context={"at": kb["iat"]})
+        path = os.path.join(t, "pack.json")
+        mod.build_evidence([{"name": "sca", "sd_jwt": text}], path, keys={"sca": issuer_key})
+        r = mod.verify_evidence(path, context={"at": kb["iat"]})
     except mod.Ap2EvidenceError:      # its text can hold a claim
         raise ValueError("--presentation: it does not verify under the key given") from None
+    finally:
+        shutil.rmtree(t, ignore_errors=True)
     if r["valid"] is not True or [(a.get("signature_ok"), (a.get("kb_jwt") or {}).get("verified")) for a in r["artifacts"]] != [(True, True)]:
         raise ValueError("--presentation: it does not verify under the key given")
     hashes = kb.get("transaction_data_hashes")
@@ -159,6 +162,10 @@ def judge(p, ref, statements=(), responses=(), refused=(), iat=0):
     moves = ab._merge(moves, why)
     why += [x["doubt"] for x in moves if x["doubt"]]
     outs, backs, waiting = ([x for x in moves if not x["doubt"] and x["kind"] == k and (x["state"] == "BOOK") is b] for k, b in (("out", True), ("return", True), ("out", False)))
+    early = [x for x in outs if x["booked"] is not None and x["booked"][1] + apc_spend.CLOCK_TOLERANCE < iat]
+    if early:       # booked before the user confirmed: another payment under the same reference, and no breach of this one
+        why.append("a_payment_before_the_authorisation_has_the_reference")
+        outs = [x for x in outs if x not in early]
     if any(x["kind"] == "in" for x in moves):
         why.append("a_credit_has_the_reference")
     for x in responses:
@@ -188,8 +195,8 @@ def judge(p, ref, statements=(), responses=(), refused=(), iat=0):
                 if got[k] == "differs":
                     breaches.setdefault("another_" + k, evidence)
             why += gaps if evidence == ab.SIGNED or not settled else []
-            if evidence == ab.STATED and (x["booked"] is None or x["booked"][1] + apc_spend.CLOCK_TOLERANCE < iat):
-                why.append("not_shown_after_the_authorisation")
+            if evidence == ab.STATED and x["booked"] is None:
+                why.append("the_booking_is_not_dated")
     if max(len(settled), len(outs)) - len(backs) > 1:
         breaches["paid_twice"] = ab.SIGNED if len(settled) - len(backs) > 1 else ab.STATED
     if backs:
