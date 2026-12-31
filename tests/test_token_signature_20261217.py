@@ -114,6 +114,51 @@ class TokenSignature(unittest.TestCase):
         der = self.reply("sha256")
         self.assertEqual(self.verify(der[:-1]), "the token's SignerInfo is not read")
 
+    def carrying(self, der, more):
+        """`der` with these bytes after the certificates of its token, a list that no signature covers"""
+        def cat(els):
+            return b"".join(_tlv(t, v) for t, v in els)
+        kids = O._der_items(O._der_items(der)[0][1])
+        ci = O._der_items(kids[1][1])
+        sd = [(t, v + (more if t == 0xA0 else b"")) for t, v in O._der_items(O._der_items(ci[1][1])[0][1])]
+        return _tlv(0x30, cat(kids[:1]) + _tlv(0x30, cat(ci[:1]) + _tlv(0xA0, _tlv(0x30, cat(sd)))))
+
+    def test_a_certificate_that_the_check_does_not_need(self):
+        """SPEC 32.67: well formed it changes nothing, whatever its key; malformed it is refused, alone and beside another"""
+        self.run_("req", "-x509", "-newkey", "rsa:1024", "-nodes", "-keyout", self.p("weak.key"), "-subj", "/CN=weak", "-days", "2", "-outform", "DER", "-out", self.p("weak.der"))
+        self.run_("x509", "-in", self.p("root.crt"), "-outform", "DER", "-out", self.p("root.der"))
+        good = {}
+        for name in ("weak", "root"):
+            with open(self.p(name + ".der"), "rb") as fh:
+                good[name] = fh.read()
+        der = self.reply("sha256")
+        self.assertEqual(self.carrying(der, b""), der)
+        for more in (*good.values(), good["weak"] * 2, good["weak"] + good["root"], b"\xa2\x02\x05\x00"):     # the last: an attribute certificate may be there (RFC 5652 10.2.2)
+            self.assertIsNone(self.verify(self.carrying(der, more)))
+        bad = {"NULL": b"\x05\x00", "empty": b"\x30\x00"}
+        for name, cert in good.items():
+            tbs, algorithm, signature = O._der_items(O._der_items(cert)[0][1])
+            fields = O._der_items(tbs[1])
+
+            def made(change, end=b"", members=fields, rest=(algorithm, signature)):
+                return _tlv(0x30, _tlv(0x30, b"".join(_tlv(*change.get(i, f)) for i, f in enumerate(members))) + b"".join(_tlv(*x) for x in rest) + end)
+            self.assertEqual(made({}), cert)
+            bad.update({(name, "a member too many"): made({}, end=b"\x05\x00"), (name, "no dates"): made({4: (0x30, b"")}), (name, "no serial number"): made({1: (2, b"")}), (name, "a SET"): b"\x31" + cert[1:]})
+        for name, cert in bad.items():
+            for beside in (b"", good["weak"], good["root"], bad["weak", "no dates"]):
+                for more in {cert + beside, beside + cert}:
+                    self.assertIsNotNone(self.verify(self.carrying(der, more)), name)
+        for name in ("NULL", ("weak", "no dates"), ("weak", "a SET")):         # openssl is not given these: nobody read them
+            self.assertEqual(self.verify(self.carrying(der, bad[name])), rg.MALFORMED, name)
+        for n in range(0, len(good["weak"]) * 8, 211):                          # one bit of it: refused exactly when openssl does not read the token
+            gone = bytearray(good["weak"])
+            gone[n >> 3] ^= 1 << (n & 7)
+            x = self.carrying(der, bytes(gone))
+            with open(self.p("x.der"), "wb") as fh:
+                fh.write(rg.nucleo_rfc3161.token_of(x))
+            read = subprocess.run([OPENSSL, "cms", "-cmsout", "-noout", "-inform", "DER", "-in", self.p("x.der")], capture_output=True, timeout=60).returncode == 0
+            self.assertEqual(self.verify(x) is None, read, n)
+
 
 class CopyOfTheCore(unittest.TestCase):
     def test_nucleo_is_the_copy_its_manifest_names(self):

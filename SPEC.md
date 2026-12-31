@@ -96,7 +96,7 @@ each link, whether its two ends are signed (S) or declared (D). A link D–D pro
 ## 3. Layer checks (each by the existing verifier of that layer)
 - L2.sig (S): EIP-712 digest with the 4-member domain {name: accepted.extra.name, version: accepted.extra.version,
   chainId: from accepted.network, verifyingContract: accepted.asset}; secp256k1 recovery of the 65-byte
-  `payload.signature` (v 27/28) must equal `authorization.from`; an s in the upper half of the order: Amendment 0.3.2.
+  `payload.signature` (v 27/28; 0 or 1: 32.69) must equal `authorization.from`; an s in the upper half of the order: Amendment 0.3.2.
   Library: x402-signature-vectors `lib/` (stdlib). Contract-wallet signatures (not 65 bytes): in apc-0.1
   `not_evaluated:unsupported_signature_length_<n>`; in apc-0.2 see L2.sig-1271.
 - L2.sig-1271 (S–chain, apc-0.2). USDC accepts a signature from a payer that has code by asking the payer
@@ -2904,7 +2904,7 @@ transaction as executed; MP4a not evaluated (a throwaway mint, not USDC); MP6 no
   `risk_data`, 9 on a pre-set payee and 0 disagree; 744 apc not_evaluated and 0 SDK errors outside the comparison (33.14:
   until 2026-11-03 "0 disagreements on 13 549 pairs"). apc-0.10 keeps M1 of section 9; apc-0.12, apc-0.15 and apc-0.16 refuse the member.
 
-## 32. SPEC 0.21 (draft, 2026-11-01, local; apc_verify 0.21.0, 0.21.1 by Amendment 32.10, 0.21.2 by Amendment 32.11, 0.21.3 by Amendment 32.12, 0.21.4 by Amendment 32.13, 0.21.5 by Amendment 32.14, 0.21.6 by Amendment 32.15, 0.21.7 by Amendment 32.16, 0.21.8 by Amendment 32.17, 0.21.9 by Amendment 32.18, 0.21.10 by Amendment 32.19, 0.21.11 by Amendment 32.20, and 0.21.12 by Amendment 32.21, 0.21.13 by Amendment 32.22, 0.21.14 by Amendment 32.23, 0.22.0 by Amendment 32.24, 0.22.0 by Amendment 32.25, 0.22.0 by Amendment 32.26, 0.22.0 by Amendment 32.27, 0.22.0 by Amendment 32.28, 0.22.1 by Amendment 32.29, 0.23.0 by Amendment 32.30, 0.24.0 by Amendment 32.31, 0.25.0 by Amendment 32.32, 0.25.0 by Amendment 32.33, 0.26.0 by Amendment 32.34, 0.26.0 by Amendment 32.35, 0.26.0 by Amendment 32.36, 0.26.0 by Amendment 32.37, 0.26.0 by Amendment 32.38, 0.26.0 by Amendment 32.39, 0.26.0 by Amendment 32.40, 0.26.0 by Amendment 32.41, 0.26.0 by Amendment 32.42, 0.26.0 by Amendment 32.43, 0.26.0 by Amendment 32.44, 0.26.0 by Amendment 32.45, 0.26.0 by Amendment 32.46, 0.26.0 by Amendment 32.47, 0.26.0 by Amendment 32.48, 0.26.1 by Amendment 32.49, 0.27.0 by Amendment 32.50, 0.27.0 by Amendment 32.51, 0.27.0 by Amendment 32.52, 0.27.0 by Amendment 32.53, 0.27.0 by Amendment 32.54, 0.27.0 by Amendment 32.55, 0.27.0 by Amendment 32.56, 0.27.0 by Amendment 32.57, 0.27.0 by Amendment 32.58, 0.27.0 by Amendment 32.59, 0.27.0 by Amendment 32.60, 0.27.0 by Amendment 32.61, 0.27.0 by Amendment 32.62, apc_msca.py, apc_siglib.py; bundle versions apc-0.2 and apc-0.3, apc-0.13 read as v2; 32.2 in every bundle version this file reads) — a 65-byte signature of a payer with code: USDC's (v,r,s) path, and the ERC-1271 of Circle_SingleOwnerMSCA 1.0.0 proven from state
+## 32. SPEC 0.21 (draft, 2026-11-01, local; apc_verify 0.21.0, 0.21.1 by Amendment 32.10, 0.21.2 by Amendment 32.11, 0.21.3 by Amendment 32.12, 0.21.4 by Amendment 32.13, 0.21.5 by Amendment 32.14, 0.21.6 by Amendment 32.15, 0.21.7 by Amendment 32.16, 0.21.8 by Amendment 32.17, 0.21.9 by Amendment 32.18, 0.21.10 by Amendment 32.19, 0.21.11 by Amendment 32.20, and 0.21.12 by Amendment 32.21, 0.21.13 by Amendment 32.22, 0.21.14 by Amendment 32.23, 0.22.0 by Amendment 32.24, 0.22.0 by Amendment 32.25, 0.22.0 by Amendment 32.26, 0.22.0 by Amendment 32.27, 0.22.0 by Amendment 32.28, 0.22.1 by Amendment 32.29, 0.23.0 by Amendment 32.30, 0.24.0 by Amendment 32.31, 0.25.0 by Amendment 32.32, 0.25.0 by Amendment 32.33, 0.26.0 by Amendment 32.34, 0.26.0 by Amendment 32.35, 0.26.0 by Amendment 32.36, 0.26.0 by Amendment 32.37, 0.26.0 by Amendment 32.38, 0.26.0 by Amendment 32.39, 0.26.0 by Amendment 32.40, 0.26.0 by Amendment 32.41, 0.26.0 by Amendment 32.42, 0.26.0 by Amendment 32.43, 0.26.0 by Amendment 32.44, 0.26.0 by Amendment 32.45, 0.26.0 by Amendment 32.46, 0.26.0 by Amendment 32.47, 0.26.0 by Amendment 32.48, 0.26.1 by Amendment 32.49, 0.27.0 by Amendment 32.50, 0.27.0 by Amendment 32.51, 0.27.0 by Amendment 32.52, 0.27.0 by Amendment 32.53, 0.27.0 by Amendment 32.54, 0.27.0 by Amendment 32.55, 0.27.0 by Amendment 32.56, 0.27.0 by Amendment 32.57, 0.27.0 by Amendment 32.58, 0.27.0 by Amendment 32.59, 0.27.0 by Amendment 32.60, 0.27.0 by Amendment 32.61, 0.27.0 by Amendment 32.62, 0.28.0 by Amendment 32.63, 0.28.0 by Amendment 32.64, 0.28.0 by Amendment 32.65, 0.28.0 by Amendment 32.66, 0.28.0 by Amendment 32.67, 0.28.0 by Amendment 32.68, 0.28.0 by Amendment 32.69, apc_msca.py, apc_siglib.py; bundle versions apc-0.2 and apc-0.3, apc-0.13 read as v2; 32.2 in every bundle version this file reads) — a 65-byte signature of a payer with code: USDC's (v,r,s) path, and the ERC-1271 of Circle_SingleOwnerMSCA 1.0.0 proven from state
 
 **Sources, read 2026-11-01.** Circle stablecoin-evm fc85788 (sources/circle_stablecoin-evm_fc85788): `EIP3009.sol` 84-104
 (`transferWithAuthorization(…, uint8 v, bytes32 r, bytes32 s)` forwards `abi.encodePacked(r, s, v)` to the `bytes` form),
@@ -4483,7 +4483,7 @@ apc_guard.py says stop in both cases. On EVM an EIP-3009 authorization moves `va
   with no `payment_amount`, `payment.amount_range` or `payment.budget` binds no currency, and a use in another currency would not be
   looked at: `mandate_without_an_amount_limit`, as in (c).
 - A statement (`apc-spend-statement/1`, closed at every level) lists the movements of one token in that account, each the net of
-  one transaction, with the balance before and after; apc_statement.py asks a node for it. Two nodes at least must say
+  one transaction, with the balance before and after; apc_statement.py asks a node for it (what a stranger can do to it: 32.65). Two nodes at least must say
   the same, for each token of this verifier's tables whose currency is the mandate's; the movements must give the closing balance.
   A statement carries no signature and its `source` is a name the reader gives: the reader asks the nodes, and a file received from
   the party that pays is that party's word. The tool makes no statement where it cannot answer for it: a transaction in which
@@ -5101,7 +5101,7 @@ split between two accounts of the owner) are the gap `the_nodes_disagree` even w
 
 | something given cannot be used | the counted payments are over | a gap | verdict |
 |---|---|---|---|
-| yes | not looked at | yes or no | `not_established` |
+| yes | not looked at | yes or no | `not_established` (up to 0.27.0; since 0.28.0 a breach comes first: 32.64) |
 | no | yes | no | `mandate_exceeded` |
 | no | yes | yes | `mandate_exceeded`, the first gap in `also` |
 | no | no | yes | `not_established`, the first gap in `reason` |
@@ -5130,7 +5130,7 @@ mandate's. An unrelated debit inside the mandate's time is therefore `payments_n
 somebody hides looks the same. The payment of another mandate, shown, is `two_mandates`. An account that serves the mandate alone is what makes the
 spend provable. In one transaction, an unrelated debit beside the payment needs a contract that makes both calls. There C1 is
 `not_applicable:indirect_call`: which authorization ran rests on logs, proven at best under a block header the bundle itself names, and not on signed calldata. Such a payment cannot be used:
-`payment_inside_another_call`, with its transaction (up to 0.25.0 the same verdict, as `payment_not_shown_executed_under_the_mandate`).
+`payment_inside_another_call`, with its transaction, unless statements of format 3 name it by its nonce (32.68; up to 0.25.0 the same verdict, as `payment_not_shown_executed_under_the_mandate`).
 (e) The reading that ends at the expiry. `final` is true when the statements end after `exp`, false when they end at `exp` or before: blocks of that very second may still come.
 (f) The guard's "pay". It counts what this guard allowed under the mandate, with this state file, and nothing else: a payment sent against its "stop", or without
 asking, is not in its total. `apc_guard.py` without `--sign`, beside a "pay", and `apc_decisions.py`, beside each record of a "pay", say so
@@ -5218,7 +5218,7 @@ transaction in `received`, and it is never taken off the total that is compared 
 (e) `also` is a list, always there, of every other reason: first what cannot be used, then the limits past, then the gaps in the order of 32.34 (b),
 each once. `a_payment_settled_after_the_mandate` stands after `a_payment_is_not_in_the_statement_within_the_mandate`, `one_transaction_pays_from_two_accounts` after
 `one_transaction_pays_in_two_tokens`, `no_token_of_the_currency_known_on` before `a_statement_starts_after_the_mandate`. Up to 0.25.0 it was one string, or absent.
-(f) What cannot be used no longer ends the reading. The verdict is `not_established` as in 32.34 (b), its name is the `reason`, and the rest is read all the same, for the
+(f) (The verdict beside a breach is another since 0.28.0: 32.64.) What cannot be used no longer ends the reading. The verdict is `not_established` as in 32.34 (b), its name is the `reason`, and the rest is read all the same, for the
 rows and `also`; a limit past by the counted payments is then in `also`, so it is not hidden. Of payments that do not go together (two mandates, two currencies, one given twice) the first given
 stays and the later ones cannot be used. A statement that cannot be used is left out of the reading. The figures are given with every verdict when at least one payment can be used: with
 `not_established` they are what was counted, not what was spent.
@@ -5379,7 +5379,7 @@ prints a file `apc-revocation-state/1`, closed: `source`, `network`, `registry`,
 file, from two nodes at least: `fails`, `revoked_before_the_payment`. Otherwise `unverified`: `the_mandate_names_no_registry` (the zero address), `registry_not_read` (it is not one of the tokens of
 section 19 on that network), `needs_the_state_from_two_nodes`, `the_nodes_disagree`, `the_state_was_not_read`.
 (e) `holds` in `limits` and `not_revoked` needs what 32.36 asks: every node asked is named by `--asked`, and each gave its file: `the_nodes_asked_are_not_declared`, `a_node_not_declared:` and `a_node_asked_gives_no_file:`. A `fails` does not wait for it.
-Exit 0: all three hold. Exit 1: one fails. Exit 2: none fails, one is `unverified`. Exit 64: usage, or a file outside its grammar, or a file of another account, token or payment. Exit 70: an error of this program.
+Exit 0: all three hold. Exit 1: one fails. Exit 2: none fails, one is `unverified`. Exit 64: usage, or a file outside its grammar, or a file of another account, token or payment (since 0.28.0 such a file is left out and named: 32.64 (d)). Exit 70: an error of this program.
 (f) Measured on 2026-12-28 on the four payments of the source, on Base, read from two public nodes: the twelve answers are those of its table, and the control of the source, the second payment under a mandate whose limit was raised afterwards,
 is `fails`, `unverified`, `unverified`. The addresses are of others, so neither they nor the bundles are in this repository.
 (g) Limits. `accepted` and `request` are the payer's own word: the nonce shows that the payer was bound to them, not that the seller agreed or delivered. `payerDedicated` is the principal's word. A principal that is a contract signs in another way,
@@ -5421,7 +5421,7 @@ C1 to C3 were read on public records of mainnet of 2026-12-28, each against the 
 (d) Mandate (31.9): bound by the transaction's memo, which must be the chain hash in lower-case hex, as on Solana. The x402 scheme says nothing of the memo: this rule is ours. The time of MP6 is the validity the payer signed, start to start plus duration: the network executes it only then.
 USDC (0.0.456858 on mainnet, 0.0.429274 on testnet: 6 decimals, asked to the mirror nodes on 2026-12-28) is a token of USD. An instrument `hedera:mainnet:0.0.N` names an account; with the optional checksum it is not read as one.
 `apc_guard.py`, `apc_spend.py`, `apc_batch.py` and `apc_report.py policy` take the bundle.
-(e) `apc_statement.py` asks a mirror node for the movements of an account. The balances at the two ends are not asked for: a mirror node keeps a balance snapshot about every 15 minutes, so the movements are counted between two snapshots around FROM and TO, and must give the difference between them. TO can not be after the last snapshot.
+(e) (An account sent 50 other tokens: 32.65 (c).) `apc_statement.py` asks a mirror node for the movements of an account. The balances at the two ends are not asked for: a mirror node keeps a balance snapshot about every 15 minutes, so the movements are counted between two snapshots around FROM and TO, and must give the difference between them. TO can not be after the last snapshot.
 
 ### 32.44 Amendment 0.26.0 (2026-12-28; 32.31, 32.33, 32.38 to 32.40): a second reader of the guard's records, in JavaScript
 
@@ -5473,7 +5473,7 @@ The same hop is the same signed bytes (the SHA-256 of what its signer signed): t
 (d) What it does not say. When the payment was signed or sent: one signed before the revocation and settled after it is past it all the same, for what counts is the block (32.37 (b)). `does_not_show` says so when the limit is past.
 Nor when the user asked for the revocation: the list says that the mandate was revoked at its `iat`, not since when.
 (e) A risk that somebody accepted (32.38) is read by no rule here. `apc_spend.py` reads no risk record: one given among the bundles is a file that cannot be used, like any other that is not a payment (32.34 (b)): the answer is `not_established`, exit 2, also when
-the others prove a breach, which is then named in `also`; leave it out and ask again. `apc_decisions.py` prints an acceptance beside a decision, whose verdict stays what it was; so does a time stamp over it.
+the others prove a breach, which is then named in `also`; leave it out and ask again (since 0.28.0 the breach is the verdict, and the file is named in `also`: 32.64). `apc_decisions.py` prints an acceptance beside a decision, whose verdict stays what it was; so does a time stamp over it.
 tests/fixtures_revocation holds such a payment: its block is 4 seconds after the list, and its mandate was for one use. With the 60 seconds of (b) it counts, so the answer is `mandate_exceeded`, `used_more_than_once`, with `mandate_status_invalid`
 in `also`; with `--clock-tolerance 3` the reason is `paid_after_the_revocation`. Up to 0.25.0 it was `not_established`: a payment with a revoked list was left out of the uses.
 
@@ -5812,7 +5812,7 @@ Asked in x402 issue 3500 and in wg-identity issue 63 on 2026-12-30 (XFuel-Lab, A
 (b) `after_the_stop` is `paid_after_the_revocation`, `mandate_exceeded`, as before: the agent's own signed word is against it. The other three go neither way: the gap `signed_before_stop_settled_after` for the first, `settled_after_the_stop_and_not_shown_when_signed` for the others, and the answer is at most `not_established`, exit 2.
 Up to 0.26.1 all four were `mandate_exceeded`, exit 1. That was a rule of ours and not of the mandate.
 (c) `--stop-cancels-signed`: the reader says that the mandate, or the contract it stands on, has that term. Then all four are `paid_after_the_revocation`. The answer holds it: `stop_cancels_signed`, `true` or `not_stated`. There is no option for the contrary: that a payment was signed before the stop rests on the agent's word, and a respected mandate does not.
-(d) `signed_at` is written by the agent that signs. One that writes an earlier time gets `not_established` in place of `mandate_exceeded`, and never `mandate_respected`. A time stamp of an authority on the signed payment would show it; none is read here. `does_not_show` says it.
+(d) `signed_at` is written by the agent that signs. One that writes an earlier time gets `not_established` in place of `mandate_exceeded`; with the stop shown, never `mandate_respected` (a stop that is not shown is not seen: 32.37 (g)). A time stamp of an authority on the signed payment would show it; none is read here. `does_not_show` says it in every answer that has a row with `stop`, `not_established` too (32.64 (c); up to 0.27.0 beside a `mandate_exceeded` alone).
 (e) `budget_unit` is in every answer of `apc_spend.py` and of the two bank readers: `major`, `minor` or `not_given`. The unit is the reader's, AP2 gives none, and the verdict depends on it.
 (f) `apc_bank.py` is as before: the bank dates the order that it accepts, and an order accepted after the stop is `paid_after_the_revocation` (32.50 (g)).
 tests/fixtures_revocation: with `--clock-tolerance 3` its payment 3 is now `the_clocks_can_differ`; with `--stop-cancels-signed` too it is `paid_after_the_revocation`.
@@ -5834,7 +5834,7 @@ When a statement of format 1 is given for a network, the payments there are name
 | A | B, C of the same amount | `not_established`, `payments_not_shown` with B and C; and `no_node_reports_a_payment_shown` with A |
 
 (d) Two payments in one transaction, where the statement has only the net of the transaction, are `two_payments_in_one_transaction_and_no_index`; two that claim one event are `two_payments_claim_one_movement`. Both were `a_payment_is_given_twice` up to 0.26.1, a wrong reason. One payment given twice is that still.
-(e) What does not change: 32.34 (d). On a chain, two payments in one transaction need a contract that makes both calls; each is then `payment_inside_another_call`, with its index in its row, and the answer is `not_established`. The first row of the table is reached only by payments whose C1 is verified.
+(e) What does not change: 32.34 (d). On a chain, two payments in one transaction need a contract that makes both calls; each is then `payment_inside_another_call`, with its index in its row, and the answer is `not_established` (since 0.28.0 not with statements of format 3: 32.68). The first row of the table is reached only by payments whose C1 is verified.
 (f) On the chain: the public round of 2026-12-27 on Base Sepolia (tests/fixtures_spend), asked again of the same two nodes on 2026-12-30 in format 2, is `mandate_respected` with the same total and movements.
 Tests: tests/test_spend.py, `test_a_movement_is_a_chain_a_transaction_and_an_index`, `test_the_grammar_of_format_2` and `test_the_round_of_base_sepolia_event_by_event`; tests/test_klobos.py, `test_statements_by_event`.
 
@@ -5848,9 +5848,9 @@ Asked by 0xelligator in AP2 issue 424: an account pays for more than one reason;
 (d) A payment is a Transfer of the token out of the payer, of an amount other than 0, to another address. Its number is that of the `AuthorizationUsed` event just before it, of the same token and payer. A number of the mandate that is used with no payment after it is `a_payment_number_is_used_and_no_payment_follows:N`: exit 2, and no list. A number of the mandate before two payments is `a_payment_number_is_used_twice`: exit 2, and no list.
 (e) Two reports, apart. `mandate`: the payments with a number of the mandate, each with its purchase and copy, and with 32.53's three results: the purchase `matches`; the payee is `matches` or `differs` when the mandate names payees, or else `not_stated`; the amount is `within` or `over` the most that one payment may be, never a match of a price, because the mandate states none.
 `others`: every other payment, with its sum. These are left open, and change no answer: a payment signed outside the mandate has the number of no purchase, so a number does not tell an unrelated payment from an agent that went round its mandate. `does_not_show` says so in every answer.
-(f) Breaches, exit 1: `paid_before_the_mandate`, `paid_after_the_mandate` (by the time of the block, 60 seconds of tolerance, printed), `another_payee`, `amount_over_the_mandate`, `budget`. A breach comes before a proof that is missing. Blocks that start after the mandate's `valid_from` are `the_blocks_start_after_the_mandate`: exit 2, as in 32.30.
+(f) Breaches, exit 1: `paid_before_the_mandate`, `paid_after_the_mandate` (by the time of the block, 60 seconds of tolerance, printed), `another_payee`, `amount_over_the_mandate`, `budget`. A breach comes before a proof that is missing, also before the three of (c) and (d) (32.64 (e)). Blocks that start after the mandate's `valid_from` are `the_blocks_start_after_the_mandate`: exit 2, as in 32.30 (since 0.28.0 only while a copy is unpaid: 32.66 (a)).
 Exit 0, `payments_within_the_mandate`, speaks of the time up to `as_of`, the time of the last block asked.
-(g) Measured on its public example, seven blocks of a local chain: blocks 11, 13 and 16, 0.03 USDC each, are of the mandate; blocks 12 (0.05) and 15 (0.02) are not. These are the lines that WITNESS prints. Our exit is 2: that mandate is valid from about a minute before the first block of the file. Without the receipts of block 12 there is no list.
+(g) Measured on its public example, seven blocks of a local chain: blocks 11, 13 and 16, 0.03 USDC each, are of the mandate; blocks 12 (0.05) and 15 (0.02) are not. These are the lines that WITNESS prints. Our exit is 2 (0 since 0.28.0: 32.66 (a)): that mandate is valid from about a minute before the first block of the file. Without the receipts of block 12 there is no list.
 Tests: tests/test_witness.py.
 
 ### 32.57 Amendment 0.27.0 (2026-12-30; sections 32.31, 32.33, 32.44): what the signer says was available when it signed, `apc-guard-decision/3`
@@ -5877,7 +5877,7 @@ A record looked for and not there is an entry with `outcome` `not_found`: `sourc
 (c) `apc_guard.py --evidence FILE` takes the JSON of `evidence`: `"not_looked"`, or the list of entries. It changes no decision, and is written beside a "stop" too.
 (d) The readers, `apc_decisions.py` and `js/apc_read.mjs`, print `evidence`, `payment_sha256` and `budget_unit` beside the verdict and never in it; for an older record each is `not_in_format_1` or `not_in_format_2`. To each entry they add `time_is`: `the_signer_s_word`, or `a_time_stamp_is_named_and_not_checked_here`. Neither is an independent time.
 Beside an answer other than `not_stated` stands `evidence_does_not_show`: that nothing else was available, that a record named is true, or that it was read at that time. It is what the signer of the record declared.
-(e) The guard now always writes format 3; formats 1 and 2 are read as before, and one file may hold all three. A reader of 0.26.1 refuses format 3. No verdict changes. There is no record of how a case was closed: this program does not know it.
+(e) The guard now always writes format 3; formats 1 and 2 are read as before, and one file may hold all three. A reader of 0.26.1 refuses format 3. No verdict changes. There is no record of how a case was closed: this program does not know it. (From 0.28.0 there is one, apart: 32.63.)
 Tests: tests/test_decisions.py, `test_what_was_available_when_it_signed`; tests/test_js_reader.py.
 
 ### 32.58 Amendment 0.27.0 (2026-12-30; sections 32.30 (f), 32.32, 32.33 (e), 32.48): what came back, and an authorization that was cancelled
@@ -5896,7 +5896,7 @@ Tests: tests/test_spend.py, `test_what_came_back`; tests/test_unpaid.py, class `
 
 (a) `apc_spend.py --period-cap AMOUNT/SECONDS` applies a limit that the mandate does not state and that whoever checks brings. AMOUNT is a whole number in the unit of `total`, the currency's minor unit; both are at least 1, in ASCII digits, at most 15 and 9 of them. For each payment that is counted, the payments counted in the SECONDS that end with it are summed: a payment exactly SECONDS earlier is outside. No window is aligned with a day or a month.
 The answer has `period_cap`: null when none was given, or `amount`, `seconds`, `highest` (the largest of those sums), `reached_at` (the time of the payment that made it, null when none is counted) and `outcome`. `outcome` is `over`, by the payments counted, or else `within` when the verdict is `mandate_respected`, or else `not_established`.
-A cap that is past, with no limit of the mandate past, has a verdict of its own, `over_the_reader_s_cap`, exit 1, with what is missing in `also`: it is never `mandate_exceeded`, because the mandate did not say it. When the mandate is exceeded too, that is the verdict, and `period_cap` still says `over`. When a statement cannot be used the verdict is `not_established`, and so is the outcome.
+A cap that is past, with no limit of the mandate past, has a verdict of its own, `over_the_reader_s_cap`, exit 1, with what is missing in `also`: it is never `mandate_exceeded`, because the mandate did not say it. When the mandate is exceeded too, that is the verdict, and `period_cap` still says `over`. When a statement cannot be used the verdict is `not_established`, and so is the outcome (since 0.28.0 a cap that is past comes first: 32.64 (b)).
 (b) `apc_unpaid.py ... --state-read READ.json` puts what a node answered to `authorizationState` beside the proof. READ is closed: `format` (`apc-state-read/1`), `result` (true or false) and `block` with `number` (a whole number) and `hash`. The measured tokens set the word and have no statement that clears it. So these cannot both be right, and the outcome is `could_not_be_checked`, `state_read_and_proof_disagree`, exit 2:
 in the same block, any difference; a read of `true` and a zero proved in a later block; a read of `false` and a word that is set proved in an earlier one. Every other pair can be right, and changes nothing. Two hashes at one number are `two_blocks_at_one_height`. The names, and the first three of these rules, are those of x402-foundation/wg-tax 10 (minikwave, 2026-12-29); its `applies: false` is this: no rule about expiry decides the case.
 (c) Every answer of `apc_unpaid.py` that rests on a proof has `holds_while`: that a word is set and never cleared holds only while the token's code is the one measured. The proof shows which implementation the proxy names in the final block; it does not show that it named the same one in every block between that one and another block of the answer, nor afterwards.
@@ -5949,3 +5949,157 @@ Measured on 2026-12-31 with OpenSSL 3.0.22 on the 226 tokens that the pack's `te
 The 112 of those tokens whose signer is named by its key identifier are `tsa_verified: false` here before and after, the 37 that the pack takes among them: `openssl ts -verify` does not read that form. Of the 114 with issuer and serial number the pack takes 37 and this check 25 of those.
 A file of trust anchors over 64 MiB is not read: `--ap2-tsa-cert` naming one is a usage error, exit 64. The certificate of a NIST pulse has one base64 spelling, and the pack says that a pack with another is malformed: not measured through a mandate here.
 Tests: tests/test_mandate.py, tests/test_amend0212.py.
+
+### 32.63 Amendment 0.28.0 (2026-12-31; sections 32.33, 32.38, 32.39, 32.44, 32.57): how an investigation was closed, `apc-closure/1`
+
+Asked in FG-TIDA/use-cases 92 (gouda11-11 and veritaschain, 2026-12-31): an organisation closes the investigation of a decision while a source could still not be read. The record of the closure must say who accepted what stayed unknown, on what
+basis and with what evidence, and must not turn `source_not_reached` into `not_found`. Whether who accepted it was allowed to is a finding of its own.
+Five things stay apart (gouda11-11, 2026-12-31 11:45 UTC): the gap; the function that must reconcile it; the authority to accept what stays unknown; the decision to close, which is not the technical result; what stays uncertain, what was considered and why it is accepted or is not. An investigation can be closed with the gap still open, and a signature on the closure proves no authority.
+(a) What stays unresolved is read from the guard's record alone (32.57): the entries of `evidence.records` whose `outcome` is not `verified`, as they are; or the word that stands in the place of the entries: `not_looked`, `not_stated`, and
+`not_in_format_1` or `not_in_format_2` for an older record.
+(b) The record `apc-closure/1` is a signed report of version 1 or 3 (32.39), under the key of who closes. Closed at every level:
+
+| member | holds |
+|---|---|
+| `format` | `apc-closure/1` |
+| `decision_sha256` | the `record_sha256` (32.33 (c)) of the guard's record |
+| `unresolved` | what (a) gives for that record, repeated: 0 to 16 entries with the nine members of 32.57 (b), none twice, in any order; or the word |
+| `checked` | `by`, who recorded the gap; `means`, what the gap implies, a text |
+| `reconciled` | `responsible`, the function that must investigate the gap; `by`, the one that did; `found`, a text |
+| `escalation` | `by`, the authority that decides whether to investigate further; `decision`: `not_needed`, `needed` or `not_stated` |
+| `residual` | `uncertain`, what stays unknown, a text; `decision`: `accepted` or `not_accepted`; `by`, who decided it; `basis`, why, a text; `considered`, 0 to 16 documents that were looked at, none twice, each `document`, a text that names it, and `sha256`, of its bytes, or `none` |
+| `closed` | `by`, who closes; `at`, Unix seconds; `reason`, why the investigation ends here, a text |
+
+`by` and `responsible` are an `organisation` and a `role`, never the name of a person. In `checked`, `reconciled` and `escalation` they can be `not_stated`: a function that nobody can name stays visible as such. An escalation by `not_stated` has the decision `not_stated`. A text is that of 32.38 (a).
+(c) The record `apc-closure-authority/1`, the act, is a signed report too, under another key: that of who gives the authority. Closed at every level:
+
+| member | holds |
+|---|---|
+| `format` | `apc-closure-authority/1` |
+| `issued_by` | `organisation`, `role` |
+| `act` | its name, a text |
+| `may_accept` | `organisation`, `role` and `public_key`, the Ed25519 key (64 hex digits) with which that role signs a closure |
+| `outcomes` | what it lets that role accept: one or more, none twice, of the outcomes of 32.57 (b) other than `verified` and of the words of (a) |
+| `decisions` | `any`, or a list of one or more `decision_sha256`, none twice |
+| `from`, `until` | Unix seconds, both included; `until` is null when the act states no end, and is never before `from` |
+
+There is no member for a condition in words: a program that cannot judge one would call covered what is not.
+`apc_closure.py closure SEED_FILE FIELDS.json` and `apc_closure.py act SEED_FILE FIELDS.json` sign the members but `format`; `--ml-dsa SEED_FILE` adds the second signature.
+(d) `apc_decisions.py --closure FILE --closure-key KEY [--closure-acts FILE --closure-acts-key KEY]` reads them, one on a line. Both keys come from the reader. Each answer has three members more, always there: `evidence_gap`, `closure`, `closure_authority`.
+`evidence_gap` is (a) and nothing else, so no closure changes it: `state` `open` with `unresolved`; `no_unresolved_entry`; or `not_established`, `the_decision_is_not_the_guard_s`.
+`closure`, first row that applies:
+
+| the records given that name this decision | `state` | beside it |
+|---|---|---|
+| no `--closure` | `not_established` | `reason`: `no_closure_record_given` |
+| the decision itself is not the guard's | `not_established` | `the_decision_is_not_the_guard_s` |
+| two or more, signed by KEY (the same one twice is two) | `not_established` | `more_than_one_closure_record` |
+| none signed by KEY, one or more under another key or with a signature that fails | `not_established` | `not_signed_by_that_key` |
+| none, and a line, or the file, cannot be read or is outside the grammar | `not_established` | `a_closure_record_cannot_be_read` |
+| none | `not_established` | `no_closure_record_names_this_decision` |
+| one signed by KEY that contradicts the decision, or itself | `contradicted` | `contradictions`, each that applies, and its members |
+| one signed by KEY, any other | `closed` | its members |
+
+`contradictions`: `an_unresolved_entry_is_omitted_or_changed`, with the entries of the decision in `omitted_or_changed`; `an_entry_is_not_in_the_decision`, with those of the closure in `not_in_the_decision`;
+`closed_before_the_decision` (`at` before `evaluated_at`); `closed_while_more_investigation_was_needed` (the escalation says `needed`); `closed_after_its_own_time_stamp` ((f)). An entry that is changed gives the first two.
+With `closed` and `contradicted` stand `closure_record_sha256`, `checked`, `reconciled`, `escalation`, `residual`, `closed` and `does_not_show`. `unresolved` is not among them: the answer shows it once, from the guard's record.
+(e) `closure_authority` is `covered` only when an act shows it; the word of who closes is never enough. Otherwise `not_established`, first reason that applies:
+
+| | `reason` |
+|---|---|
+| `closure` is not `closed` | `no_closure_established`, or `the_closure_is_contradicted` |
+| nothing is unresolved | `nothing_unresolved_to_accept` |
+| `residual.decision` is `not_accepted`: the investigation is closed, and nobody took what stays unknown on itself | `what_stays_unknown_was_not_accepted` |
+| `residual.by` is not `closed.by`: who signs says that another accepted | `who_accepted_is_not_who_closed` |
+| no `--closure-acts` | `no_act_given` |
+| both keys are one | `the_act_has_the_key_of_who_closes` |
+| no act signed by the key of the acts | `not_signed_by_that_key` when one is under another key or its signature fails, else `an_act_cannot_be_read` |
+| none of them names the organisation and the role of `closed.by` | `no_act_names_who_closed` |
+| none of those covers it | `no_act_covers_it`, with `acts`: for each, `act_record_sha256` and `does_not_cover`, all that applies |
+
+`does_not_cover`: `the_key`: `public_key` is not the key of the closure; `the_outcome:NAME`, for each unresolved outcome or word that `outcomes` does not hold; `the_decision`; `the_time`: `at` is before `from` or after `until`; `the_time_is_the_closer_s_word`: the act
+has an end, and no time stamp shows that the closure existed by then. Who closes writes `at`, and could write a time from before the end; an act without an end needs no stamp. One act must cover everything; two acts are not added up. The first that does is given: `act_record_sha256`, `act`, `issued_by`, `does_not_show`.
+(f) `--closure-stamps FILE --tsa-ca CA.pem`: time stamps over `closure_record_sha256`, read as in 32.38 (c). The earliest gives the time by which the closure existed; it is a contradiction when `at` is after it. One that comes after the end of the act shows nothing.
+(g) None of this changes the technical result: `verdict`, `reason`, `evidence`, `evidence_gap` and the exit code are the same with a good closure, a contradicted one, or none. A file that cannot be read is said on standard error. A closure completes no proof.
+`apc_log.py check` does not print the three members, as it does not print those of 32.38.
+(h) `js/apc_read.mjs decisions` takes the same options but `--closure-stamps` (32.44 (c)): the same lines and exit codes.
+(i) What it does not show. That the gap is filled; that the steps were taken by those roles, or the documents exist: it is the word of who signs the closure. `covered` does not say that the act is still in force (one taken back later is not seen), that who signed it could give that power, that the key
+was in the hands of that role, or that the basis is a good one. That the closure came after `from` is the word of who closes. A second closure not given to the reader is not seen. What else is unknown of a payment, such as one signed whose outcome no one can confirm, is not in `evidence_gap`: `verdict`, `apc_spend.py` and `apc_unpaid.py` say it.
+tests/fixtures_closure holds the two cases asked for, invented: one decision and one closure, the same bytes, two acts, and the answer expected in each case. What an organisation should think of them is not said there. Tests: tests/test_closure.py.
+
+### 32.64 Amendment 0.28.0 (2026-12-31; sections 32.34 (b), 32.36 (c), 32.37 (f), 32.41, 32.46 (e), 32.54 (d), 32.56, 32.59 (a)): a breach that is proven, beside a file that cannot be used
+
+Up to 0.27.0 one file that cannot be used (a payment with a wrong signature, the statement of another account) turned a proven `mandate_exceeded`, exit 1, into `not_established`, exit 2, with the breach in `also` alone. So whoever chose the files could take the verdict away by adding one. Now what is proven comes before what cannot be read. Where this section differs from those above, it holds.
+(a) `apc_spend.py`, the verdict, looked at in this order:
+
+| the counted payments are past a limit of the mandate | past the reader's cap | something given cannot be used | a gap | verdict |
+|---|---|---|---|---|
+| yes | any | any | any | `mandate_exceeded`, exit 1 |
+| no | yes | any | any | `over_the_reader_s_cap`, exit 1 |
+| no | no | yes | any | `not_established`, exit 2; the `reason` is what cannot be used |
+| no | no | no | yes | `not_established`, exit 2 |
+| no | no | no | no | `mandate_respected`, exit 0 |
+
+`also` keeps its order (32.37 (e)): what cannot be used, then the other limits past, then the gaps.
+A breach rests on the files that can be used, and on nothing else. A payment that cannot be used is never counted, a statement that cannot be used is never read, and neither can make a limit past. So `mandate_exceeded` with such a file is `mandate_exceeded` without it, by the same limits, and the contrary too. With a file that cannot be used the answer is one of the first three rows.
+Payments of two mandates: the answer is of the mandate of the first payment that can be used, as in 32.37 (f), and `mandate_sha256` names it. One of another mandate given first makes the others `two_mandates`; the answer then says nothing of a breach of theirs, and its `reason` or `also` says `two_mandates`.
+A file outside its grammar stays exit 64: nothing is decided, and no verdict is given.
+(b) `--period-cap` (32.59 (a)): a cap past by the counted payments is `over` also with a file that cannot be used.
+(c) `does_not_show` is in every answer of `apc_spend.py` that has figures, `not_established` too: the sentences of 32.36 (c), 32.45 (b), 32.37 (g), 32.48 (e) and 32.54 (d), each when its condition holds; the second of 32.36 (c) is left out beside a limit past, the mandate's or the reader's. A row with `stop` rests on `signed_at`, the word of the agent, whatever the verdict.
+(d) `apc_klobos.py` (32.41). A statement of another account or token, one whose movements do not give its balance, and a state of another mandate or payment were exit 64, and hid a `fails` of the bundle itself. Now each is left out and named (`a_statement_is_of_another_account_or_token`, `the_movements_do_not_give_the_balance:`, `a_state_is_of_another_mandate_or_payment`): the answer is `fails` when the rest proves it, or else `unverified`, never `holds`.
+Each of the three answers has one member more, `also`: beside a `fails`, what is missing or cannot be used; empty otherwise. Statements that start after the mandate hide no `over_the_cumulative_cap`: what they show is a part of the total, and it is already past the cap. `total` is then that part.
+(e) `apc_witness.py` (32.56). `a_block_is_missing:N`, `a_payment_number_is_used_and_no_payment_follows:N` and `a_payment_number_is_used_twice` no longer hide a breach by the payments of the other blocks: the verdict is `mandate_exceeded`, those are in `also`, and the lists are of the blocks that can be read. The payments with a number that is used twice are in no list and no total. Without a breach the answer is as before, with no list; `also` names every other one.
+(f) `apc_bank.py` and `js/apc_bank.mjs` already did this (32.50 (g)): a document refused is in `also`, and its movements are read by nothing. No change.
+Tests: tests/test_breach_first.py; its 56 pairs of a breach and a gap, and those of a breach and a file that cannot be used, run on invented mandates and payments.
+
+### 32.65 Amendment 0.28.0 (2026-12-31; sections 32.30 (f), 32.43 (e)): no stranger can stop a statement
+
+Seen on 2026-12-31 with payments of our own on Solana mainnet: a stranger's transaction, which used no token program, named the token account that had just paid, and `apc_statement.py` ended with `a movement is missing before`. Anyone can name any account in a transaction, for the price of its fee. A statement that a stranger can stop makes every payment of the account `not_established`.
+(a) Solana. A validator gives the token balances of a transaction only when one of its account keys, those of its lookup tables included, is a token program (`collect_balances` in `svm/src/transaction_balances.rs` of Agave, read on 2026-12-31): without them the balance was read as 0.
+A program that a transaction runs, from another program too, is always one of those keys; so a transaction that names neither token program moves no token, and is now left out. It is left out only when the node gives no token balance for it either: an answer that has balances and no token program is read as any other.
+The last movement before FROM is looked for among those left. The balances are checked as before, each movement from the balance the one before it left, up to the balance the account has now: a movement that a node hides behind such a transaction ends in an error, as one it leaves out does.
+(b) Solana, the same defect twice more, found by looking for it. A transfer inside a `batch` instruction of the token program was not read, and the change it made was `moves the token in a way this tool does not read`: now it is read, where the node shows what the batch holds. An account that another gives to the owner with tokens in it (`SetAuthority`) ended in the same error, or in that of a transaction in which the token enters and leaves, when the other took some out first.
+Now an account that becomes the owner's in a transaction the owner did not sign is a movement into it, of what it holds at the end: whatever left it before was not the owner's. This holds for an owner that is a key. One that is an address of a program (off the curve) can act without a signature of its own: there, where the owner signed, and where an instruction of the token program shows the owner to be a multisig account of it (its members sign, that address never does), the rule is the one of before.
+(c) Hedera. A mirror node lists at most 50 tokens beside the balance of an account, and anyone can send tokens to an account that accepts them: with 50 of them, one that did not hold ASSET yet had no statement. Now, when the node gives no balance of ASSET, the tool asks it for the account's relation with ASSET, however long the list is: when there is none, or it began after the snapshot, the balance there was 0. The movements must still give the difference between the two balances.
+(d) Read for the same defect, and not changed. EVM: only the token's own contract writes its Transfer events; one of value 0, which anyone can cause with `transferFrom`, is no movement. Stellar and XRPL: `apc_statement.py` makes no statement for them, and the bundle of a payment there holds that transaction alone. Klobos (32.41): its statements are the service's own, signed.
+(e) What a stranger can still do. On Solana: raise the balance of an account of wrapped SOL without a transfer (`syncNative`), send a token that takes a fee on the transfer, or give an account with tokens in it to an owner that is an address of a program: those statements still end in an error. Each transaction that names the account is one more request to the node: thousands of them make the statement slow, and a node that limits requests can end it. On EVM, more events in 200 blocks than the node returns at once.
+Tests: `Statement` in tests/test_spend.py and in tests/test_hedera.py, on invented accounts and transactions.
+
+### 32.66 Amendment 0.28.0 (2026-12-31; sections 32.36 (b), 32.56 (f)): blocks before the first one, and a payment after the end with two names
+
+(a) `apc_witness.py`. Said by 0xelligator in x402 issue 3500 (2026-12-31): an EIP-3009 token uses a number once, so when every copy that the mandate names is paid inside the blocks asked, no earlier block can hold another payment of the mandate, and none can change its total.
+`the_blocks_start_after_the_mandate` is then no longer a reason: when `copies_paid` is `copies_named`. With one copy unpaid it stays. This rests on the token doing what EIP-3009 says of a used number, as `a_payment_number_is_used_twice` does; the answer says so in `does_not_show` when the blocks start after the mandate. The payments in `others` are open as before, and those before the first block are in no list (`does_not_show`).
+The public example of 32.56 (g) names three copies and all three are paid: its exit is now 0, `payments_within_the_mandate`, with 0.07 USDC in `others`; it was 2.
+(b) `apc_spend.py`. A payment settled after the end of its mandate has two names, with one verdict, `not_established`. When its own bundle proves the block, check MP6 fails there and the payment cannot be used: `check_failed:MP6=failed:paid_after_mandate_expiry`. When the bundle proves no block, the time comes from the statements: `a_payment_settled_after_the_mandate`. The first is said by the block and the second by the nodes, so they are not made one.
+Tests: tests/test_witness.py, tests/test_mandate.py, tests/test_spend.py.
+
+### 32.67 Amendment 0.28.0 (2026-12-31; sections 11, 31, 32.25, 32.38 (c), 32.63 (f)): a time stamp with a damaged certificate in it
+
+A TSA reply can hold certificates that its check does not need, and no signature covers that list. 32.25 leaves out those whose key is not admitted, and one that cannot be read has no admitted key: it was left out too, so nobody read it, and a reply that `openssl ts -verify` refuses as malformed was verified here.
+Measured on a reply of FreeTSA of 2026-11-13, whose copy of the root is not needed: of the changes of one bit in that copy that openssl refuses, 279 were taken; of 16 replies with one malformed certificate more, 14 were. None moves the time, or makes a token that the authority did not sign.
+Now a token that passes is also read whole by openssl, as it was received (`openssl cms -cmsout -noout`, which reads the attribute certificates that RFC 5652 10.2.2 allows and `ts` does not): one that it cannot read is refused, `a certificate the token carries is malformed; the check does not need it and the signature of the TSA does not cover it`. A certificate that is well formed is not refused for being there, whatever its key.
+It holds wherever a stamp is read: the register, `--risk-stamps`, `--closure-stamps`, and the mandate's `time_anchor` (32.21 (e)). `nucleo/` is not changed.
+Tests: tests/test_token_signature_20261217.py.
+
+### 32.68 Amendment 0.28.0 (2026-12-31; sections 32.34 (d), 32.55, 32.64): equal payments in one transaction are told apart by their nonce
+
+Asked by holistis and stafordtituss in AP2 issue 424. A contract can settle two signed authorizations of one amount, from one payer to one payee, in one transaction. Up to 0.27.0 each was `payment_inside_another_call`: the index that a bundle gives is the word of who built it, and the statements did not say which authorization a movement was.
+(a) `apc-spend-statement/3`, for EVM networks: format 2, and in each movement one more member, `nonce`: 0x and 64 lower-case hexadecimal digits, or null. It is the nonce of the token's `AuthorizationUsed` event of the account in the log just before the Transfer, in the same transaction: the rule of C3. Null when there is none there: a payment with no authorization, or a chain that puts a log of its own between the two (32.29 (h)).
+A nonce beside a movement that comes in, or one nonce on two movements, is malformed: exit 64. `apc_statement.py` writes this format on EVM and asks each node for both events. Formats 1 and 2 are read as before, and with them nothing below applies. When one node gives format 2 and another format 3 for one account and token, that account is read as in format 2: the nonces are left out, and the nodes do not disagree for that.
+(b) A payment is named by the statements when a movement of its account and token, in its transaction, has the nonce that the payer signed. Its index is then the statement's, whatever its bundle says, also when a statement of another token of that network is of format 1. With a mandate the nonce is the hash of the signed mandate chain (MP4), so the movement is tied to that order.
+(c) A payment made inside another call (C1 `not_applicable:indirect_call`) is counted when it is so named, T1, C2 and C3 are `verified`, its signature is the payer's (L2.sig `verified`) and its nonce is the hash of the mandate chain (MP4 `verified`). Otherwise it stays `payment_inside_another_call`, and 32.64 applies as before. This is the word of the nodes, as the whole statement is: two nodes or more that agree, asked by the reader. No call data ties it.
+(d) A payment that no movement names by its nonce keeps the index of its bundle. If the movement there has another nonce, it is not counted: `the_statement_names_another_authorization`. If the nonce there is null, it is read as in format 2.
+(e) What it does not show: which contract made the call and why; and that the payment was asked for by the order, beyond what the payer signed.
+(f) `apc_klobos.py` reads format 3 by transaction and index, as format 2, and does not use the nonce: two nodes whose statements differ in the nonces alone, or in one being of format 2, do not disagree there.
+(g) On the chain: the round of 2026-12-27 on Base Sepolia (tests/fixtures_spend), asked of the same two nodes on 2026-12-31, gives the statements of format 2 kept there, and beside its three movements the three nonces signed. Two equal payments that a contract settles in one transaction were tried only with payments built for the test.
+Tests: tests/test_equal_payments.py, which also tries one order that the buyer signed twice and paid once (32.48): the reply of the first payment, given for the second, is refused, and the second is `not_paid` once it can no longer be charged; tests/test_spend.py, `test_evm_nonces`.
+
+### 32.69 Amendment 0.28.0 (2026-12-31; sections 0.3.2, 32.2, 32.3): the last byte of a payer's signature written 0 or 1
+
+Some signers write the last byte of a 65-byte signature, v, as 0 or 1 where Ethereum's contracts take 27 or 28. It is the same signature: v tells which of two points was used. Up to 0.27.0 L2.sig of an EIP-3009 payment was then `failed:v_not_27_or_28`, which reads as a wrong signature.
+Read on 2026-12-31 in x402-foundation/x402 at b45c8ad: its three facilitators write 27 or 28 themselves before they call the token (`transferWithAuthorizationArgs` in TypeScript, `splitSignatureParts` in Go, `_split_signature_parts` in Python). Another facilitator may not, and a token given 0 or 1 refuses it.
+(a) With v 0 or 1 the payer is recovered as with 27 or 28. When it is not `from`, or s is high, the answer is the one of that signature with 27 or 28. When it is `from`, the answer is `not_evaluated:v_0_or_1_must_be_sent_as_27_or_28`, with a note.
+(b) When the transaction shown carries the same signature with 27 or 28, and nothing else differs, C1 is `verified`; with C2 `verified` L2.sig is `verified`, with a note. A transaction that carries 0 or 1 as they were signed does not lift it.
+(c) Any other v is `failed:v_not_27_or_28`, as before. Permit2 (12.2) is as before: the contract is given the bytes of the signature as they are, and refuses 0 and 1.
+(d) `apc_unpaid.py` reads the payer's signature with (a): such a payment is `could_not_be_checked`, with that reason. `apc_guard.py` does not say "pay" on it.
+Tests: tests/test_v_0_or_1.py.

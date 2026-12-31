@@ -1,8 +1,9 @@
 """apc_statement.py RPC_URL SOURCE NETWORK ASSET ACCOUNT FROM [TO] > FILE: every movement of ASSET in ACCOUNT, as one node tells it
-(apc-spend-statement/1, SPEC 32.30 (f); on EVM apc-spend-statement/2, SPEC 32.55). FROM and TO are Unix times; read-only JSON-RPC. TO must be at least two minutes ago; on
+(apc-spend-statement/1, SPEC 32.30 (f); on EVM apc-spend-statement/3, SPEC 32.68). FROM and TO are Unix times; read-only JSON-RPC. TO must be at least two minutes ago; on
 EVM it must be in a block the node holds final. Without TO: two minutes ago, on EVM the second before the node's final block. Ask the node yourself: the file carries no signature.
 Solana: the finalized transactions that name the owner or one of its token accounts of this mint (the associated ones and those
-these transactions show), each account from its balance before FROM to its balance now, with no gap. Nothing leaves without the
+these transactions show), each account from its balance before FROM to its balance now, with no gap. One that names no token program
+moves no token and is left out: anyone can name any account (SPEC 32.65). Nothing leaves without the
 owner's signature, a delegate's aside: another account of the owner that only a delegate moves is not seen,
 nor one closed since, or given to another owner, of which the node lists nothing.
 EVM: the token's Transfer events, each a movement with its log index and the other address, and balanceOf at both ends.
@@ -12,6 +13,7 @@ On Solana and Hedera a movement is the net of one transaction: where the token b
 made. An answer that does not add up, or a node whose history does not go back to FROM, is an error, not a statement. What a
 node leaves out of every list, and leaves the balance as it was, is not seen: ask two nodes."""
 import json
+import re
 import sys
 import time
 import urllib.request
@@ -20,6 +22,7 @@ import apc_solana as sol
 
 TOKENS = ("TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA", "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb")
 TRANSFER = "0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef"
+USED = "0x98de503528ee59b575ef0c0a2576a82497bfc029a5685b209e9ec333479b10a5"          # AuthorizationUsed(address,bytes32)
 
 
 def rpc(url, method, params, tries=8):
@@ -59,7 +62,9 @@ def _snapshot(url, asset, owner, bound):
     d = {} if asset == "0.0.0" else get(url, "/api/v1/tokens/%s/%s" % (asset, ask))
     if not d.get("balances"):
         d = get(url, "/api/v1/" + ask)                  # HBAR, or an account that does not hold the token: the list says so, unless it is cut
-        if not d.get("balances") or asset != "0.0.0" and (len(d["balances"][0]["tokens"]) >= 50 or any(t["token_id"] == asset for t in d["balances"][0]["tokens"])):
+        held = [t["token_id"] for t in d["balances"][0]["tokens"]] if d.get("balances") else []
+        if not d.get("balances") or asset != "0.0.0" and (asset in held or any(      # the list is cut, at 50 today, and anyone can send tokens (SPEC 32.65 (c))
+                t["token_id"] != asset or _ns(t["created_timestamp"]) <= _ns(d["timestamp"]) for t in get(url, "/api/v1/accounts/%s/tokens?token.id=%s" % (owner, asset))["tokens"])):
             raise SystemExit("the node has no balance of the account at %s" % bound)
         d["balances"][0]["balance"] *= asset == "0.0.0"
     if d["balances"][0]["account"] != owner:
@@ -98,23 +103,42 @@ def hedera(url, asset, owner, start, end):
 def _flows(t, mine):
     """What the token program's own transfers bring into the accounts `mine` from outside, and take out of them."""
     into = out = 0
-    for i in t["transaction"]["message"]["instructions"] + [i for g in t["meta"].get("innerInstructions") or [] for i in g["instructions"]]:
-        p = i.get("parsed")
-        if i.get("programId") in TOKENS and isinstance(p, dict) and str(p.get("type")).startswith("transfer"):
+    rows = [i.get("parsed") for i in t["transaction"]["message"]["instructions"] + [i for g in t["meta"].get("innerInstructions") or [] for i in g["instructions"]]
+            if i.get("programId") in TOKENS]
+    for p in [q for p in rows if isinstance(p, dict) for q in (p["info"]["instructions"] if p.get("type") == "batch" else [p])]:       # a batch holds no batch
+        if str(p.get("type")).startswith("transfer"):
             f = p["info"]
             n, s, d = int(f["amount"] if "amount" in f else f["tokenAmount"]["amount"]), f["source"] in mine, f["destination"] in mine
             into, out = into + n * (d and not s), out + n * (s and not d)
     return into, out
 
 
+def _multisig(t, owner):
+    """Whether a token program's instruction shows the owner to be a multisig account of it: that address never signs, its members do; one not parsed shows its accounts alone."""
+    return any(i.get("programId") in TOKENS and (owner in (i.get("accounts") or ()) or re.search('"multisig[A-Za-z]*": "%s"' % owner, json.dumps(i)))
+               for i in t["transaction"]["message"]["instructions"] + [i for g in t["meta"].get("innerInstructions") or [] for i in g["instructions"]])
+
+
 def solana(url, mint, owner, start, end):
     fin = {"commitment": "finalized"}
-    known, order, before, txs = set(), {}, {}, {}
+    known, order, before, txs, raw = set(), {}, {}, {}, {}
+    wallet = sol.on_curve(sol.b58decode(owner, 32))     # a key signs or does nothing; a program's address can act with no signature of its own
     oldest = rpc(url, "getFirstAvailableBlock", [])     # 0: the whole chain; else the time of a block a little later, still held
     if oldest:
         t = rpc(url, "getBlockTime", [rpc(url, "getBlocks", [oldest + 2000, oldest + 2100])[0]])
         if type(t) is not int or t > start:
             raise SystemExit("this node's history does not go back to FROM")
+
+    def fetch(sig):
+        if sig not in raw:
+            t = raw[sig] = rpc(url, "getTransaction", [sig, dict(fin, encoding="jsonParsed", maxSupportedTransactionVersion=1)])
+            if t is None or type(t["blockTime"]) is not int:
+                raise SystemExit("the node lists %s and does not have it, or gives no time for it" % sig)
+        return raw[sig]
+
+    def idle(sig):                                      # it names no token program, so it moves no token and the node gives no balances (SPEC 32.65 (a))
+        t = fetch(sig)
+        return not any(k["pubkey"] in TOKENS for k in t["transaction"]["message"]["accountKeys"]) and not t["meta"]["preTokenBalances"] and not t["meta"]["postTokenBalances"]
 
     def history(addr):                                  # from FROM to now, oldest first, and the last one before FROM
         out, last = [], None
@@ -123,21 +147,22 @@ def solana(url, mint, owner, start, end):
             if any(type(x["blockTime"]) is not int for x in page):
                 raise SystemExit("the node gives no time for a transaction of %s" % addr)
             out += [x for x in page if x["err"] is None]
-            if not page or any(x["blockTime"] < start and x["err"] is None for x in page):      # a short page is not the end: a node may cap its pages
-                old = [x["signature"] for x in out if x["blockTime"] < start]
-                return [x["signature"] for x in reversed(out) if x["blockTime"] >= start], old[0] if old else None
+            old = next((x["signature"] for x in out if x["blockTime"] < start and (addr == owner or not idle(x["signature"]))), None)
+            if not page or old:                         # a short page is not the end: a node may cap its pages
+                return [x["signature"] for x in reversed(out) if x["blockTime"] >= start and not idle(x["signature"])], old
             last = page[-1]["signature"]
 
     def read(sig):
         if sig not in txs:
-            t = rpc(url, "getTransaction", [sig, dict(fin, encoding="jsonParsed", maxSupportedTransactionVersion=1)])
-            if t is None or type(t["blockTime"]) is not int:
-                raise SystemExit("the node lists %s and does not have it, or gives no time for it" % sig)
+            t = fetch(sig)
             keys, m = [k["pubkey"] for k in t["transaction"]["message"]["accountKeys"]], t["meta"]
             bal = [{keys[b["accountIndex"]]: int(b["uiTokenAmount"]["amount"]) for b in m[w] if b["mint"] == mint and b.get("owner") == owner}
                    for w in ("preTokenBalances", "postTokenBalances")]
             mine = set(bal[0]) | set(bal[1])
-            into, out = _flows(t, mine)
+            # an account made for the owner, or given to it, while it did not sign: whatever others did with it before, the owner receives what it holds (SPEC 32.65 (b))
+            given = set(bal[1]) - set(bal[0]) if wallet and not _multisig(t, owner) and not any(k["pubkey"] == owner and k.get("signer") is not False for k in t["transaction"]["message"]["accountKeys"]) else set()
+            into, out = _flows(t, mine - given)
+            into += sum(bal[1][k] for k in given)
             if start <= t["blockTime"] <= end and into and out:
                 raise SystemExit("%s moves the token into the account and out of it: not a statement" % sig)
             if start <= t["blockTime"] <= end and into - out != sum(bal[1].values()) - sum(bal[0].values()):
@@ -213,7 +238,7 @@ def evm(url, network, asset, owner, start, end):
     lo, size = a, 10000                                 # Base makes a block every 200 ms: 200 blocks are 40 seconds. Nodes cap the range each at its own size
     while lo <= b:
         try:
-            got = [x for topics in ([TRANSFER, topic], [TRANSFER, None, topic]) for x in rpc(url, "eth_getLogs", [
+            got = [x for topics in ([TRANSFER, topic], [TRANSFER, None, topic], [USED, topic]) for x in rpc(url, "eth_getLogs", [
                 {"address": asset, "fromBlock": hex(lo), "toBlock": hex(min(b, lo + size - 1)), "topics": topics}], 8 if size == 200 else 2)]
         except SystemExit:
             if size == 200:
@@ -225,12 +250,16 @@ def evm(url, network, asset, owner, start, end):
     balance = lambda n: int(rpc(url, "eth_call", [{"to": asset, "data": "0x70a08231" + topic[2:]}, hex(n)]), 16)
     times, moves = {}, []
     for (n, i), x in sorted(logs.items()):
+        if x["topics"][0] == USED:
+            continue
         way = (x["topics"][2] == topic) - (x["topics"][1] == topic)        # 0: the account pays itself
         v = int(x["data"], 16) * way
         if v:
             if n not in times:
                 times[n] = when(n)
-            moves.append({"transaction": x["transactionHash"].lower(), "index": i, "counterparty": "0x" + x["topics"][2 if way < 0 else 1][-40:].lower(), "time": times[n], "change": v})
+            by = logs.get((n, i - 1), x) if v < 0 else x         # the token tells which authorization it used, then moves the money: the rule of C3 (SPEC 32.68 (a))
+            by = by["topics"][2].lower() if by["topics"][0] == USED and by["transactionHash"].lower() == x["transactionHash"].lower() else None
+            moves.append({"nonce": by, "transaction": x["transactionHash"].lower(), "index": i, "counterparty": "0x" + x["topics"][2 if way < 0 else 1][-40:].lower(), "time": times[n], "change": v})
     out = {"address": owner.lower(), "opening": balance(a - 1), "closing": balance(b), "movements": moves}
     if out["opening"] + sum(m["change"] for m in moves) != out["closing"]:
         raise SystemExit("the movements do not give the balance")
@@ -260,7 +289,7 @@ def main(argv):
         accounts = hedera(url, asset, account, start, end)
     else:
         accounts = evm(url, network, asset, account, start, end)
-    print(json.dumps({"format": "apc-spend-statement/%d" % (2 if network.startswith("eip155:") else 1), "source": source, "network": network, "asset": asset, "account": account,
+    print(json.dumps({"format": "apc-spend-statement/%d" % (3 if network.startswith("eip155:") else 1), "source": source, "network": network, "asset": asset, "account": account,
                       "from_time": start, "to_time": end, "accounts": accounts}, indent=1, sort_keys=True))
     return 0
 

@@ -553,7 +553,7 @@ class OtherProgramsWithoutTheLibrary(unittest.TestCase):
     as modules a SiglibError with the same sentence. On bee5c17 every one ended with a traceback, exit 1."""
 
     PROGRAMS = (("apc_block.py", [], 64), ("apc_ap2.py", [], 64), ("apc_batch.py", [FIX], 0), ("apc_report.py", ["sarif", FIX], 0),
-                ("apc_mcp.py", [], 0), ("apc_guard.py", [], 64), ("apc_spend.py", [], 64), ("apc_decisions.py", [], 64), ("apc_risk.py", [], 64), ("apc_log.py", [], 64), ("apc_klobos.py", [], 64), ("apc_unpaid.py", [], 64), ("apc_nonce_proof.py", [], 64), ("apc_bank.py", [], 64), ("apc_vi.py", [], 64), ("apc_witness.py", [], 64), ("apc_profile.py", [], 64), ("apc_sample.py", [], 64), ("apc_sca.py", [], 64))      # (program, arguments, the exit WITH the library: usage, a verdict, done, or stdin at end)
+                ("apc_mcp.py", [], 0), ("apc_guard.py", [], 64), ("apc_spend.py", [], 64), ("apc_decisions.py", [], 64), ("apc_risk.py", [], 64), ("apc_closure.py", [], 64), ("apc_log.py", [], 64), ("apc_klobos.py", [], 64), ("apc_unpaid.py", [], 64), ("apc_nonce_proof.py", [], 64), ("apc_bank.py", [], 64), ("apc_vi.py", [], 64), ("apc_witness.py", [], 64), ("apc_profile.py", [], 64), ("apc_sample.py", [], 64), ("apc_sca.py", [], 64))      # (program, arguments, the exit WITH the library: usage, a verdict, done, or stdin at end)
 
     def test_every_command_that_loads_the_library_is_listed(self):
         """The list above is written by hand: apc_guard and apc_spend, added after it, were not in it and ended with a

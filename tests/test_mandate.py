@@ -26,6 +26,7 @@ sys.path.insert(0, ROOT)
 from tests import real_corpus  # noqa: E402
 os.environ.setdefault("APC_AP2EV", os.path.join(os.path.dirname(os.path.abspath(__file__)), os.pardir, os.pardir, "ap2-evidence-pack"))
 import apc_mandate as am  # noqa: E402
+import apc_spend  # noqa: E402
 import apc_verify as av  # noqa: E402
 from lib.secp256k1 import GX, GY, _mul, sign  # noqa: E402
 
@@ -759,6 +760,10 @@ class TestSyntheticBlock(unittest.TestCase):
             self.assertTrue(r["block_bound"], label)
             self.assertEqual((c["MP5"], c["MP6"], c["MP7"]), (mp5, mp6, mp7), label)
             self.assertEqual(r["mandate"]["restrictions"][0]["existed_before_payment"], before, label)
+            if label == "expired":                  # the name that apc_spend.py gives it when the block is proven (SPEC 32.66 (b))
+                with self.assertRaises(apc_spend.Open) as e:
+                    apc_spend._verify(doc)
+                self.assertEqual(str(e.exception), "check_failed:MP6=failed:paid_after_mandate_expiry")
             if label == "outside_after":            # positive control: the header altered, B1 fails, no block time
                 e = copy.deepcopy(doc)
                 h = e["inclusion"]["block_header"]

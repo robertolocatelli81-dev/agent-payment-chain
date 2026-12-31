@@ -20,7 +20,7 @@ says revoked, by more than --clock-tolerance (60 seconds unless given), and that
 does to it. --stop-cancels-signed: the mandate, or the contract it stands on, says that a stop cancels what is already signed. It is your word, it is
 printed, and such a payment is then a breach (SPEC 32.54). Exit 0: `mandate_respected`, up to `as_of`; `final` when the mandate had expired by
 then. Exit 1: `mandate_exceeded`, by the payments shown that every node reports alike; what is missing or in dispute could only
-add (SPEC 32.34). `also`: every other reason found. `by_payment`: one row for each payment, with the limits it is past and the total so far; the time that counts is
+add (SPEC 32.34), and a file that cannot be used is left out and named in `also` (SPEC 32.64). `also`: every other reason found. `by_payment`: one row for each payment, with the limits it is past and the total so far; the time that counts is
 `settled_at`, the block's, not `signed_at`, the agent's word (SPEC 32.37). `total` is gross; `by_token` gives what came in and the net too, never compared with a limit. `does_not_show`: what the answer cannot say, for no one can see it from what is given. Exit 2: `not_established`, with the reason. Exit 64: usage. Exit 70: an error of this program,
 nothing decided. The statements are the word of the nodes: two that lie together are believed. A statement carries no
 signature: ask the nodes yourself, a file from whoever pays is that party's word."""
@@ -40,6 +40,7 @@ import apc_v1  # noqa: E402
 
 FORMAT = "apc-spend-statement/1"
 FORMAT2 = "apc-spend-statement/2"       # EVM: one movement for each Transfer event, with its log index and the other address (SPEC 32.55)
+FORMAT3 = "apc-spend-statement/3"       # and the nonce of the authorization that made it (SPEC 32.68)
 KEYS = {"format", "source", "network", "asset", "account", "from_time", "to_time", "accounts"}
 
 
@@ -69,14 +70,14 @@ def _int(v, what):
 
 
 def read_statement(d):
-    """Closed at every level; the opening balance and the movements must give the closing one. {name: (time, change)}, or in format 2
-    {"TRANSACTION#INDEX": (time, change, the other address)}."""
-    if not isinstance(d, dict) or set(d) != KEYS or d["format"] not in (FORMAT, FORMAT2) or not isinstance(d["accounts"], list) \
+    """Closed at every level; the opening balance and the movements must give the closing one. {name: (time, change)}, or in formats 2 and 3
+    {"TRANSACTION#INDEX": (time, change, the other address, the nonce or None)}."""
+    if not isinstance(d, dict) or set(d) != KEYS or d["format"] not in (FORMAT, FORMAT2, FORMAT3) or not isinstance(d["accounts"], list) \
             or any(not isinstance(d[k], str) or not d[k] for k in ("source", "network", "asset", "account")):
         raise ValueError("statement: not %s" % FORMAT)
     if _int(d["from_time"], "from_time") > _int(d["to_time"], "to_time"):
         raise ValueError("statement: from_time after to_time")
-    if d["format"] == FORMAT2:
+    if d["format"] != FORMAT:
         return _events(d)
     moves, seen = {}, set()
     for a in d["accounts"]:
@@ -108,25 +109,30 @@ HEX32, ADDRESS = re.compile("0x[0-9a-f]{64}").fullmatch, re.compile("0x[0-9a-f]{
 
 
 def _events(d):
-    """Format 2: a movement is a Transfer event, named by its transaction and its log index."""
+    """Formats 2 and 3: a movement is a Transfer event, named by its transaction and its log index."""
     if not re.fullmatch("eip155:[1-9][0-9]{0,31}", d["network"]) or len(d["accounts"]) != 1:
-        raise ValueError("statement: format 2 is of one account on an EVM network")
-    a, moves, times = d["accounts"][0], {}, {}
+        raise ValueError("statement: formats 2 and 3 are of one account on an EVM network")
+    a, moves, times, nonces = d["accounts"][0], {}, {}, set()
     if not isinstance(a, dict) or set(a) != {"address", "opening", "closing", "movements"} or not isinstance(a["address"], str) or a["address"] != d["account"].lower() or not isinstance(a["movements"], list):
         raise ValueError("statement: an account is malformed or is not the statement's")
     total = _int(a["opening"], "opening")
     for m in a["movements"]:
-        if not isinstance(m, dict) or set(m) != {"transaction", "index", "counterparty", "time", "change"} or type(m["change"]) is not int or m["change"] == 0 \
+        if not isinstance(m, dict) or set(m) != {"transaction", "index", "counterparty", "time", "change"} | ({"nonce"} if d["format"] == FORMAT3 else set()) or type(m["change"]) is not int or m["change"] == 0 \
                 or any(not isinstance(m[k], str) or not good(m[k]) for k, good in (("transaction", HEX32), ("counterparty", ADDRESS))):
             raise ValueError("statement: a movement is malformed")
         name, t = "%s#%d" % (m["transaction"], _int(m["index"], "index")), _int(m["time"], "time")
         if name in moves:
             raise ValueError("statement: one event is listed twice")
+        nonce = m.get("nonce")
+        if nonce is not None:
+            if not isinstance(nonce, str) or not HEX32(nonce) or m["change"] > 0 or nonce in nonces:
+                raise ValueError("statement: a nonce is malformed, of a movement that comes in, or listed twice")
+            nonces.add(nonce)
         if not d["from_time"] <= t <= d["to_time"]:
             raise ValueError("statement: a movement is outside its time")
         if times.setdefault(m["transaction"], t) != t:
             raise ValueError("statement: one transaction at two times")
-        moves[name] = (t, m["change"], m["counterparty"])
+        moves[name] = (t, m["change"], m["counterparty"], nonce)
         total += m["change"]
     if total != _int(a["closing"], "closing"):
         raise Open("the_movements_do_not_give_the_balance:%s" % a["address"])
@@ -195,9 +201,10 @@ def _usable(doc, user_key, status_key, status_max_age):
             raise Open("%s:%s" % (not_that_key if next((x for x in said if x), None) == not_that_key else why, doc["settlement"]["transaction"]))
         rep = _verify(given, True)
         c, m = rep["checks"], rep["mandate"]
-    if c.get("C1") == "not_applicable:indirect_call" and all(c.get(k) == "verified" for k in ("T1", "C2", "C3")):
-        raise Open("payment_inside_another_call:" + doc["settlement"]["transaction"])      # SPEC 32.34 (d)
-    if (sent and not shown) or c.get("MP4") != "verified":
+    inside = c.get("C1") == "not_applicable:indirect_call" and all(c.get(k) == "verified" for k in ("T1", "C2", "C3"))
+    if inside and any(c.get(k) != "verified" for k in ("L2.sig", "MP4")):
+        raise Open(INSIDE + doc["settlement"]["transaction"])
+    if (sent and not shown and not inside) or c.get("MP4") != "verified":
         raise Open("payment_not_shown_executed_under_the_mandate")
     others, past = [k for k in rep["not_evaluated"] if k not in ("MP3", "MP6")], _past(rep)
     unread = any(r != "verified" and r not in apc_guard.NEEDS_STATE and r not in BROKEN for _, r in m["constraints"])
@@ -211,7 +218,7 @@ def _usable(doc, user_key, status_key, status_max_age):
     low = str if svm else str.lower
     payer, signed = rep["payer"] if svm else doc["payment_payload"]["payload"]["authorization"]["from"].lower(), (m.get("closed_hop") or {}).get("iat")
     amount, currency = apc_mandate._amount(cc["payment_amount"])
-    return {"tx": low(doc["settlement"]["transaction"]) if sent else None, "index": None if svm else _index(doc), "to": None if svm else doc["payment_payload"]["payload"]["authorization"]["to"].lower(), "until": apc_guard._window(doc),
+    return {"inside": inside, "nonce": None if svm else doc["payment_payload"]["payload"]["authorization"]["nonce"].lower(), "tx": low(doc["settlement"]["transaction"]) if sent else None, "index": None if svm else _index(doc), "to": None if svm else doc["payment_payload"]["payload"]["authorization"]["to"].lower(), "until": apc_guard._window(doc),
             "purchase": cc["transaction_id"], "payee": cc["payee"], "operation": (apc_payid.operation(doc) or (None,))[0], "use": use, "mandate": ident, "terms": oc, "time": m["time"], "amount": amount, "currency": currency,
             "place": (acc["network"], payer, low(acc["asset"])), "signed_at": signed if type(signed) is int else None, "stopped": stopped,
             "stated": m["stated"], "past": past, "unread": unread,
@@ -226,6 +233,33 @@ def _account(instrument):
     return (kind.lower() + ":" + ref, who.lower() if kind.lower() == "eip155" else who)
 
 
+def _named(terms):
+    """The accounts an open mandate names, None for an instrument that is not an account."""
+    return [_account(a) for x in terms["constraints"] if x["type"] == "payment.allowed_payment_instruments" for a in x["allowed"]]
+
+
+def _tokens(accounts, currency):
+    """{(network, account, token): its decimals} of the tokens of this currency known on the network of each account."""
+    return {(n, who, a): s[1] for t in (apc_assets.ASSETS, apc_mandate.SVM_ASSETS) for (net, a), s in t.items() for n, who in accounts if n == net and apc_mandate.TOKEN_CURRENCY.get(s[0]) == currency}
+
+
+def plainer(d):
+    """A statement of format 3 that was read, as format 2 says it: without the nonces."""
+    return dict(d, format=FORMAT2, accounts=[dict(a, movements=[{k: v for k, v in m.items() if k != "nonce"} for m in a["movements"]]) for a in d["accounts"]])
+
+
+def _read(d, places):
+    """((network, account, token), its movements) of a statement, or (None, why it cannot be used)."""
+    try:
+        moves, low = read_statement(d), str if d["network"].startswith("solana:") else str.lower
+    except Open as e:
+        return None, str(e)
+    place = (d["network"], low(d["account"]), low(d["asset"]))
+    return (place, moves) if place in places else (None, OTHER)
+
+
+INSIDE = "payment_inside_another_call:"      # SPEC 32.34 (d)
+OTHER = "a_statement_is_of_another_account_or_token"
 ROW = ("transaction", "index", "network", "account", "asset", "units", "amount", "signed_at", "settled_at", "state", "over", "reasons", "total_so_far", "status", "purchase", "against_the_mandate", "stop")
 LIMITS = ("paid_after_the_revocation", "another_payee", "amount_over_the_mandate", "used_more_than_once", "max_occurrences", "too_soon_for_the_frequency", "budget")
 
@@ -273,21 +307,41 @@ def spend(docs, user_key, statements, budget_unit=None, status_key=None, status_
     def answer(verdict, reason, also, **more):
         rows.sort(key=lambda r: (r["settled_at"] is None, r["settled_at"] or 0, r["transaction"] or "", r["index"] or 0, r["asset"] or "", r["account"] or ""))
         cap = None if period is None else dict(zip(("amount", "seconds", "highest", "reached_at"), (*period, *window)), outcome={"mandate_respected": "within"}.get(verdict, "not_established"))
-        if cap and cap["highest"] > cap["amount"] and not unusable:
+        if cap and cap["highest"] > cap["amount"]:
             cap["outcome"] = "over"
         return dict(more, period_cap=cap, budget_unit=budget_unit or "not_given", stop_cancels_signed=stop_cancels_signed or "not_stated", verdict=verdict, also=[x for x in dict.fromkeys(also) if x != reason], by_payment=rows, **({} if reason is None else {"reason": reason}))
     head, read = None, []
-    netted = {s.get("network") for s in statements if isinstance(s, dict) and s.get("format") != FORMAT2 and isinstance(s.get("network"), str)}      # there a movement is a whole transaction
     for doc in docs:
         try:
-            u = _usable(doc, user_key, status_key, status_max_age)
-            if u["tx"] and u["index"] is not None and u["place"][0] not in netted:
-                u["tx"] += "#%d" % u["index"]
-            read.append((doc, u, None))
+            read.append((doc, _usable(doc, user_key, status_key, status_max_age), None))
         except Open as e:
             read.append((doc, None, e))
-    stopped, tries = {(u["place"][0], u["tx"]) for _, u, _ in read if u and u["stopped"]}, {}
-    read.sort(key=lambda x: bool(x[1]) and x[1]["tx"] is None)       # the attempts last: what they are is told by the payments
+    read.sort(key=lambda x: 0 if x[1] is None else 2 if x[1]["tx"] is None else x[1]["inside"])       # the attempts last: what they are is told by the payments
+    good = [u for _, u, _ in read if u]
+    sheets, netted = [], set()
+    if good:
+        mine = _tokens({u["place"][:2] for u in good if u["mandate"] == good[0]["mandate"]} | {a for a in _named(good[0]["terms"]) if a}, good[0]["currency"])
+        for d in statements:
+            place, moves = _read(d, mine)
+            sheets.append((d, place, moves))
+            if place and d["format"] == FORMAT:
+                netted.add(d["network"])        # there a movement is a whole transaction; one that cannot be used does not say how the others are read (SPEC 32.64 (a))
+    plain = {place for d, place, _ in sheets if place and d["format"] == FORMAT2}       # a node there names no nonce: its account is read without them (SPEC 32.68 (a))
+    called = {}         # what the statements call the movement that an authorization made (SPEC 32.68 (b))
+    for _, place, moves in sheets:
+        for name, m in moves.items() if place and place not in plain else ():
+            if m[3:] and m[3]:
+                key = place, name.split("#")[0], m[3]
+                called[key] = min(name, called.get(key, name))
+    for n, (doc, u, _) in enumerate(read):
+        name = u and called.get((u["place"], u["tx"], u["nonce"]))
+        if name:
+            u["tx"] = name
+        elif u and u["inside"]:
+            read[n] = doc, None, Open(INSIDE + doc["settlement"]["transaction"])
+        elif u and u["tx"] and u["index"] is not None and u["place"][0] not in netted:
+            u["tx"] += "#%d" % u["index"]
+    stopped, tries = {(u["place"][0], u["tx"]) for u in good if u["stopped"]}, {}
     for doc, u, bad in read:
         try:
             if bad:
@@ -325,7 +379,7 @@ def spend(docs, user_key, statements, budget_unit=None, status_key=None, status_
         return answer("not_established", unusable[0], unusable[1:])
     oc, currency = head["terms"], head["currency"]
     cons = {t: [x for x in oc["constraints"] if x["type"] == "payment." + t] for t in ("allowed_payment_instruments", "amount_range", "budget", "agent_recurrence")}
-    named = [_account(a) for x in cons["allowed_payment_instruments"] for a in x["allowed"]]
+    named = _named(oc)
     given = [*uses.values(), *tries.values()]
     accounts = sorted({u["place"][:2] for u in given} | {a for a in named if a})
     if any(u["hides"] for u in given):
@@ -338,20 +392,17 @@ def spend(docs, user_key, statements, budget_unit=None, status_key=None, status_
         gaps.append("mandate_without_a_total")
     exp, nbf = head["time"]["exp"], head["time"]["nbf"]
     start = max([t for t in (oc.get("iat"), nbf) if type(t) is int], default=0)
-    decimals = {(n, who, a): s[1] for t in (apc_assets.ASSETS, apc_mandate.SVM_ASSETS) for (net, a), s in t.items()
-                for n, who in accounts if n == net and apc_mandate.TOKEN_CURRENCY.get(s[0]) == currency}
+    decimals = _tokens(accounts, currency)
     gaps += ["no_token_of_the_currency_known_on:" + n for n in sorted({n for n, _ in accounts} - {n for n, _, _ in decimals})]
     found, used = {p: [] for p in sorted(decimals)}, []
-    for d in statements:
-        try:
-            moves, low = read_statement(d), str if d["network"].startswith("solana:") else str.lower
-            place = (d["network"], low(d["account"]), low(d["asset"]))
-            if place not in found:
-                raise Open("a_statement_is_of_another_account_or_token")
-        except Open as e:
-            unusable.append(str(e))
+    for d, place, moves in sheets:
+        if place not in found:
+            unusable.append(moves if place is None else OTHER)
             continue
+        low = str if d["network"].startswith("solana:") else str.lower
         used.append(d)
+        if place in plain and d["format"] == FORMAT3:         # as format 2 says it: without the nonces
+            moves, d = {t: (*x[:3], None) for t, x in moves.items()}, plainer(d)
         found[place].append((d["source"], {low(t): x for t, x in moves.items() if x[1]}, d))
     if any(d["from_time"] > start for d in used):
         gaps.append("a_statement_starts_after_the_mandate")
@@ -398,7 +449,8 @@ def spend(docs, user_key, statements, budget_unit=None, status_key=None, status_
         t, change, *to = agreed.get((p, tx), (None, None))
         if (p, tx) in agreed:
             why = "a_payment_is_not_in_the_statement_within_the_mandate" if change > 0 or t < start else "a_payment_settled_after_the_mandate" if exp is not None and t > exp \
-                else "the_statement_moves_another_amount" if -change != units else "the_statement_pays_another_address" if to and to[0] != u["to"] else None
+                else "the_statement_moves_another_amount" if -change != units else "the_statement_pays_another_address" if to and to[0] != u["to"] \
+                else "the_statement_names_another_authorization" if to[1:] and to[1] not in (None, u["nonce"]) else None
         else:                   # with two nodes or more that all lack it nobody is in dispute on it, whatever else they differ on
             why = "no_node_reports_a_payment_shown" if len({s for s, _, _ in found[p]}) > 1 and not any(tx in m for _, m, _ in found[p]) else doubt[p]
         if why is None:
@@ -415,7 +467,8 @@ def spend(docs, user_key, statements, budget_unit=None, status_key=None, status_
                      ("one_transaction_pays_in_two_tokens", {tx for tx, same in other if same}),
                      ("one_transaction_pays_from_two_accounts", {tx for tx, same in other if not same}),
                      ("the_statement_moves_another_amount", left.get("the_statement_moves_another_amount")),
-                     ("the_statement_pays_another_address", left.get("the_statement_pays_another_address"))):
+                     ("the_statement_pays_another_address", left.get("the_statement_pays_another_address")),
+                     ("the_statement_names_another_authorization", left.get("the_statement_names_another_authorization"))):
         if txs:
             gaps.append(why + ":" + ",".join(sorted(txs)))
     budgets, last = [apc_mandate._budget_readings(b["max"], b["currency"]) for b in cons["budget"]], []
@@ -498,17 +551,15 @@ def spend(docs, user_key, statements, budget_unit=None, status_key=None, status_
             "received": sorted(received, key=lambda r: (r["time"], r["transaction"], r["index"] or 0, r["network"], r["account"], r["asset"])),
             "not_counted": sorted(tx for txs in left.values() for tx in txs), "nodes": nodes, "nodes_asked": sorted(asked),
             "statements": sorted([d["source"], d["asset"], hashlib.sha256(json.dumps(d, sort_keys=True, separators=(",", ":")).encode("utf-8")).hexdigest()] for d in used)}
-    if unusable:
-        return answer("not_established", unusable[0], unusable[1:] + breaches + gaps, **told)
     after = [r for r in rows if r["stop"]]
     stop = [s for s, there in zip(STOP_NOT_SHOWN, (True, False)) if any(r["state"] == "counted" and r not in after and bool(r["status"]) is there for r in rows)] + [STOPPED] * bool(after) + [PURCHASES] * (len(counted) > 1)
-    if breaches:
-        return answer("mandate_exceeded", breaches[0], breaches[1:] + gaps, does_not_show=[DOES_NOT_SHOW[0], NOT_DELIVERED] + stop, **told)
-    if window[0] > (period or window)[0]:
-        return answer("over_the_reader_s_cap", "period_cap", gaps, does_not_show=[DOES_NOT_SHOW[0], NOT_DELIVERED] + stop, **told)
-    if gaps:
-        return answer("not_established", gaps[0], gaps[1:], **told)
-    return answer("mandate_respected", None, [], does_not_show=[*DOES_NOT_SHOW, NOT_DELIVERED] + stop, final=exp is not None and as_of > exp, **told)
+    past, also = bool(breaches) or window[0] > (period or window)[0], unusable + breaches[1:] + gaps
+    told["does_not_show"] = [*DOES_NOT_SHOW[:1 if past else 2], NOT_DELIVERED] + stop
+    if past:            # what is proven, by what can be used alone, comes before what cannot (SPEC 32.64)
+        return answer("mandate_exceeded" if breaches else "over_the_reader_s_cap", breaches[0] if breaches else "period_cap", also, **told)
+    if also:
+        return answer("not_established", also[0], also[1:], **told)
+    return answer("mandate_respected", None, [], final=exp is not None and as_of > exp, **told)
 
 
 def period_cap(text):

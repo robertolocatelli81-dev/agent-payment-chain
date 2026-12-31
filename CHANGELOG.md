@@ -2,6 +2,29 @@
 
 The rules and the measurements behind each entry are in `SPEC.md`; each entry names its section.
 
+## 0.28.0 (unreleased; SPEC 32.63 to 32.69)
+
+- Fixed: `apc_statement.py` on Solana ended with `a movement is missing before` when a stranger's transaction, one that uses no token program, named the owner's token account; anyone could stop the statement of an account for the price of a fee. Seen on mainnet with payments of our own.
+  A transaction that names no token program moves no token and is left out; a movement that a node hides behind one is still an error (SPEC 32.65).
+- Fixed, the same defect elsewhere: tokens sent in a `batch` instruction, or with an account given to the owner, stopped the statement on Solana, and 50 other tokens sent to an account that did not hold ASSET yet stopped it on Hedera.
+- Added: `apc-spend-statement/3`, written by `apc_statement.py` on EVM: beside each movement, the nonce of the authorization that made it. `apc_spend.py` names a payment by that nonce and no longer by the index that its bundle gives, so two equal payments that a contract settles in one transaction are both counted; with formats 1 and 2 they stay `payment_inside_another_call` (SPEC 32.68).
+  `apc_statement.py` no longer writes format 2 on EVM, and apc 0.27.0 and earlier cannot read format 3: they end with exit 64. A statement of format 2 beside one of format 3, of one account, is read as format 2, by `apc_klobos.py` too.
+- Fixed: an EIP-3009 signature whose last byte is 0 or 1 was `failed:v_not_27_or_28`, as if it were wrong. It is the payer's signature in another form: `not_evaluated:v_0_or_1_must_be_sent_as_27_or_28` alone, and `verified` when the transaction shown carries it with 27 or 28 (SPEC 32.69).
+- Fixed: a time stamp that carries a malformed certificate, one that its check does not need, was verified; openssl refuses it, and so does this verifier now, with the reason (SPEC 32.67). It could not move the time or stand in for the authority's signature.
+- Changed, a verdict: `apc_spend.py` says `mandate_exceeded`, exit 1, when the payments that can be used are past a limit, also with a file that cannot be used beside them (a wrong signature, a statement of another account, a payment given twice). That file is left out and named in `also`.
+  Up to 0.27.0 the answer was `not_established`, exit 2, with the breach in `also` alone, so one more file took the verdict away. The same for `--period-cap`. A file that cannot be used makes no breach, and never ends in `mandate_respected` (SPEC 32.64).
+- Fixed: a statement by transaction (format 1) that cannot be used no longer changes how the statements by event of the same network are read; it could leave every payment uncounted.
+- Changed: `does_not_show` is in every answer of `apc_spend.py` that has figures, `not_established` too: a payment signed before a stop is so by the word of the agent alone, whatever the verdict. SPEC 32.54 (d) said it was, and it was not.
+- Changed: `apc_klobos.py` leaves out and names a statement or a state of another account, token, mandate or payment, and a statement that does not balance; it was exit 64, also when the bundle alone was past a limit. New member `also` in each of its three answers. A cap already past in statements that start late is `fails`.
+- Changed: `apc_witness.py` says `mandate_exceeded` when the blocks given show a breach, also with a block missing or a payment number used in a way that no payment explains; both are in `also`. It was `not_established`.
+- Changed, a verdict: `apc_witness.py` says `payments_within_the_mandate`, exit 0, also when the blocks start after the mandate, if every copy that the mandate names is paid inside them: the token uses a number once, so an earlier block cannot hold another (said by 0xelligator). It was `not_established`, exit 2: so the public example of WITNESS, 2 with 0.27.0, is now 0 (SPEC 32.66). That the token does so is not checked, and `does_not_show` says it.
+- New: `apc_closure.py` signs how the investigation of a decision was closed, by roles and never by names: who recorded the gap, which function must investigate it and which did, what the escalation authority decided,
+  what stays uncertain, who accepted it or did not, why and after which documents, who closed and for what reason. `apc_decisions.py --closure FILE --closure-key KEY` reads it beside the decision. An entry of `evidence` that was unresolved stays as the guard wrote it: a closure that changes one or leaves one out is `contradicted`.
+- New: `closure_authority`, a finding apart: `covered` only by an act signed with another key (`--closure-acts FILE --closure-acts-key KEY`) that names that role and its key, that outcome, that decision and that time; an act with an end needs a time stamp over the closure (`--closure-stamps`).
+- New members in every answer of `apc_decisions.py`: `evidence_gap`, `closure`, `closure_authority`. No verdict, no exit code and no other member changes.
+- `js/apc_read.mjs` reads the same records, with the same lines and exit codes; time stamps in Python only.
+- New: `tests/fixtures_closure`, two invented cases: the same gap and the same closure, with an act that covers it and one that does not, and the answer expected in each.
+
 ## 0.27.0 (2026-12-31; SPEC 32.50 to 32.62)
 
 - New: `apc_bank.py`, bank transfers and card receipts against an AP2 mandate: a camt.053 or camt.054 statement, a signed payment response of Open Banking

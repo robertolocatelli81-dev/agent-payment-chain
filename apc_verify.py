@@ -67,7 +67,7 @@ import apc_mandate  # noqa: E402
 from lib.eip712 import signing_digest  # noqa: E402
 from lib.secp256k1 import public_key_to_address, recover_public_key  # noqa: E402
 
-VERSION = "apc_verify 0.27.0"
+VERSION = "apc_verify 0.28.0"
 import apc_l1proof  # noqa: E402
 import apc_webauthn  # noqa: E402
 SECP_N = 0xFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFEBAAEDCE6AF48A03BBFD25E8CD0364141
@@ -367,8 +367,20 @@ DOMAIN4 = [{"name": "name", "type": "string"}, {"name": "version", "type": "stri
            {"name": "chainId", "type": "uint256"}, {"name": "verifyingContract", "type": "address"}]
 
 
+V01 = "not_evaluated:v_0_or_1_must_be_sent_as_27_or_28"
+
+
+def as_sent(sig):
+    """A 65-byte signature whose v is 0 or 1, with 27 or 28 in its place; any other as it is (SPEC 32.69)."""
+    return sig[:64] + bytes([sig[64] + 27]) if len(sig) == 65 and sig[64] < 2 else sig
+
+
 def check_signature(pp):
     """L2.sig: EIP-712 (4-member domain from `accepted`) and secp256k1 recovery == authorization.from."""
+    if as_sent(pp["signature"]) != pp["signature"]:
+        r, n = check_signature(dict(pp, signature=as_sent(pp["signature"])))
+        return (r, n) if r != "verified" else (V01, n + ["L2.sig: the payer's signature, with v written 0 or 1: the token takes 27 or 28, so whoever "
+                                                         "sends it has to write them (SPEC 32.69)"])
     sig, acc, au = pp["signature"], pp["accepted"], pp["auth"]
     if len(sig) != 65:
         return "not_evaluated:unsupported_signature_length_%d" % len(sig), []
@@ -600,6 +612,8 @@ def _l2_sig(doc, pp, tx_block, res, v02, v03):
                      "transaction carries, which the token executed (AuthorizationUsed): the payer had code at that block "
                      "and its isValidSignature accepted it (ERC-1271, SPEC 32.2) or the token was not the measured "
                      "implementation; which rule accepted it is shown by payer_state (SPEC 32.4), not by the chain_tx"]
+    if r == V01 and executed and pp.get("sent"):
+        r, n = "verified", n + ["L2.sig: the transaction carries it with 27 or 28, and the token executed it"]
     if member is not None and len(sig) == 65 and r.startswith("not_evaluated:") and not anchored \
             and not (executed and measured):
         # SPEC 32.3 (review 2026-11-01) and 32.10: a member the bundle declares (payer_state by rpc, payer_wallet) or
@@ -1325,7 +1339,9 @@ def _c1(tx, pp, au):
     if got != au:
         return "failed:tx_arguments_differ_from_authorization"
     if sig != pp["signature"]:
-        return "failed:tx_signature_differs_from_payload"
+        if sig != as_sent(pp["signature"]):
+            return "failed:tx_signature_differs_from_payload"
+        pp["sent"] = True       # it carries the signature as the token takes it (SPEC 32.69 (b))
     return "verified"
 
 

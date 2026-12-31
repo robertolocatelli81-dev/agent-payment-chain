@@ -4,6 +4,7 @@ import contextlib
 import copy
 import hashlib
 import io
+import itertools
 import json
 import os
 import random
@@ -126,20 +127,28 @@ class Klobos(unittest.TestCase):
         """SPEC 32.55: the payment is the Transfer event that its bundle carries, and another one of its transaction is another payment."""
         i = int(self.doc["chain_tx"]["log_transfer"]["logIndex"], 16)
 
-        def said(more=(), index=i, to=PAYEE):
+        def said(more=(), index=i, to=PAYEE, nonce=False, give=False):
             out = []
             for n in "ab":
                 d = statement(n, self.tx)
                 a = d["accounts"][0]
                 a["movements"] = [dict(a["movements"][0], index=index, counterparty=to.lower())] + [{"transaction": self.tx, "index": k, "counterparty": "0x" + "77" * 20, "time": WHEN, "change": c} for k, c in more]
                 a["closing"] = a["opening"] + sum(m["change"] for m in a["movements"])
-                out.append(dict(d, format="apc-spend-statement/2"))
-            return self.said(sts=out)
+                if nonce is not False:                                      # SPEC 32.68 (f)
+                    a["movements"] = [dict(m, nonce=None if n else nonce) for n, m in enumerate(a["movements"])]
+                out.append(dict(d, format="apc-spend-statement/%d" % (2 if nonce is False else 3)))
+            return out if give else self.said(sts=out)
         self.assertEqual(said(), self.said())
         cap = int(self.m["assets"][0]["cumulativeCap"])
         self.assertEqual(said([(i + 5, -(cap - 10000))])["limits"], ("holds", []))
         self.assertEqual(said([(i + 5, -(cap - 10000) - 1)])["limits"], ("unverified", ["payments_of_the_same_second"]))
-        for kw in ({"index": i + 1}, {"to": "0x" + "77" * 20}):
+        for nonce in (None, "0x" + "ab" * 32):
+            self.assertEqual(said(nonce=nonce), self.said())
+        mine = lambda n, **kw: said(give=True, nonce=n, **kw)
+        for one, two in itertools.permutations((False, None, "0x" + "ab" * 32, "0x" + "cd" * 32), 2):       # one node in format 2, or two that name another nonce: it is not used here
+            self.assertEqual(self.said(sts=[mine(one)[0], mine(two)[1]]), self.said(), (one, two))
+            self.assertEqual(self.said(sts=[mine(one)[0], mine(two, more=[(i + 5, -1)])[1]])["limits"], ("unverified", ["the_nodes_disagree"]))
+        for kw in ({"index": i + 1}, {"to": "0x" + "77" * 20}, {"index": i + 1, "nonce": None}, {"to": "0x" + "77" * 20, "nonce": None}):
             self.assertEqual(said(**kw)["limits"], ("unverified", ["the_statement_does_not_show_the_payment"]))
 
     def test_not_of_this_mandate(self):
@@ -176,7 +185,7 @@ class Klobos(unittest.TestCase):
                   "a_statement_starts_after_the_mandate": {"validAfter": str(START - 1)}}
         names = ["another_network", "another_payer", "token_not_in_the_mandate", "payee_not_in_the_mandate", "over_the_limit_of_a_payment", "outside_the_time_of_the_mandate", "over_the_cumulative_cap"]
         soft = [k for k in change if k not in names]
-        blocks_the_total = {"payer_not_dedicated", "a_window_of_the_cap_is_not_read", "a_statement_starts_after_the_mandate"}
+        blocks_the_total = {"payer_not_dedicated", "a_window_of_the_cap_is_not_read"}         # a late start leaves a part of the total, here past the cap already (SPEC 32.64 (d))
         for a in change:
             for b in change:
                 if set(change[a]) & set(change[b]) and a != b:
@@ -216,9 +225,35 @@ class Klobos(unittest.TestCase):
         for asked in ((), ("a", "b", "c")):
             self.assertEqual(self.said(late, doc, asked=asked)["limits"], ("fails", ["outside_the_time_of_the_mandate"]))
             self.assertEqual(self.said(sts=[statement(n, self.tx, [(START, -20001)]) for n in "ab"], sta=[state(n, self.tx, self.m, True) for n in "ab"], asked=asked)["not_revoked"], ("fails", ["revoked_before_the_payment"]))
-        for bad in (statement("a", tx, payer=OTHER), statement("a", tx, asset=EURC), dict(one, network="eip155:1"), dict(one, more=1)):
-            with self.assertRaises(ValueError):
-                self.said(sts=[bad, two])
+        with self.assertRaises(ValueError):
+            self.said(sts=[dict(one, more=1), two])
+
+    def test_a_file_that_cannot_be_used(self):
+        """SPEC 32.64 (d): left out and named; it hides no `fails`, makes none, and never ends in `holds`."""
+        broke = evidence(mandate(assets=[{"token": USDC, "maxPerPayment": "10000", "cumulativeCap": "9999"}]))
+        for e, late in itertools.product((self.e, broke), (0, 1)):
+            doc = paid(e)
+            tx = doc["settlement"]["transaction"]
+            one, begin = statement("c", tx, [(START, -10 ** 6)]), START + late
+            other, unbalanced = "a_statement_is_of_another_account_or_token", dict(one, accounts=[dict(one["accounts"][0], closing=5)])
+            for bad, why in ((statement("c", tx, [(START, -10 ** 6)], payer=OTHER), other), (statement("c", tx, [(START, -10 ** 6)], asset=EURC), other), (dict(one, network="eip155:1"), other),
+                             (unbalanced, "the_movements_do_not_give_the_balance:" + SB.addr(PAYER))):
+                for i, asked in itertools.product((0, 2), (("a", "b"), ("a", "b", "c"))):
+                    sts = [statement(n, tx, frm=begin) for n in "ab"]
+                    sts.insert(i, bad)
+                    got = kl.answer(e, doc, sts, [state(n, tx, e["mandate"]) for n in "ab"], asked)["limits"]
+                    missing = [why] + ["a_statement_starts_after_the_mandate"] * late + ["a_node_asked_gives_no_file:c"] * (len(asked) == 3)
+                    want = ("fails", ["over_the_cumulative_cap"], missing, 10000) if e is broke else ("unverified", missing, [], None if late else 10000)
+                    self.assertEqual((got["answer"], got["reasons"], got["also"], got["total"]), want)
+        for revoked in (True, False):
+            for k, v in (("network", "eip155:1"), ("registry", EURC), ("principal", SB.addr(OTHER)), ("nonce", "7"), ("transaction", "0x" + "ab" * 32)):
+                bad = dict(state("c", self.tx, self.m, not revoked), **{k: v})
+                for i in (0, 2):
+                    sta = [state(n, self.tx, self.m, revoked) for n in "ab"]
+                    sta.insert(i, bad)
+                    got = kl.answer(self.e, self.doc, [statement(n, self.tx) for n in "ab"], sta, ("a", "b"))["not_revoked"]
+                    why = "a_state_is_of_another_mandate_or_payment"
+                    self.assertEqual((got["answer"], got["reasons"], got["also"]), ("fails", ["revoked_before_the_payment"], [why]) if revoked else ("unverified", [why], []))
 
     def test_every_state_of_the_revocation(self):
         """Two and three nodes, each with every pair of values, against the words of SPEC 32.41 (d)."""
@@ -241,7 +276,7 @@ class Klobos(unittest.TestCase):
                 got = self.said(e, doc, sta=[state(n, doc["settlement"]["transaction"], e["mandate"], before) for n in "ab"])["not_revoked"]
                 self.assertEqual(got, ("unverified", [why]) if why else (want, ["revoked_before_the_payment"] * before))
         good = state("a", self.tx, self.m)
-        for k, v in (("network", "eip155:1"), ("registry", EURC), ("principal", SB.addr(OTHER)), ("nonce", "7"), ("transaction", "0x" + "ab" * 32), ("format", "x"), ("source", ""), ("revoked_before", 0),
+        for k, v in (("format", "x"), ("source", ""), ("revoked_before", 0),
                      ("revoked_in_block", "false"), ("more", 1), ("nonce", 7), ("transaction", None)):
             with self.assertRaises(ValueError, msg=k):
                 self.said(sta=[dict(good, **{k: v}), state("b", self.tx, self.m)])
@@ -265,11 +300,13 @@ class Klobos(unittest.TestCase):
             out = [(t, -c) for t, c in rows if c < 0]
             before, same = sum(c for t, c in out if begin <= t < WHEN), sum(c for t, c in out if t == WHEN)
             full, asked = dedicated and frm <= begin, r.random() < .8
-            fails = int(m["assets"][0]["maxPerPayment"]) < 10000 or not WHEN < end or (full and before + 10000 > cap)
+            seen_before = sum(c for t, c in out if max(begin, frm) <= t < WHEN)
+            part = dedicated and not full and seen_before + 10000 > cap          # what was read is past the cap already (SPEC 32.64 (d))
+            fails = int(m["assets"][0]["maxPerPayment"]) < 10000 or not WHEN < end or (full and before + 10000 > cap) or part
             unsure = not full or before + same + 10000 > cap or not asked
             got = kl._limits(m, p, sts, ["b", "a"] if asked else [])
             want = "fails" if fails else "unverified" if unsure else "holds"
-            self.assertEqual((got["answer"], got["total"]), (want, before + 10000 if full else None), (m, rows, frm))
+            self.assertEqual((got["answer"], got["total"]), (want, (before if full else seen_before) + 10000 if full or part else None), (m, rows, frm))
             self.assertEqual(bool(got["reasons"]), want != "holds")
             seen[want] = seen.get(want, 0) + 1
         self.assertTrue(len(seen) == 3 and min(seen.values()) > CASES / 50, seen)
@@ -371,10 +408,11 @@ class Klobos(unittest.TestCase):
                 self.assertEqual((rc, json.loads(out)["revoked_before"], json.loads(out)["source"]), (0, True, "a"))
                 self.assertEqual([run(*x)[0] for x in (("state", "http://node", "", e, b), ("--asked", "a", "state", "http://node", "a", e, b))], [64, 64])
             wrong = f("w", dict(statement("a", self.tx), accounts=[{"address": "x", "opening": 0, "closing": 1, "movements": []}]))
-            for a in ((), (e,), (e, b, b), ("--asked", e, b), ("--asked", "", e, b), ("--asked", "a", "--asked", "a", e, b), ("--other", "a", e, b), (e, "absent"), (b, e), ("--statement", wrong, e, b), ("state", "u", "s", e),
+            for a in ((), (e,), (e, b, b), ("--asked", e, b), ("--asked", "", e, b), ("--asked", "a", "--asked", "a", e, b), ("--other", "a", e, b), (e, "absent"), (b, e), ("state", "u", "s", e),
                       (f("n", dict(self.e, request=dict(self.e["request"], headers=[1.5]))), b), ("--statement", e, e, b), ("--state", e, e, b), (e, b, "--asked", "a")):
                 rc, out, err = run(*a)
                 self.assertEqual((rc, out, err.count("\n")), (64, "", 1), a)
+            self.assertEqual([run(*asked, *sts, "--statement", wrong, *x, e, b)[0] for x in (sta, gone)], [2, 1])           # left out and named, and what is proven is said
             with mock.patch.object(kl, "answer", side_effect=KeyError("x")):
                 self.assertEqual(run(e, b)[0], 70)
             self.assertEqual((run("--help")[0], run("-h")[0]), (0, 0))

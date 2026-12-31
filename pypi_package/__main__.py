@@ -7,7 +7,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 COMMANDS = {"verify": "apc_verify.py", "batch": "apc_batch.py", "registry": "apc_registry.py", "report": "apc_report.py",
             "ap2": "apc_ap2.py", "block": "apc_block.py", "mcp": "apc_mcp.py",
             "guard": "apc_guard.py", "spend": "apc_spend.py", "statement": "apc_statement.py",
-            "decisions": "apc_decisions.py", "risk": "apc_risk.py", "log": "apc_log.py", "klobos": "apc_klobos.py", "unpaid": "apc_unpaid.py", "nonce-proof": "apc_nonce_proof.py", "bank": "apc_bank.py", "vi": "apc_vi.py", "witness": "apc_witness.py", "profile": "apc_profile.py", "sample": "apc_sample.py", "sca": "apc_sca.py"}
+            "decisions": "apc_decisions.py", "risk": "apc_risk.py", "closure": "apc_closure.py", "log": "apc_log.py", "klobos": "apc_klobos.py", "unpaid": "apc_unpaid.py", "nonce-proof": "apc_nonce_proof.py", "bank": "apc_bank.py", "vi": "apc_vi.py", "witness": "apc_witness.py", "profile": "apc_profile.py", "sample": "apc_sample.py", "sca": "apc_sca.py"}
 USAGE = ("usage: agent-payment-chain {%s} [ARGUMENTS]\n"
          "       agent-payment-chain example      prints the path of a bundle to try: agent-payment-chain verify PATH\n"
          "Each command is the program of the same name in the README (verify = apc_verify.py), with its exit codes."

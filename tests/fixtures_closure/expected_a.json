@@ -1,0 +1,138 @@
+{
+ "budget_unit": "minor",
+ "bundle_sha256": "5923c38ab8fce223dd04d7edf581cf5474f6880d7b6d2079add74b74c00b0a34",
+ "closure": {
+  "checked": {
+   "by": {
+    "organisation": "Example Relay (invented)",
+    "role": "payment relay"
+   },
+   "means": "A risk acceptance may exist in the register; whether it does was not established."
+  },
+  "closed": {
+   "at": 1799323057,
+   "by": {
+    "organisation": "Example Bank (invented)",
+    "role": "head of payment risk"
+   },
+   "reason": "The register is not expected to answer; more attempts would add nothing."
+  },
+  "closure_record_sha256": "fc0792d222a323e2bfdba540d0eec7884c3d355cdbb1445f9d6ea8dfdb7bd168",
+  "does_not_show": "that the gap is filled, that these steps were taken or that the documents exist: it is what the signer of the closure declared",
+  "escalation": {
+   "by": {
+    "organisation": "Example Bank (invented)",
+    "role": "escalation authority"
+   },
+   "decision": "not_needed"
+  },
+  "reconciled": {
+   "by": {
+    "organisation": "Example Bank (invented)",
+    "role": "register administration"
+   },
+   "found": "The register could not be reached on three days; nothing is known of its content.",
+   "responsible": {
+    "organisation": "Example Bank (invented)",
+    "role": "payment reconciliation"
+   }
+  },
+  "residual": {
+   "basis": "The amount is small and the payment was within the limits the relay checked.",
+   "by": {
+    "organisation": "Example Bank (invented)",
+    "role": "head of payment risk"
+   },
+   "considered": [
+    {
+     "document": "the signed decision of the relay (decision.jsonl)",
+     "sha256": "d9a1287715b907cd925109b50cfe461d280792a64a59f4c2bce0fc39cb81163d"
+    },
+    {
+     "document": "note of the three attempts to reach the register (invented)",
+     "sha256": "none"
+    }
+   ],
+   "decision": "accepted",
+   "uncertain": "Whether the register holds an acceptance of this risk, and under which conditions."
+  },
+  "state": "closed"
+ },
+ "closure_authority": {
+  "act": "Delegation 7 (invented)",
+  "act_record_sha256": "909e335405e7bcc1b62d52ab65b70c1809dc856d56af2149bce54eeae88035fe",
+  "does_not_show": "that the act is still in force, that who signed it could give that power, or that the basis is a good one",
+  "finding": "covered",
+  "issued_by": {
+   "organisation": "Example Bank (invented)",
+   "role": "board"
+  }
+ },
+ "evidence": {
+  "authorization_nonce": "0x1461444e09228ed9d4d698d33d7dc704489c5019d2369183d9aeff3feff471b6",
+  "records": [
+   {
+    "method": "policy 3.1",
+    "observed_at": 1798718252,
+    "outcome": "verified",
+    "payment_sha256": "none",
+    "record": "relay policy check (invented)",
+    "record_sha256": "abababababababababababababababababababababababababababababababab",
+    "source": "log of the relay (invented)",
+    "time_is": "the_signer_s_word",
+    "time_token_sha256": "none",
+    "verifier": "payment relay"
+   },
+   {
+    "method": "policy 3.1",
+    "observed_at": 1798718252,
+    "outcome": "source_not_reached",
+    "payment_sha256": "none",
+    "record": "risk acceptance 7 (invented)",
+    "record_sha256": "none",
+    "source": "risk register of Example Bank (invented)",
+    "time_is": "the_signer_s_word",
+    "time_token_sha256": "none",
+    "verifier": "payment relay"
+   }
+  ]
+ },
+ "evidence_does_not_show": "that nothing else was available, that a record named is true, or that it was read at that time: it is what the signer of this record declared",
+ "evidence_gap": {
+  "state": "open",
+  "unresolved": [
+   {
+    "method": "policy 3.1",
+    "observed_at": 1798718252,
+    "outcome": "source_not_reached",
+    "payment_sha256": "none",
+    "record": "risk acceptance 7 (invented)",
+    "record_sha256": "none",
+    "source": "risk register of Example Bank (invented)",
+    "time_token_sha256": "none",
+    "verifier": "payment relay"
+   }
+  ]
+ },
+ "gap_loss": "no_rule_found",
+ "loss_allocation": "not_established",
+ "ml_dsa_65": "absent",
+ "n": 1,
+ "pay_does_not_show": "that the payment was within the mandate's total: only what this guard allowed is counted",
+ "payment_sha256": "3b380d626b448a1fe24202f67cdd55b32e5d44ca66ac284a6a5e6fc6d899e8d1",
+ "reason": null,
+ "record_sha256": "d9a1287715b907cd925109b50cfe461d280792a64a59f4c2bce0fc39cb81163d",
+ "risk_acceptance": {
+  "reason": "no_risk_record_given",
+  "state": "not_established"
+ },
+ "status": [
+  {
+   "age": 300,
+   "artifact": "open_payment",
+   "snapshot_named": true
+  }
+ ],
+ "status_named": true,
+ "verdict": "allowed"
+}

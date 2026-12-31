@@ -27,7 +27,7 @@ from apc_ap2 import b64u, b64u_decode, es256_verify, p256_on_curve  # noqa: E402
 from apc_mandate import ISO4217_EXPONENT, TOKEN_CURRENCY  # noqa: E402
 from apc_verify import Refusal, Unsupported, _obj  # noqa: E402
 
-VERSION = "apc_vi 0.27.0"
+VERSION = "apc_vi 0.28.0"
 CASE_VERSION = "apc-vi-1"
 MC_VCT = "https://credentials.mastercard.com/card"
 SKEW = 300

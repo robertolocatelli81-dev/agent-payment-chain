@@ -22,6 +22,7 @@ READER, BATCH = (os.path.join(B.ROOT, *p) for p in (("js", "apc_bank.mjs"), ("te
 BANK_ARGS = ["--bank-iss", "0015800000testorg", "--bank-tan", "openbanking.example"]
 UK = [B.gb("000001", "00000002"), B.gb("000009", "00000002"), B.gb("000001", "00000009"), B.gb("000001", "00000002", "TSTB"), B.gb("000001", "00000002", check=0), "00000100000002", "00000900000002", "00000100000009"]
 RANGE = {"type": "payment.amount_range", "currency": "EUR", "max": 5000}
+OTHER_BANK = B.rsa.generate_private_key(public_exponent=65537, key_size=2048)
 PIECES = [b"<", b">", b"&amp;", b"&#49;", b"&#x31;", b"&#0;", b"&#xD800;", b"&x;", b"&", b"<!-- - -->", b"<!-- -- -->", b"<![CDATA[1]]>", b"<![CDATA[]]>", b"]]>", b"<?a b?>", b"<?xml?>", b"\r\n", b"\r", b"\t", b" ", b"\0", b"\x01", b"\xff",
           b"\xef\xbb\xbf", b"\xc2\x85", b"\xe2\x80\xa8", b"\xef\xbf\xbf", b"\xf0\x9f\x98\x80", b"'", b'"', b"/", b"<a/>", b"</Ntry>", b"<Ntry>", b"xmlns='urn:x'", b"xmlns:q='urn:x' ", b"q:", b"\xc3\xa9", b"0", b"1", b"-", b"<!DOCTYPE a>", b"<!ENTITY>", b"1.0"]
 
@@ -129,6 +130,38 @@ class Same(unittest.TestCase):
                 codes |= {doc.get("reason"), *doc["also"], *(x["breach"] for x in doc["breaches"])}
         self.assertLessEqual({0, 1, 2}, seen)
         self.assertGreater(len(codes), 35, sorted(map(str, codes)))      # the generator reaches most of the answers
+
+    def test_every_breach_beside_every_document_refused(self):
+        """SPEC 32.50 (g), 32.64 (f): a document that is refused hides no breach and makes none, whatever it says."""
+        day, again = 86400, {"type": "payment.agent_recurrence", "frequency": "ON_DEMAND", "max_occurrences": 1}
+        plain = lambda *cons, **kw: T.issue(T.open_content([RANGE, *cons], **dict({"exp": T.NOW + 30 * day}, **kw)))      # noqa: E731
+
+        def of(o=None, bodies=({},), n=1, **kw):
+            ms = [B.mandate(**({"o": o} if o else {}), **kw) for _ in range(n)]
+            return ms, [B.body(m, **b) for m in ms for b in bodies]
+        payer = {"type": "payment.allowed_payment_instruments", "allowed": [{"id": "payto://iban/" + B.ELSE, "type": "bank_account"}]}
+        cases = {None: of(), "paid_before_the_mandate": of(plain(nbf=T.NOW + 9 * day)), "paid_after_the_mandate": of(plain(exp=T.NOW - 9 * day)), "another_payee": of(bodies=({"payee": B.ELSE},)), "another_payer_account": of(bodies=({"payer": B.ELSE},)),
+                 "another_currency": of(bodies=({"ccy": "USD"},)), "amount_over_the_mandate": of(bodies=({"amount": "12.51"},)), "a_term_of_the_mandate_is_broken": of(plain(payer)), "paid_twice": of(bodies=({}, {})),
+                 "used_more_than_once": of(plain(), n=2), "max_occurrences": of(plain(again, dict(RANGE, type="payment.budget", max=9000)), n=2), "budget": of(plain(dict(again, max_occurrences=9), dict(RANGE, type="payment.budget", max=20)), n=2)}
+        self.assertEqual(set(ab.BREACHES) - set(cases), {"paid_after_the_revocation"})          # the status of a mandate is read by Python alone: tests/test_bank.py
+        wanted = []
+        for b, (ms, bodies) in cases.items():
+            good, bad = [(x, B.sign(x).encode()) for x in bodies], B.body(ms[0], amount="99.00", payee=B.ELSE, payer=B.ELSE)       # it would break the payee, the payer, the amount and the uses
+            paid = B.camt([B.entry(B.end_to_end(ms[0]), amount="99.00", payee=B.ELSE)] * 2)
+            for kind, code, kw in (("response", "the_signature_does_not_verify", {"responses": good + [(bad, good[0][1])]}), ("response", "", {"responses": good + [(bad, B.sign(bad, key=OTHER_BANK).encode())]}),
+                                                  ("response", "", {"responses": [(bad + b" ", B.sign(bad).encode())] + good}), ("statement", "xml_malformed", {"responses": good, "statements": [paid[:-9]]}),
+                                                  ("receipt", "the_signature_does_not_verify", {"responses": good, "receipts": [B.receipt(ms[0], key=T.AGENT)]}), (None, "", {"responses": good})):
+                self.say(ms, more=self.BOTH + ["--budget-unit", "major"], **kw)
+                wanted.append((b, kind, code))
+        said = [(rc, json.loads(line)) for rc, line in self.same()]
+        alone = {b: r["breaches"] for (b, kind, _), (_, r) in zip(wanted, said) if kind is None}
+        for (b, kind, code), (rc, r) in zip(wanted, said):
+            with self.subTest(breach=b, kind=kind, code=code):
+                self.assertEqual((rc, r["verdict"]) if b or kind else rc, (1, "mandate_exceeded") if b else (2, "not_established") if kind else 0, r)
+                named = [x for x in [r.get("reason", ""), *r["also"]] if x.startswith("refused:")]
+                self.assertEqual([x.split(":")[1].rsplit("_", 1)[0] for x in named], [kind] * bool(kind))
+                self.assertTrue(all(x.endswith(code) for x in named), named)
+                self.assertEqual((r["breaches"], b is None or b in [x["breach"] for x in r["breaches"]]), (alone[b], True))
 
     def test_every_question_of_test_bank(self):
         """The tests of tests/test_bank.py run again, and all that they ask of the Python functions is asked of both programs."""

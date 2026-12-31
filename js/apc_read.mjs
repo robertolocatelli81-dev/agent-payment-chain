@@ -2,6 +2,7 @@
 /* apc_read.mjs: a second reader, in JavaScript, of the records apc_guard.py --sign makes (SPEC 32.44). Offline, Node alone, no package.
 
   node js/apc_read.mjs decisions PUBLIC_KEY RECORDS.jsonl [--head SHA256] [--ml-dsa-key FILE] [--risk FILE --risk-key KEY [--risk-ml-dsa-key FILE]]
+                                       [--closure FILE --closure-key KEY [--closure-ml-dsa-key FILE] [--closure-acts FILE --closure-acts-key KEY [--closure-acts-ml-dsa-key FILE]]]
   node js/apc_read.mjs check KEY HEAD.json RECORD.json PROOF.json [--ml-dsa-key FILE]
   node js/apc_read.mjs grown KEY OLD_HEAD.json HEAD.json PROOF.json [--ml-dsa-key FILE]
 
@@ -192,13 +193,18 @@ const FACTS = ["format", "n", "previous_sha256", "decision", "bundle_sha256", "e
 const NEW = ["budget_unit", "payment_sha256", "evidence"], ADDED = { "apc-guard-decision/1": [], "apc-guard-decision/2": ["gap_loss"], [RECORD]: ["gap_loss", ...NEW] };
 const EVIDENCE_DOES_NOT_SHOW = "that nothing else was available, that a record named is true, or that it was read at that time: it is what the signer of this record declared";
 const ENTRY = ["record", "record_sha256", "source", "method", "verifier", "outcome", "observed_at", "time_token_sha256", "payment_sha256"];
-const NOTHING_READ = ["not_found", "source_not_reached"];
+const NOTHING_READ = ["not_found", "source_not_reached"], OUTCOMES = ["verified", "failed", "not_checked", "incomplete_or_conflicting", ...NOTHING_READ];
 const MORE = { pay: ["amount", "currency", "executable_until"], stop: ["reason"] };
 const nullOr = (test) => (v) => v === null || test(v);
 const filled = (v) => typeof v === "string" && v !== "";
 /** 1 to 300 characters, all of them printable (Python's str.isprintable), no space at the ends of what follows the first `start`. */
 const words = (v, start = 0) => typeof v === "string" && v.length > start && [...v].length <= 300 && !/[\p{C}\p{Zl}\p{Zp}]|(?! )\p{Zs}/u.test(v)
   && !v.slice(start).startsWith(" ") && !v.endsWith(" ");
+
+/** SPEC 32.57 (b): apc_guard.entry. */
+const isEntry = (e) => closed(e, ENTRY) && ["record", "source", "method", "verifier"].every((k) => words(e.get(k))) && OUTCOMES.includes(e.get("outcome"))
+  && ["record_sha256", "time_token_sha256", "payment_sha256"].every((k) => e.get(k) === "none" || isHash(e.get(k))) && (e.get("record_sha256") === "none") === NOTHING_READ.includes(e.get("outcome"))
+  && whole(e.get("observed_at")) && e.get("observed_at") >= 0;
 
 /** SPEC 32.57: apc_guard.evidence and the checks beside it in apc_decisions.read. */
 function readEvidence(g, d) {
@@ -209,9 +215,7 @@ function readEvidence(g, d) {
   const nonce = had.get("authorization_nonce"), list = had.get("records");
   need((nonce === null || typeof nonce === "string" && nonce.startsWith("0x") && isHash(nonce.slice(2)) && payment !== null) && list.length >= 1 && list.length <= 16, why);
   for (const e of list) {
-    need(closed(e, ENTRY) && ["record", "source", "method", "verifier"].every((k) => words(e.get(k))) && ["verified", "failed", "not_checked", "incomplete_or_conflicting", ...NOTHING_READ].includes(e.get("outcome"))
-      && ["record_sha256", "time_token_sha256", "payment_sha256"].every((k) => e.get(k) === "none" || isHash(e.get(k))) && (e.get("record_sha256") === "none") === NOTHING_READ.includes(e.get("outcome"))
-      && whole(e.get("observed_at")) && e.get("observed_at") >= 0 && e.get("observed_at") <= g("evaluated_at") && ["none", payment].includes(e.get("payment_sha256")), why);
+    need(isEntry(e) && e.get("observed_at") <= g("evaluated_at") && ["none", payment].includes(e.get("payment_sha256")), why);
   }
   need(new Set(list.map((e) => JSON.stringify([e.get("record"), e.get("record_sha256"), e.get("source")]))).size === list.length, why);
 }
@@ -255,7 +259,7 @@ function judge(r) {
 
 const map = (o) => new Map(Object.entries(o));
 
-function decisions(docs, key, risks, mlKey) {
+function decisions(docs, key, risks, mlKey, closing) {
   const out = [];
   let good = true, last = null;
   for (const signed of docs) {
@@ -271,7 +275,7 @@ function decisions(docs, key, risks, mlKey) {
       status: r.get("status").map((h) => map({ artifact: h.get("artifact"), age: h.get("status_as_of") === null ? null : r.get("evaluated_at") - h.get("status_as_of"),
         snapshot_named: h.get("status_snapshot_sha256") !== null })),
       gap_loss: r.get("gap_loss") ?? "not_in_format_1", record_sha256: last[1], ml_dsa_65: ml, ...shownEvidence(r), ...(r.get("decision") === "pay" ? { pay_does_not_show: PAY_DOES_NOT_SHOW } : {}),
-      ...(risks === undefined ? {} : beside(last[1], r.get("bundle_sha256"), r.get("evaluated_at"), guards, risks)),
+      ...(risks === undefined ? {} : { ...beside(last[1], r.get("bundle_sha256"), r.get("evaluated_at"), guards, risks), ...besideClosure(r, last[1], guards, closing) }),
     }));
   }
   return [out, good];
@@ -292,7 +296,7 @@ function readRisk(r) {
   return r;
 }
 
-function riskRecords(path, key, mlKey) {
+function signedRecords(path, key, mlKey, read) {
   const good = [], bad = [];
   let lines, more = 0;       // as apc_risk.py: the lines that cannot be read are said up to 100, then counted
   try { lines = linesOf(file(path)); } catch (e) { return [good, ["the file: " + reason(e)]]; }
@@ -300,7 +304,7 @@ function riskRecords(path, key, mlKey) {
     try {
       need(line !== "", "an empty line");
       const signed = strictJson(line), [held, ml] = verifyTwo(signed, key, mlKey);
-      good.push([readRisk(signed.get("report")), held === "verified" && (mlKey === null || ml === "verified"), sha256(canonical(signed)).toString("hex")]);
+      good.push([read(signed.get("report")), held === "verified" && (mlKey === null || ml === "verified"), sha256(canonical(signed)).toString("hex")]);
     } catch (e) { if (bad.length < 100) bad.push(`line ${n + 1}: ${reason(e)}`); else more++; }
   });
   if (more) bad.push(`${more} more lines cannot be read`);
@@ -324,6 +328,88 @@ function beside(record, bundle, at, guards, given) {
   const accepted = r.get("decision").get("accepted_at"), byRecord = r.get("decision").get("payments").includes(record);
   if (byRecord && accepted !== null && accepted < at) return no("accepted_before_the_record_it_names");
   return { risk_acceptance: new Map([["state", "accepted"], ["risk_record_sha256", name], ["timing", timing(byRecord, accepted, at)], ...[...r].filter(([k]) => k !== "format" && k !== "loss")]), loss_allocation: r.get("loss") };
+}
+
+// ---------------------------------------------------------------- the closures (apc_closure.py)
+const CLOSURE = "apc-closure/1", ACT = "apc-closure-authority/1", NOT_STATED = "not_stated";
+const STEPS = { checked: ["by", "means"], reconciled: ["responsible", "by", "found"], escalation: ["by", "decision"], residual: ["uncertain", "decision", "by", "basis", "considered"],
+  closed: ["by", "at", "reason"] };
+const INSTEAD = ["not_looked", NOT_STATED, "not_in_format_1", "not_in_format_2"], OPEN = [...OUTCOMES.filter((x) => x !== "verified"), ...INSTEAD];
+const CLOSURE_DOES_NOT_SHOW = "that the gap is filled, that these steps were taken or that the documents exist: it is what the signer of the closure declared";
+const ACT_DOES_NOT_SHOW = "that the act is still in force, that who signed it could give that power, or that the basis is a good one";
+const isWho = (v) => closed(v, WHO) && WHO.every((k) => words(v.get(k)));
+const isTime = (v) => whole(v) && v >= 0;
+const isDocument = (v) => closed(v, ["document", "sha256"]) && words(v.get("document")) && (v.get("sha256") === "none" || isHash(v.get("sha256")));
+const isSet = (v, test, least) => Array.isArray(v) && v.length >= least && v.every(test) && new Set(v).size === v.length;
+const text = (v) => write(v, ",", ":", false);         // two values are the same when their JSON is
+const listed = (v) => (Array.isArray(v) ? v : [v]);
+
+function readClosure(r) {
+  const why = "not " + CLOSURE;
+  need(closed(r, ["format", "decision_sha256", "unresolved", ...Object.keys(STEPS)]) && Object.entries(STEPS).every(([k, members]) => closed(r.get(k), members)), why);
+  const g = (k, x) => r.get(k).get(x), left = r.get("unresolved"), decision = g("escalation", "decision"), had = g("residual", "considered");
+  need(r.get("format") === CLOSURE && isHash(r.get("decision_sha256")) && (INSTEAD.includes(left) || Array.isArray(left) && left.length <= 16 && left.every(isEntry) && new Set(left.map(text)).size === left.length)
+    && [g("checked", "by"), g("reconciled", "responsible"), g("reconciled", "by"), g("escalation", "by")].every((x) => x === NOT_STATED || isWho(x)) && isWho(g("residual", "by")) && isWho(g("closed", "by"))
+    && [g("checked", "means"), g("reconciled", "found"), g("residual", "uncertain"), g("residual", "basis"), g("closed", "reason")].every((x) => words(x))
+    && ["accepted", "not_accepted"].includes(g("residual", "decision"))
+    && ["not_needed", "needed", NOT_STATED].includes(decision) && (g("escalation", "by") !== NOT_STATED || decision === NOT_STATED)
+    && Array.isArray(had) && had.length <= 16 && had.every(isDocument) && new Set(had.map(text)).size === had.length && isTime(g("closed", "at")), why);
+  return r;
+}
+
+function readAct(r) {
+  need(closed(r, ["format", "issued_by", "act", "may_accept", "outcomes", "decisions", "from", "until"]) && r.get("format") === ACT && isWho(r.get("issued_by")) && words(r.get("act"))
+    && closed(r.get("may_accept"), [...WHO, "public_key"]) && WHO.every((k) => words(r.get("may_accept").get(k))) && isHash(r.get("may_accept").get("public_key"))
+    && isSet(r.get("outcomes"), (x) => OPEN.includes(x), 1) && (r.get("decisions") === "any" || isSet(r.get("decisions"), isHash, 1))
+    && isTime(r.get("from")) && nullOr((x) => isTime(x) && x >= r.get("from"))(r.get("until")), "not " + ACT);
+  return r;
+}
+
+function closureOf(r, left, record, given) {
+  const here = given[0].filter(([c]) => c.get("decision_sha256") === record), mine = here.filter((x) => x[1]);
+  if (mine.length !== 1) {
+    return [map({ state: "not_established", reason: mine.length ? "more_than_one_closure_record" : here.length ? "not_signed_by_that_key" : given[1].length ? "a_closure_record_cannot_be_read"
+      : "no_closure_record_names_this_decision" }), null];
+  }
+  const [c, , name] = mine[0], said = listed(c.get("unresolved")), without = (a, b) => a.filter((x) => !b.map(text).includes(text(x)));
+  const gone = without(left, said), added = without(said, left);
+  const against = Object.entries({ an_unresolved_entry_is_omitted_or_changed: gone.length, an_entry_is_not_in_the_decision: added.length, closed_before_the_decision: c.get("closed").get("at") < r.get("evaluated_at"),
+    closed_while_more_investigation_was_needed: c.get("escalation").get("decision") === "needed" }).filter((x) => x[1]).map((x) => x[0]);
+  return [map({ state: against.length ? "contradicted" : "closed", closure_record_sha256: name, ...Object.fromEntries(Object.keys(STEPS).map((k) => [k, c.get(k)])), does_not_show: CLOSURE_DOES_NOT_SHOW,
+    ...(against.length ? { contradictions: against } : {}), ...(gone.length ? { omitted_or_changed: gone } : {}), ...(added.length ? { not_in_the_decision: added } : {}) }), c];
+}
+
+/** All that the act does not cover of this closure. No time stamp is read here (SPEC 32.44 (c)), so an act with an end never covers. */
+function short(act, c, left, key) {
+  const at = c.get("closed").get("at"), end = act.get("until"), kinds = new Set(left.map((e) => (typeof e === "string" ? e : e.get("outcome"))));
+  return [...(act.get("may_accept").get("public_key") !== key ? ["the_key"] : []), ...[...kinds].filter((k) => !act.get("outcomes").includes(k)).sort().map((k) => "the_outcome:" + k),
+    ...(act.get("decisions") !== "any" && !act.get("decisions").includes(c.get("decision_sha256")) ? ["the_decision"] : []), ...(at < act.get("from") || end !== null && at > end ? ["the_time"] : []),
+    ...(end !== null ? ["the_time_is_the_closer_s_word"] : [])];
+}
+
+function authority(state, c, left, { key, acts, actsKey }) {
+  const no = (reason, more) => map({ finding: "not_established", reason, ...more });
+  if (state !== "closed") return no(state === "contradicted" ? "the_closure_is_contradicted" : "no_closure_established");
+  if (left.length === 0) return no("nothing_unresolved_to_accept");
+  const by = text(c.get("closed").get("by"));
+  if (c.get("residual").get("decision") !== "accepted") return no("what_stays_unknown_was_not_accepted");
+  if (text(c.get("residual").get("by")) !== by) return no("who_accepted_is_not_who_closed");
+  if (acts === null) return no("no_act_given");
+  if (actsKey === key) return no("the_act_has_the_key_of_who_closes");
+  const held = acts[0].filter((x) => x[1]);
+  if (held.length === 0) return no(acts[0].length ? "not_signed_by_that_key" : "an_act_cannot_be_read");
+  const named = held.filter(([a]) => text(new Map(WHO.map((k) => [k, a.get("may_accept").get(k)]))) === by).map(([a, , name]) => [a, name, short(a, c, left, key)]);
+  if (named.length === 0) return no("no_act_names_who_closed");
+  const good = named.find((x) => x[2].length === 0);
+  if (!good) return no("no_act_covers_it", { acts: named.map(([, name, what]) => map({ act_record_sha256: name, does_not_cover: what })) });
+  return map({ finding: "covered", act_record_sha256: good[1], act: good[0].get("act"), issued_by: good[0].get("issued_by"), does_not_show: ACT_DOES_NOT_SHOW });
+}
+
+function besideClosure(r, record, guards, closing) {
+  const notHis = map({ state: "not_established", reason: "the_decision_is_not_the_guard_s" }), had = r.get("evidence") ?? "not_in_format_" + r.get("format").at(-1);
+  const open = had instanceof Map ? had.get("records").filter((e) => e.get("outcome") !== "verified") : had, left = listed(open);
+  const [closure, c] = closing.closures === null ? [map({ state: "not_established", reason: "no_closure_record_given" }), null] : guards ? closureOf(r, left, record, closing.closures) : [notHis, null];
+  return { evidence_gap: !guards ? notHis : left.length ? map({ state: "open", unresolved: open }) : map({ state: "no_unresolved_entry" }), closure, closure_authority: authority(closure.get("state"), c, left, closing) };
 }
 
 // ---------------------------------------------------------------- one decision among all of them (apc_log.py, RFC 9162 2.1)
@@ -426,26 +512,30 @@ export function reason(e) {
 }
 
 const USAGE = "usage: node js/apc_read.mjs decisions|check|grown (--help)";
-const OPTIONS = { decisions: ["--head", "--risk", "--risk-key", "--ml-dsa-key", "--risk-ml-dsa-key"], check: ["--ml-dsa-key"], grown: ["--ml-dsa-key"] };
+const RISKS = ["--risk", "--risk-key"], CLOSURES = ["--closure", "--closure-key"], ACTS = [...CLOSURES, "--closure-acts", "--closure-acts-key"];
+/** Each option with those it does not go without. */
+const OPTIONS = { decisions: { "--head": [], "--ml-dsa-key": [], "--risk": RISKS, "--risk-key": RISKS, "--risk-ml-dsa-key": RISKS, "--closure": CLOSURES, "--closure-key": CLOSURES, "--closure-ml-dsa-key": CLOSURES,
+  "--closure-acts": ACTS, "--closure-acts-key": ACTS, "--closure-acts-ml-dsa-key": ACTS }, check: { "--ml-dsa-key": [] }, grown: { "--ml-dsa-key": [] } };
 
 export function run([cmd, ...args]) {
   need(Object.hasOwn(OPTIONS, cmd ?? ""), USAGE);
   const fixed = cmd === "decisions" ? 2 : 4, a = args.slice(0, fixed), rest = args.slice(fixed), opts = new Map();
   need(a.length === fixed && rest.length % 2 === 0, USAGE);
-  for (let i = 0; i < rest.length; i += 2) { need(OPTIONS[cmd].includes(rest[i]) && !opts.has(rest[i]) && rest[i + 1] !== "", USAGE); opts.set(rest[i], rest[i + 1]); }
-  need(opts.has("--risk") === opts.has("--risk-key") && (opts.has("--risk") || !opts.has("--risk-ml-dsa-key")), USAGE);
-  need([a[0], opts.get("--head"), opts.get("--risk-key")].every((x) => x === undefined || HEX32.test(x)), "a key or a hash: not 64 lowercase hex digits");
+  for (let i = 0; i < rest.length; i += 2) { need(Object.hasOwn(OPTIONS[cmd], rest[i]) && !opts.has(rest[i]) && rest[i + 1] !== "", USAGE); opts.set(rest[i], rest[i + 1]); }
+  need([...opts.keys()].every((k) => OPTIONS[cmd][k].every((x) => opts.has(x))), USAGE);
+  need([a[0], ...["--head", "--risk-key", "--closure-key", "--closure-acts-key"].map((k) => opts.get(k))].every((x) => x === undefined || HEX32.test(x)), "a key or a hash: not 64 lowercase hex digits");
   const mlKey = opts.has("--ml-dsa-key") ? readMlKey(opts.get("--ml-dsa-key")) : null;
   if (cmd !== "decisions") {
     const out = (cmd === "check" ? check : grown)(a[0], ...a.slice(1).map((x) => strictJson(file(x))), mlKey);
     console.log(write(out, ",", ":", true));
     return out.get("verdict") === "not_shown" || !["allowed", "refused", undefined].includes(out.get("decision")?.get("verdict")) ? 1 : 0;
   }
-  const text = file(a[1]);
-  const riskKey = opts.has("--risk-ml-dsa-key") ? readMlKey(opts.get("--risk-ml-dsa-key")) : null;
-  const risks = opts.has("--risk") ? riskRecords(opts.get("--risk"), opts.get("--risk-key"), riskKey) : null;
-  const [out, good] = decisions(linesOf(text).map(strictJson), a[0], risks, mlKey);
-  for (const why of risks?.[1] ?? []) console.error(`apc_read: --risk: ${why}; no verdict depends on it`);
+  const records = file(a[1]);
+  const given = Object.entries({ "--risk": readRisk, "--closure": readClosure, "--closure-acts": readAct }).map(([k, read]) => [k, read, opts.has(k + "-ml-dsa-key") ? readMlKey(opts.get(k + "-ml-dsa-key")) : null])
+    .map(([k, read, ml]) => (opts.has(k) ? signedRecords(opts.get(k), opts.get(k + "-key"), ml, read) : null));
+  const [risks, closures, acts] = given;
+  const [out, good] = decisions(linesOf(records).map(strictJson), a[0], risks, mlKey, { closures, key: opts.get("--closure-key"), acts, actsKey: opts.get("--closure-acts-key") });
+  ["--risk", "--closure", "--closure-acts"].forEach((k, i) => { for (const why of given[i]?.[1] ?? []) console.error(`apc_read: ${k}: ${why}; no verdict depends on it`); });
   for (const x of out) console.log(write(x, ", ", ": ", true));
   if (opts.has("--head") && !out.some((x) => x.get("verdict") !== "not_the_guard_s" && x.get("record_sha256") === opts.get("--head"))) {
     console.error("apc_read: the record named by --head is not among those shown");

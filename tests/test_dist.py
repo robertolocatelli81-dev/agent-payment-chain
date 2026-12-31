@@ -60,7 +60,7 @@ class Package(unittest.TestCase):
             with contextlib.redirect_stdout(log):
                 rc = check_dist.main([sys.executable, "-c", run])
             self.assertEqual(rc, 0, log.getvalue())
-            self.assertEqual(log.getvalue().count("\nok "), 35, log.getvalue())      # 36 lines, none BAD
+            self.assertEqual(log.getvalue().count("\nok "), 36, log.getvalue())      # 37 lines, none BAD
 
     def test_a_library_that_is_not_the_pinned_one_stops_the_build(self):
         with tempfile.TemporaryDirectory() as t:

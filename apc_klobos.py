@@ -7,7 +7,8 @@ EVIDENCE.json: what the payer keeps: `format` apc-klobos-evidence/1, `mandate`, 
 --statement: what one node says of the payer's account and token since the mandate began (apc_statement.py asks it); --state: what one node says of
 the revocation (the second form above). At least two nodes for each. --asked: the name of each node you asked, also of one that did not answer.
 Three answers, each `holds`, `fails` or `unverified` with its reasons: `mandate`, was the payment made under this mandate; `limits`, did it stay inside, alone and
-with what the account paid before; `not_revoked`, was the mandate not revoked when it was paid.
+with what the account paid before; `not_revoked`, was the mandate not revoked when it was paid. `also`: beside a `fails`, what is missing, and each
+file that cannot be used (of another account, token, mandate or payment, or whose movements do not give its balance): it is left out, and never ends in `holds` (SPEC 32.64).
 Exit 0: all hold. Exit 1: one fails. Exit 2: none fails, one is unverified. Exit 64: usage or a file outside its grammar. Exit 70: an error of
 this program, nothing decided. The files of the nodes carry no signature: ask the nodes yourself."""
 import hashlib
@@ -115,18 +116,25 @@ def _asked(files, asked):
     return ["a_node_not_declared:" + s for s in sorted(given - set(asked))] + ["a_node_asked_gives_no_file:" + s for s in sorted(set(asked) - given)]
 
 
+def _said(fails, open_, **more):
+    """One answer; beside a `fails`, `also` has what is missing or cannot be used (SPEC 32.64 (d))."""
+    return dict(more, answer="fails" if fails else "unverified" if open_ else "holds", reasons=fails or open_, also=open_ if fails else [])
+
+
 def _limits(m, p, statements, asked):
     limit = next((x for x in m["assets"] if x["token"].lower() == p["asset"]), None)
     fails = [why for why, wrong in (("another_network", p["network"] != "eip155:" + m["chainId"]), ("another_payer", p["payer"] != m["payer"].lower()), ("token_not_in_the_mandate", limit is None),
                                     ("payee_not_in_the_mandate", m["payees"] and p["payee"] not in [x.lower() for x in m["payees"]]),
                                     ("over_the_limit_of_a_payment", limit is not None and p["units"] > int(limit["maxPerPayment"]))) if wrong]
-    start, said, open_ = int(m["validAfter"]), [], []
-    for d in statements:
-        moves = apc_spend.read_statement(d)
-        if (d["network"], d["account"].lower(), d["asset"].lower()) != (p["network"], p["payer"], p["asset"]):
-            raise ValueError("a statement is of another account or token")
-        said.append({t.lower(): x for t, x in moves.items()})
-    own = [p["transaction"] + ("#%s" % p["index"] if d["format"] == apc_spend.FORMAT2 else "") for d in statements]      # SPEC 32.55
+    start, said, open_, unusable, given, statements = int(m["validAfter"]), [], [], [], statements, []
+    for d in given:
+        place, moves = apc_spend._read(d, {(p["network"], p["payer"], p["asset"])})
+        if place is None:
+            unusable.append(moves)
+            continue
+        statements.append(apc_spend.plainer(d) if d["format"] == apc_spend.FORMAT3 else d)      # the nonce is not used here (SPEC 32.68 (f))
+        said.append({t.lower(): x[:3] for t, x in moves.items()})
+    own = [p["transaction"] + ("#%s" % p["index"] if d["format"] != apc_spend.FORMAT else "") for d in statements]      # SPEC 32.55
     rows = [s.get(n) for s, n in zip(said, own)]
     few = len({d["source"] for d in statements}) < 2
     shown = not few and all(x == rows[0] for x in rows) and rows[0] is not None and rows[0][1] == -p["units"] and rows[0][2:] in ((), (p["payee"],))
@@ -138,46 +146,49 @@ def _limits(m, p, statements, asked):
         if there:
             open_.append(why)
     total = None
-    if not open_ and limit is not None:
+    if set(open_) <= {"a_statement_starts_after_the_mandate"} and limit is not None:
         out = [(t, -c) for tx, (t, c, *_) in said[0].items() if c < 0 and t >= start and tx != own[0]]
         total = p["units"] + sum(c for t, c in out if t < rows[0][0])
         if total > int(limit["cumulativeCap"]):
             fails.append("over_the_cumulative_cap")
         elif total + sum(c for t, c in out if t == rows[0][0]) > int(limit["cumulativeCap"]):
             open_.append("payments_of_the_same_second")
+        if open_[:1] == ["a_statement_starts_after_the_mandate"] and "over_the_cumulative_cap" not in fails:
+            total = None        # a part of it, that shows nothing
     open_ += [why for why, there in (("scopes_not_read", m["scopes"]), ("an_empty_list_of_payees_is_not_described", not m["payees"])) if there] + _asked(statements, asked)
-    return {"answer": "fails" if fails else "unverified" if open_ else "holds", "reasons": fails or open_, "total": total}
+    return _said(fails, unusable + open_, total=total)
 
 
 def _not_revoked(m, p, states, asked):
-    registry = m["revocationRegistry"].lower()
-    for s in states:
+    registry, unusable, given, states = m["revocationRegistry"].lower(), [], states, []
+    for s in given:
         closed(s, STATE_KEYS, "state")
         if s["format"] != STATE or not s["source"]:
             raise ValueError("state: not %s" % STATE)
         if (s["network"], s["registry"].lower(), s["principal"].lower(), s["nonce"], s["transaction"]) != (p["network"], registry, m["principal"].lower(), m["revocationNonce"], p["transaction"]):
-            raise ValueError("a state is of another mandate or payment")
+            unusable.append("a_state_is_of_another_mandate_or_payment")
+            continue
+        states.append(s)
     words = {True if True in x else None if None in x else False for x in ((s["revoked_before"], s["revoked_in_block"]) for s in states)}
     why = "the_mandate_names_no_registry" if int(registry, 16) == 0 else "registry_not_read" if (p["network"], registry) not in apc_assets.ASSETS \
         else "needs_the_state_from_two_nodes" if len({s["source"] for s in states}) < 2 else "the_nodes_disagree" if len(words) > 1 else "the_state_was_not_read" if words == {None} else None
     if why is None and words == {True}:
-        return {"answer": "fails", "reasons": ["revoked_before_the_payment"]}
-    open_ = [why] if why else _asked(states, asked)
-    return {"answer": "unverified" if open_ else "holds", "reasons": open_}
+        return _said(["revoked_before_the_payment"], unusable + _asked(states, asked))
+    return _said([], unusable + ([why] if why else _asked(states, asked)))
 
 
 def answer(evidence, bundle, statements=(), states=(), asked=()):
     e, p = read_evidence(evidence), _payment(bundle)
-    m, none = e["mandate"], {"answer": "unverified", "reasons": []}
+    m = e["mandate"]
     open_ = "the_payment_is_not_shown" if p is None else "the_form_of_an_offer_is_not_described" if e["offer"] is not None else None
     if open_:
-        return {k: dict(none, reasons=[open_]) for k in ("mandate", "limits", "not_revoked")}
+        return {k: _said([], [open_]) for k in ("mandate", "limits", "not_revoked")}
     acc = p["accepted"]
     wrong = [why for why, there in (("the_nonce_is_not_of_this_mandate", nonce_of(e, acc) != p["nonce"]), ("not_signed_by_the_principal", not _signed(m, e["mandateSignature"])),
                                     ("accepted_is_not_what_was_paid", (acc["payTo"].lower(), int(acc["amount"])) != (p["payee"], p["units"]))) if there]
     if wrong:
-        return dict({k: dict(none, reasons=["the_mandate_is_not_of_this_payment"]) for k in ("limits", "not_revoked")}, mandate={"answer": "fails", "reasons": wrong})
-    return {"mandate": {"answer": "holds", "reasons": []}, "limits": _limits(m, p, statements, asked), "not_revoked": _not_revoked(m, p, states, asked)}
+        return dict({k: _said([], ["the_mandate_is_not_of_this_payment"]) for k in ("limits", "not_revoked")}, mandate=_said(wrong, []))
+    return {"mandate": _said([], []), "limits": _limits(m, p, statements, asked), "not_revoked": _not_revoked(m, p, states, asked)}
 
 
 def ask(url, source, evidence, bundle):

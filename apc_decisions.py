@@ -2,6 +2,8 @@
 
   python3 apc_decisions.py PUBLIC_KEY RECORDS.jsonl [--head SHA256] [--ml-dsa-key FILE] [--risk FILE --risk-key KEY [--risk-ml-dsa-key FILE]
                            [--risk-stamps FILE --tsa-ca CA.pem]]
+                           [--closure FILE --closure-key KEY [--closure-ml-dsa-key FILE] [--closure-stamps FILE --tsa-ca CA.pem]
+                            [--closure-acts FILE --closure-acts-key KEY [--closure-acts-ml-dsa-key FILE]]]
 
 PUBLIC_KEY: the guard's Ed25519 key, 64 hex digits. RECORDS: one record per line, as printed. Each line of the answer is one record:
 `allowed`, `refused`, `stale` when the status behind a "pay" was older than the record's own bound, `unresolved` with its reason when the
@@ -22,14 +24,18 @@ line) signed by --risk-key, the risk this decision left, and who bears a loss. W
 `timing` in it: whether the acceptance came before or after the decision, and what shows it; late or undated, it stays an acceptance, and is never told as made in time.
 --risk-stamps: RFC 3161 stamps over the SHA-256 of the risk records, one TimeStampResp in base64 on a line, verified by openssl against the certificates of --tsa-ca:
 one from before the time the guard states for the decision shows that the acceptance was there before it; one from after shows nothing. It never changes a verdict nor the exit code either.
+`evidence_gap`, `closure` and `closure_authority` are apart too (SPEC 32.63): what the guard's record leaves unresolved, which nothing below changes; how the investigation
+was closed, in a record of apc_closure.py signed by --closure-key, `contradicted` when it changes or leaves out an unresolved entry; and whether an act, signed by
+--closure-acts-key, let who closed accept it: `covered`, or `not_established` and why. An act with an end needs --closure-stamps, stamps over the closure as above.
 --ml-dsa-key: the guard's ML-DSA-65 key; each record must then be signed with it too. `ml_dsa_65` says what is known of that signature (SPEC 32.39).
-The risk records never change a verdict nor the exit code: `allowed` does not say that a risk was accepted, and a risk accepted makes nothing `allowed`."""
+The risk records and the closures never change a verdict nor the exit code: `allowed` does not say that a risk was accepted, and a risk accepted makes nothing `allowed`."""
 import hashlib
 import json
 import sys
 
 import apc_siglib
 apc_siglib.guard("apc_decisions", __name__ == "__main__")  # SPEC 32.12 (f): without the signature library one line, exit 64, no traceback
+import apc_closure  # noqa: E402
 import apc_guard  # noqa: E402
 import apc_report  # noqa: E402
 import apc_risk  # noqa: E402
@@ -38,6 +44,13 @@ import apc_verify  # noqa: E402
 FACTS = {"format", "n", "previous_sha256", "decision", "bundle_sha256", "evaluated_at", "mandate_sha256", "status", "status_max_age", "gap_loss", "budget_unit", "payment_sha256", "evidence"}
 OLD = {"apc-guard-decision/1": {"gap_loss", "budget_unit", "payment_sha256", "evidence"}, "apc-guard-decision/2": {"budget_unit", "payment_sha256", "evidence"}}     # 0.24.0 and 0.25.0: what they do not have
 EVIDENCE_DOES_NOT_SHOW = "that nothing else was available, that a record named is true, or that it was read at that time: it is what the signer of this record declared"
+RISK = ["--risk", "--risk-key"]
+CLOSURE = ["--closure", "--closure-key"]
+ACTS = [*CLOSURE, "--closure-acts", "--closure-acts-key"]
+OPTIONS = {"--head": [], "--ml-dsa-key": [], "--risk": RISK, "--risk-key": RISK, "--risk-ml-dsa-key": RISK, "--risk-stamps": [*RISK, "--tsa-ca"], "--closure": CLOSURE, "--closure-key": CLOSURE,
+           "--closure-ml-dsa-key": CLOSURE, "--closure-stamps": [*CLOSURE, "--tsa-ca"], "--closure-acts": ACTS, "--closure-acts-key": ACTS,
+           "--closure-acts-ml-dsa-key": ACTS, "--tsa-ca": []}         # each with the options it does not go without
+KEYS = ("--head", "--risk-key", "--closure-key", "--closure-acts-key")
 MORE = {"pay": {"amount", "currency", "executable_until"}, "stop": {"reason"}}
 HOP = {"artifact", "status_as_of", "status_snapshot_sha256"}
 
@@ -114,8 +127,9 @@ def _evidence(r):
     return dict(out, **({"evidence_does_not_show": EVIDENCE_DOES_NOT_SHOW} if r.get("evidence", "not_stated") != "not_stated" else {}))
 
 
-def check(lines, key, risks=None, ml_key=None, stamped=None):
-    """(answers, every record holds and follows the one before). risks: what apc_risk.records gave; it changes two members and nothing else."""
+def check(lines, key, risks=None, ml_key=None, stamped=None, closing=None):
+    """(answers, every record holds and follows the one before). risks: what apc_risk.records gave; it changes two members and nothing else.
+    closing: the last arguments of apc_closure.beside, by name; they change three members and nothing else."""
     out, good, last = [], True, None
     for line in lines:
         signed = apc_verify.strict_json(line)
@@ -133,7 +147,8 @@ def check(lines, key, risks=None, ml_key=None, stamped=None):
                                 "snapshot_named": h["status_snapshot_sha256"] is not None} for h in r["status"]],
                     "gap_loss": r.get("gap_loss", "not_in_format_1"), "record_sha256": last[1], "ml_dsa_65": ml,
                     **_evidence(r), **({"pay_does_not_show": apc_guard.PAY_DOES_NOT_SHOW} if r["decision"] == "pay" else {}),
-                    **apc_risk.beside(last[1], r["bundle_sha256"], r["evaluated_at"], held == "verified", risks, stamped)})
+                    **apc_risk.beside(last[1], r["bundle_sha256"], r["evaluated_at"], held == "verified", risks, stamped),
+                    **apc_closure.beside(r, last[1], held == "verified", **(closing or {}))})
     return out, good
 
 
@@ -143,27 +158,27 @@ def main(argv):
         return 0
     try:
         names, opts = argv[3::2], dict(zip(argv[3::2], argv[4::2]))
-        if len(argv) < 3 or len(opts) != len(names) or not set(opts) <= {"--head", "--risk", "--risk-key", "--ml-dsa-key", "--risk-ml-dsa-key", "--risk-stamps", "--tsa-ca"} \
-                or ("--risk-stamps" in opts) != ("--tsa-ca" in opts) or "--risk-stamps" in opts and "--risk" not in opts \
-                or ("--risk" in opts) != ("--risk-key" in opts) or "--risk-ml-dsa-key" in opts and "--risk" not in opts or "" in opts.values() \
-                or not all(apc_report.HEX32.match(x) for x in [argv[1]] + [v for k, v in opts.items() if k in ("--head", "--risk-key")]):
-            raise ValueError("usage: apc_decisions.py PUBLIC_KEY RECORDS.jsonl [--head SHA256] [--ml-dsa-key FILE] [--risk FILE --risk-key KEY [--risk-ml-dsa-key FILE] [--risk-stamps FILE --tsa-ca CA.pem]]")
+        if len(argv) < 3 or len(opts) != len(names) or not set(opts) <= set(OPTIONS) or not all(set(OPTIONS[k]) <= set(opts) for k in opts) \
+                or "--tsa-ca" in opts and not {"--risk-stamps", "--closure-stamps"} & set(opts) or "" in opts.values() \
+                or not all(apc_report.HEX32.match(x) for x in [argv[1]] + [v for k, v in opts.items() if k in KEYS]):
+            raise ValueError("usage: apc_decisions.py PUBLIC_KEY RECORDS.jsonl [--head SHA256] [--ml-dsa-key FILE] [--risk FILE --risk-key KEY [--risk-ml-dsa-key FILE] [--risk-stamps FILE --tsa-ca CA.pem]] "
+                             "[--closure FILE --closure-key KEY [--closure-ml-dsa-key FILE] [--closure-stamps FILE --tsa-ca CA.pem] [--closure-acts FILE --closure-acts-key KEY [--closure-acts-ml-dsa-key FILE]]]")
         head = opts.get("--head")
         text = apc_verify.read_bundle_bytes(argv[2]).decode("utf-8")
         lines = text[:-1].split("\n") if text.endswith("\n") else text.split("\n")     # not splitlines(): U+2028, U+0085, FF and others end no line here; the CR of CRLF is JSON white space
         if not text:
             raise ValueError("no record")
-        ml_key, risk_ml = (apc_report.read_ml_dsa_key(opts[k]) if k in opts else None for k in ("--ml-dsa-key", "--risk-ml-dsa-key"))
-        risks = apc_risk.records(opts["--risk"], opts["--risk-key"], risk_ml) if "--risk" in opts else None
-        stamped, unused = apc_risk.stamps(opts["--risk-stamps"], opts["--tsa-ca"]) if "--risk-stamps" in opts else (None, ())
-        out, good = check(lines, argv[1], risks, ml_key, stamped)
+        ml_key, *ml = (apc_report.read_ml_dsa_key(opts[k]) if k in opts else None for k in ("--ml-dsa-key", "--risk-ml-dsa-key", "--closure-ml-dsa-key", "--closure-acts-ml-dsa-key"))
+        risks, closures, acts = (apc_risk.records(opts[k], opts[k + "-key"], given, reader) if k in opts else None
+                                 for k, given, reader in zip(("--risk", "--closure", "--closure-acts"), ml, (apc_risk.read, apc_closure.read_closure, apc_closure.read_act)))
+        stamps, closure_stamps = (apc_risk.stamps(opts[k], opts["--tsa-ca"]) if k in opts else (None, ()) for k in ("--risk-stamps", "--closure-stamps"))
+        out, good = check(lines, argv[1], risks, ml_key, stamps[0], {"closures": closures, "key": opts.get("--closure-key"), "acts": acts, "acts_key": opts.get("--closure-acts-key"), "stamped": closure_stamps[0]})
     except (OSError, ValueError, apc_verify.Refusal, apc_report.Bad) as e:
         print("apc_decisions: nothing decided: %s" % e, file=sys.stderr)
         return 64
-    for why in risks[1] if risks else ():
-        print("apc_decisions: --risk: %s; no verdict depends on it" % why, file=sys.stderr)
-    for why in unused:
-        print("apc_decisions: --risk-stamps: %s; no verdict depends on it" % why, file=sys.stderr)
+    for k, given in (("--risk", risks), ("--risk-stamps", stamps), ("--closure", closures), ("--closure-stamps", closure_stamps), ("--closure-acts", acts)):
+        for why in given[1] if given else ():
+            print("apc_decisions: %s: %s; no verdict depends on it" % (k, why), file=sys.stderr)
     for x in out:
         print(json.dumps(x, sort_keys=True))
     if head is not None and head not in [x["record_sha256"] for x in out if x["verdict"] != "not_the_guard_s"]:

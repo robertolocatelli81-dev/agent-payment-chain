@@ -69,21 +69,27 @@ def gap_loss(text):
 
 ENTRY = {"record", "record_sha256", "source", "method", "verifier", "outcome", "observed_at", "time_token_sha256", "payment_sha256"}
 NOTHING_READ = ("not_found", "source_not_reached")          # the outcomes of a record that has no hash
+OUTCOMES = ("verified", "failed", "not_checked", "incomplete_or_conflicting", *NOTHING_READ)
+
+
+def entry(e):
+    """SPEC 32.57 (b): one entry, closed, whatever the decision it stands in."""
+    digest = lambda x: isinstance(x, str) and re.fullmatch("[0-9a-f]{64}", x)       # noqa: E731
+    if not isinstance(e, dict) or set(e) != ENTRY or not all(apc_risk._text(e[k]) for k in ("record", "source", "method", "verifier")) or e["outcome"] not in OUTCOMES \
+            or not all(e[k] == "none" or digest(e[k]) for k in ("record_sha256", "time_token_sha256", "payment_sha256")) or (e["record_sha256"] == "none") != (e["outcome"] in NOTHING_READ) \
+            or type(e["observed_at"]) is not int or e["observed_at"] < 0:
+        raise ValueError("evidence: a record is not in the form of SPEC 32.57")
+    return e
 
 
 def evidence(v, payment, now):
     """SPEC 32.57 (b): the entries, or one of the two words; closed, about this payment, and not later than the decision."""
     if v in ("not_stated", "not_looked"):
         return v
-    digest = lambda x: isinstance(x, str) and re.fullmatch("[0-9a-f]{64}", x)       # noqa: E731
     if not isinstance(v, list) or not 1 <= len(v) <= 16:
         raise ValueError("evidence: not \"not_looked\", nor a list of 1 to 16 records")
     for e in v:
-        if not isinstance(e, dict) or set(e) != ENTRY or not all(apc_risk._text(e[k]) for k in ("record", "source", "method", "verifier")) or e["outcome"] not in ("verified", "failed", "not_checked", "incomplete_or_conflicting", *NOTHING_READ) \
-                or not all(e[k] == "none" or digest(e[k]) for k in ("record_sha256", "time_token_sha256", "payment_sha256")) or (e["record_sha256"] == "none") != (e["outcome"] in NOTHING_READ) \
-                or type(e["observed_at"]) is not int or e["observed_at"] < 0:
-            raise ValueError("evidence: a record is not in the form of SPEC 32.57")
-        if e["observed_at"] > now:
+        if entry(e)["observed_at"] > now:
             raise ValueError("evidence: a record was observed after the decision")
         if e["payment_sha256"] not in ("none", payment):
             raise ValueError("evidence: a record names another payment")

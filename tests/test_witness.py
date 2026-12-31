@@ -6,6 +6,7 @@ import copy
 import gzip
 import hashlib
 import io
+import itertools
 import json
 import os
 import sys
@@ -95,17 +96,17 @@ class Witness(unittest.TestCase):
         rc, r, _ = run(os.path.join(FIX, "payments.witness"))
         self.assertEqual([(x["block"], x["purchase"], x["copy"], x["units"]) for x in r["mandate"]["payments"]], [(11, "map tile", 1, 30000), (13, "map tile", 2, 30000), (16, "weekly report", 1, 30000)])
         self.assertEqual(([(x["block"], x["units"]) for x in r["others"]["payments"]], r["mandate"]["units"], r["others"]["units"]), ([(12, 50000), (15, 20000)], 90000, 70000))
-        self.assertEqual((rc, r["reason"], r["also"]), (2, "the_blocks_start_after_the_mandate", []))         # its mandate starts a minute before the first block it gives
+        self.assertEqual((rc, r["verdict"], r["also"], "reason" in r), (0, "payments_within_the_mandate", [], False))       # its mandate starts a minute before the first block, and its three copies are paid (SPEC 32.66 (a))
         with tempfile.TemporaryDirectory() as t:
             f = w.read_blocks(read("payments.witness"))
             path = os.path.join(t, "b")
-            for n, want in (("12", (2, "a_block_is_missing:12")), ("14", (2, "the_blocks_start_after_the_mandate"))):     # block 14 holds a refused payment: its bloom says so
+            for n, want in (("12", (2, "a_block_is_missing:12")), ("14", (0, None))):     # block 14 holds a refused payment: its bloom says so
                 g = copy.deepcopy(f)
                 g["receipts"].pop(n)
                 with open(path, "w", encoding="utf-8") as fh:
                     json.dump(g, fh)
                 rc, r, _ = run(path)
-                self.assertEqual((rc, r["reason"]), want)
+                self.assertEqual((rc, r.get("reason")), want)
             g = copy.deepcopy(f)
             g["receipts"]["12"] = g["receipts"]["13"]
             with open(path, "w", encoding="utf-8") as fh:
@@ -140,6 +141,25 @@ class Witness(unittest.TestCase):
             self.assertEqual(([r["reason"]] + r["also"] if "reason" in r else [], r["verdict"]),
                              (want, "payments_within_the_mandate" if not want else "not_established" if want[0].startswith("the_") else "mandate_exceeded"))
 
+    def test_blocks_that_start_late(self):
+        """SPEC 32.66 (a): every set of copies paid, in blocks that start after the mandate: only all of them close what was before; and never beside a hole or a term not read"""
+        d = signed()
+        every = [number(d, "map tile"), number(d, "map tile", 2), number(d, "report")]
+        for n in range(4):
+            for some in itertools.combinations(every, n):
+                r = self.ask(d, [pay(x, 5) for x in some] + [pay(None, 9)], start=FROM + 1)
+                self.assertEqual((r["verdict"], r.get("reason"), r["mandate"]["copies_paid"], r["others"]["units"]), ("payments_within_the_mandate", None, 3, 9) if n == 3 else ("not_established", "the_blocks_start_after_the_mandate", n, 9))
+                self.assertEqual(w.LATE_START in r["does_not_show"], True)
+        self.assertNotIn(w.LATE_START, self.ask(d, [pay(x, 5) for x in every], start=FROM)["does_not_show"])        # the first block is of the second the mandate starts: nothing is left before
+        self.assertEqual(self.ask(d, [pay(every[0], 5)], start=FROM)["verdict"], "payments_within_the_mandate")
+        twice = self.ask(d, [pay(x, 5) for x in [*every, every[0]]], start=FROM + 1)
+        self.assertEqual((twice["verdict"], twice["reason"]), ("not_established", "a_payment_number_is_used_twice"))
+        over = self.ask(d, [pay(x, 50000) for x in every], start=FROM + 1)
+        self.assertEqual((over["verdict"], over["reason"], over["also"]), ("mandate_exceeded", "budget", []))
+        hosts = signed(allowed_hosts=["a.example"])
+        r = self.ask(hosts, [pay(number(hosts, *x), 5) for x in (("map tile",), ("map tile", 2), ("report",))], start=FROM + 1)
+        self.assertEqual((r["verdict"], r["reason"], r["also"]), ("not_established", "a_term_of_the_mandate_is_not_read:allowed_hosts", []))
+
     def test_others_are_left_open(self):
         """A payment with no number, or the number of another mandate, of a third copy, of another purchase, is never the mandate's; and it changes no limit of it."""
         d, e = signed(), signed(purchases={"map tile": 3})
@@ -164,17 +184,41 @@ class Witness(unittest.TestCase):
             r = w.answer(m, g, 5, 7, last)
             self.assertEqual((r["verdict"], r["reason"], "others" in r), ("not_established", "a_block_is_missing:" + n, False))
         for change in (lambda g: g["headers"].pop(), lambda g: g["headers"].reverse(), lambda g: g["headers"].insert(0, g["headers"][0]), lambda g: g["receipts"].update({"8": []}), lambda g: g["receipts"].update({"06": g["receipts"].pop("6")}),
-                       lambda g: g["receipts"].update({"6": g["receipts"]["7"]}), lambda g: g["receipts"].update({"6": []}), lambda g: g["receipts"].update({"6": None}), lambda g: g["receipts"]["6"].append("0x00"),
+                       lambda g: g["receipts"].update({"6": g["receipts"]["7"]}), lambda g: g["receipts"].update({"6": []}), lambda g: g["receipts"]["6"].append("0x00"),
                        lambda g: g["headers"].__setitem__(1, 5), lambda g: g["headers"].__setitem__(1, g["headers"][1].upper())):
             g = copy.deepcopy(f)
             change(g)
-            with self.assertRaises((ValueError, ab.BlockRefusal, w.apc_spend.Open)) as c:
+            with self.assertRaises((ValueError, ab.BlockRefusal)) as c:
                 w.payments(g, m, 5, 7, last)
             self.assertNotIsInstance(c.exception, (KeyError, UnicodeError))
         with self.assertRaisesRegex(ValueError, "do not lead from the hash given to block 7"):
             w.payments(f, m, 5, 7, bytes(32))
         with self.assertRaisesRegex(ValueError, "do not lead from the hash given to block 8"):
             w.payments(f, m, 6, 8, last)
+
+    def test_a_breach_beside_a_hole(self):
+        """SPEC 32.64 (e): what a block shows is a breach also when another one is missing, or holds a number used in a way that no payment explains; a hole makes no breach."""
+        d = signed(allowed_destinations=[SHOP])
+        a, b, c = number(d, "map tile"), number(d, "map tile", 2), number(d, "report")
+        m = w.read_mandate(d, apc_solana.ed25519_public(SEED))
+        shown = {None: pay(c, 5), "another_payee": pay(c, 5, OTHER), "amount_over_the_mandate": pay(c, 50001), "budget": pay(c, 50000) + pay(b, 50001 - 1) + pay(None, 7)}
+        hole = {"a_block_is_missing:7": pay(a, 90000, OTHER), "a_payment_number_is_used_and_no_payment_follows:7": pay(a, 90000)[:1], "a_payment_number_is_used_twice": pay(a, 90000, OTHER) * 2}
+        for why, logs in shown.items():
+            for k in range(1, len(hole) + 1):
+                for names in itertools.combinations(hole, k):
+                    f, last = chain([[], logs, *[hole[n] for n in names]])
+                    tight = dict(m, total=99999) if why == "budget" else m
+                    if names[0].startswith("a_block"):
+                        del f["receipts"]["7"]
+                    want = [n.replace(":7", ":%d" % (7 + i)) if "follows" in n else n for i, n in enumerate(names)]
+                    r = w.answer(tight, f, 5, 6 + len(names), last)
+                    said = [r["reason"], *r["also"]]
+                    if why is None:
+                        self.assertEqual((r["verdict"], sorted(said), "mandate" in r, "others" in r), ("not_established", sorted(want), False, False))
+                        continue
+                    self.assertEqual((r["verdict"], said[0], sorted(said[1:])), ("mandate_exceeded", why, sorted(want)))
+                    self.assertEqual({x["block"] for x in r["mandate"]["payments"]}, {6})
+                    self.assertEqual([x["number"] for x in r["others"]["payments"]], [None] * (why == "budget"))
 
     def test_a_mandate_outside_its_form(self):
         pub, d = apc_solana.ed25519_public(SEED), signed()

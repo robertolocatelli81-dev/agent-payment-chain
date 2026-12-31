@@ -161,7 +161,7 @@ def check(key, head, record, proof, ml_key=None):
         why = "the_proof_is_of_another_place"
     elif not includes(index, size, leaf_hash(apc_report.canonical(record)), path, top):
         why = "the_path_does_not_give_the_root"
-    return {"verdict": "in_the_log" if why is None else "not_shown", "reason": why, "size": size, "decision": {k: v for k, v in d.items() if k not in ("risk_acceptance", "loss_allocation")}}
+    return {"verdict": "in_the_log" if why is None else "not_shown", "reason": why, "size": size, "decision": {k: v for k, v in d.items() if k not in ("risk_acceptance", "loss_allocation", "evidence_gap", "closure", "closure_authority")}}
 
 
 def grown(key, old, head, proof, ml_key=None):

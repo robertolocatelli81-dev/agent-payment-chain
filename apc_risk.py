@@ -74,8 +74,8 @@ def _said(bad, n, e):
         bad[MAX_SAID:] = ["%d more lines cannot be read" % (int(bad[MAX_SAID].split()[0]) + 1 if len(bad) > MAX_SAID else 1)]
 
 
-def records(path, key, ml_key=None):
-    """[(the record's payments, signed by `key`, the record, its SHA-256)], and the lines that could not be read. It never raises for what the file holds."""
+def records(path, key, ml_key=None, reader=read):
+    """[(the record, signed by `key`, its SHA-256)], and the lines that could not be read. It never raises for what the file holds."""
     good, bad = [], []
     try:
         lines = apc_verify.read_bundle_bytes(path).decode("utf-8").replace("\r\n", "\n").removesuffix("\n").split("\n")
@@ -87,7 +87,7 @@ def records(path, key, ml_key=None):
                 raise ValueError("an empty line")
             signed = apc_verify.strict_json(line)
             held, ml = apc_report.verify_two(signed, key, ml_key)
-            good.append((read(signed["report"]), held == "verified" and (ml_key is None or ml == "verified"), hashlib.sha256(apc_report.canonical(signed)).hexdigest()))
+            good.append((reader(signed["report"]), held == "verified" and (ml_key is None or ml == "verified"), hashlib.sha256(apc_report.canonical(signed)).hexdigest()))
         except (ValueError, apc_verify.Refusal, apc_report.Bad) as e:
             _said(bad, n, e)
     return good, bad
@@ -157,23 +157,28 @@ def beside(record_sha256, bundle_sha256, evaluated_at, guard_s, given, stamped=N
     return no("not_signed_by_that_key" if here else "a_risk_record_cannot_be_read" if given[1] else "no_risk_record_names_this_decision")
 
 
+def sign_fields(prog, command, form, reader, args):
+    """SEED_FILE FIELDS.json [--ml-dsa SEED_FILE]: the fields as one signed record of the format `form`, printed; the exit code."""
+    try:
+        if len(args) != 2 and not (len(args) == 4 and args[2] == "--ml-dsa"):
+            raise ValueError("usage: %s SEED_FILE FIELDS.json [--ml-dsa SEED_FILE]" % command)
+        fields = apc_verify.strict_json(apc_verify.read_bundle_bytes(args[1]).decode("utf-8"))
+        if not isinstance(fields, dict) or "format" in fields:
+            raise ValueError("the fields are an object without `format`")
+        text = apc_report.canonical(apc_report.sign_two(reader(dict(fields, format=form)), apc_report.read_seed(args[0]), apc_report.read_seed(args[3]) if len(args) == 4 else None))
+    except (OSError, ValueError, apc_verify.Refusal, apc_report.Bad) as e:
+        print("%s: nothing signed: %s" % (prog, e), file=sys.stderr)
+        return 64
+    print("%s: sha256 %s" % (prog, hashlib.sha256(text).hexdigest()), file=sys.stderr)
+    print(json.dumps(json.loads(text), separators=(",", ":")))       # in ASCII, as apc_guard.py prints its records
+    return 0
+
+
 def main(argv):
     if len(argv) == 2 and argv[1] in ("-h", "--help"):
         print(__doc__)
         return 0
-    try:
-        if len(argv) != 3 and not (len(argv) == 5 and argv[3] == "--ml-dsa"):
-            raise ValueError("usage: apc_risk.py SEED_FILE FIELDS.json [--ml-dsa SEED_FILE]")
-        fields = apc_verify.strict_json(apc_verify.read_bundle_bytes(argv[2]).decode("utf-8"))
-        if not isinstance(fields, dict) or "format" in fields:
-            raise ValueError("the fields are an object without `format`")
-        text = apc_report.canonical(apc_report.sign_two(read(dict(fields, format=FORMAT)), apc_report.read_seed(argv[1]), apc_report.read_seed(argv[4]) if len(argv) == 5 else None))
-    except (OSError, ValueError, apc_verify.Refusal, apc_report.Bad) as e:
-        print("apc_risk: nothing signed: %s" % e, file=sys.stderr)
-        return 64
-    print("apc_risk: sha256 %s" % hashlib.sha256(text).hexdigest(), file=sys.stderr)
-    print(json.dumps(json.loads(text), separators=(",", ":")))       # in ASCII, as apc_guard.py prints its records
-    return 0
+    return sign_fields("apc_risk", "apc_risk.py", FORMAT, read, argv[1:])
 
 
 if __name__ == "__main__":

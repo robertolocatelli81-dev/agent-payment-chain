@@ -335,9 +335,10 @@ class Rule(unittest.TestCase):
                 s["split"] = 0
             less = self.run_program(dry)
             self.assertEqual([less.get(k) for k in ("verdict", "reason", "also", "total", "by_payment")], [whole.get(k) for k in ("verdict", "reason", "also", "total", "by_payment")])
+            past = whole["verdict"] == "mandate_exceeded"
             junk = self.run_program(c, more=[{"bundle_version": "apc-0.1"}])     # what cannot be used never passes, and hides no limit that is past
-            self.assertEqual((junk["verdict"], junk["reason"], junk["total"]), ("not_established", "not_a_payment_with_a_mandate", whole["total"]))
-            self.assertEqual(junk["also"], [x for x in [whole.get("reason")] + whole["also"] if x])
+            self.assertEqual((junk["verdict"], junk["reason"], junk["total"]), ("mandate_exceeded", whole["reason"], whole["total"]) if past else ("not_established", "not_a_payment_with_a_mandate", whole["total"]))
+            self.assertEqual(junk["also"], ["not_a_payment_with_a_mandate"] + whole["also"] if past else [x for x in [whole.get("reason")] + whole["also"] if x])
             seen[true, got] = seen.get((true, got), 0) + 1
         for k in (("mandate_exceeded", "mandate_exceeded"), ("mandate_exceeded", "not_established"), ("mandate_respected", "not_established")):
             self.assertGreater(seen.get(k, 0), 0, seen)

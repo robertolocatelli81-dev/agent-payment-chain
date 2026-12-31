@@ -191,7 +191,7 @@ class Decisions(unittest.TestCase):
             return out["decision"], ad.check(lines, KEY)[0][0]
         plain = ask("not_stated")[1]
         self.assertEqual((plain["verdict"], plain["evidence"], plain["payment_sha256"], plain["budget_unit"], "evidence_does_not_show" in plain), ("allowed", "not_stated", payment, "not_given", False))
-        new = ("evidence", "evidence_does_not_show", "record_sha256", "budget_unit")
+        new = ("evidence", "evidence_does_not_show", "record_sha256", "budget_unit", "evidence_gap")
         rest = lambda x: {k: v for k, v in x.items() if k not in new}
         for had, time_is in (("not_looked", None), ([lost], "the_signer_s_word"), ([e], "the_signer_s_word"), ([dict(e, time_token_sha256=h), lost], "a_time_stamp_is_named_and_not_checked_here"), ([dict(e, outcome="failed")] * 1, "the_signer_s_word"),
                              ([lost, dict(lost, outcome="source_not_reached", source="the archive")], "the_signer_s_word"), ([e, dict(e, source="the archive")], "the_signer_s_word"), ([dict(e, outcome="incomplete_or_conflicting"), dict(e, outcome="incomplete_or_conflicting", record_sha256="cd" * 32)], "the_signer_s_word")):
@@ -336,7 +336,7 @@ class Decisions(unittest.TestCase):
             with open(long, "w", encoding="ascii", newline="\n") as fh:
                 fh.write(SEED.hex() + "\n" + " " * 191)
             self.assertEqual(rep.read_seed(long), SEED)
-            for prog in ("apc_decisions", "apc_guard", "apc_spend"):        # SPEC 32.12 (f): without the signature library, one line and exit 64
+            for prog in ("apc_decisions", "apc_closure", "apc_guard", "apc_spend"):        # SPEC 32.12 (f): without the signature library, one line and exit 64
                 p = subprocess.run([sys.executable, os.path.join(os.path.dirname(os.path.abspath(ad.__file__)), prog + ".py"), KEY, f(lines[0])],
                                    capture_output=True, text=True, encoding="utf-8", env=dict(os.environ, APC_SIGLIB=os.path.join(t, "absent")))
                 self.assertEqual((p.returncode, p.stdout, "Traceback" in p.stderr, p.stderr.startswith(prog + ": ")), (64, "", False, True), prog)
@@ -459,7 +459,7 @@ class Revocation(unittest.TestCase):
         self.assertEqual([(x["verdict"], x["reason"]) for x in beside], [(x["verdict"], x["reason"]) for x in out])
         for extra in (accepted, risk):                                          # given among the payments it is not one, and what the others prove is still said
             r = spend(paid + [extra], 3)
-            self.assertEqual((r["verdict"], r["reason"], r["also"]), ("not_established", "not_a_payment_with_a_mandate", ["paid_after_the_revocation", "used_more_than_once"]))
+            self.assertEqual((r["verdict"], r["reason"], r["also"]), ("mandate_exceeded", "paid_after_the_revocation", ["not_a_payment_with_a_mandate", "used_more_than_once"]))
 
 
 if __name__ == "__main__":

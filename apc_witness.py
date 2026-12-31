@@ -10,7 +10,7 @@ BLOCKS.witness: `witness-evidence-draft-1`, the headers of the blocks and the re
 Two reports, apart: `mandate`, the payments whose number is one of the mandate's, against its limits; `others`, every other payment out of the account, left open:
 an unrelated one, or the agent going round its mandate, a number does not say.
 Exit 0: `payments_within_the_mandate`, from the start of the mandate to the last block asked. Exit 1: `mandate_exceeded`. Exit 2: `not_established`, with the reason; a block that can hold a payment
-and is not in the file gives no list at all. Exit 64: usage, a file outside its grammar, a signature that does not verify. Exit 70: an error of this program."""
+and is not in the file gives no list at all, unless the other blocks show a breach: then exit 1, and `also` names it. Exit 64: usage, a file outside its grammar, a signature that does not verify. Exit 70: an error of this program."""
 import base64
 import binascii
 import datetime
@@ -41,6 +41,7 @@ DOES_NOT_SHOW = ("that a payment in `others` was not the agent's: one signed out
                  "when the user signed the mandate: `valid_from` is the clock of whoever issued it",
                  "payments outside the blocks asked, of another account or in another token",
                  "what was delivered")
+LATE_START = "a payment of the mandate before the first block asked: when every copy is paid here there is none only if the token refuses a number already used, as EIP-3009 says, and that is not checked here"
 address = re.compile("0[xX][0-9a-fA-F]{40}").fullmatch
 
 
@@ -142,12 +143,12 @@ def _in_bloom(bloom, *words):
 
 
 def payments(d, m, first, last, last_hash):
-    """Every Transfer of the token out of the payer in the blocks first..last, with the number of the authorization just before it. Open when a block is missing."""
+    """Every Transfer of the token out of the payer in the blocks first..last, with the number of the authorization just before it, and what leaves the list with a hole."""
     if not 0 <= last - first < MAX_BLOCKS or len(d["headers"]) != last - first + 1:
         raise ValueError("blocks: the headers are not one for each block asked, at most %d" % MAX_BLOCKS)
     if any(not re.fullmatch("0|[1-9][0-9]{0,18}", k) or not first <= int(k) <= last for k in d["receipts"]):
         raise ValueError("blocks: receipts of a block that is not asked")
-    token, who, want, out, times = bytes.fromhex(m["asset"][2:]), bytes(12) + bytes.fromhex(m["payer"][2:]), last_hash, [], []
+    token, who, want, out, times, holes = bytes.fromhex(m["asset"][2:]), bytes(12) + bytes.fromhex(m["payer"][2:]), last_hash, [], [], []
     for i, raw in enumerate(d["headers"]):
         raw, n = _bytes(raw), last - i
         h = ab.rlp_decode(raw)
@@ -157,7 +158,7 @@ def payments(d, m, first, last, last_hash):
         times.append(int.from_bytes(h[11], "big"))
         if given is None:
             if _in_bloom(h[6], token, TRANSFER, who):
-                raise apc_spend.Open("a_block_is_missing:%d" % n)
+                holes.append("a_block_is_missing:%d" % n)
             continue
         if not isinstance(given, list):
             raise ValueError("blocks: receipts that are not a list")
@@ -173,18 +174,15 @@ def payments(d, m, first, last, last_hash):
             elif where == token and len(topics) == 3 and topics[:2] == [USED, who] and topics[2] in m["numbers"]:
                 after = logs[k + 1] if k + 1 < len(logs) else (b"", [], b"")
                 if after[0] != token or len(after[1]) != 3 or after[1][:2] != [TRANSFER, who] or after[1][2] == who or not int.from_bytes(after[2], "big"):
-                    raise apc_spend.Open("a_payment_number_is_used_and_no_payment_follows:%d" % n)
+                    holes.append("a_payment_number_is_used_and_no_payment_follows:%d" % n)
     numbers = [x["number"] for x in out if x["number"] in m["numbers"]]
-    if len(set(numbers)) != len(numbers):       # an EIP-3009 token uses a number once: two payments of one copy are not counted as one
-        raise apc_spend.Open("a_payment_number_is_used_twice")
-    return sorted(out, key=lambda x: (x["block"], x["index"])), times[-1], times[0]
+    twice = {x for x in numbers if numbers.count(x) > 1} if len(set(numbers)) != len(numbers) else ()       # an EIP-3009 token uses a number once: neither is counted
+    holes += ["a_payment_number_is_used_twice"] * bool(twice)
+    return sorted((x for x in out if x["number"] not in twice), key=lambda x: (x["block"], x["index"])), times[-1], times[0], list(dict.fromkeys(holes))
 
 
 def answer(m, d, first, last, last_hash):
-    try:
-        moves, start, end = payments(d, m, first, last, last_hash)
-    except apc_spend.Open as e:
-        return {"verdict": "not_established", "reason": str(e), "also": m["gaps"], "mandate_ref": m["ref"]}
+    moves, start, end, holes = payments(d, m, first, last, last_hash)
     mine, others, total, tolerance = [], [], 0, apc_spend.CLOCK_TOLERANCE
     for x in moves:
         number = x.pop("number")
@@ -200,11 +198,14 @@ def answer(m, d, first, last, last_hash):
                 "amount_over_the_mandate": amount == "over", "budget": total > m["total"]}
         mine.append(dict(x, purchase=bought[0], copy=bought[1], against_the_mandate={"purchase": "matches", "payee": payee, "amount": amount}, over=[k for k in LIMITS if past[k]], total_so_far=total))
     over = [k for k in LIMITS if any(k in x["over"] for x in mine)]
-    reasons = over + ["the_blocks_start_after_the_mandate"] * (start > m["from"]) + m["gaps"]
+    if holes and not over:          # no list with a hole in it, unless what it shows is a breach (SPEC 32.64 (e))
+        return {"verdict": "not_established", "reason": holes[0], "also": holes[1:] + m["gaps"], "mandate_ref": m["ref"]}
+    paid = len({x["number"] for x in mine})             # every number used in these blocks: the token uses each once, so an earlier block holds none (SPEC 32.66 (a))
+    reasons = over + holes + ["the_blocks_start_after_the_mandate"] * (start > m["from"] and paid < len(m["numbers"])) + m["gaps"]
     return dict({"verdict": "mandate_exceeded" if over else "not_established" if reasons else "payments_within_the_mandate", "also": reasons[1:], "mandate_ref": m["ref"], "network": m["network"], "account": m["payer"], "asset": m["asset"],
                  "blocks": {"first": first, "last": last, "from_time": start, "as_of": end}, "clock_tolerance": tolerance,
-                 "mandate": {"payments": mine, "units": total, "max_total": m["total"], "max_per_payment": m["cap"], "copies_named": len(m["numbers"]), "copies_paid": len({x["number"] for x in mine})},
-                 "others": {"payments": others, "units": sum(x["units"] for x in others)}, "does_not_show": list(DOES_NOT_SHOW)}, **({"reason": reasons[0]} if reasons else {}))
+                 "mandate": {"payments": mine, "units": total, "max_total": m["total"], "max_per_payment": m["cap"], "copies_named": len(m["numbers"]), "copies_paid": paid},
+                 "others": {"payments": others, "units": sum(x["units"] for x in others)}, "does_not_show": list(DOES_NOT_SHOW) + [LATE_START] * (start > m["from"])}, **({"reason": reasons[0]} if reasons else {}))
 
 
 def main(argv):

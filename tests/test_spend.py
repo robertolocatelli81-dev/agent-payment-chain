@@ -717,20 +717,20 @@ class Terms(unittest.TestCase):
         self.assertTrue(first == later == none)
 
     def test_every_reason_and_what_cannot_be_used(self):
-        """SPEC 32.37 (e), (f): one that cannot be used does not hide the rest, wherever it is given, and never lets the answer pass."""
+        """SPEC 32.37 (e), (f), 32.64: one that cannot be used does not hide the rest, wherever it is given, and never lets the answer pass."""
         o = self.opened()
         d, bad, other = [self.pay(o, 5000), self.pay(o, 4000), self.pay(o, 2000)], self.pay(self.opened([again(), self.only]), 6000), self.pay(self.opened([RANGE, budget(50), again(), self.only]))
         rows = [(x, T.NOW + i) for i, x in enumerate(d)]
         why = "check_failed:MP3=failed:recurrence_without_amount_range_or_budget"
         for docs in ([bad] + d, d + [bad], d[:1] + [bad] + d[1:]):
             r = self.ask(docs, self.said(rows + [("0xhidden", T.NOW + 9, -5)]), whole=True)
-            self.assertEqual((r["verdict"], r["reason"], r["also"], r["total"]), ("not_established", why, ["budget", "payments_not_shown:0xhidden"], 11000))
+            self.assertEqual((r["verdict"], r["reason"], r["also"], r["total"]), ("mandate_exceeded", "budget", [why, "payments_not_shown:0xhidden"], 11000))
             self.assertEqual([x["state"] for x in r["by_payment"]], ["counted"] * 3 + ["not_shown", "cannot_be_used"])
             self.assertEqual((r["by_payment"][-1]["transaction"], r["by_payment"][-1]["reasons"]), (bad["settlement"]["transaction"], [why]))
         r = self.ask([bad, other, bad], self.said(rows), whole=True)
         self.assertEqual((r["verdict"], r["reason"], r["also"][:1]), ("not_established", why, ["payments_not_shown:" + ",".join(sorted(x["settlement"]["transaction"] for x in d))]))
         r = self.ask([None, bad, bad] + d, self.said(rows), whole=True)                              # each reason once, what cannot be used before the limits
-        self.assertEqual((r["verdict"], r["reason"], r["also"]), ("not_established", "not_a_payment_with_a_mandate", [why, "budget"]))
+        self.assertEqual((r["verdict"], r["reason"], r["also"]), ("mandate_exceeded", "budget", ["not_a_payment_with_a_mandate", why]))
         r = self.ask([bad, None], self.said(rows), whole=True)                                       # nothing usable at all
         self.assertEqual((r["verdict"], r["reason"], r["also"], "total" in r), ("not_established", why, ["not_a_payment_with_a_mandate"], False))
         self.assertEqual([x["transaction"] for x in r["by_payment"]], [None, bad["settlement"]["transaction"]])
@@ -867,8 +867,8 @@ class Terms(unittest.TestCase):
         self.assertEqual(r["does_not_show"], [sp.DOES_NOT_SHOW[0], sp.NOT_DELIVERED, sp.STOPPED])
         r = ask([(0, 0, {"signer": T.AGENT}), (0, 1)], 100)                                          # another bundle of it with a list nobody vouches for: named, and it hides nothing
         self.assertEqual((r["verdict"], r["reason"], r["also"]), (*exceeded, ["mandate_status_not_signed_by_the_status_key:" + tx]))
-        r = ask([(0, 1), (0, 1, {"signer": T.AGENT})], 100)                                          # what cannot be used must be left out: the breach is in `also` (32.34 (b))
-        self.assertEqual((r["verdict"], "paid_after_the_revocation" in r["also"]), ("not_established", True))
+        r = ask([(0, 1), (0, 1, {"signer": T.AGENT})], 100)                                          # what cannot be used is left out and named, and hides nothing (SPEC 32.64)
+        self.assertEqual((r["verdict"], r["reason"], r["also"]), (*exceeded, ["mandate_status_not_signed_by_the_status_key:" + tx]))
 
     def test_signed_before_the_stop_and_settled_after(self):
         """SPEC 32.54: both rules on the same evidence. Without a word of the mandate on what is already signed the answer goes neither way; nobody's silence makes it respected."""
@@ -996,7 +996,7 @@ class Terms(unittest.TestCase):
                     rows = [x for x in r["by_payment"] if x["state"] == "counted"]
                     self.assertEqual([(x["over"], x["reasons"]) for x in rows], [([], []), ([], why)])
                     self.assertEqual([x["purchase"]["transaction_id"] for x in rows], [apc_purchase(d) for d in (a, b)])
-                    self.assertEqual(sp.PURCHASES in r.get("does_not_show", []), not gaps)
+                    self.assertIn(sp.PURCHASES, r["does_not_show"])
                     self.assertEqual(len(r["received"]), more[:1] == [("0xback", T.NOW + 2, 10 ** 7)])
                     why = why[twice:]
         r = self.ask([a], self.said([(a, T.NOW + 1)]), whole=True)
@@ -1288,7 +1288,7 @@ class Terms(unittest.TestCase):
             sp.read_statement(short)
 
     def test_a_payment_inside_another_call_beside_the_others(self):
-        """Neither respected nor exceeded, alone and with others: the limit the others are past is named after it, never in its place."""
+        """Neither respected nor exceeded, alone and with others; a limit that the others are past is the verdict, and names it in `also` (SPEC 32.64)."""
         o, real, inside = self.opened([RANGE, budget(80), again(), self.only]), sp.apc_verify.verify_bundle, []
 
         def f(doc):
@@ -1304,7 +1304,7 @@ class Terms(unittest.TestCase):
                 want = "payment_inside_another_call:" + inside[0]
                 for docs in itertools.permutations(d):
                     r = self.ask(docs, self.said(rows), whole=True)
-                    self.assertEqual((r["verdict"], r["reason"], r["also"], r["total"]), ("not_established", want, also, total))
+                    self.assertEqual((r["verdict"], r["reason"], r["also"], r["total"]), ("mandate_exceeded", also[0], [want], total) if also else ("not_established", want, [], total))
                     self.assertEqual([(x["transaction"], x["state"], x["units"], x["settled_at"]) for x in r["by_payment"]],
                                      [(y["settlement"]["transaction"], "cannot_be_used" if k == i else "counted", (5, 4, 1)[k] * 10 ** 7, T.NOW + k) for k, y in enumerate(d)])
                 r = self.ask([d[i]], self.said(rows), whole=True)
@@ -1486,21 +1486,37 @@ class Terms(unittest.TestCase):
 
 
 MINT, TOKEN = "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v", ss.TOKENS[0]
-OWNER, ELSE = (sol.b58encode(hashlib.sha256(x).digest()) for x in (b"owner", b"else"))
+OWNER, ELSE = (sol.b58encode(sol.ed25519_public(hashlib.sha256(x).digest())) for x in (b"owner", b"else"))
 ATA, FAR, AUX = sol.ata(OWNER, MINT, TOKEN), sol.ata(ELSE, MINT, TOKEN), sol.ata(OWNER, sol.SPL_TOKEN, TOKEN)
+PDA = sol.ata(ELSE, sol.SPL_TOKEN, TOKEN)           # an address off the curve, as a program's
 T0 = 1790000000
 
 
 def tx(sig, t, moves, transfers, keys=(), err=None):
-    """A transaction as a node gives it (jsonParsed). moves: {token account: (before, after)}, None where it does not exist."""
-    ks = list(dict.fromkeys(list(keys) + list(moves)))
+    """A transaction as a node gives it (jsonParsed). moves: {token account: (before, after)}, None where it does not exist. The first of `keys` signs."""
+    ks = list(dict.fromkeys(list(keys) + list(moves) + [TOKEN] * bool(moves or transfers)))
 
     def bal(w):
         return [{"accountIndex": ks.index(k), "mint": MINT, "owner": OWNER, "uiTokenAmount": {"amount": str(v[w])}} for k, v in moves.items() if v[w] is not None]
     return {"sig": sig, "blockTime": t, "keys": ks, "err": err, "meta": {"preTokenBalances": bal(0), "postTokenBalances": bal(1), "innerInstructions": [{"instructions": [
         {"programId": TOKEN, "parsed": {"type": "transferChecked", "info": {"source": a, "destination": b, "tokenAmount": {"amount": str(n)}}}} for a, b, n in transfers[1:]]}]},
-        "transaction": {"message": {"accountKeys": [{"pubkey": k} for k in ks], "instructions": [
+        "transaction": {"message": {"accountKeys": [{"pubkey": k, "signer": k in keys[:1]} for k in ks], "instructions": [
             {"programId": TOKEN, "parsed": {"type": "transfer", "info": {"source": a, "destination": b, "amount": str(n)}}} for a, b, n in transfers[:1]]}}}
+
+
+def junk(sig, t, named):
+    """A stranger's transaction that names these accounts and no token program, as a validator gives it: no token balances (SPEC 32.65 (a)).
+    The last account named comes from a lookup table, as in a transaction of version 0."""
+    x = tx(sig, t, {}, [], [ELSE, "BGUMAp9Gq7iTEuizy4pqaxsTyUCBK68MDfK752saRPUY", *named])
+    x["transaction"]["message"]["accountKeys"][-1]["source"] = "lookupTable"
+    x["transaction"]["message"]["instructions"] = [{"programId": "BGUMAp9Gq7iTEuizy4pqaxsTyUCBK68MDfK752saRPUY", "accounts": x["keys"][2:], "data": "3Bxs"}]
+    return x
+
+
+def stripped(x):
+    """The same transaction from a node that hides what it moves: no token program among the keys, no balances."""
+    ks = [dict(k, pubkey=ELSE if k["pubkey"] in ss.TOKENS else k["pubkey"]) for k in x["transaction"]["message"]["accountKeys"]]
+    return dict(x, meta=dict(x["meta"], preTokenBalances=[], postTokenBalances=[]), transaction={"message": dict(x["transaction"]["message"], accountKeys=ks)})
 
 
 class SolanaNode:
@@ -1529,7 +1545,7 @@ class SolanaNode:
 
 
 class EvmNode:
-    """A block every 2 s from T0; logs: (block, transaction, from, to, value); the account starts with 1000."""
+    """A block every 2 s from T0; logs: (block, transaction, from, to, value), or (block, transaction, payer, None, nonce) for an AuthorizationUsed; the account starts with 1000."""
     def __init__(self, logs, head=5000, final=4000, drop=lambda x: False, cap=10 ** 9):
         self.logs, self.head, self.final, self.drop, self.cap, self.asked = logs, head, final, drop, cap, []
 
@@ -1549,12 +1565,12 @@ class EvmNode:
             lo, hi, tp = int(params[0]["fromBlock"], 16), int(params[0]["toBlock"], 16), params[0]["topics"]
             out = []
             for i, x in enumerate(self.logs):
-                top = [ss.TRANSFER] + ["0x" + a[2:].rjust(64, "0") for a in x[2:4]]
+                top = [ss.USED, "0x" + x[2][2:].rjust(64, "0"), x[4]] if x[3] is None else [ss.TRANSFER] + ["0x" + a[2:].rjust(64, "0") for a in x[2:4]]
                 if lo <= x[0] <= hi and all(t in (None, top[j]) for j, t in enumerate(tp)) and not self.drop(x):
-                    out.append({"blockNumber": hex(x[0]), "logIndex": hex(i), "transactionHash": x[1], "topics": top, "data": hex(x[4])})
+                    out.append({"blockNumber": hex(x[0]), "logIndex": hex(i), "transactionHash": x[1], "topics": top, "data": "0x" if x[3] is None else hex(x[4])})
             return out
         who = "0x" + params[0]["data"][-40:]
-        return hex(1000 + sum(v * ((c == who) - (a == who)) for b, _, a, c, v in self.logs if b <= int(params[1], 16)))
+        return hex(1000 + sum(v * ((c == who) - (a == who)) for b, _, a, c, v in self.logs if c is not None and b <= int(params[1], 16)))
 
 
 class Statement(unittest.TestCase):
@@ -1570,10 +1586,10 @@ class Statement(unittest.TestCase):
     def setUp(self):
         self.rpc = ss.rpc
 
-    def solana(self, node, end=T0 + 9500):
-        ss.rpc = node
+    def solana(self, node, end=T0 + 9500, owner=OWNER, swap=()):
+        ss.rpc = lambda url, method, params: dict(swap)[params[0]] if method == "getTransaction" and params[0] in swap else node(url, method, params)
         try:
-            return [(a["opening"], a["closing"], [(m["transaction"], m["change"]) for m in a["movements"]]) for a in ss.solana("", MINT, OWNER, T0, end)]
+            return [(a["opening"], a["closing"], [(m["transaction"], m["change"]) for m in a["movements"]]) for a in ss.solana("", MINT, owner, T0, end)]
         except SystemExit as e:
             return str(e).replace(ATA, "ATA")
 
@@ -1653,6 +1669,104 @@ class Statement(unittest.TestCase):
         got = self.solana(SolanaNode(self.TXS[:5] + gone))              # an account the node no longer lists: the owner's transactions show it
         self.assertEqual(sorted(got), [(0, 0, [("moved", 5), ("closed", -5)]), (100, 75, [("p1", -10), ("p2", -10), ("moved", -5)])])
 
+    def test_a_stranger_names_the_account(self):
+        """SPEC 32.65 (a): a transaction that names no token program moves nothing, wherever it stands; what a node hides behind one is still an error"""
+        whole = [(100, 70, [("p1", -10), ("p2", -10), ("p3", -10)])]
+        times = {"before the first": T0 - 950, "the last before FROM": T0 - 1, "the first after FROM": T0, "between two payments": T0 + 100, "the last": T0 + 9400, "after TO": T0 + 9600}
+        for named in ([ATA], [OWNER], [ATA, OWNER], [OWNER, ATA]):
+            for page in (1000, 2, 1):
+                for n in range(1, len(times) + 1):
+                    for some in itertools.combinations(times, n) if page == 1 or n < 3 else [tuple(times)]:
+                        got = self.solana(SolanaNode(self.TXS + [junk("j%d" % i, times[w], named) for i, w in enumerate(some)], page=page))
+                        self.assertEqual(got, whole, (named, page, some))
+        many = [junk("m%d" % i, T0 - 400 + i, [ATA]) for i in range(30)]                       # pages with nothing else before FROM
+        self.assertEqual(self.solana(SolanaNode(self.TXS + many, page=7)), whole)
+        self.assertEqual(self.solana(SolanaNode(self.TXS + many, page=7, lost=("m3",))), "the node lists m3 and does not have it, or gives no time for it")
+        late = [x for x in self.TXS if x["blockTime"] >= T0]                                    # the node keeps nothing before FROM but the stranger's: no opening balance
+        self.assertEqual(self.solana(SolanaNode(late + many)), "the node's history of ATA does not go back to FROM")
+        self.assertEqual(self.solana(SolanaNode(self.TXS + many, hide=lambda a, x: x["sig"][0] != "m")), "the node has the account ATA and lists no transaction of it")
+        for i, x in enumerate(self.TXS):                                                        # a real movement dressed as one of those
+            if x["sig"] not in ("fund0", "failed"):
+                got = self.solana(SolanaNode(self.TXS + many, page=7), swap={x["sig"]: stripped(x)})
+                self.assertIn(got, ("a movement is missing before p1", "a movement is missing before p2", "a movement is missing before p3", "the balance is not the one of the last movement: ATA"), x["sig"])
+                keeps = dict(stripped(x), meta=x["meta"])                                       # no token program, and balances: it is read, not left out
+                self.assertEqual(self.solana(SolanaNode(self.TXS), swap={x["sig"]: keeps}), whole, x["sig"])
+
+        made = [tx("made", T0 + 10, {ATA: (None, 5)}, [(FAR, ATA, 5)], [ELSE]), tx("shut", T0 + 20, {ATA: (5, None)}, [(ATA, FAR, 5)], [OWNER])]
+        self.assertEqual(self.solana(SolanaNode(made), swap={x["sig"]: dict(stripped(x), meta=x["meta"]) for x in made}), [(0, 0, [("made", 5), ("shut", -5)])])      # balances on one side only
+        there = self.TXS[:3] + [tx("out", T0 + 10, {ATA: (100, 90)}, self.OUT, [OWNER]), tx("back", T0 + 20, {ATA: (90, 100)}, [(FAR, ATA, 10)], [ELSE])]
+        mute = {x["sig"]: dict(x, meta=dict(x["meta"], preTokenBalances=[], postTokenBalances=[])) for x in there[3:]}
+        self.assertEqual(self.solana(SolanaNode(there), swap=mute), "a movement is missing before out")         # the token program is named and the node gives no balances: not left out
+        fee = tx("fee", T0 + 300, {ATA: (80, 85)}, [(FAR, ATA, 5)], [ELSE])
+        fee["transaction"]["message"]["instructions"].append({"programId": "1" * 32, "parsed": {"type": "transfer", "info": {"source": ELSE, "destination": ATA, "lamports": 5}}})
+        self.assertEqual(self.solana(SolanaNode(self.TXS[:5] + [fee])), [(100, 85, [("p1", -10), ("p2", -10), ("fee", 5)])])          # a transfer of SOL is not one of the token
+
+    def test_a_stranger_among_random_histories(self):
+        """An account that is funded, spends, is closed and made again, with a stranger's transactions anywhere: the same statement as without them"""
+        r = random.Random(65)
+        for case in range(150):
+            has, txs = None, []
+            for i, t in enumerate(sorted(r.sample(range(T0 - 5000, T0 + 9000), r.randrange(1, 9)))):
+                if not has:
+                    now = r.randrange(1, 50)
+                    txs.append(tx("t%d" % i, t, {ATA: (has, now)}, [(FAR, ATA, now)], [ELSE]))
+                else:
+                    now = r.choice((None, 0, r.randrange(has)))
+                    txs.append(tx("t%d" % i, t, {ATA: (has, now)}, [(ATA, FAR, has - (now or 0))], [OWNER]))
+                has = now
+            alone = self.solana(SolanaNode(txs))
+            self.assertIsInstance(alone, list, case)
+            extra = [junk("j%d" % i, r.randrange(T0 - 6000, T0 + 9900), r.sample([ATA, OWNER], r.choice((1, 2)))) for i in range(r.randrange(1, 9))]
+            self.assertEqual(self.solana(SolanaNode(txs + extra, page=r.choice((1, 2, 3, 1000)))), alone, case)
+            gone = r.choice(txs)                                                                # one movement hidden, by leaving it out or behind such a transaction
+            if alone and gone["meta"]["preTokenBalances"] != gone["meta"]["postTokenBalances"] and gone["blockTime"] >= T0:
+                self.assertIsInstance(self.solana(SolanaNode(txs + extra), swap={gone["sig"]: stripped(gone)}), str, case)
+                self.assertIsInstance(self.solana(SolanaNode(txs + extra, hide=lambda a, x: x["sig"] == gone["sig"])), str, case)
+
+    def test_a_stranger_sends_in_another_way(self):
+        """SPEC 32.65 (b): a batch, and an account given to the owner"""
+        def batch(x):
+            x["transaction"]["message"]["instructions"] = [{"programId": TOKEN, "parsed": {"type": "batch", "info": {"instructions": [i["parsed"] for i in x["transaction"]["message"]["instructions"]]
+                                                                                                                      + [i["parsed"] for i in x["meta"]["innerInstructions"][0]["instructions"]]}}}]
+            x["meta"]["innerInstructions"] = []
+            return x
+        dust = batch(tx("dust", T0 + 300, {ATA: (80, 83)}, [(FAR, ATA, 1), (FAR, ATA, 2)], [ELSE]))
+        self.assertEqual(self.solana(SolanaNode(self.TXS[:5] + [dust])), [(100, 83, [("p1", -10), ("p2", -10), ("dust", 3)])])
+        both = batch(tx("both", T0 + 300, {ATA: (80, 83)}, [(ATA, FAR, 1), (FAR, ATA, 4)], [OWNER]))
+        self.assertEqual(self.solana(SolanaNode(self.TXS[:5] + [both])), "both moves the token into the account and out of it: not a statement")
+        dust["transaction"]["message"]["instructions"][0].pop("parsed")                         # a node that does not say what the batch holds
+        self.assertEqual(self.solana(SolanaNode(self.TXS[:5] + [dust])), "dust moves the token in a way this tool does not read")
+
+        def gift(before, after, moves, signer=ELSE, owner=OWNER, t=T0 + 300):
+            x = tx("gift", t, {AUX: (before, after)}, moves, list(dict.fromkeys([signer, owner])))
+            for b in x["meta"]["preTokenBalances"]:
+                b["owner"] = ELSE
+            for b in x["meta"]["postTokenBalances"]:
+                b["owner"] = owner
+            return x
+        for named in ("multisigAuthority", "multisigOwner", None):                             # the owner is a multisig account of the token program: its members sign for it, and what it pays is not hidden
+            for inside in (False, True):
+                x = tx("made", T0 + 300, {AUX: (None, 6)}, [(FAR, AUX, 10), (AUX, FAR, 4)], [ELSE, OWNER])
+                if inside:
+                    batch(x)
+                rows = x["transaction"]["message"]["instructions"][0]["parsed"]["info"]["instructions"] if inside else x["meta"]["innerInstructions"][0]["instructions"]
+                if named:
+                    (rows[1] if inside else rows[0]["parsed"])["info"][named] = OWNER
+                else:                                                                           # one that the node does not parse shows its accounts
+                    x["transaction"]["message"]["instructions"].append({"programId": TOKEN, "accounts": [AUX, OWNER, ELSE], "data": "3"})
+                self.assertEqual(self.solana(SolanaNode(self.TXS[:5] + [x])), "made moves the token into the account and out of it: not a statement", (named, inside))
+        paid = [(100, 80, [("p1", -10), ("p2", -10)])]
+        for before, after, moves in ((7, 7, []), (7, 4, [(AUX, FAR, 3)]), (None, 7, [(FAR, AUX, 10), (AUX, FAR, 3)]), (None, 7, [])):
+            self.assertEqual(sorted(self.solana(SolanaNode(self.TXS[:5] + [gift(before, after, moves)]))), [(0, after, [("gift", after)])] + paid)
+            self.assertEqual(sorted(self.solana(SolanaNode(self.TXS[:5] + [gift(before, after, moves), tx("used", T0 + 400, {AUX: (after, 1)}, [(AUX, FAR, after - 1)], [OWNER])]))),
+                             [(0, 1, [("gift", after), ("used", 1 - after)])] + paid)           # what the owner then pays from it is seen
+        for before, after, moves, why in ((7, 7, [], "in a way this tool does not read"), (None, 7, [(FAR, AUX, 10), (AUX, FAR, 3)], "into the account and out of it: not a statement")):
+            self.assertIn(why, self.solana(SolanaNode(self.TXS[:5] + [gift(before, after, moves, signer=OWNER)])))       # the owner signed: it could have paid
+            x = gift(before, after, moves)
+            x["transaction"]["message"]["accountKeys"] = [{"pubkey": k["pubkey"]} for k in x["transaction"]["message"]["accountKeys"]]      # the node does not say who signed
+            self.assertIn(why, self.solana(SolanaNode(self.TXS[:5] + [x])))
+            self.assertIn(why, self.solana(SolanaNode([gift(before, after, moves, owner=PDA)]), owner=PDA))              # a program's address needs no signature
+
     def test_evm(self):
         o, m, x = ("0x" + c * 40 for c in "123")
         logs = [(100, "0xp1", o, m, 10), (200, "0xp2", o, m, 10), (300, "0xin", x, o, 7)]
@@ -1665,6 +1779,25 @@ class Statement(unittest.TestCase):
             self.assertEqual(self.evm(EvmNode(logs + [(400, "0xmix", o, m, 10), (400, "0xmix", x, o, back)])),
                              (1000, 977 + back, [*whole[2], ("0xmix", -10), ("0xmix", back)]))             # each its own movement since format 2 (SPEC 32.55)
         self.assertEqual(self.evm(EvmNode(logs + [(400, "0xself", o, o, 10)])), whole)
+
+    def test_evm_nonces(self):
+        """SPEC 32.68 (a): the nonce of the AuthorizationUsed just before the Transfer, in the same transaction and of this account; anything else is null."""
+        o, m, x = ("0x" + c * 40 for c in "123")
+        n = ["0x" + c * 64 for c in "abcdef"]
+        logs = [(100, "0xp1", o, None, n[0]), (100, "0xp1", o, m, 10), (100, "0xp1", o, None, n[1]), (100, "0xp1", o, m, 10),       # two equal payments in one transaction
+                (100, "0xp1", o, m, 10),                                                                                      # a transfer without one
+                (200, "0xq", o, None, n[2]), (200, "0xr", o, m, 5),                                                           # another transaction
+                (300, "0xs", o, None, n[3]), (300, "0xs", x, m, 1), (300, "0xs", o, m, 4),                                    # not the log just before
+                (400, "0xt", x, None, n[4]), (400, "0xt", o, m, 3), (500, "0xu", o, None, n[5]), (500, "0xu", x, o, 2),       # another account's; and a movement in
+                (600, "0xv", o, None, "0x" + "AB" * 32), (600, "0xv", o, m, 1), (700, "0xw", o, None, n[4]), (700, "0xw", o, m, 0)]     # written in capitals; a payment of nothing
+        want = [("0xp1", 1, -10, n[0]), ("0xp1", 3, -10, n[1]), ("0xp1", 4, -10, None), ("0xr", 6, -5, None), ("0xs", 9, -4, None), ("0xt", 11, -3, None), ("0xu", 13, 2, None), ("0xv", 15, -1, "0x" + "ab" * 32)]
+        ss.rpc = EvmNode(logs)
+        a, = ss.evm("", "eip155:84532", "0x" + "aa" * 20, o, T0 + 100, T0 + 7000)
+        self.assertEqual([(y["transaction"], y["index"], y["change"], y["nonce"]) for y in a["movements"]], want)
+        self.assertEqual([y["counterparty"] for y in a["movements"]], [x if y[0] == "0xu" else m for y in want])          # who is paid, and of a movement in who pays
+        ss.rpc = EvmNode(logs, drop=lambda y: y[3] is None)                         # a node that does not give the event
+        a, = ss.evm("", "eip155:84532", "0x" + "aa" * 20, o, T0 + 100, T0 + 7000)
+        self.assertEqual([y["nonce"] for y in a["movements"]], [None] * 8)
 
     def test_evm_range_as_wide_as_the_node_takes(self):
         """Every block is asked, at any cap a node may have; under 200 blocks no statement is made (SPEC 32.32)."""
@@ -1702,7 +1835,7 @@ class Statement(unittest.TestCase):
                 self.assertEqual(ss.main(argv), 0)
             d = json.loads(out.getvalue())
             self.assertEqual(d["to_time"], T0 + 2 * 4000 - 1)
-            self.assertEqual((d["format"], d["accounts"][0]["movements"]), (sp.FORMAT2, [{"transaction": t, "index": i, "counterparty": far, "time": T0 + 2 * b, "change": -v}
+            self.assertEqual((d["format"], d["accounts"][0]["movements"]), (sp.FORMAT3, [{"transaction": t, "index": i, "counterparty": far, "time": T0 + 2 * b, "change": -v, "nonce": None}
                                                                                          for i, (b, t, v) in enumerate(((100, "0xa", 10), (3999, "0xb", 5)))]))   # the final block itself is not in
             with self.assertRaises(SystemExit) as e:        # a TO the caller gives is held as before
                 ss.main(argv + [str(T0 + 2 * 4000)])

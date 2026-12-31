@@ -332,6 +332,8 @@ class Node:
         self.txs, self.first, self.asset, self.now, self.tokens, self.at, self.hide, self.page = sorted(txs), first, asset, now, tokens, at, None, 3
 
     def get(self, url, path):
+        if path.startswith("/api/v1/accounts/"):
+            return {"tokens": [], "links": {"next": None}}
         q = dict(x.split("=") for x in path.split("?")[1].split("&") if not x.startswith("timestamp"))
         bounds = [x.split("=")[1] for x in path.split("&") if x.split("?")[-1].startswith("timestamp")]
         ns = lambda s: int(s.split(".")[0]) * 10 ** 9 + int((s.split(".") + ["0"])[1])
@@ -388,8 +390,14 @@ class Statement(unittest.TestCase):
         empty = Node([], first=0, tokens=False)          # the account does not hold the token
         self.assertEqual(self.ask(empty), [{"address": H.PAYER, "opening": 0, "closing": 0, "movements": []}])
         whole = empty.get
-        for others, why in (([{"token_id": "0.0.%d" % i} for i in range(1, 51)], "no balance"), ([{"token_id": H.USDC}], "no balance"), ([{"token_id": "0.0.1"}], None)):       # a list cut short, one that has the token
+        full, had = [{"token_id": "0.0.%d" % i} for i in range(1, 51)], lambda t, token=H.USDC: [{"token_id": token, "created_timestamp": t, "balance": 0}]
+        # a list cut at 50, which a stranger can fill (SPEC 32.65 (c)): the account's relation with the token decides; then a list that has the token
+        for others, relation, why in ((full, [], None), (full[:49], had("900.000000000"), "no balance"), (full, had("1950.000000001"), None), (full, had("900.000000000"), "no balance"), (full, had("1000.000000000"), "no balance"), (full, had("1800.000000001"), "no balance"),
+                                      (full, had("1950.000000001", "0.0.7"), "no balance"), ([{"token_id": H.USDC}], [], "no balance"), (full + [{"token_id": H.USDC}], [], "no balance"), ([{"token_id": "0.0.1"}], [], None)):
             def listed(url, path):
+                if path.startswith("/api/v1/accounts/"):
+                    self.assertEqual(path, "/api/v1/accounts/%s/tokens?token.id=%s" % (H.PAYER, H.USDC))
+                    return {"tokens": relation, "links": {"next": None}}
                 d = whole(url, path)
                 for b in d.get("balances", []):
                     b["tokens"] = others

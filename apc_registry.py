@@ -48,7 +48,7 @@ import time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import apc_solana as sol  # noqa: E402  (Ed25519, RFC 8032, standard library)
 import apc_siglib  # noqa: E402  (json_too_deep, nameable, bare_name: nothing runs at import, the library is not loaded)
-from nucleo import openssl as nucleo_openssl  # noqa: E402
+from nucleo import openssl as nucleo_openssl, rfc3161 as nucleo_rfc3161  # noqa: E402
 from nucleo.files import create_private, private_tmpdir  # noqa: E402  (omega-nucleo-comune 0.11.1, NOTICE)
 from nucleo.programs import which_absolute  # noqa: E402
 
@@ -1229,6 +1229,9 @@ def _left_out(left, day):
     return "a certificate given holds " + why + "; rule 6 of omega-nucleo-comune 0.11.1"
 
 
+MALFORMED = "a certificate the token carries is malformed; the check does not need it and the signature of the TSA does not cover it"
+
+
 def openssl_verify(der, digest_hex, ca_file, gen):
     """openssl ts -verify of the reply on the digest, at its genTime -> None when it holds, else the reason; NotRun.
     SPEC 32.23: first the token's own signature, which -auth_level does not look at (nucleo rule 5). SPEC 32.25: openssl
@@ -1269,8 +1272,15 @@ def openssl_verify(der, digest_hex, ca_file, gen):
             r = verify(some) if some else r
         out = (r.stdout + r.stderr).decode(errors="replace") if r is not None else ""
         ok = r is not None and r.returncode == 0 and "Verification: OK" in out
-        if ok and not as_given:
-            return None
+        if ok and not as_given:         # what rule 6 left out was read by nobody: openssl reads the token as it came (SPEC 32.67)
+            whole = os.path.join(t, "whole.der")
+            try:
+                token = nucleo_rfc3161.token_of(der)
+            except ValueError:
+                return "the reply is not read"
+            with open(whole, "wb") as fh:
+                fh.write(token)
+            return None if _run_openssl("cms", "-cmsout", "-noout", "-inform", "DER", "-in", whole).returncode == 0 else MALFORMED
         if left and (ok or not as_given):   # as given and refused: openssl's own reason, as up to 0.21.14
             return _left_out(left, day)
         return (out.strip().splitlines() or ["exit %d" % r.returncode])[-1][:200]
