@@ -184,6 +184,17 @@ class Bank(unittest.TestCase):
         self.assertIn("one_bank_reference_on_two_movements", [r["reason"], *r["also"]])
         self.assertEqual(r["verdict"], "not_established")
 
+    def test_a_return_of_a_part_hides_no_payment(self):
+        """before: two payments and a return of 0.01 were `not_established`, and the mandate could be used again (SPEC 32.50 (g))"""
+        part = lambda amount: entry(self.e2e, amount, side="CRDT", tx="<RtrInf/>")      # noqa: E731
+        for kw, proof in ((dict(responses=[body(self.m), body(self.m)], statements=[camt([part("0.01")])]), ab.SIGNED), (dict(statements=[camt([entry(self.e2e), entry(self.e2e), part("12.49")])]), ab.STATED)):
+            r = ask([self.m], **kw)
+            self.assertEqual((r["verdict"], r["reason"], [(b["breach"], b["evidence"]) for b in r["breaches"]]), ("mandate_exceeded", "paid_twice", [("paid_twice", proof)]))
+        r = ask([self.m], responses=[body(self.m)], statements=[camt([part("0.01")])])
+        self.assertEqual((r["verdict"], r["reason"], r["net"], r["by_payment"][0]["state"]), ("not_established", "a_payment_came_back", 1249, "paid"))
+        r = ask([self.m], responses=[body(self.m), body(self.m)], statements=[camt([part("12.49"), part("0.01")])])     # the whole of one, in two parts
+        self.assertEqual((r["verdict"], r["reason"], r["net"]), ("not_established", "paid_again_after_a_return", 1250))
+
     def test_what_came_back(self):
         back = [entry(self.e2e, side="CRDT", tx="<RtrInf/>"), entry(self.e2e, side="CRDT", rvsl="<RvslInd>true</RvslInd>")]
         for b in back:

@@ -141,7 +141,7 @@ Bank transfers and cards leave nothing on a chain. `apc_bank.py` compares an AP2
 ```
 python3 apc_bank.py --user-key USER.jwk --statement STATEMENT.xml MANDATE.json
 node js/apc_bank.mjs --user-key USER.jwk --statement STATEMENT.xml MANDATE.json      # the second reader, in this repository only
-python3 apc_vi.py CHAIN.json                                                        # a Verifiable Intent v0.1 chain: before the payment
+python3 apc_vi.py CHAIN.json --issuer-key ISSUER.jwk                                # a Verifiable Intent v0.1 chain: before the payment
 ```
 
 The transfer carries `AP2` and 28 digits of the mandate's hash as its EndToEndId, 31 characters because UK Faster Payments reads no more: a rule of this repository and not of AP2 or ISO 20022, or the mandate's own `transaction_id`. No account, name or card number is printed.
@@ -177,7 +177,8 @@ not named is not seen, and `does_not_show`, in the answer, says so.
 The answer has a row for each payment (`by_payment`): the limits it is past, the total so far, when it was signed and when it settled. The time that
 counts is the second, its block's. A mandate may name more than one account: the statements of each are needed. What came in is listed (`received`, `by_token`) and
 never taken off the total that is compared with the limits.
-A payment whose block is later than a status list that says revoked, signed by the key you give, is a breach: `paid_after_the_revocation`. `--clock-tolerance SECONDS`, 60 unless given, is by how
+A payment whose block is later than a status list that says revoked, signed by the key you give, is a breach, `paid_after_the_revocation`, when its agent signed it after the revocation too, by
+the agent's own word, or with `--stop-cancels-signed`; signed before, or not shown when, it is `not_established` (SPEC 32.54; until 0.26.1 it was a breach in every case). `--clock-tolerance SECONDS`, 60 unless given, is by how
 much the two clocks may differ; within it, or with a mandate that is only suspended, the answer is `not_established` (SPEC 32.46).
 Two payments for one purchase, by the name of the purchase that the agent signed (`transaction_id`), are named also within the total: `one_purchase_paid_twice`, a gap (`not_established`) and not a breach, for a purchase can be paid in parts or again after a refund, and AP2 lets an agent sign again after a rejection receipt, which is not read. `apc_guard.py` approves one payment for each purchase, and another only after `--release` shows, with a
 proof of `apc_unpaid.py`, that the first expired unpaid; that proof is for EIP-3009 tokens: on Solana, on Hedera and on other tokens an approval never sent holds its purchase and its amount for good. A payment signed and never sent can be given to `apc_spend.py`: its amount is `held` until the statements show that it was not paid. An agent that gives one purchase two names is not seen (SPEC 32.48).

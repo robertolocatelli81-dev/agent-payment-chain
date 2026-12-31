@@ -128,7 +128,7 @@ def reference(case):
 
 
 def ours(case):
-    rep = apc_vi.verify(json.loads(json.dumps(case)))
+    rep = apc_vi.verify(json.loads(json.dumps(case)), case["issuer_jwk"])
     if rep["verdict"] in ("refused", "unsupported"):
         return "refused", rep["verdict"] + ": " + rep["reason"][:70]
     bad = [k + "=" + v for k, v in rep["checks"].items() if v != "verified"]

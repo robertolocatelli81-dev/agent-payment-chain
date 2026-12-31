@@ -515,6 +515,18 @@ def _against(m, f):
     return over, gaps, units if ccy == m["currency"] else None
 
 
+def _undone(backs, amounts, currency):
+    """How many payments the returns give back whole, the smallest first: a return of a part hides no payment (SPEC 32.50 (g))."""
+    if None in amounts:      # shortcut: an amount in another currency is not set against a return, and each return counts for one payment; upgrade when both currencies are read
+        return len(backs)
+    left, n = sum(x["units"] for x in backs if x["ccy"] == currency), 0
+    for u in sorted(amounts):
+        if u > left or n == len(backs):
+            break
+        left, n = left - u, n + 1
+    return n
+
+
 def _merge(found, told):
     """The movements of one mandate, each once: `found` is [(document, movement)]. The bank's reference tells two documents of one movement from two movements."""
     by, bare = {}, {}
@@ -640,13 +652,15 @@ def judge(mandates, statements=(), responses=(), receipts=(), refused=(), budget
             why.append("the_documents_disagree")
         count = max(len(settled), len(outs))
         proof = SIGNED if settled else STATED if outs else RECEIPT if good else NONE
+        amounts = facts if len(settled) >= len(outs) else [u for u, _ in told]
+        undone = _undone(backs, amounts, m["currency"])
         if len(settled) > 1:
-            broke(["paid_twice"] * (len(settled) - len(backs) > 1), SIGNED)
-        elif count - len(backs) > 1:
+            broke(["paid_twice"] * (len(settled) - undone > 1), SIGNED)
+        elif count - undone > 1:
             broke(["paid_twice"], STATED)
         elif len(good) > 1:
             broke(["paid_twice"], RECEIPT)
-        if count > 1 and count - len(backs) <= 1:
+        if count > 1 and count - undone <= 1:
             why.append("paid_again_after_a_return")
         elif count and backs:
             why.append("a_payment_came_back")
@@ -654,7 +668,6 @@ def judge(mandates, statements=(), responses=(), receipts=(), refused=(), budget
             why.append("the_receipt_has_no_amount")
         if (count or good) and m["broken"]:
             broke(["a_term_of_the_mandate_is_broken"], proof)
-        amounts = facts if len(settled) >= len(outs) else [u for u, _ in told]
         paid = sum(u or 0 for u in amounts)
         net = max(0, paid - sum(x["units"] for x in backs if x["ccy"] == m["currency"]))
         state = "paid" if count else "receipt_only" if good else "accepted_not_settled" if waiting else "refused" if refusals or t["receipts"] else "not_shown"
@@ -666,7 +679,7 @@ def judge(mandates, statements=(), responses=(), receipts=(), refused=(), budget
             why.append("another_payment_can_still_be_settled")
         why += m["gaps"] * (state != "refused") + ["the_statement_is_not_signed"] * (proof == STATED)
         rows.append({"closed_mandate_sha256": m["use"], "state": state, "evidence": proof, "amount": m["amount"], "paid": paid, "net": net, "over": [b for b in BREACHES if b in over], "against_the_mandate": m["stated"],
-                     "reasons": list(dict.fromkeys(why)), "live": bool(good) if not count else count > len(backs), "proof": proof})
+                     "reasons": list(dict.fromkeys(why)), "live": bool(good) if not count else count > undone, "proof": proof})
         gaps += why
     # the open mandate as a whole
     cons = {t: [x for x in head["terms"]["constraints"] if x["type"] == "payment." + t] for t in ("budget", "agent_recurrence", "amount_range")}

@@ -423,6 +423,8 @@ def main(argv):
         text = apc_verify.read_bundle_bytes(p).decode("utf-8")
         if apc_siglib.json_too_deep(text, apc_verify.MAX_JSON_DEPTH):     # SPEC 29.1, before the parser: every Python
             raise ValueError("JSON nested deeper than %d" % apc_verify.MAX_JSON_DEPTH)
+        if apc_siglib.json_escape_not_hex(text):            # SPEC 32.52 (d)
+            raise ValueError("an escape \\u without four hexadecimal digits")
         return json.loads(text, parse_int=apc_siglib.json_int, parse_float=apc_siglib.json_float, parse_constant=_not_json)          # SPEC 32.17
     try:
         b, r = (load(p) for p in argv[1:3])

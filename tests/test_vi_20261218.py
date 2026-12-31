@@ -38,7 +38,8 @@ P256_N = 0xFFFFFFFF00000000FFFFFFFFFFFFFFFFBCE6FAADA7179E84F3B9CAC2FC632551
 
 
 def run(case):
-    return vi.verify(json.loads(json.dumps(case)))
+    case = json.loads(json.dumps(case))
+    return vi.verify(case, case.get("issuer_jwk") if isinstance(case, dict) else None)
 
 
 def bad(rep):
@@ -110,7 +111,7 @@ class ReferenceVectors(unittest.TestCase):
         case = {"case_version": "apc-vi-1", "at": self.v["at"], "issuer_jwk": self.v["issuer_jwk"], "l1": c["l1"], "l2": c["l2"],
                 "expected": {"l2_aud": "https://agent.verifiable-intent.example", "l2_nonce": "nonce-l2-imm"}}
 
-        def main(doc):
+        def main(doc, key=self.v["issuer_jwk"], option="--issuer-key"):
             with tempfile.TemporaryDirectory() as d:
                 p = os.path.join(d, "c")
                 if doc is not None:
@@ -118,10 +119,31 @@ class ReferenceVectors(unittest.TestCase):
                         json.dump(doc, fh)
                 out, err = io.StringIO(), io.StringIO()
                 with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
-                    rc = vi.main([p])
+                    k = os.path.join(d, "k")
+                    with open(k, "w", encoding="utf-8") as fh:
+                        json.dump(key, fh)
+                    rc = vi.main([p] + ([option, k] if option else []))
                 return rc, out.getvalue(), err.getvalue()
         rc, out, _ = main(case)
         self.assertEqual((rc, json.loads(out)["verdict"], json.loads(out)["charge"]), (0, "verified", "not_established"))
+        # a whole chain made with keys of one's own is internally right: without the Issuer's key, known apart, it is not `verified`
+        rc, out, _ = main(case, option=None)
+        self.assertEqual((rc, json.loads(out)["verdict"], json.loads(out)["checks"]["issuer_key"]), (2, "incomplete", "not_evaluated:the_key_is_only_in_the_case"))
+        other = {"kty": "EC", "crv": "P-256", "x": "axfR8uEsQkf4vOblY6RA8ncDfYEt6zOg9KE5RdiYwpY", "y": "T-NC4v4af5uO5-tKfA-eFivOM1drMV7Oy7ZAaDe_UfU"}   # the base point of P-256
+        rc, out, _ = main(case, other)
+        self.assertEqual((rc, json.loads(out)["checks"]), (1, {"issuer_key": "failed:not_the_key_in_the_case"}))
+        # a key is its two coordinates: the opposite point (the same x) and a point with the same y are other keys
+        p = 0xFFFFFFFF00000001000000000000000000000000FFFFFFFFFFFFFFFFFFFFFFFF
+        y = (p - vi.parse_jwk(self.v["issuer_jwk"], "issuer_jwk")[1]).to_bytes(32, "big")
+        opposite = dict(self.v["issuer_jwk"], y=B.b64u(y))
+        same_y = dict(other, x="ZUiL1-LvCKe5TpFRMlSPG_xAOngbWLRi9VV5Tzm6isc")
+        for doc, key in ((case, opposite), (dict(case, issuer_jwk=other), same_y), (dict(case, issuer_jwk=same_y), other)):
+            rc, out, _ = main(doc, key)
+            self.assertEqual((rc, json.loads(out)["checks"]), (1, {"issuer_key": "failed:not_the_key_in_the_case"}), key)
+        for bad in (None, [], "", 0, {}, dict(self.v["issuer_jwk"], d="AA"), dict(self.v["issuer_jwk"], y=self.v["issuer_jwk"]["x"])):
+            rc, out, err = main(case, bad)
+            self.assertEqual((rc, json.loads(out)["verdict"], err), (3, "refused", ""), bad)
+        self.assertEqual(main(case, option="--issuer")[:2], (64, ""))
         for number in ("4000000000000002", "4000 0000 0000 0002", "4000-0000-0000-0002", "ZZ11 0000 0000 0000 01", "12345678"):
             rc, out, err = main(dict(case, **{number: 1}))
             self.assertEqual((rc, json.loads(out)["verdict"], err), (3, "refused", ""))
@@ -652,8 +674,11 @@ class Built(unittest.TestCase):
                         json.dump(doc, fh)
                 out, err = io.StringIO(), io.StringIO()
                 with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
-                    rc = vi.main([p] * (2 if doc == "two" else 1))
-                self.assertEqual((rc, err.getvalue()), (code, "" if code < 64 else "usage: apc_vi.py CASE.json\n" if doc == "two" else "apc_vi: nothing decided: the file cannot be read (FileNotFoundError)\n"))
+                    k = os.path.join(d, "k")
+                    with open(k, "w", encoding="utf-8") as fh:
+                        json.dump(good["issuer_jwk"], fh)
+                    rc = vi.main([p] * 2 if doc == "two" else [p, "--issuer-key", k])
+                self.assertEqual((rc, err.getvalue()), (code, "" if code < 64 else "usage: apc_vi.py CASE.json [--issuer-key JWK.json]\n" if doc == "two" else "apc_vi: nothing decided: the file cannot be read (FileNotFoundError)\n"))
                 if code < 64:
                     self.assertEqual(out.getvalue(), json.dumps(json.loads(out.getvalue()), sort_keys=True) + "\n")
 

@@ -1186,7 +1186,8 @@ class Terms(unittest.TestCase):
             self.assertEqual((r["verdict"], r["reason"], r["also"]), ("not_established", "payments_not_shown:" + ",".join(sorted(("%s#1" % tx, "%s#7" % c["settlement"]["transaction"]))), ["no_node_reports_a_payment_shown:%s#0" % tx]))
             self.assertEqual(ask([a, self.at(b, 0, a)], self.events([(a, 0, T.NOW)]))["reason"], "two_payments_claim_one_movement")
             self.assertEqual(self.ask([a, b], self.said([(a, T.NOW, -14 * 10 ** 6)])), "two_payments_in_one_transaction_and_no_index")       # format 1 has the net alone
-            self.assertEqual(ask([a], [self.events([(a, 0, T.NOW)])[0], self.said([(a, T.NOW)])[1]])["reason"].split(":")[0], "the_nodes_disagree")
+            r = ask([a], [self.events([(a, 0, T.NOW)])[0], self.said([(a, T.NOW)])[1]])
+            self.assertEqual((r["verdict"], r["reason"].split(":")[0]), ("not_established", "the_nodes_disagree"))
             self.assertEqual(self.ask([a], self.said([(a, T.NOW)])), "mandate_respected")   # and the statements of before are read as before
             r = ask([a], self.events([(a, 0, T.NOW, -7 * 10 ** 6, "0x" + "ab" * 20)]))      # the right amount, at the right place, to somebody else
             self.assertEqual((r["verdict"], r["reason"], r["not_counted"]), ("not_established", "the_statement_pays_another_address:%s#0" % tx, [tx + "#0"]))

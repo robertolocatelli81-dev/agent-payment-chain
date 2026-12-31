@@ -11,10 +11,13 @@ The rules and the measurements behind each entry are in `SPEC.md`; each entry na
 - Both bank readers decide nothing (exit 64) on a mandate with a member outside its AP2 type.
 - The reference of a transfer has 31 characters, what UK Faster Payments can read. A UK sort code and account number is compared with a GB IBAN of the
   mandate: a breach only when the account numbers differ. `notices` names a mandate without an expiry and a `transaction_id` that a scheme can cut.
-- New: `apc_vi.py`, the Verifiable Intent v0.1 chain of card mandates: what the user authorised and what the agent asked for. It never says that a card was charged.
+- New: `apc_vi.py`, the Verifiable Intent v0.1 chain of card mandates: what the user authorised and what the agent asked for. It never says that a card was charged, and
+  without the Issuer's key given apart (`--issuer-key`) a chain that is right is `incomplete`, never `verified`: whoever writes the file writes the key in it.
 - Changed: `nucleo/` is omega-nucleo-comune 0.11.0. No verdict changes; two messages of the register name that version (SPEC 32.52).
 - Fixed: a reply of a time-stamping authority cut before its end is said to be so. Digits that are not 0 to 9 in a JSON number are refused on every
   Python (SPEC 32.52).
+- Fixed: an escape `\u` without four hexadecimal digits (`"\u+041"`) is refused on every Python; where json has no C module, up to Python 3.11, it was
+  read as a letter, in 0.26.1 too (SPEC 32.52 (d)).
 - New: the purchase, the payee and the amount are three findings, `against_the_mandate` in each row of `apc_spend.py` and `apc_bank.py` and
   `mandate.stated` in the report of `apc_verify.py`. What the mandate does not state is `not_stated`, never a match (SPEC 32.53).
 - Changed, a verdict: a payment on the chain for more than the mandate allows for one payment, or to a payee it does not allow, is

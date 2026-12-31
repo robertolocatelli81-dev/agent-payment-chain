@@ -70,6 +70,19 @@ MAX_INT_DIGITS = 4300       # SPEC 32.17 (0.21.8): CPython's default int_max_str
 READ_CHUNK = 1 << 20
 
 
+# a backslash-u, itself not escaped, that four of 0-9 A-F a-f do not follow; the second finds in one pass the texts that can hold one
+_ESCAPE_NOT_HEX, _ESCAPE_MAYBE = re.compile(r"(?<!\\)(?:\\\\)*\\u(?![0-9A-Fa-f]{4})"), re.compile(r"\\u(?![0-9A-Fa-f]{4})")
+
+
+def json_escape_not_hex(text):
+    """True when a JSON text (str, or bytes as json.loads decodes them) has an escape \\u without four hexadecimal digits (SPEC 32.52 (d)). Python's own reader,
+    where its C module is absent, takes the four characters with int(x, 16) up to Python 3.11: "\\u+041", "\\u 041" and "\\u0_41" were "A" there, and not JSON
+    elsewhere (RFC 8259 section 7). Asked before the parser by every reader, as json_too_deep is: the same answer on every Python."""
+    if isinstance(text, (bytes, bytearray)):
+        text = bytes(text).decode(json.detect_encoding(text), "surrogatepass")
+    return bool(_ESCAPE_MAYBE.search(text) and _ESCAPE_NOT_HEX.search(text))
+
+
 def json_int(s):
     """parse_int of every JSON reader (SPEC 32.17): an integer of more than 4300 digits is a ValueError named so. json.loads
     read one whole on Python 3.9 before 3.9.14 and failed with the interpreter's own message after; here the bound is

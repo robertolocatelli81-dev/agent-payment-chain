@@ -184,21 +184,28 @@ def judge(p, ref, statements=(), responses=(), refused=(), iat=0):
             refusals += 1
         else:
             waiting.append(same[0])
+    before = [x for x in settled if x["created"] + apc_spend.CLOCK_TOLERANCE < iat]
+    if before:      # created at the bank before the user confirmed: as a movement booked before (SPEC 32.61 (d)), another payment, never the one authorised
+        why.append("a_payment_before_the_authorisation_has_the_reference")
+        settled = [x for x in settled if x not in before]
     for evidence, found in ((ab.SIGNED, settled), (ab.STATED, outs)):
         for x in found:
-            got, gaps = _against(p, x)
-            if evidence == ab.STATED and any(x[k] != s[k] for s in settled for k in ("units", "ccy")):
-                why.append("the_documents_disagree")              # the signed word is counted, not this one
+            if evidence == ab.STATED and settled:              # the signed word is counted, not this one: it can only be contradicted
+                if any(x[k] != s[k] for s in settled for k in ("units", "ccy")) or any(ab.apart(x["payee"], s["payee"]) == "is_another" for s in settled if None not in (x["payee"], s["payee"])):
+                    why.append("the_documents_disagree")
                 continue
+            got, gaps = _against(p, x)
             seen.append(got)
             for k in ("amount", "currency", "payee"):
                 if got[k] == "differs":
                     breaches.setdefault("another_" + k, evidence)
-            why += gaps if evidence == ab.SIGNED or not settled else []
+            why += gaps
             if evidence == ab.STATED and x["booked"] is None:
                 why.append("the_booking_is_not_dated")
-    if max(len(settled), len(outs)) - len(backs) > 1:
-        breaches["paid_twice"] = ab.SIGNED if len(settled) - len(backs) > 1 else ab.STATED
+    most = settled if len(settled) >= len(outs) else outs
+    undone = ab._undone(backs, [x["units"] if x["ccy"] == p["currency"] else None for x in most], p["currency"])     # a return of a part hides no second payment
+    if len(most) - undone > 1:
+        breaches["paid_twice"] = ab.SIGNED if len(settled) - undone > 1 else ab.STATED
     if backs:
         why.append("a_payment_came_back")
     if refusals and outs and not settled:

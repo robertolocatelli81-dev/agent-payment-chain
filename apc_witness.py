@@ -174,6 +174,9 @@ def payments(d, m, first, last, last_hash):
                 after = logs[k + 1] if k + 1 < len(logs) else (b"", [], b"")
                 if after[0] != token or len(after[1]) != 3 or after[1][:2] != [TRANSFER, who] or after[1][2] == who or not int.from_bytes(after[2], "big"):
                     raise apc_spend.Open("a_payment_number_is_used_and_no_payment_follows:%d" % n)
+    numbers = [x["number"] for x in out if x["number"] in m["numbers"]]
+    if len(set(numbers)) != len(numbers):       # an EIP-3009 token uses a number once: two payments of one copy are not counted as one
+        raise apc_spend.Open("a_payment_number_is_used_twice")
     return sorted(out, key=lambda x: (x["block"], x["index"])), times[-1], times[0]
 
 

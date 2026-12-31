@@ -5,8 +5,10 @@ Sources in force (read 2026-12-18): agent-intent/verifiable-intent main 356c296 
 0.1-draft and spec/constraints.md; RFC 9901 (SD-JWT), RFC 7515/7517/7518/7519, RFC 7800. ES256 is apc_ap2's
 (SPEC 9), the strict JSON reader apc_verify's, the token currencies apc_mandate's (SPEC 31.4): reused, not rewritten.
 
-    python3 apc_vi.py CASE.json      one report on standard output; exit 0 verified (what was authorised, never that a card was charged), 1 failed, 2 incomplete,
+    python3 apc_vi.py CASE.json --issuer-key JWK.json
+                                     one report on standard output; exit 0 verified (what was authorised, never that a card was charged), 1 failed, 2 incomplete,
                                      3 refused or unsupported, 64 usage or no signature library
+--issuer-key: the P-256 key of the Issuer, yours to know. Without it no chain is `verified`: whoever writes the case writes the key in it (SPEC 32.51 (2)).
 """
 import datetime
 import hashlib
@@ -771,7 +773,7 @@ def _expected(ck, exp, prefix, claims):
             ck["%s.%s" % (prefix, k)] = "not_evaluated:no_expected_" + k
 
 
-def verify(case):
+def verify(case, issuer_key=None):
     ignored, conf, ck = [], [], {}
     mode = None
     try:
@@ -781,6 +783,7 @@ def verify(case):
             raise Unsupported("case_version %r (%s only)" % (case["case_version"], CASE_VERSION))
         at = _int(case["at"], "case.at")
         ikey = parse_jwk(case["issuer_jwk"], "issuer_jwk")
+        known = None if issuer_key is None else parse_jwk(issuer_key, "--issuer-key")
         exp = _obj(case.get("expected", {}), "expected", (),
                    ("l2_aud", "l2_nonce", "l3a_aud", "l3a_nonce", "l3b_aud", "l3b_nonce"))
         for k, v in exp.items():
@@ -793,6 +796,10 @@ def verify(case):
             for k in spend:
                 _int(spend[k], "spend." + k)
         try:
+            if known is None:
+                ck["issuer_key"] = "not_evaluated:the_key_is_only_in_the_case"
+            elif known != ikey:
+                _fail("issuer_key", "not_the_key_in_the_case")
             l1tok, l1claims, ukey = verify_l1(case, ignored, conf, at, ikey)
             ck["V1"] = "verified"
             l1 = dict(l1tok, ukey=ukey)
@@ -852,7 +859,7 @@ def verify(case):
     return {"verifier": VERSION, "verdict": verdict, "checks": ck, "mode": mode, "at": case["at"],
             "ignored": list(dict.fromkeys(ignored)), "conformance": sorted(set(conf)),
             "charge": "not_established",       # SPEC 32.51 (10): no layer is signed by an issuer, a network or a processor for a charge made
-            "notes": ["the Issuer key is the caller's (JWKS resolution is outside the case); nonce replay, the "
+            "notes": ["whose key the Issuer key is, is the caller's to know (JWKS resolution is outside this program); nonce replay, the "
                       "checkout_jwt signature and multi-transaction pairs are not evaluated (SPEC 32.51 (9))"]}
 
 
@@ -869,11 +876,13 @@ EXIT = {"verified": 0, "failed": 1, "incomplete": 2, "refused": 3, "unsupported"
 
 
 def main(argv):
-    if len(argv) != 1:
-        sys.stderr.write("usage: apc_vi.py CASE.json\n")
+    if len(argv) not in (1, 3) or argv[1:2] not in ([], ["--issuer-key"]):
+        sys.stderr.write("usage: apc_vi.py CASE.json [--issuer-key JWK.json]\n")
         return 64
     try:
-        case = av.strict_json(av.read_bundle_bytes(argv[0]).decode("utf-8"))
+        case, key = (av.strict_json(av.read_bundle_bytes(p).decode("utf-8")) for p in (argv[0], argv[-1]))
+        if len(argv) == 3 and key is None:      # `null` in the file is a key that was given, not the absence of one
+            raise Refusal("--issuer-key: not an object")
     except UnicodeDecodeError as e:
         rep = {"verifier": VERSION, "verdict": "refused", "reason": "not UTF-8: %s" % e, "checks": {}}
     except Refusal as e:
@@ -883,7 +892,7 @@ def main(argv):
         return 64
     else:
         try:
-            rep = verify(case)
+            rep = verify(case, key if len(argv) == 3 else None)
         except Exception as e:      # Python's own exit for a traceback is 1, which here reads `failed`; the text of an error can hold a number
             sys.stderr.write("apc_vi: nothing decided, an error of this program: %s\n" % type(e).__name__)
             return 70

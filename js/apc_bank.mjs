@@ -503,16 +503,21 @@ function judge(mandates, statements, responses, receipts, refused, unit) {
     const words = [...t.receipts.values()], good = words.filter((s) => s.size === 1 && s.has(true)).length;
     if (words.some((s) => s.size > 1) || words.length && !good && (settled.length || outs.length) || refusals && (outs.length || good) && !settled.length) why.push("the_documents_disagree");
     const count = Math.max(settled.length, outs.length), proof = settled.length ? SIGNED : outs.length ? STATED : good ? RECEIPT : NONE;
-    if (settled.length > 1) { if (settled.length - backs.length > 1) broke("paid_twice", SIGNED); } else if (count - backs.length > 1) broke("paid_twice", STATED); else if (good > 1) broke("paid_twice", RECEIPT);
-    if (count > 1 && count - backs.length <= 1) why.push("paid_again_after_a_return"); else if (count && backs.length) why.push("a_payment_came_back");
+    // a return of a part hides no payment: the returns give back whole payments, the smallest first (SPEC 32.50 (g))
+    const amounts = settled.length >= outs.length ? facts : told, less = backs.filter((x) => x.ccy === m.currency).reduce((a, x) => a + x.units, 0n);
+    let undone = 0;
+    if (amounts.some((u) => u === null || u === undefined)) undone = backs.length;      // shortcut: as in apc_bank.py
+    else for (let left = less, sorted = [...amounts].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0)); undone < sorted.length && undone < backs.length && sorted[undone] <= left; undone += 1) left -= sorted[undone];
+    if (settled.length > 1) { if (settled.length - undone > 1) broke("paid_twice", SIGNED); } else if (count - undone > 1) broke("paid_twice", STATED); else if (good > 1) broke("paid_twice", RECEIPT);
+    if (count > 1 && count - undone <= 1) why.push("paid_again_after_a_return"); else if (count && backs.length) why.push("a_payment_came_back");
     if (good && !count) why.push("the_receipt_has_no_amount");
     if ((count || good) && m.broken) broke("a_term_of_the_mandate_is_broken", proof);
-    const paid = (settled.length >= outs.length ? facts : told).reduce((a, u) => a + (u ?? 0n), 0n), less = backs.filter((x) => x.ccy === m.currency).reduce((a, x) => a + x.units, 0n), net = paid > less ? paid - less : 0n;
+    const paid = amounts.reduce((a, u) => a + (u ?? 0n), 0n), net = paid > less ? paid - less : 0n;
     const state = count ? "paid" : good ? "receipt_only" : waiting.length ? "accepted_not_settled" : refusals || words.length ? "refused" : "not_shown";
     if (waiting.length && !count || state === "not_shown") why.push(waiting.length ? "an_accepted_payment_is_not_settled" : "no_document_shows_the_payment");
     if (["receipt_only", "accepted_not_settled", "not_shown"].includes(state)) held += m.amount; else if (waiting.length) why.push("another_payment_can_still_be_settled");
     if (proof === STATED) why.push("the_statement_is_not_signed");
-    rows.push({ m, state, proof, paid, net, over: BREACHES.filter((b) => over.has(b)), reasons: [...new Set(why)], live: count ? count > backs.length : good > 0 });
+    rows.push({ m, state, proof, paid, net, over: BREACHES.filter((b) => over.has(b)), reasons: [...new Set(why)], live: count ? count > undone : good > 0 });
     gaps.push(...why);
   }
   const of = (type) => head.cons.filter((c) => c.get("type") === `payment.${type}`), budgets = of("budget"), uses = of("agent_recurrence");

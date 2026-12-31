@@ -650,6 +650,8 @@ def _json(text):
     which the callers turn into their failure code, never an exception out of the evaluator"""
     if apc_siglib.json_too_deep(text, MAX_JSON_DEPTH):      # counted before the parser: every Python alike
         raise ValueError("JSON nested deeper than %d" % MAX_JSON_DEPTH)
+    if apc_siglib.json_escape_not_hex(text):                # SPEC 32.52 (d)
+        raise ValueError("an escape \\u without four hexadecimal digits")
     return json.loads(text, parse_int=apc_siglib.json_int, parse_float=apc_siglib.json_float)       # SPEC 32.17: 4300 digits on every Python
 
 
@@ -1083,6 +1085,8 @@ def main(argv):
         text = apc_siglib.read_bounded(fh, 1 << 26).decode("utf-8")
     if apc_siglib.json_too_deep(text, MAX_JSON_DEPTH):
         raise ValueError("JSON nested deeper than %d" % MAX_JSON_DEPTH)
+    if apc_siglib.json_escape_not_hex(text):                # SPEC 32.52 (d)
+        raise ValueError("an escape \\u without four hexadecimal digits")
     bundle = json.loads(text, parse_constant=lambda c: (_ for _ in ()).throw(ValueError(c)), parse_int=apc_siglib.json_int, parse_float=apc_siglib.json_float)
     if not bundle["cases"]:                                  # SPEC 32.29 (c): 0 of 0 was exit 0, with nothing compared
         raise ValueError("no cases")

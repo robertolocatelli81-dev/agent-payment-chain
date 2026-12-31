@@ -194,6 +194,8 @@ def parse_line(text):
         if not json_text(text):                          # not JSON first, as for a repeated member (JSON-RPC 2.0 5.1)
             raise ValueError("not JSON (RFC 8259)")
         raise TooDeep("nested deeper than %d (SPEC 8)" % MAX_DEPTH)
+    if apc_siglib.json_escape_not_hex(text):             # SPEC 32.52 (d): not JSON on every Python
+        raise ValueError("not JSON (RFC 8259)")
     repeated = []
 
     def members(pairs):

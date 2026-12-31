@@ -113,6 +113,8 @@ def _no_const(c):
 def strict_json(text):
     if apc_siglib.json_too_deep(text, MAX_JSON_DEPTH):      # SPEC 29.1, counted before the parser: every Python alike
         raise Bad("not JSON: nested deeper than %d (SPEC 29.1)" % MAX_JSON_DEPTH)
+    if apc_siglib.json_escape_not_hex(text):                # SPEC 32.52 (d)
+        raise Bad("not JSON: an escape \\u without four hexadecimal digits")
     try:
         doc = json.loads(text, object_pairs_hook=_no_dups, parse_constant=_no_const, parse_int=apc_siglib.json_int, parse_float=apc_siglib.json_float)
     except json.JSONDecodeError as e:
