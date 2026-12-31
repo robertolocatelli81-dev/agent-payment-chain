@@ -203,7 +203,7 @@ const words = (v, start = 0) => typeof v === "string" && v.length > start && [..
 function readEvidence(g, d) {
   const had = g("evidence"), payment = g("payment_sha256"), why = `not ${RECORD}: evidence`;
   need(["major", "minor", "not_given"].includes(g("budget_unit")) && (isHash(payment) || payment === null && d === "stop"), why);
-  if (had === "none" || had === "not_stated") return;
+  if (had === "not_looked" || had === "not_stated") return;
   need(closed(had, ["authorization_nonce", "records"]) && Array.isArray(had.get("records")), why);
   const nonce = had.get("authorization_nonce"), list = had.get("records");
   need((nonce === null || typeof nonce === "string" && nonce.startsWith("0x") && isHash(nonce.slice(2)) && payment !== null) && list.length >= 1 && list.length <= 16, why);

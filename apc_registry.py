@@ -49,7 +49,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import apc_solana as sol  # noqa: E402  (Ed25519, RFC 8032, standard library)
 import apc_siglib  # noqa: E402  (json_too_deep, nameable, bare_name: nothing runs at import, the library is not loaded)
 from nucleo import openssl as nucleo_openssl  # noqa: E402
-from nucleo.files import create_private, private_tmpdir  # noqa: E402  (omega-nucleo-comune 0.11.0, NOTICE)
+from nucleo.files import create_private, private_tmpdir  # noqa: E402  (omega-nucleo-comune 0.11.1, NOTICE)
 from nucleo.programs import which_absolute  # noqa: E402
 
 VERSION = "apc_registry 0.2.0"
@@ -1213,7 +1213,7 @@ def _signing_cas(tsr, ca_file, at, t):
 
 def _check_day():
     """SPEC 32.25: the UTC day of the check, "YYYY-MM-DD", on which the digest of a token's signature and the keys of
-    its path are judged (rules 5 and 6 of omega-nucleo-comune 0.11.0), as ap2-evidence-pack 1.14.0 does: the token proves
+    its path are judged (rules 5 and 6 of omega-nucleo-comune 0.11.1), as ap2-evidence-pack 1.14.0 does: the token proves
     when the evidence existed, not that its own keys were still reliable later"""
     return datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%d")
 
@@ -1226,7 +1226,7 @@ def _left_out(left, day):
         why = "an RSA key that fails NIST SP 800-89 5.3.3 (rsa_key)"
     else:
         why = "a key not admitted on %s (%s)" % (day, ", ".join(sorted(set(left)))[:60])
-    return "a certificate given holds " + why + "; rule 6 of omega-nucleo-comune 0.11.0"
+    return "a certificate given holds " + why + "; rule 6 of omega-nucleo-comune 0.11.1"
 
 
 def openssl_verify(der, digest_hex, ca_file, gen):

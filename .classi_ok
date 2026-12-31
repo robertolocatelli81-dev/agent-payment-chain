@@ -55,6 +55,3 @@ C84 sources/verifiable_intent_356c296/examples_helpers.py:444 copia fissata di s
 C84 sources/verifiable_intent_356c296/examples_helpers.py:448 copia fissata di sources/ (PIN.txt, Apache-2.0): non si modifica e nessun programma di questo repository la esegue
 C84 sources/verifiable_intent_356c296/examples_helpers.py:452 copia fissata di sources/ (PIN.txt, Apache-2.0): non si modifica e nessun programma di questo repository la esegue
 C84 sources/verifiable_intent_356c296/examples_helpers.py:456 copia fissata di sources/ (PIN.txt, Apache-2.0): non si modifica e nessun programma di questo repository la esegue
-C194 nucleo/jsonio.py:232 copia del tag 0.11.0 di omega-nucleo-comune (NUCLEO_MANIFEST.json): nessun programma di questo repository la chiama, corretta alla fonte, arriva col prossimo tag (SPEC 32.52 (d))
-C194 nucleo/jsonio.py:233 copia del tag 0.11.0 di omega-nucleo-comune (NUCLEO_MANIFEST.json): nessun programma di questo repository la chiama, corretta alla fonte, arriva col prossimo tag (SPEC 32.52 (d))
-C198 nucleo/jsonio.py:232 copia del tag 0.11.0 di omega-nucleo-comune (NUCLEO_MANIFEST.json): nessun programma di questo repository la chiama, corretta alla fonte, arriva col prossimo tag (SPEC 32.52 (d))

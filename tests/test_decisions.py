@@ -193,10 +193,10 @@ class Decisions(unittest.TestCase):
         self.assertEqual((plain["verdict"], plain["evidence"], plain["payment_sha256"], plain["budget_unit"], "evidence_does_not_show" in plain), ("allowed", "not_stated", payment, "not_given", False))
         new = ("evidence", "evidence_does_not_show", "record_sha256", "budget_unit")
         rest = lambda x: {k: v for k, v in x.items() if k not in new}
-        for had, time_is in (("none", None), ([e], "the_signer_s_word"), ([dict(e, time_token_sha256=h), lost], "a_time_stamp_is_named_and_not_checked_here"), ([dict(e, outcome="failed")] * 1, "the_signer_s_word")):
+        for had, time_is in (("not_looked", None), ([lost], "the_signer_s_word"), ([e], "the_signer_s_word"), ([dict(e, time_token_sha256=h), lost], "a_time_stamp_is_named_and_not_checked_here"), ([dict(e, outcome="failed")] * 1, "the_signer_s_word")):
             d, x = ask(had, unit="minor")
             self.assertEqual((d, rest(x), x["evidence_does_not_show"], x["budget_unit"]), ("pay", rest(plain), ad.EVIDENCE_DOES_NOT_SHOW, "minor"))     # a record that failed changes no decision either: the guard is told, it does not judge it
-            self.assertEqual(x["evidence"], "none" if had == "none" else {"authorization_nonce": nonce, "records": [dict(r, time_is=time_is if i == 0 else "the_signer_s_word") for i, r in enumerate(had)]})
+            self.assertEqual(x["evidence"], "not_looked" if had == "not_looked" else {"authorization_nonce": nonce, "records": [dict(r, time_is=time_is if i == 0 else "the_signer_s_word") for i, r in enumerate(had)]})
         d, x = ask([dict(e, payment_sha256="none")], G.listed(value=1))         # beside a "stop" too
         self.assertEqual((d, x["verdict"], len(x["evidence"]["records"])), ("stop", "refused", 1))
         bad = [None, 1, "", "None", {}, [], [None], [{}], [e, e], [e, dict(e, observed_at=1)], [dict(e, record_sha256="%064x" % i) for i in range(17)], [dict(e, x=1)], [{k: v for k, v in e.items() if k != "source"}],
@@ -208,7 +208,7 @@ class Decisions(unittest.TestCase):
         r = json.loads(self.records([doc])[0])["report"]
         fine = {"authorization_nonce": nonce, "records": [e]}
         ad.read(dict(r, evidence=fine))
-        for change in [dict(evidence=v) for v in (None, 1, [], [e], "x", {}, dict(fine, x=1), dict(fine, authorization_nonce=nonce[2:]), dict(fine, authorization_nonce=1), dict(fine, records="none"), dict(fine, records="not_stated"))] \
+        for change in [dict(evidence=v) for v in (None, 1, [], [e], "x", "none", {}, dict(fine, x=1), dict(fine, authorization_nonce=nonce[2:]), dict(fine, authorization_nonce=1), dict(fine, records="none"), dict(fine, records="not_stated"))] \
                 + [dict(evidence=dict(fine, records=v)) for v in bad] + [dict(payment_sha256=v) for v in (None, 1, "x", "none")] + [dict(budget_unit=v) for v in (None, "", "x", [])] + [dict(evidence=fine, payment_sha256="cd" * 32)]:
             with self.assertRaises(ValueError, msg=change):
                 ad.read(dict(r, **change))
@@ -365,9 +365,9 @@ class Decisions(unittest.TestCase):
             for v, want in (("rule:PSD2 Art. 73", 0), ("rule:", 64), ("", 64)):        # SPEC 32.33 (b)
                 rc, out = run(g.main, "g", f("d0", G.listed()), "--user-key", user, "--status-key", key, "--state", db, "--sign", seed, "--gap-loss", v)
                 self.assertEqual((rc, out and json.loads(out)["report"]["gap_loss"]), (want, v if want == 0 else ""))
-            for v, want in (("none", 0), ([], 64), ("not_stated", 64), (None, 64), ("{", 64)):        # SPEC 32.57 (c)
+            for v, want in (("not_looked", 0), ("none", 64), ([], 64), ("not_stated", 64), (None, 64), ("{", 64)):        # SPEC 32.57 (c)
                 rc, out = run(g.main, "g", f("d0", G.listed()), "--user-key", user, "--status-key", key, "--state", db, "--sign", seed, "--evidence", f("e", "{" if v == "{" else json.dumps(v)))
-                self.assertEqual((rc, out and json.loads(out)["report"]["evidence"]), (want, "none" if want == 0 else ""))
+                self.assertEqual((rc, out and json.loads(out)["report"]["evidence"]), (want, "not_looked" if want == 0 else ""))
             self.assertEqual(run(ad.main, "d", KEY, f("r", lines.replace('"n":2', '"n":3')))[0], 1)
             for a in ((KEY,), ("x", f("r1", lines)), (KEY, f("r2", "")), (KEY, f("r3", "{}")), (KEY, os.path.join(t, "none")), (KEY, f("r4", lines), "more")):
                 self.assertEqual(run(ad.main, "d", *a)[0], 64, a)

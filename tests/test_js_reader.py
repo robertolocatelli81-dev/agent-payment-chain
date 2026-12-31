@@ -48,7 +48,7 @@ def record(r, n, previous):
     out.update({"amount": 5, "currency": "EUR", "executable_until": r.choice([None, NOW - 1, NOW, NOW + 60])} if r.random() < .7 else {"decision": "stop", "reason": "mandate_status_invalid"})
     fit = {"record": "acceptance", "record_sha256": "ef" * 32, "source": "register", "method": "policy 3", "verifier": "risk office", "outcome": r.choice(["verified", "failed", "not_checked"]), "observed_at": r.choice([0, NOW]),
            "time_token_sha256": r.choice(["none", H]), "payment_sha256": r.choice(["none", "0d" * 32])}
-    out.update({"budget_unit": r.choice(["major", "minor", "not_given"]), "payment_sha256": "0d" * 32, "evidence": r.choice(["none", "not_stated", {"authorization_nonce": r.choice([None, "0x" + H]), "records": r.choice([
+    out.update({"budget_unit": r.choice(["major", "minor", "not_given"]), "payment_sha256": "0d" * 32, "evidence": r.choice(["not_looked", "not_stated", {"authorization_nonce": r.choice([None, "0x" + H]), "records": r.choice([
         [fit], [fit, dict(fit, record="société \U0001f600"), dict(fit, record_sha256="none", outcome="not_found")]])}])})
     if r.random() < .4:
         out["format"] = r.choice(sorted(ad.OLD))
@@ -228,6 +228,14 @@ class Js(unittest.TestCase):
         self.assertEqual({w[0] for w in want}, {0, 1, 64})
         self.assertLessEqual({"in_the_log", "grown", "the_proof_is_of_another_place", "the_path_does_not_give_the_root", "the_first_list_is_not_the_start_of_the_second", "head:failed:signed_by_another_key",
                               "old_head:failed:signed_by_another_key"}, {json.loads(o)[k] for _, o in want if o for k in ("verdict", "reason")})
+
+    def test_a_bare_none_is_not_evidence(self):
+        """SPEC 32.57 (a): `none` did not say whether anyone had looked. A signed record that holds it, or a word close to one of the two, is not a record for either reader."""
+        base = {"format": g.RECORD, "n": 1, "previous_sha256": None, "decision": "stop", "reason": "x", "bundle_sha256": "cd" * 32, "evaluated_at": NOW, "mandate_sha256": H, "status": [],
+                "status_max_age": 300, "gap_loss": "not_stated", "budget_unit": "minor", "payment_sha256": H}
+        words = {"not_looked": 0, "not_stated": 0, "none": 64, "not_found": 64, "Not_looked": 64, "not_looked ": 64, "": 64}
+        want = self.same([["decisions", KEY, self.f(one(rep.sign(dict(base, evidence=v), SEED)))] for v in words])
+        self.assertEqual([w[0] for w in want], list(words.values()))
 
     def test_every_record_and_proof_with_one_change(self):
         """Every place of a decision, of a risk record, of a head and of a proof, under every value of VALUES, signed again."""

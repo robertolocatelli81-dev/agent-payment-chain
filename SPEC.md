@@ -5761,14 +5761,14 @@ is not compared here. It accepts a digest met twice (RFC 9901 7.1 step 4: reject
 On the 53 Verifiable Intent chains of kya-bench 689c379 that the program could be given, run on 2026-12-29: it refuses the five that kya-bench expects accepted, each for `card_id`. This reader accepts none of those kya-bench expects refused; of the five, four are refused
 here for a digest met twice (one disclosure of a merchant referenced from two lists) and one is `incomplete`, no expected audience or nonce being given.
 
-### 32.52 Amendment 0.27.0 (2026-12-30; sections 11, 19, 32.17, 32.25, 32.32): a reply cut short, digits, `nucleo/` at omega-nucleo-comune 0.11.0
+### 32.52 Amendment 0.27.0 (2026-12-30; sections 11, 19, 32.17, 32.25, 32.32): a reply cut short, digits, `nucleo/` at omega-nucleo-comune 0.11.1
 
 (a) A reply of an HTTP server that ends before its Content-Length, or inside a chunk, is an error with that name. The three programs that read a reply up to a limit did not look: the time stamp asked with `--tsa`
 (`the reply is not an RFC 3161 TimeStampResp`, or a traceback for a cut chunk) and the two measuring tools (an answer lost without a reason). A cut reply was not accepted by any of them: DER and JSON end where they say they end.
 (b) A JSON number is written with the digits 0 to 9. Python's own reader, where its C module is absent, takes the digits of any script up to Python 3.11 (`[1٢]` read as 12). Refused now by every reader of this verifier, integers and fractions.
 (d) An escape `\u` in a JSON string is followed by four hexadecimal digits (RFC 8259 section 7). Python's own reader, where its C module is absent, takes the four characters with `int(x, 16)` up to Python 3.11: `"\u+041"`, `"\u 041"` and `"\u0_41"` were read as `"A"`, so two
-spellings of one member name were not seen as a member repeated. Refused now by the readers of this verifier before the parser (`apc_siglib.json_escape_not_hex`); `nucleo/jsonio.py`, which no program of this repository calls, is the copy of its tag and reads both there still (these escapes, and the digits of (b)): corrected at its source, it comes with the next tag.
-(c) `nucleo/` is omega-nucleo-comune at tag v0.11.0 (commit 22a86ad). It adds two modules that this tree does not call (`evidence_record.py`, `rfc3161.py`); the functions called here answer as before, and the messages of rules 5 and 6 name 0.11.0.
+spellings of one member name were not seen as a member repeated. Refused now by the readers of this verifier before the parser (`apc_siglib.json_escape_not_hex`), and by `nucleo/jsonio.py` of 0.11.1, which no program of this repository calls, together with the digits of (b).
+(c) `nucleo/` is omega-nucleo-comune at tag v0.11.1 (commit 0eb237f). It adds two modules that this tree does not call (`evidence_record.py`, `rfc3161.py`); the functions called here answer as before, and the refusals that name rule 6 say 0.11.1.
 Tests: tests/test_replies_0270.py.
 
 ### 32.53 Amendment 0.27.0 (2026-12-30; sections 31.3, 32.30 (f), 32.34 (b), 32.37 (a), 32.50): the purchase, the payee and the amount are three findings
@@ -5857,7 +5857,7 @@ Tests: tests/test_witness.py.
 
 Asked in FG-TIDA/use-cases 92 (gouda11-11, 2026-12-30): what a risk owner states afterwards cannot show what the one who signed had at that moment. The guard writes it in its own record, before the payment.
 (a) A record of format 3 has the members of format 2 and three more. `budget_unit`: `major`, `minor` or `not_given`, the option of that run. `payment_sha256`: the SHA-256 of the canonical JSON of the bundle's `payment_payload.payload`, computed by the guard; null when there is none.
-`evidence`: `not_stated` (the guard was not told: the default), `none` (whoever runs the guard states that there was no such record), or an object with `authorization_nonce` and `records`. The guard writes the nonce, the EIP-3009 nonce of this payment in lower case or null, and only here, because it names the payment on the chain.
+`evidence`: `not_stated` (the guard was not told: the default), `not_looked` (whoever runs the guard states that it looked for no record), or an object with `authorization_nonce` and `records`. The guard writes the nonce, the EIP-3009 nonce of this payment in lower case or null, and only here, because it names the payment on the chain.
 (b) `records` is a list of 1 to 16 entries, no two with the same `record` and `record_sha256`. An entry has nine members, all required:
 
 | member | value |
@@ -5873,7 +5873,8 @@ Asked in FG-TIDA/use-cases 92 (gouda11-11, 2026-12-30): what a risk owner states
 | `payment_sha256` | the payment that the record itself names, or `none`; when given it must be that of the decision |
 
 A text has 1 to 300 printable characters and no space at either end. Anything else is refused: by the guard with exit 64, nothing decided; by the readers as a malformed record. The mandate, and so its version, is `mandate_sha256`.
-(c) `apc_guard.py --evidence FILE` takes the JSON of `evidence`: `"none"`, or the list of entries. It changes no decision, and is written beside a "stop" too.
+A record looked for and not there is an entry with `outcome` `not_found`: `source` says where, `method` how, `observed_at` when. A bare `none` is refused, because it would not say whether anyone looked (asked in FG-TIDA/use-cases 92, veritaschain, 2026-12-31).
+(c) `apc_guard.py --evidence FILE` takes the JSON of `evidence`: `"not_looked"`, or the list of entries. It changes no decision, and is written beside a "stop" too.
 (d) The readers, `apc_decisions.py` and `js/apc_read.mjs`, print `evidence`, `payment_sha256` and `budget_unit` beside the verdict and never in it; for an older record each is `not_in_format_1` or `not_in_format_2`. To each entry they add `time_is`: `the_signer_s_word`, or `a_time_stamp_is_named_and_not_checked_here`. Neither is an independent time.
 Beside an answer other than `not_stated` stands `evidence_does_not_show`: that nothing else was available, that a record named is true, or that it was read at that time. It is what the signer of the record declared.
 (e) The guard now always writes format 3; formats 1 and 2 are read as before, and one file may hold all three. A reader of 0.26.1 refuses format 3. No verdict changes. There is no record of how a case was closed: this program does not know it.

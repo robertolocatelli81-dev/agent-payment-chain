@@ -19,8 +19,8 @@ this key and at most --status-max-age seconds old (300 unless given).
 --gap-loss: who bears the loss when the mandate is revoked after the status shown and before the payment: the law or scheme rule that says
 it, by name, or `no_rule_found` if you looked and found none. It is written beside the decision and never changes it; without the option it
 is `not_stated` (SPEC 32.33).
---evidence: what was available at the signature, for whoever reads the decision later: the JSON text "none", or a list of records, each with its hash, source, method,
-verifier, outcome and time (SPEC 32.57). It is your word, written beside the decision, and never changes it; without the option it is `not_stated`.
+--evidence: what was available at the signature, for whoever reads the decision later: a list of records, each with its hash, source, method,
+verifier, outcome and time, `not_found` for one looked for and not there; or the JSON text "not_looked" (SPEC 32.57). It is your word, written beside the decision, and never changes it; without the option it is `not_stated`.
 --release: BUNDLE was approved here and never paid; PROOF, CANCEL and HASH as in apc_unpaid.py. Shown expired and not executed, or cancelled, it no longer counts and its
 purchase can be tried again: exit 0, `released`. Otherwise it is still held: exit 1. Nothing is approved by it. EIP-3009 only: an approval on Solana, on Hedera or of another token is held for good (SPEC 32.48 (d)).
 Exit 0: approved AND recorded, send it. Exit 1: do not send. Exit 64: usage or a failure, nothing decided and nothing stored.
@@ -72,11 +72,11 @@ ENTRY = {"record", "record_sha256", "source", "method", "verifier", "outcome", "
 
 def evidence(v, payment, now):
     """SPEC 32.57 (b): the entries, or one of the two words; closed, about this payment, and not later than the decision."""
-    if v in ("not_stated", "none"):
+    if v in ("not_stated", "not_looked"):
         return v
     digest = lambda x: isinstance(x, str) and re.fullmatch("[0-9a-f]{64}", x)       # noqa: E731
     if not isinstance(v, list) or not 1 <= len(v) <= 16:
-        raise ValueError("evidence: not \"none\", nor a list of 1 to 16 records")
+        raise ValueError("evidence: not \"not_looked\", nor a list of 1 to 16 records")
     for e in v:
         if not isinstance(e, dict) or set(e) != ENTRY or not all(apc_risk._text(e[k]) for k in ("record", "source", "method", "verifier")) or e["outcome"] not in ("verified", "failed", "not_checked", "not_found") \
                 or not all(e[k] == "none" or digest(e[k]) for k in ("record_sha256", "time_token_sha256", "payment_sha256")) or (e["record_sha256"] == "none") != (e["outcome"] == "not_found") \
@@ -418,8 +418,8 @@ def main(argv):
                             for f in (a.bundle, a.user_key, a.status_key, a.evidence))
         if not apc_mandate._p256(key):
             raise ValueError("--user-key: not a P-256 public key in JWK form")
-        if a.evidence is not None and had != "none" and not isinstance(had, list):
-            raise ValueError("--evidence: not \"none\", nor a list of records")
+        if a.evidence is not None and had != "not_looked" and not isinstance(had, list):
+            raise ValueError("--evidence: not \"not_looked\", nor a list of records")
         if a.status_key is not None and not apc_mandate._p256(status):
             raise ValueError("--status-key: not a P-256 public key in JWK form")
         apc_hedera.READER_KEYS[0] = apc_hedera.read_payer_keys(a.payer_keys)
