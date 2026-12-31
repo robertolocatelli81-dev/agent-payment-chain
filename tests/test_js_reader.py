@@ -46,10 +46,10 @@ def record(r, n, previous):
     out = {"format": g.RECORD, "n": n, "previous_sha256": previous, "decision": "pay", "bundle_sha256": "cd" * 32, "evaluated_at": NOW, "mandate_sha256": H,
            "status": r.choice([[], [hop], [hop, dict(hop, artifact="agent", status_as_of=NOW - 5)]]), "status_max_age": 300, "gap_loss": r.choice(["not_stated", "no_rule_found", "rule:Règle 7"])}
     out.update({"amount": 5, "currency": "EUR", "executable_until": r.choice([None, NOW - 1, NOW, NOW + 60])} if r.random() < .7 else {"decision": "stop", "reason": "mandate_status_invalid"})
-    fit = {"record": "acceptance", "record_sha256": "ef" * 32, "source": "register", "method": "policy 3", "verifier": "risk office", "outcome": r.choice(["verified", "failed", "not_checked"]), "observed_at": r.choice([0, NOW]),
+    fit = {"record": "acceptance", "record_sha256": "ef" * 32, "source": "register", "method": "policy 3", "verifier": "risk office", "outcome": r.choice(["verified", "failed", "not_checked", "incomplete_or_conflicting"]), "observed_at": r.choice([0, NOW]),
            "time_token_sha256": r.choice(["none", H]), "payment_sha256": r.choice(["none", "0d" * 32])}
     out.update({"budget_unit": r.choice(["major", "minor", "not_given"]), "payment_sha256": "0d" * 32, "evidence": r.choice(["not_looked", "not_stated", {"authorization_nonce": r.choice([None, "0x" + H]), "records": r.choice([
-        [fit], [fit, dict(fit, record="société \U0001f600"), dict(fit, record_sha256="none", outcome="not_found")]])}])})
+        [fit], [fit, dict(fit, record="société \U0001f600"), dict(fit, record_sha256="none", outcome=r.choice(g.NOTHING_READ))]])}])})
     if r.random() < .4:
         out["format"] = r.choice(sorted(ad.OLD))
         for k in ad.OLD[out["format"]]:
@@ -236,6 +236,14 @@ class Js(unittest.TestCase):
         words = {"not_looked": 0, "not_stated": 0, "none": 64, "not_found": 64, "Not_looked": 64, "not_looked ": 64, "": 64}
         want = self.same([["decisions", KEY, self.f(one(rep.sign(dict(base, evidence=v), SEED)))] for v in words])
         self.assertEqual([w[0] for w in want], list(words.values()))
+        entry = {"record": "a", "source": "b", "method": "c", "verifier": "d", "observed_at": 5, "time_token_sha256": "none", "payment_sha256": "none"}
+        cases = [(o, h) for o in ("verified", "failed", "not_checked", "incomplete_or_conflicting", "not_found", "source_not_reached", "unreachable") for h in (H, "none")]
+        want = self.same([["decisions", KEY, self.f(one(rep.sign(dict(base, evidence={"authorization_nonce": None, "records": [dict(entry, outcome=o, record_sha256=h)]}), SEED)))] for o, h in cases])
+        self.assertEqual([w[0] for w in want], [0, 64] * 4 + [64, 0] * 2 + [64, 64])          # a hash when something was read, and only then
+        lost = dict(entry, outcome="not_found", record_sha256="none")
+        pairs = [(dict(lost, outcome="source_not_reached", source="x"), 0), (dict(lost, outcome="source_not_reached"), 64), (dict(lost, record="ab", source=""), 64), (dict(lost, record="x"), 0), (dict(lost, observed_at=4), 64)]
+        want = self.same([["decisions", KEY, self.f(one(rep.sign(dict(base, evidence={"authorization_nonce": None, "records": [lost, x]}), SEED)))] for x, _ in pairs])
+        self.assertEqual([w[0] for w in want], [n for _, n in pairs])          # one entry for each source
 
     def test_every_record_and_proof_with_one_change(self):
         """Every place of a decision, of a risk record, of a head and of a proof, under every value of VALUES, signed again."""

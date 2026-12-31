@@ -192,6 +192,7 @@ const FACTS = ["format", "n", "previous_sha256", "decision", "bundle_sha256", "e
 const NEW = ["budget_unit", "payment_sha256", "evidence"], ADDED = { "apc-guard-decision/1": [], "apc-guard-decision/2": ["gap_loss"], [RECORD]: ["gap_loss", ...NEW] };
 const EVIDENCE_DOES_NOT_SHOW = "that nothing else was available, that a record named is true, or that it was read at that time: it is what the signer of this record declared";
 const ENTRY = ["record", "record_sha256", "source", "method", "verifier", "outcome", "observed_at", "time_token_sha256", "payment_sha256"];
+const NOTHING_READ = ["not_found", "source_not_reached"];
 const MORE = { pay: ["amount", "currency", "executable_until"], stop: ["reason"] };
 const nullOr = (test) => (v) => v === null || test(v);
 const filled = (v) => typeof v === "string" && v !== "";
@@ -208,11 +209,11 @@ function readEvidence(g, d) {
   const nonce = had.get("authorization_nonce"), list = had.get("records");
   need((nonce === null || typeof nonce === "string" && nonce.startsWith("0x") && isHash(nonce.slice(2)) && payment !== null) && list.length >= 1 && list.length <= 16, why);
   for (const e of list) {
-    need(closed(e, ENTRY) && ["record", "source", "method", "verifier"].every((k) => words(e.get(k))) && ["verified", "failed", "not_checked", "not_found"].includes(e.get("outcome"))
-      && ["record_sha256", "time_token_sha256", "payment_sha256"].every((k) => e.get(k) === "none" || isHash(e.get(k))) && (e.get("record_sha256") === "none") === (e.get("outcome") === "not_found")
+    need(closed(e, ENTRY) && ["record", "source", "method", "verifier"].every((k) => words(e.get(k))) && ["verified", "failed", "not_checked", "incomplete_or_conflicting", ...NOTHING_READ].includes(e.get("outcome"))
+      && ["record_sha256", "time_token_sha256", "payment_sha256"].every((k) => e.get(k) === "none" || isHash(e.get(k))) && (e.get("record_sha256") === "none") === NOTHING_READ.includes(e.get("outcome"))
       && whole(e.get("observed_at")) && e.get("observed_at") >= 0 && e.get("observed_at") <= g("evaluated_at") && ["none", payment].includes(e.get("payment_sha256")), why);
   }
-  need(new Set(list.map((e) => e.get("record_sha256") + e.get("record"))).size === list.length, why);
+  need(new Set(list.map((e) => JSON.stringify([e.get("record"), e.get("record_sha256"), e.get("source")]))).size === list.length, why);
 }
 
 function shownEvidence(r) {

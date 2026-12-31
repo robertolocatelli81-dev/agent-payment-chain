@@ -193,14 +193,15 @@ class Decisions(unittest.TestCase):
         self.assertEqual((plain["verdict"], plain["evidence"], plain["payment_sha256"], plain["budget_unit"], "evidence_does_not_show" in plain), ("allowed", "not_stated", payment, "not_given", False))
         new = ("evidence", "evidence_does_not_show", "record_sha256", "budget_unit")
         rest = lambda x: {k: v for k, v in x.items() if k not in new}
-        for had, time_is in (("not_looked", None), ([lost], "the_signer_s_word"), ([e], "the_signer_s_word"), ([dict(e, time_token_sha256=h), lost], "a_time_stamp_is_named_and_not_checked_here"), ([dict(e, outcome="failed")] * 1, "the_signer_s_word")):
+        for had, time_is in (("not_looked", None), ([lost], "the_signer_s_word"), ([e], "the_signer_s_word"), ([dict(e, time_token_sha256=h), lost], "a_time_stamp_is_named_and_not_checked_here"), ([dict(e, outcome="failed")] * 1, "the_signer_s_word"),
+                             ([lost, dict(lost, outcome="source_not_reached", source="the archive")], "the_signer_s_word"), ([e, dict(e, source="the archive")], "the_signer_s_word"), ([dict(e, outcome="incomplete_or_conflicting"), dict(e, outcome="incomplete_or_conflicting", record_sha256="cd" * 32)], "the_signer_s_word")):
             d, x = ask(had, unit="minor")
             self.assertEqual((d, rest(x), x["evidence_does_not_show"], x["budget_unit"]), ("pay", rest(plain), ad.EVIDENCE_DOES_NOT_SHOW, "minor"))     # a record that failed changes no decision either: the guard is told, it does not judge it
             self.assertEqual(x["evidence"], "not_looked" if had == "not_looked" else {"authorization_nonce": nonce, "records": [dict(r, time_is=time_is if i == 0 else "the_signer_s_word") for i, r in enumerate(had)]})
         d, x = ask([dict(e, payment_sha256="none")], G.listed(value=1))         # beside a "stop" too
         self.assertEqual((d, x["verdict"], len(x["evidence"]["records"])), ("stop", "refused", 1))
-        bad = [None, 1, "", "None", {}, [], [None], [{}], [e, e], [e, dict(e, observed_at=1)], [dict(e, record_sha256="%064x" % i) for i in range(17)], [dict(e, x=1)], [{k: v for k, v in e.items() if k != "source"}],
-               [dict(e, observed_at=NOW + 1)], [dict(e, payment_sha256=h)], [dict(e, record_sha256="none")], [dict(e, outcome="not_found")], [dict(e, outcome="ok")]] \
+        bad = [None, 1, "", "None", {}, [], [None], [{}], [e, e], [e, dict(e, observed_at=1)], [lost, dict(lost, outcome="source_not_reached")], [dict(e, record_sha256="%064x" % i) for i in range(17)], [dict(e, x=1)], [{k: v for k, v in e.items() if k != "source"}],
+               [dict(e, observed_at=NOW + 1)], [dict(e, payment_sha256=h)], [dict(e, record_sha256="none")], [dict(e, outcome="not_found")], [dict(e, outcome="source_not_reached")], [dict(lost, outcome="incomplete_or_conflicting")], [dict(e, outcome="ok")]] \
             + [[dict(e, **{k: v})] for k in e for v in (None, "", 1.5, True, -1, [], "x ", "x\n", "x" * 301)] + [[dict(e, **{k: h.upper()})] for k in ("record_sha256", "time_token_sha256", "payment_sha256")]
         for had in bad:
             with self.assertRaises(ValueError, msg=had):

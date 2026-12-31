@@ -22,7 +22,7 @@ hashes, apc_siglib, SPEC 32.12).
       RFC 3161 anchors of a mandate pack, SPEC 31.7;
       --payer-keys: the keys of the Hedera accounts that pay, asked by the reader (the array `payer_keys` that tools/fetch_hedera.py
       writes); by the keys the bundle itself names a signature is never verified, SPEC 32.49;
-      a mandate pack is verified by ap2-evidence-pack v1.15.1 from the directory APC_AP2EV names, or from
+      a mandate pack is verified by ap2-evidence-pack v1.16.0 from the directory APC_AP2EV names, or from
       ../ap2-evidence-pack beside this folder when the variable is unset, SPEC 31 and 32.11; it needs `cryptography`)
 
 Exit 0 chain_verified, 1 chain_failed, 2 chain_incomplete, 3 bundle outside the grammar (or unsupported, or a file that

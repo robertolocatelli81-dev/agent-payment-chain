@@ -5,7 +5,7 @@ and what the verdict rests on is said level by level below ("What exit 0 stands 
 AP2 mandate as an ap2-evidence-pack), the payment
 (x402 schemes: EIP-3009, Permit2, ERC-7710, auth-capture, Solana, XRPL, Stellar, Hedera), the acceptance record, and the links
 between them (amount, asset, payee, time windows, hashes), against the chain data carried in the bundle (headers,
-transactions, receipts, inclusion proofs, state proofs). The specification is `SPEC.md` (0.21, amended up to 32.61); the verifier is
+transactions, receipts, inclusion proofs, state proofs). The specification is `SPEC.md` (0.21, amended up to 32.62); the verifier is
 `apc_verify.py` (0.27.0) with its modules `apc_*.py`; the tools that built and measured it are in `tools/`; the tests in
 `tests/`. Code identifiers and docstrings are in English.
 
@@ -38,15 +38,15 @@ same author are read, both public:
   32.28 (a)); nothing else of the folder runs, and the folder is never on `sys.path` (SPEC 32.12).
   Without them, or with files of another version, the verifier does not start: one line on standard error naming the
   path tried (and the hash found), no report, exit 64 (SPEC 32.11; not a verdict);
-- [ap2-evidence-pack](https://github.com/robertolocatelli81-dev/ap2-evidence-pack) at tag `v1.15.1`, for the mandate
-  checks of SPEC 31: path in `APC_AP2EV`, default `../ap2-evidence-pack` (used only when the eleven files its own code
-  imports have the hashes of that tag, and only those eleven files are run, SPEC 32.28 (b); the variable, when set and
+- [ap2-evidence-pack](https://github.com/robertolocatelli81-dev/ap2-evidence-pack) at tag `v1.16.0`, for the mandate
+  checks of SPEC 31: path in `APC_AP2EV`, default `../ap2-evidence-pack` (used only when the twelve files its own code
+  imports have the hashes of that tag, and only those twelve files are run, SPEC 32.28 (b); the variable, when set and
   not empty, wins). It imports the
   `cryptography` package (`pip install cryptography`), the one dependency outside the standard library it needs
   (PyNaCl, when installed, is used by the core's `ed25519_order` for a key in the subgroup, SPEC 32.28 (b)). Without the
   pack (no `APC_AP2EV` and no sibling), or without that package, those seven checks say
   `not_evaluated:ap2_evidence_pack_unavailable`; files of another version, or an `APC_AP2EV` naming a folder without
-  them, `not_evaluated:ap2_evidence_pack_not_1.15.1`; the note names the cause (SPEC 32.11). `tests/test_mandate.py`
+  them, `not_evaluated:ap2_evidence_pack_not_1.16.0`; the note names the cause (SPEC 32.11). `tests/test_mandate.py`
   runs in this tree (since 0.21.10; its Solana class skips until `real_svm_mandate` is rebuilt) and skips with the
   reason if the pack, `cryptography` or `openssl` is missing.
 
@@ -128,7 +128,7 @@ own code imports is now hashed and run from those bytes (on 0.21.13 and 0.21.14 
 by name from the folder, unhashed), and a pack whose Ed25519 producer signature is under a key of mixed order, or has
 an R of small order, is MP1 `failed:ap2_pack_not_valid` (SPEC 32.28).
 
-## 0.27.0, SPEC 32.50 to 32.61 (not released)
+## 0.27.0, SPEC 32.50 to 32.62 (not released)
 
 Bank transfers and cards leave nothing on a chain. `apc_bank.py` compares an AP2 mandate with what a bank or a payment processor wrote, and says who signed it:
 

@@ -2,7 +2,7 @@
 
 The rules and the measurements behind each entry are in `SPEC.md`; each entry names its section.
 
-## 0.27.0 (unreleased; SPEC 32.50 to 32.61)
+## 0.27.0 (unreleased; SPEC 32.50 to 32.62)
 
 - New: `apc_bank.py`, bank transfers and card receipts against an AP2 mandate: a camt.053 or camt.054 statement, a signed payment response of Open Banking
   UK 4.0.1, a signed AP2 receipt. Each answer says who signed what it rests on. A statement carries no signature: it is never exit 0. A receipt has no
@@ -13,6 +13,9 @@ The rules and the measurements behind each entry are in `SPEC.md`; each entry na
   mandate: a breach only when the account numbers differ. `notices` names a mandate without an expiry and a `transaction_id` that a scheme can cut.
 - New: `apc_vi.py`, the Verifiable Intent v0.1 chain of card mandates: what the user authorised and what the agent asked for. It never says that a card was charged, and
   without the Issuer's key given apart (`--issuer-key`) a chain that is right is `incomplete`, never `verified`: whoever writes the file writes the key in it.
+- Changed: mandate packs are verified by ap2-evidence-pack v1.16.0, twelve files by their hashes. apc's own second check of a time-stamp token (`openssl ts -verify`) stays, so less changes for a
+  mandate than in the pack: of the 226 tokens of the pack's tests 9 are no longer `tsa_verified` and none is newly so; one whose signer is named by its key identifier is still not `tsa_verified` here.
+  A file of trust anchors over 64 MiB is a usage error, exit 64 (SPEC 32.62).
 - Changed: `nucleo/` is omega-nucleo-comune 0.11.1. No verdict changes; the refusals of the register that name rule 6 say that version (SPEC 32.52).
 - Fixed: a reply of a time-stamping authority cut before its end is said to be so. Digits that are not 0 to 9 in a JSON number are refused on every
   Python (SPEC 32.52).
@@ -35,7 +38,7 @@ The rules and the measurements behind each entry are in `SPEC.md`; each entry na
   the program computes the numbers, finds them in the blocks, and reports the payments of the mandate against its limits, apart from every
   other payment of the account, which stays open (SPEC 32.56).
 - New: the guard's records are `apc-guard-decision/3`. They hold `evidence`, what whoever runs the guard says was available at the signature
-  (`apc_guard.py --evidence FILE`: each record with its hash, source, method, verifier, outcome and time, `not_found` for one looked for and not there; or `not_looked`), the SHA-256 of the signed
+  (`apc_guard.py --evidence FILE`: each record with its hash, source, method, verifier, outcome and time, `not_found` for one looked for and not there, `source_not_reached`, `incomplete_or_conflicting`; or `not_looked`), the SHA-256 of the signed
   payment, and the budget unit of the run. The two readers print them beside the verdict and never in it. Formats 1 and 2 are read as before;
   apc 0.26.1 and earlier cannot read format 3 (SPEC 32.57).
 - New: `apc_spend.py` tells what came back from a payee that was paid (`returned_by_payees`, and `from_a_payee` in each entry of `received`). The

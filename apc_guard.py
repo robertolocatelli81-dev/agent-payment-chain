@@ -20,7 +20,7 @@ this key and at most --status-max-age seconds old (300 unless given).
 it, by name, or `no_rule_found` if you looked and found none. It is written beside the decision and never changes it; without the option it
 is `not_stated` (SPEC 32.33).
 --evidence: what was available at the signature, for whoever reads the decision later: a list of records, each with its hash, source, method,
-verifier, outcome and time, `not_found` for one looked for and not there; or the JSON text "not_looked" (SPEC 32.57). It is your word, written beside the decision, and never changes it; without the option it is `not_stated`.
+verifier, outcome and time, `not_found` for one looked for and not there, `source_not_reached` where the source did not answer; or the JSON text "not_looked" (SPEC 32.57). It is your word, written beside the decision, and never changes it; without the option it is `not_stated`.
 --release: BUNDLE was approved here and never paid; PROOF, CANCEL and HASH as in apc_unpaid.py. Shown expired and not executed, or cancelled, it no longer counts and its
 purchase can be tried again: exit 0, `released`. Otherwise it is still held: exit 1. Nothing is approved by it. EIP-3009 only: an approval on Solana, on Hedera or of another token is held for good (SPEC 32.48 (d)).
 Exit 0: approved AND recorded, send it. Exit 1: do not send. Exit 64: usage or a failure, nothing decided and nothing stored.
@@ -68,6 +68,7 @@ def gap_loss(text):
 
 
 ENTRY = {"record", "record_sha256", "source", "method", "verifier", "outcome", "observed_at", "time_token_sha256", "payment_sha256"}
+NOTHING_READ = ("not_found", "source_not_reached")          # the outcomes of a record that has no hash
 
 
 def evidence(v, payment, now):
@@ -78,15 +79,15 @@ def evidence(v, payment, now):
     if not isinstance(v, list) or not 1 <= len(v) <= 16:
         raise ValueError("evidence: not \"not_looked\", nor a list of 1 to 16 records")
     for e in v:
-        if not isinstance(e, dict) or set(e) != ENTRY or not all(apc_risk._text(e[k]) for k in ("record", "source", "method", "verifier")) or e["outcome"] not in ("verified", "failed", "not_checked", "not_found") \
-                or not all(e[k] == "none" or digest(e[k]) for k in ("record_sha256", "time_token_sha256", "payment_sha256")) or (e["record_sha256"] == "none") != (e["outcome"] == "not_found") \
+        if not isinstance(e, dict) or set(e) != ENTRY or not all(apc_risk._text(e[k]) for k in ("record", "source", "method", "verifier")) or e["outcome"] not in ("verified", "failed", "not_checked", "incomplete_or_conflicting", *NOTHING_READ) \
+                or not all(e[k] == "none" or digest(e[k]) for k in ("record_sha256", "time_token_sha256", "payment_sha256")) or (e["record_sha256"] == "none") != (e["outcome"] in NOTHING_READ) \
                 or type(e["observed_at"]) is not int or e["observed_at"] < 0:
             raise ValueError("evidence: a record is not in the form of SPEC 32.57")
         if e["observed_at"] > now:
             raise ValueError("evidence: a record was observed after the decision")
         if e["payment_sha256"] not in ("none", payment):
             raise ValueError("evidence: a record names another payment")
-    if len({(e["record"], e["record_sha256"]) for e in v}) != len(v):
+    if len({(e["record"], e["record_sha256"], e["source"]) for e in v}) != len(v):
         raise ValueError("evidence: a record is given twice")
     return v
 
