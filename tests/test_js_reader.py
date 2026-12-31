@@ -244,6 +244,10 @@ class Js(unittest.TestCase):
         pairs = [(dict(lost, outcome="source_not_reached", source="x"), 0), (dict(lost, outcome="source_not_reached"), 64), (dict(lost, record="ab", source=""), 64), (dict(lost, record="x"), 0), (dict(lost, observed_at=4), 64)]
         want = self.same([["decisions", KEY, self.f(one(rep.sign(dict(base, evidence={"authorization_nonce": None, "records": [lost, x]}), SEED)))] for x, _ in pairs])
         self.assertEqual([w[0] for w in want], [n for _, n in pairs])          # one entry for each source
+        apart = [[dict(lost, source="B"), lost], [dict(lost, record="A"), lost], [dict(lost, source="noneb"), dict(lost, record="anone")], [dict(lost, source="\u00e9"), dict(lost, source="e\u0301")],
+                 [dict(lost, record="\ufb01"), dict(lost, record="fi")], [dict(lost, record="a\",\"none", source="x"), dict(lost, source="none\",\"x")]]
+        want = self.same([["decisions", KEY, self.f(one(rep.sign(dict(base, evidence={"authorization_nonce": None, "records": x}), SEED)))] for x in apart])
+        self.assertEqual([w[0] for w in want], [0] * len(apart))          # the three texts as written: no case folded, no normal form, no two fields read as one
 
     def test_every_record_and_proof_with_one_change(self):
         """Every place of a decision, of a risk record, of a head and of a proof, under every value of VALUES, signed again."""

@@ -128,7 +128,7 @@ own code imports is now hashed and run from those bytes (on 0.21.13 and 0.21.14 
 by name from the folder, unhashed), and a pack whose Ed25519 producer signature is under a key of mixed order, or has
 an R of small order, is MP1 `failed:ap2_pack_not_valid` (SPEC 32.28).
 
-## 0.27.0, SPEC 32.50 to 32.62 (not released)
+## 0.27.0, SPEC 32.50 to 32.62 (dated 2026-12-31; released when the tag v0.27.0 has its GitHub release)
 
 Bank transfers and cards leave nothing on a chain. `apc_bank.py` compares an AP2 mandate with what a bank or a payment processor wrote, and says who signed it:
 

@@ -2,7 +2,7 @@
 
 The rules and the measurements behind each entry are in `SPEC.md`; each entry names its section.
 
-## 0.27.0 (unreleased; SPEC 32.50 to 32.62)
+## 0.27.0 (2026-12-31; SPEC 32.50 to 32.62)
 
 - New: `apc_bank.py`, bank transfers and card receipts against an AP2 mandate: a camt.053 or camt.054 statement, a signed payment response of Open Banking
   UK 4.0.1, a signed AP2 receipt. Each answer says who signed what it rests on. A statement carries no signature: it is never exit 0. A receipt has no
