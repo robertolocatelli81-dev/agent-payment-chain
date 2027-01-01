@@ -43,12 +43,12 @@ PAID = [n for n in WANT["verify"] if n != "payment_8_list_after_the_stop"]
 
 
 class Trial(unittest.TestCase):
-    def verify(self, doc):
+    def verify(self, doc, *more):
         with tempfile.TemporaryDirectory() as d:
             p = os.path.join(d, "x.json")
             with open(p, "w", encoding="utf-8") as fh:
                 json.dump(doc, fh)
-            return run(apc_verify, p)
+            return run(apc_verify, *more, p)
 
     def test_each_payment(self):
         for name, want in WANT["verify"].items():
@@ -111,6 +111,44 @@ class Trial(unittest.TestCase):
                 rc, out, err = run(apc_unpaid, p, "--proof", at("number_" + name), "--final-block", block)
                 self.assertEqual((rc, json.loads(out)["outcome"]), (want, outcome), err)
                 SHOW.append("%s: %s, exit %d" % (name, outcome, rc))
+
+    def test_hedera_each_payment(self):
+        """The USDC payments on Hedera testnet under a mandate; then each with another amount, payee or text of the record."""
+        want = load("hedera/expected")["verdict"]
+        self.assertEqual(len(want), 23)
+        keys, changed = ["--payer-keys", at("hedera/payer_keys")], 0
+        for name, verdict in want.items():
+            rc, out, err = run(apc_verify, *keys, at("hedera/" + name))
+            r = json.loads(out)
+            with self.subTest(name):
+                self.assertEqual((rc, r["verdict"], r["failed"]), (0 if verdict == "chain_verified" else 2, verdict, []), err)
+            doc = load("hedera/" + name)
+            for path, v in ((("payment_payload", "accepted", "amount"), "1"), (("payment_payload", "accepted", "payTo"), "0.0.98"), (("chain_tx", "memo_base64"), "AAAA"), (("chain_tx", "result"), "INVALID_SIGNATURE")):
+                d = copy.deepcopy(doc)
+                x = d
+                for k in path[:-1]:
+                    x = x[k]
+                x[path[-1]] = v
+                with self.subTest(name, change=path[-1]):
+                    self.assertEqual(self.verify(d, *keys)[0], 1)
+                    changed += 1
+        SHOW.append("Hedera testnet: %d USDC payments under a mandate read, none failed; %d changed copies: exit 1" % (len(want), changed))
+
+    def test_hedera_the_whole_mandate(self):
+        """We know one public mirror node of the testnet, so the answer is never yes. To try the rule, its answer is also given under a second name: that one is made up here."""
+        for r, files, nodes, rc, verdict, reason, total in load("hedera/expected")["spend"]:
+            with self.subTest(r, files=files, nodes=nodes), tempfile.TemporaryDirectory() as d:
+                args = ["--asked", "mirror", "--statement", at("hedera/%s_statement" % r)]
+                if nodes == 2:
+                    p = os.path.join(d, "second.json")
+                    with open(p, "w", encoding="utf-8") as fh:
+                        json.dump(dict(load("hedera/%s_statement" % r), source="made up"), fh)
+                    args += ["--asked", "made up", "--statement", p]
+                got = run(apc_spend, "--user-key", at("hedera/%s_user_key" % r), "--status-key", at("hedera/%s_status_key" % r), "--payer-keys", at("hedera/payer_keys"), "--budget-unit", "minor",
+                          *args, *(at("hedera/%s_%s" % (r, n)) for n in files))
+                said = json.loads(got[1])
+                self.assertEqual((got[0], said["verdict"], said.get("reason"), said["total"]), (rc, verdict, reason, total), got[2])
+                SHOW.append("Hedera testnet, mandate %s, %d payments, %s: %s, exit %d" % (r, len(files), "one node" if nodes == 1 else "a second node made up", verdict, rc))
 
     def test_the_day_of_the_reader_changes_nothing(self):
         import time

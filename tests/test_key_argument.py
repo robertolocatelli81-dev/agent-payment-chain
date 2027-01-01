@@ -127,6 +127,14 @@ class KeyArgument(unittest.TestCase):
             self.assertEqual([k[i:i + 20] for i in range(len(k) - 19) if k[i:i + 20] in flat], [])
             self.assertEqual(sorted(os.listdir(".")), before)
 
+    def test_an_error_of_gap_loss_does_not_repeat_it(self):
+        """reached only when every other argument of the guard is right (SPEC 32.70 (e))"""
+        for k in (HEX, B64[:43]):
+            code, text = said("apc_guard", ["0.json", "--user-key", "1.json", "--state", "s.db", "--gap-loss", k])
+            self.assertEqual(code, 64)
+            self.assertIn("argument --gap-loss: not_stated, no_rule_found or rule:NAME", text)
+            self.assertNotIn(k[:20], text)
+
     def test_public_values_are_taken(self):
         mint, account = "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v", "4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU"     # USDC on Solana, and a public address
         for p, args in (("apc_decisions", [HEX, "r.jsonl", "--head", HEX, "--risk", "f", "--risk-key", HEX, "--closure-key", HEX, "--closure-acts-key", HEX]),

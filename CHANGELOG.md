@@ -6,7 +6,7 @@ The rules and the measurements behind each entry are in `SPEC.md`; each entry na
 
 - Security: a private key given on the command line by mistake, in the place of a file, of an option's value or of a command, is refused before anything is read or written: one line, exit 64, and the key is not repeated. Up to 0.27.0, 18 of the 21
   programs (all but `apc_block`, `apc_statement` and `apc_vi`) repeated it on the screen or in their answer, and so in the log of who ran them; `apc_registry init` and `apc_sample` also made a file or a folder of that name. A key already given that way is to be changed.
-  Where a public key, a hash or an account belongs, it is read as before. A new file whose name has the form of a key is given with `./` before it. A long path that is not there, without an extension, can have that form too: exit 64, where some programs gave 3 (SPEC 32.70).
+  Where a public key, a hash, an account or a node's name belongs, it is read as before, and can be repeated. A new file whose name has the form of a key is given with `./` before it. A long path that is not there, without an extension, can have that form too: exit 64, where some programs gave 3 (SPEC 32.70).
 - Fixed: `apc_statement.py` on Solana ended with `a movement is missing before` when a stranger's transaction, one that uses no token program, named the owner's token account; anyone could stop the statement of an account for the price of a fee. Seen on mainnet with payments of our own.
   A transaction that names no token program moves no token and is left out; a movement that a node hides behind one is still an error (SPEC 32.65).
 - Fixed, the same defect elsewhere: tokens sent in a `batch` instruction, or with an account given to the owner, stopped the statement on Solana, and 50 other tokens sent to an account that did not hold ASSET yet stopped it on Hedera.
@@ -32,7 +32,7 @@ The rules and the measurements behind each entry are in `SPEC.md`; each entry na
 - `js/apc_read.mjs` reads the same records, with the same lines and exit codes; time stamps in Python only.
 - Changed: mandate packs are verified by ap2-evidence-pack v1.17.0, thirteen files by their hashes (SPEC 32.72).
 - Changed: `nucleo/` is omega-nucleo-comune 0.11.2. No verdict changes for it; the refusals of the register that name rule 6 say that version (SPEC 32.70).
-- New: `TRIAL.md` and `tests/fixtures_trial`: ten payments made on Base Sepolia on 2027-01-01 under two mandates, the guard's 13 signed decisions, the movements from two nodes, and what each program is expected to say; `python3 tests/test_trial.py --show` does it again offline.
+- New: `TRIAL.md` and `tests/fixtures_trial`: ten payments made on Base Sepolia on 2027-01-01 under two mandates, the guard's 13 signed decisions, the movements from two nodes, and what each program is expected to say; and 23 of 24 payments in test USDC made on Hedera testnet under mandates the same day (SPEC 32.71 (d)). `python3 tests/test_trial.py --show` does it again offline.
 - New: `tests/fixtures_closure`, three invented cases: the same gap and the same closure, with an act that covers it, one that does not name it and one that excludes it, the texts of the mandates, a copy that is not whole, and the answer expected in each.
 
 ## 0.27.0 (2026-12-31; SPEC 32.50 to 32.62)

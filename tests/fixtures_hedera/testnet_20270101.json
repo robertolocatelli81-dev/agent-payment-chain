@@ -64,7 +64,7 @@
 },
 {
 "answer": "refused",
-"attempt": "launa altro_che_riceve",
+"attempt": "second service: another payee",
 "bundle": {
 "bundle_version": "apc-0.26",
 "payment_payload": {
@@ -89,7 +89,7 @@
 },
 {
 "answer": "refused",
-"attempt": "launa altro_paga_commissione",
+"attempt": "second service: another account pays the fee",
 "bundle": {
 "bundle_version": "apc-0.26",
 "payment_payload": {
@@ -114,7 +114,7 @@
 },
 {
 "answer": "settlement_pending",
-"attempt": "launa durata_massima_180",
+"attempt": "second service: valid for 180 s",
 "bundle": {
 "bundle_version": "apc-0.26",
 "payment_payload": {
@@ -139,7 +139,7 @@
 },
 {
 "answer": "refused",
-"attempt": "launa firma_di_chi_riceve",
+"attempt": "second service: signed by the payee",
 "bundle": {
 "bundle_version": "apc-0.26",
 "payment_payload": {
@@ -164,7 +164,7 @@
 },
 {
 "answer": "settlement_pending",
-"attempt": "launa firma_rovinata",
+"attempt": "second service: damaged signature",
 "bundle": {
 "bundle_version": "apc-0.26",
 "payment_payload": {
@@ -189,7 +189,7 @@
 },
 {
 "answer": "settlement_pending",
-"attempt": "launa gia_scaduto",
+"attempt": "second service: already expired",
 "bundle": {
 "bundle_version": "apc-0.26",
 "payment_payload": {
@@ -214,7 +214,7 @@
 },
 {
 "answer": "settlement_pending",
-"attempt": "launa giusto",
+"attempt": "second service: right",
 "bundle": {
 "bundle_version": "apc-0.26",
 "payment_payload": {
@@ -239,7 +239,7 @@
 },
 {
 "answer": "refused",
-"attempt": "launa importo_maggiore",
+"attempt": "second service: more than asked",
 "bundle": {
 "bundle_version": "apc-0.26",
 "payment_payload": {
@@ -264,7 +264,7 @@
 },
 {
 "answer": "refused",
-"attempt": "launa importo_minore",
+"attempt": "second service: less than asked",
 "bundle": {
 "bundle_version": "apc-0.26",
 "payment_payload": {
@@ -289,7 +289,7 @@
 },
 {
 "answer": "settlement_pending",
-"attempt": "launa insieme_1",
+"attempt": "second service: at the same time, 1",
 "bundle": {
 "bundle_version": "apc-0.26",
 "payment_payload": {
@@ -314,7 +314,7 @@
 },
 {
 "answer": "settlement_pending",
-"attempt": "launa insieme_2",
+"attempt": "second service: at the same time, 2",
 "bundle": {
 "bundle_version": "apc-0.26",
 "payment_payload": {
@@ -339,7 +339,7 @@
 },
 {
 "answer": "settlement_pending",
-"attempt": "launa nel_futuro",
+"attempt": "second service: not yet valid",
 "bundle": {
 "bundle_version": "apc-0.26",
 "payment_payload": {
@@ -364,7 +364,7 @@
 },
 {
 "answer": "refused",
-"attempt": "launa paga_anche_il_servizio",
+"attempt": "second service: the service pays too",
 "bundle": {
 "bundle_version": "apc-0.26",
 "payment_payload": {
@@ -389,7 +389,7 @@
 },
 {
 "answer": "refused",
-"attempt": "launa rete_cambiata",
+"attempt": "second service: another network",
 "bundle": {
 "bundle_version": "apc-0.26",
 "payment_payload": {
@@ -414,7 +414,7 @@
 },
 {
 "answer": "refused",
-"attempt": "launa secondo_che_riceve",
+"attempt": "second service: a second payee",
 "bundle": {
 "bundle_version": "apc-0.26",
 "payment_payload": {
@@ -439,7 +439,7 @@
 },
 {
 "answer": "refused",
-"attempt": "launa senza_firma",
+"attempt": "second service: no signature",
 "bundle": {
 "bundle_version": "apc-0.26",
 "payment_payload": {
@@ -464,7 +464,7 @@
 },
 {
 "answer": "settlement_pending",
-"attempt": "launa senza_memo_lungo",
+"attempt": "second service: no long memo",
 "bundle": {
 "bundle_version": "apc-0.26",
 "payment_payload": {
@@ -489,7 +489,7 @@
 },
 {
 "answer": "refused",
-"attempt": "launa sopra_il_saldo",
+"attempt": "second service: more than the balance",
 "bundle": {
 "bundle_version": "apc-0.26",
 "payment_payload": {
@@ -514,7 +514,7 @@
 },
 {
 "answer": "settlement_pending",
-"attempt": "launa stesso_numero_1",
+"attempt": "second service: same transaction id, 1",
 "bundle": {
 "bundle_version": "apc-0.26",
 "payment_payload": {
@@ -539,7 +539,7 @@
 },
 {
 "answer": "refused",
-"attempt": "launa stesso_numero_2",
+"attempt": "second service: same transaction id, 2",
 "bundle": {
 "bundle_version": "apc-0.26",
 "payment_payload": {
@@ -564,7 +564,7 @@
 },
 {
 "answer": "settlement_pending",
-"attempt": "launa un_tinybar",
+"attempt": "second service: one tinybar",
 "bundle": {
 "bundle_version": "apc-0.26",
 "payment_payload": {
@@ -589,7 +589,7 @@
 },
 {
 "answer": "refused",
-"attempt": "x402org altro_che_riceve",
+"attempt": "first service: another payee",
 "bundle": {
 "bundle_version": "apc-0.26",
 "payment_payload": {
@@ -614,7 +614,7 @@
 },
 {
 "answer": "refused",
-"attempt": "x402org altro_paga_commissione",
+"attempt": "first service: another account pays the fee",
 "bundle": {
 "bundle_version": "apc-0.26",
 "payment_payload": {
@@ -639,7 +639,7 @@
 },
 {
 "answer": "settled",
-"attempt": "x402org durata_massima_180",
+"attempt": "first service: valid for 180 s",
 "bundle": {
 "bundle_version": "apc-0.26",
 "chain_tx": {
@@ -700,7 +700,7 @@
 },
 {
 "answer": "refused",
-"attempt": "x402org firma_di_chi_riceve",
+"attempt": "first service: signed by the payee",
 "bundle": {
 "bundle_version": "apc-0.26",
 "payment_payload": {
@@ -725,7 +725,7 @@
 },
 {
 "answer": "refused",
-"attempt": "x402org firma_rovinata",
+"attempt": "first service: damaged signature",
 "bundle": {
 "bundle_version": "apc-0.26",
 "payment_payload": {
@@ -750,7 +750,7 @@
 },
 {
 "answer": "transaction_failed",
-"attempt": "x402org gia_scaduto",
+"attempt": "first service: already expired",
 "bundle": {
 "bundle_version": "apc-0.26",
 "payment_payload": {
@@ -775,7 +775,7 @@
 },
 {
 "answer": "settled",
-"attempt": "x402org giusto",
+"attempt": "first service: right",
 "bundle": {
 "bundle_version": "apc-0.26",
 "chain_tx": {
@@ -836,7 +836,7 @@
 },
 {
 "answer": "refused",
-"attempt": "x402org importo_maggiore",
+"attempt": "first service: more than asked",
 "bundle": {
 "bundle_version": "apc-0.26",
 "payment_payload": {
@@ -861,7 +861,7 @@
 },
 {
 "answer": "refused",
-"attempt": "x402org importo_minore",
+"attempt": "first service: less than asked",
 "bundle": {
 "bundle_version": "apc-0.26",
 "payment_payload": {
@@ -886,7 +886,7 @@
 },
 {
 "answer": "settled",
-"attempt": "x402org insieme_1",
+"attempt": "first service: at the same time, 1",
 "bundle": {
 "bundle_version": "apc-0.26",
 "chain_tx": {
@@ -947,7 +947,7 @@
 },
 {
 "answer": "settled",
-"attempt": "x402org insieme_2",
+"attempt": "first service: at the same time, 2",
 "bundle": {
 "bundle_version": "apc-0.26",
 "chain_tx": {
@@ -1008,7 +1008,7 @@
 },
 {
 "answer": "transaction_failed",
-"attempt": "x402org nel_futuro",
+"attempt": "first service: not yet valid",
 "bundle": {
 "bundle_version": "apc-0.26",
 "payment_payload": {
@@ -1033,7 +1033,7 @@
 },
 {
 "answer": "refused",
-"attempt": "x402org paga_anche_il_servizio",
+"attempt": "first service: the service pays too",
 "bundle": {
 "bundle_version": "apc-0.26",
 "payment_payload": {
@@ -1058,7 +1058,7 @@
 },
 {
 "answer": "refused",
-"attempt": "x402org rete_cambiata",
+"attempt": "first service: another network",
 "bundle": {
 "bundle_version": "apc-0.26",
 "payment_payload": {
@@ -1083,7 +1083,7 @@
 },
 {
 "answer": "refused",
-"attempt": "x402org secondo_che_riceve",
+"attempt": "first service: a second payee",
 "bundle": {
 "bundle_version": "apc-0.26",
 "payment_payload": {
@@ -1108,7 +1108,7 @@
 },
 {
 "answer": "refused",
-"attempt": "x402org senza_firma",
+"attempt": "first service: no signature",
 "bundle": {
 "bundle_version": "apc-0.26",
 "payment_payload": {
@@ -1133,7 +1133,7 @@
 },
 {
 "answer": "settled",
-"attempt": "x402org senza_memo_lungo",
+"attempt": "first service: no long memo",
 "bundle": {
 "bundle_version": "apc-0.26",
 "chain_tx": {
@@ -1194,7 +1194,7 @@
 },
 {
 "answer": "refused",
-"attempt": "x402org sopra_il_saldo",
+"attempt": "first service: more than the balance",
 "bundle": {
 "bundle_version": "apc-0.26",
 "payment_payload": {
@@ -1219,7 +1219,7 @@
 },
 {
 "answer": "settled",
-"attempt": "x402org stesso_numero_1",
+"attempt": "first service: same transaction id, 1",
 "bundle": {
 "bundle_version": "apc-0.26",
 "chain_tx": {
@@ -1280,7 +1280,7 @@
 },
 {
 "answer": "transaction_failed",
-"attempt": "x402org stesso_numero_2",
+"attempt": "first service: same transaction id, 2",
 "bundle": {
 "bundle_version": "apc-0.26",
 "chain_tx": {
@@ -1335,7 +1335,7 @@
 },
 {
 "answer": "settled",
-"attempt": "x402org un_tinybar",
+"attempt": "first service: one tinybar",
 "bundle": {
 "bundle_version": "apc-0.26",
 "chain_tx": {

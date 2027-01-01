@@ -58,4 +58,3 @@ C84 sources/verifiable_intent_356c296/examples_helpers.py:456 copia fissata di s
 C115 tests/test_closure.py:371 lo stato (`finding`, NO) e' il primo elemento della stessa tupla
 C41 SPEC.md:5764 storia datata: il titolo dell'emendamento 32.52 (0.27.0) dice la versione del nucleo di allora
 C115 tests/test_closure.py:139 lo stato (`finding`, NO) e' il primo elemento della stessa tupla
-C89 CHANGELOG.md:9 la riga parla degli argomenti pubblici sulla riga di comando (SPEC 32.70), non del pin di ap2-evidence-pack; i verdetti col pack 1.17.0 sono misurati a parte (SPEC 32.72)
