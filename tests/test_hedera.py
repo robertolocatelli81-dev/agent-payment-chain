@@ -1,4 +1,4 @@
-"""SPEC 32.43: x402 `exact` on Hedera. No payment was made on the network for these tests: the transactions of tests/fixtures_hedera/vectors.json are built and signed by the Hedera SDK
+"""SPEC 32.43: x402 `exact` on Hedera. Two sets: the attempts to pay on the test network of 2027-01-01 (32.71), and the rest, for which nothing was paid: the transactions of tests/fixtures_hedera/vectors.json are built and signed by the Hedera SDK
 with test keys (tools/hedera_vectors.mjs) and carry the answer of the x402 reference facilitator, the others are written by tests/hedera_built.py."""
 import base64
 import copy
@@ -328,10 +328,13 @@ class Record(unittest.TestCase):
 
 class Node:
     """A mirror node of one account: its transactions, and a balance snapshot every 900 s."""
-    def __init__(self, txs, first=10 ** 9, asset=H.USDC, now=2000, tokens=True, at=1):
+    def __init__(self, txs, first=10 ** 9, asset=H.USDC, now=2000, tokens=True, at=1, born=None):
+        self.born = born             # when the account was made; None: the node does not say
         self.txs, self.first, self.asset, self.now, self.tokens, self.at, self.hide, self.page = sorted(txs), first, asset, now, tokens, at, None, 3
 
     def get(self, url, path):
+        if path.startswith("/api/v1/accounts/%s?" % H.PAYER):
+            return {"account": H.PAYER, "created_timestamp": self.born and "%d.%09d" % divmod(self.born, 10 ** 9)}
         if path.startswith("/api/v1/accounts/"):
             return {"tokens": [], "links": {"next": None}}
         q = dict(x.split("=") for x in path.split("?")[1].split("&") if not x.startswith("timestamp"))
@@ -339,7 +342,7 @@ class Node:
         ns = lambda s: int(s.split(".")[0]) * 10 ** 9 + int((s.split(".") + ["0"])[1])
         ok = lambda t: all({"lt": t < n, "lte": t <= n, "gt": t > n, "gte": t >= n}[k] for k, n in ((b.split(":")[0], ns(b.split(":")[1])) for b in bounds))
         if "/balances" in path:
-            snaps = [t for t in range(self.at, self.now * 10 ** 9, 900 * 10 ** 9) if ok(t)]
+            snaps = [t for t in range(self.at, self.now * 10 ** 9, 900 * 10 ** 9) if ok(t) and t >= (self.born or 0)]
             if not snaps:
                 return {"timestamp": None, "balances": []}
             n = self.first + sum(c for t, c in self.txs if t <= snaps[-1])
@@ -423,6 +426,28 @@ class Statement(unittest.TestCase):
         self.assertIn("not in order", odd(lambda d, p: "transactions" in d and d["transactions"].extend(d["transactions"])))
         self.assertIn("into the account and out of it", odd(lambda d, p: "transactions" in d and d["transactions"][0]["token_transfers"].append({"token_id": H.USDC, "account": H.PAYER, "amount": 5})))
 
+    def test_an_account_made_after_the_last_snapshot(self):
+        """SPEC 32.71: an account made for one agent is younger than every snapshot before FROM; up to the trial of 2027-01-01 it had no statement."""
+        s = 10 ** 9
+        for born, opening in ((950 * s, 30), (1000 * s, 0), (1200 * s, 0)):                 # before FROM, at FROM, after it; the coins come as it is made
+            for asset in (H.HBAR, H.USDC):
+                node = Node([(born, 30), (1300 * s, -5), (1600 * s, 9)], first=0, asset=asset, born=born)
+                a, = self.ask(node)
+                self.assertEqual((a["opening"], a["closing"], sum(m["change"] for m in a["movements"])), (opening, 25, 25 - opening), (born, asset))
+                for hide in (born, 1300 * s, 1600 * s):
+                    node.hide = hide
+                    with self.assertRaisesRegex(SystemExit, "do not give the balance"):
+                        self.ask(node)
+        with self.assertRaisesRegex(SystemExit, "do not give the balance"):                 # an old account whose snapshots the node no longer has: it held 7
+            self.ask(Node([(1300 * s, -5)], first=7, asset=H.HBAR, born=950 * s))
+        with self.assertRaisesRegex(SystemExit, "no balance"):                              # made after the last snapshot there is
+            self.ask(Node([], asset=H.HBAR, born=1990 * s))
+        node = Node([(950 * s, 30)], first=0, asset=H.HBAR, born=950 * s)
+        real = node.get
+        node.get = lambda url, path: dict(real(url, path), account="0.0.1")
+        with self.assertRaisesRegex(SystemExit, "another account"):
+            self.ask(node)
+
     def test_the_command(self):
         import contextlib
         import io
@@ -444,6 +469,26 @@ class Statement(unittest.TestCase):
         rec = H.record({H.USDC: [(H.PAYER, -1000), (H.PAYEE, 1000)]})
         full = dict(rec, memo_base64=None, node="0.0.3", transfers=[dict(x, is_approval=False) for x in rec["transfers"]], token_transfers=[dict(x, is_approval=False) for x in rec["token_transfers"]], max_fee="1")
         self.assertEqual(fetch_hedera.chain_tx(full), rec)
+
+
+class OnTheNetwork(unittest.TestCase):
+    def test_the_attempts_of_2027_01_01(self):
+        """SPEC 32.71: a payment is verified when, and only when, the facilitator settled it and the ledger has it."""
+        with open(os.path.join(HERE, "fixtures_hedera", "testnet_20270101.json"), encoding="utf-8") as f:
+            d = json.load(f)
+        paid = 0
+        for x in d["attempts"]:
+            b = dict(x["bundle"], payer_keys=d["payer_keys"])
+            v = verdict(b)
+            self.assertEqual(v["verdict"] == "chain_verified", x["answer"] == "settled" and x["in_the_ledger"], x["attempt"])
+            if x["answer"] == "settled":
+                paid += 1
+                for edit in (lambda c: c["payment_payload"]["accepted"].update(amount="5"), lambda c: c["payment_payload"]["accepted"].update(payTo="0.0.5"), lambda c: c["chain_tx"].update(result="INVALID_SIGNATURE"),
+                             lambda c: c["chain_tx"].update(memo_base64=base64.b64encode(b"another").decode())):
+                    c = copy.deepcopy(b)
+                    edit(c)
+                    self.assertEqual(verdict(c)["verdict"], "chain_failed", x["attempt"])
+        self.assertEqual((len(d["attempts"]), paid), (43, 8))
 
 
 if __name__ == "__main__":

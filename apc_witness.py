@@ -23,6 +23,7 @@ from decimal import Decimal
 
 import apc_siglib
 apc_siglib.guard("apc_witness", __name__ == "__main__")  # SPEC 32.12 (f)
+import apc_arguments  # noqa: E402
 import apc_block as ab  # noqa: E402
 import apc_solana  # noqa: E402
 import apc_spend  # noqa: E402
@@ -209,6 +210,8 @@ def answer(m, d, first, last, last_hash):
 
 
 def main(argv):
+    if apc_arguments.refused("apc_witness", argv[1:]):
+        return 64
     a, opt = argv[1:], {}
     if a in (["-h"], ["--help"]):
         print(__doc__)

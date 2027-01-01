@@ -47,9 +47,10 @@ import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import apc_solana as sol  # noqa: E402  (Ed25519, RFC 8032, standard library)
+import apc_arguments  # noqa: E402
 import apc_siglib  # noqa: E402  (json_too_deep, nameable, bare_name: nothing runs at import, the library is not loaded)
-from nucleo import openssl as nucleo_openssl, rfc3161 as nucleo_rfc3161  # noqa: E402
-from nucleo.files import create_private, private_tmpdir  # noqa: E402  (omega-nucleo-comune 0.11.1, NOTICE)
+from nucleo import openssl as nucleo_openssl  # noqa: E402
+from nucleo.files import create_private, private_tmpdir  # noqa: E402  (omega-nucleo-comune 0.11.2, NOTICE)
 from nucleo.programs import which_absolute  # noqa: E402
 
 VERSION = "apc_registry 0.2.0"
@@ -1213,7 +1214,7 @@ def _signing_cas(tsr, ca_file, at, t):
 
 def _check_day():
     """SPEC 32.25: the UTC day of the check, "YYYY-MM-DD", on which the digest of a token's signature and the keys of
-    its path are judged (rules 5 and 6 of omega-nucleo-comune 0.11.1), as ap2-evidence-pack 1.14.0 does: the token proves
+    its path are judged (rules 5 and 6 of omega-nucleo-comune 0.11.2), as ap2-evidence-pack 1.14.0 does: the token proves
     when the evidence existed, not that its own keys were still reliable later"""
     return datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%d")
 
@@ -1226,7 +1227,7 @@ def _left_out(left, day):
         why = "an RSA key that fails NIST SP 800-89 5.3.3 (rsa_key)"
     else:
         why = "a key not admitted on %s (%s)" % (day, ", ".join(sorted(set(left)))[:60])
-    return "a certificate given holds " + why + "; rule 6 of omega-nucleo-comune 0.11.1"
+    return "a certificate given holds " + why + "; rule 6 of omega-nucleo-comune 0.11.2"
 
 
 MALFORMED = "a certificate the token carries is malformed; the check does not need it and the signature of the TSA does not cover it"
@@ -1273,14 +1274,12 @@ def openssl_verify(der, digest_hex, ca_file, gen):
         out = (r.stdout + r.stderr).decode(errors="replace") if r is not None else ""
         ok = r is not None and r.returncode == 0 and "Verification: OK" in out
         if ok and not as_given:         # what rule 6 left out was read by nobody: openssl reads the token as it came (SPEC 32.67)
-            whole = os.path.join(t, "whole.der")
             try:
-                token = nucleo_rfc3161.token_of(der)
+                return None if nucleo_openssl.token_read_whole(der, t, lambda args: _run_openssl(*args)) else MALFORMED
             except ValueError:
                 return "the reply is not read"
-            with open(whole, "wb") as fh:
-                fh.write(token)
-            return None if _run_openssl("cms", "-cmsout", "-noout", "-inform", "DER", "-in", whole).returncode == 0 else MALFORMED
+            except nucleo_openssl.NotRun as e:   # exit 2 is also a file that openssl could not open: no refusal
+                raise NotRun(str(e))
         if left and (ok or not as_given):   # as given and refused: openssl's own reason, as up to 0.21.14
             return _left_out(left, day)
         return (out.strip().splitlines() or ["exit %d" % r.returncode])[-1][:200]
@@ -1715,6 +1714,8 @@ def _record_inputs(opts):
 
 
 def main(argv):
+    if apc_arguments.refused("apc_registry", argv[1:]):
+        return 64
     a = argv[1:]
     if not a or a[0] not in FLAGS:
         print(__doc__)

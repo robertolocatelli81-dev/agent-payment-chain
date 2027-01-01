@@ -29,6 +29,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import apc_siglib  # noqa: E402
 apc_siglib.guard("apc_batch", __name__ == "__main__")  # SPEC 32.11 (c), 32.12 (f): without the library one line, exit 64 (1 would read as a failure)
+import apc_arguments  # noqa: E402
 import apc_payid  # noqa: E402
 import apc_verify as av  # noqa: E402
 import apc_v1  # noqa: E402
@@ -169,6 +170,8 @@ def check_set(docs):
 
 
 def main(argv):
+    if apc_arguments.refused("apc_batch", argv[1:]):
+        return 64
     if len(argv) < 2 or any(not p or p.startswith("--") for p in argv[1:]):    # it has no options (SPEC 32.29 (b))
         print("usage: python3 apc_batch.py BUNDLE.json [BUNDLE.json ...]", file=sys.stderr)
         return 64

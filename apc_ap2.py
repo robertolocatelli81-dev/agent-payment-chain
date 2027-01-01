@@ -21,6 +21,7 @@ from urllib.parse import urlsplit
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import apc_siglib  # noqa: E402
 apc_siglib.guard("apc_ap2", __name__ == "__main__")  # SPEC 32.11 (c), 32.12 (f): without the library one line, exit 64, no traceback
+import apc_arguments  # noqa: E402
 from apc_block import keccak256  # noqa: E402,F401  (counted inside a verification, SPEC 29.2; apc_block loads the library of SPEC 32.12)
 from lib.eip712 import signing_digest  # noqa: E402
 from lib.secp256k1 import public_key_to_address, recover_public_key  # noqa: E402
@@ -1078,6 +1079,8 @@ def verify_case(c):
 
 
 def main(argv):
+    if apc_arguments.refused("apc_ap2", argv[1:]):
+        return 64
     if len(argv) != 2:
         print(__doc__)
         return 64

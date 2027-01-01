@@ -5,7 +5,7 @@ and what the verdict rests on is said level by level below ("What exit 0 stands 
 AP2 mandate as an ap2-evidence-pack), the payment
 (x402 schemes: EIP-3009, Permit2, ERC-7710, auth-capture, Solana, XRPL, Stellar, Hedera), the acceptance record, and the links
 between them (amount, asset, payee, time windows, hashes), against the chain data carried in the bundle (headers,
-transactions, receipts, inclusion proofs, state proofs). The specification is `SPEC.md` (0.21, amended up to 32.69); the verifier is
+transactions, receipts, inclusion proofs, state proofs). The specification is `SPEC.md` (0.21, amended up to 32.72); the verifier is
 `apc_verify.py` (0.28.0) with its modules `apc_*.py`; the tools that built and measured it are in `tools/`; the tests in
 `tests/`. Code identifiers and docstrings are in English.
 
@@ -38,15 +38,15 @@ same author are read, both public:
   32.28 (a)); nothing else of the folder runs, and the folder is never on `sys.path` (SPEC 32.12).
   Without them, or with files of another version, the verifier does not start: one line on standard error naming the
   path tried (and the hash found), no report, exit 64 (SPEC 32.11; not a verdict);
-- [ap2-evidence-pack](https://github.com/robertolocatelli81-dev/ap2-evidence-pack) at tag `v1.16.0`, for the mandate
-  checks of SPEC 31: path in `APC_AP2EV`, default `../ap2-evidence-pack` (used only when the twelve files its own code
-  imports have the hashes of that tag, and only those twelve files are run, SPEC 32.28 (b); the variable, when set and
+- [ap2-evidence-pack](https://github.com/robertolocatelli81-dev/ap2-evidence-pack) at tag `v1.17.0`, for the mandate
+  checks of SPEC 31: path in `APC_AP2EV`, default `../ap2-evidence-pack` (used only when the thirteen files its own code
+  imports have the hashes of that tag, and only those thirteen files are run, SPEC 32.28 (b); the variable, when set and
   not empty, wins). It imports the
   `cryptography` package (`pip install cryptography`), the one dependency outside the standard library it needs
   (PyNaCl, when installed, is used by the core's `ed25519_order` for a key in the subgroup, SPEC 32.28 (b)). Without the
   pack (no `APC_AP2EV` and no sibling), or without that package, those seven checks say
   `not_evaluated:ap2_evidence_pack_unavailable`; files of another version, or an `APC_AP2EV` naming a folder without
-  them, `not_evaluated:ap2_evidence_pack_not_1.16.0`; the note names the cause (SPEC 32.11). `tests/test_mandate.py`
+  them, `not_evaluated:ap2_evidence_pack_not_1.17.0`; the note names the cause (SPEC 32.11). `tests/test_mandate.py`
   runs in this tree (since 0.21.10; its Solana class skips until `real_svm_mandate` is rebuilt) and skips with the
   reason if the pack, `cryptography` or `openssl` is missing.
 
@@ -128,7 +128,13 @@ own code imports is now hashed and run from those bytes (on 0.21.13 and 0.21.14 
 by name from the folder, unhashed), and a pack whose Ed25519 producer signature is under a key of mixed order, or has
 an R of small order, is MP1 `failed:ap2_pack_not_valid` (SPEC 32.28).
 
-## 0.27.0, SPEC 32.50 to 32.62 (dated 2026-12-31; released when the tag v0.27.0 has its GitHub release)
+## 0.28.0, SPEC 32.63 to 32.72 (dated 2027-01-01; released when the tag v0.28.0 has its GitHub release)
+
+A private key given on the command line by mistake is refused and not repeated: if it happened to you with 0.27.0 or earlier, change that key.
+Two equal payments settled in one transaction are both counted; a stranger's transaction no longer stops the statement of a Solana account; a Hedera account made after the last balance snapshot has its statement.
+`apc_closure.py` is new. Mandate packs are verified by ap2-evidence-pack `v1.17.0`. `apc_statement.py` writes `apc-spend-statement/3` on EVM, which 0.27.0 and earlier cannot read: read the CHANGELOG before you update.
+
+## 0.27.0, SPEC 32.50 to 32.62 (released 2026-12-31)
 
 Bank transfers and cards leave nothing on a chain. `apc_bank.py` compares an AP2 mandate with what a bank or a payment processor wrote, and says who signed it:
 
@@ -171,7 +177,7 @@ a Hedera payment is, with the keys you asked a node for (`--payer-keys FILE`, in
 
 `apc_spend.py` counts a payment only when every node asked reports its debit alike. When those alone are over the mandate the answer is
 `mandate_exceeded`, also when something is missing or in dispute (`also` names it: `the_nodes_disagree`, `payments_not_shown`, a status too old, ...);
-when only a debit in dispute would make it so, `not_established`. Since 0.28.0 (not released) also when one of the files cannot be used, such as a payment with a wrong signature or the statement of another account: it is left out, it proves nothing,
+when only a debit in dispute would make it so, `not_established`. Since 0.28.0 also when one of the files cannot be used, such as a payment with a wrong signature or the statement of another account: it is left out, it proves nothing,
 and `also` names it (SPEC 32.64; up to 0.27.0 such a file turned a breach into `not_established`, exit 2). One node that lies cannot make a breach, and no disagreement ever ends in `mandate_respected`.
 `--asked NODE` names each node that was asked, whatever it answered: with one of them silent, or none named, no answer is `mandate_respected`. A node asked and
 not named is not seen, and `does_not_show`, in the answer, says so.
@@ -186,7 +192,7 @@ proof of `apc_unpaid.py`, that the first expired unpaid; that proof is for EIP-3
 A stop issued after the status list a payment shows, and before its block, is not seen: `status` gives the age of that list in each row, and `does_not_show` says it.
 `apc_risk.py` signs who accepted the risk that a decision of the guard left, under which act and conditions, who may stop it, who reviews it and who bears a loss; `apc_decisions.py --risk`
 prints it beside the decision and changes no verdict with it; `timing` says whether it came before or after the decision, or that this is not established, and an RFC 3161 time stamp over the record (`--risk-stamps`) shows the first without the word of who signed the acceptance: on the word of the stamp's authority, which the reader chooses (`--tsa-ca`), and against the time the guard states for its decision. The rest is the word of who signs it; it asks for organisations and roles, never for a person's name.
-`apc_closure.py` (0.28.0, not released) signs how the investigation of a decision was closed while something stayed unknown, such as a source that could not be reached; `apc_decisions.py --closure` prints it beside the decision and changes no verdict with it. The gap stays open and as the guard wrote it. Whether who accepted it was allowed to is `closure_authority`:
+`apc_closure.py` (0.28.0) signs how the investigation of a decision was closed while something stayed unknown, such as a source that could not be reached; `apc_decisions.py --closure` prints it beside the decision and changes no verdict with it. The gap stays open and as the guard wrote it. Whether who accepted it was allowed to is `closure_authority`:
 `covered` only by an act signed with another key, which you give (`--closure-acts-key`); `excluded` when an act says that this risk is not to be accepted, with its clause as written; `conflicting` when it is both excluded and accepted; otherwise `not_established` with the reason. An act that says nothing of it excludes nothing. Each act names the mandate it rests on, its version, its SHA-256 and what was read of it: a mandate read only in part is never taken as silent, and `not_read_whole` says so beside the finding, `covered` too. `acts_not_used` says when an act you gave was left aside, and why. Three invented cases, and one with an incomplete copy, are in [`tests/fixtures_closure/`](tests/fixtures_closure/README.md) (SPEC 32.63).
 The guard's decisions and those records can have a second signature, ML-DSA-65, for a reader who opens them when Ed25519 no longer holds (`--sign-ml-dsa`, `--ml-dsa`; read with `--ml-dsa-key`). It needs `cryptography`.
 `apc_log.py` shows one decision to belong to the guard's whole list without showing the others: a signed head, an inclusion proof, and a consistency proof between two heads (RFC 9162).
@@ -194,7 +200,7 @@ The guard's decisions and those records can have a second signature, ML-DSA-65, 
 Names, descriptions, conditions and notes are printed as quoted text and decide nothing; whoever reads the answers, a language model too, must not take them as instructions. A payment does not show what was delivered, and `does_not_show` says it: the x402 receipt in force has no digest of the request or of the answer.
 `js/apc_read.mjs` reads the guard's records, the risk records, the closures and the proofs of `apc_log.py` in JavaScript, with Node alone: the same lines and exit codes as the Python programs, on generated records, altered ones and proofs. It reads no payment: that is in Python only. It is in this repository, not in the PyPI package.
 x402 version 1 payments, on EVM and now on Solana, are taken by the guard and by `apc_spend.py` as those of version 2 are. `apc_report.py policy` holds its cap to what is paid: in version 1 it was held to what was asked.
-Hedera: `apc_hedera.py` reads x402 `exact` payments signed as a plain transfer, in HBAR or in a token, and `apc_guard.py`, `apc_spend.py` and `apc_statement.py` work on them. **It has not seen a payment of its own on the network yet**:
+Hedera: `apc_hedera.py` reads x402 `exact` payments signed as a plain transfer, in HBAR or in a token, and `apc_guard.py`, `apc_spend.py` and `apc_statement.py` work on them. On 2027-01-01 it read its first payments on the network, on `hedera:testnet` and in HBAR, whose coins have no value: 8 payments settled by one public facilitator are `chain_verified`, and none of the 35 other attempts is (wrong, out of time, a number used twice, or left pending by the service). **None was made on mainnet, in USDC or under a mandate**. Before that
 it gave the answers of the x402 reference facilitator on 300 payments made by the Hedera SDK with test keys (2026-12-28; 120 of them are in the tests), and reads public records of mainnet. The record of the transfer is the word of a mirror node; the key of who pays must be yours to give, with `--payer-keys` (0.26.1).
 AP2 does not give the unit of a budget: `--budget-unit minor` or `major` is the reader's, and without it a total between the two readings is `budget_unit_ambiguous`.
 

@@ -1,0 +1,1407 @@
+{
+"about": "43 attempts to pay on hedera:testnet, 2027-01-01, in HBAR of that network (no value), between two accounts made for the test; `answer`: of the facilitator",
+"attempts": [
+{
+"answer": "settled",
+"attempt": "first",
+"bundle": {
+"bundle_version": "apc-0.26",
+"chain_tx": {
+"charged_tx_fee": 455632,
+"consensus_timestamp": "1798809453.846559104",
+"memo_base64": "NzlkMDY2YWIxZDczMjAzNjI4NmNjOTgwNTBlYzA2M2ZjOTg2ODExMTgzYjFhNDJjNWExOWM4ZGJiMWE2MGQyNg==",
+"name": "CRYPTOTRANSFER",
+"nonce": 0,
+"result": "SUCCESS",
+"scheduled": false,
+"staking_reward_transfers": [],
+"token_transfers": [],
+"transaction_id": "0.0.9185802-1798809447-000000000",
+"transfers": [
+{
+"account": "0.0.802",
+"amount": 455632
+},
+{
+"account": "0.0.9185802",
+"amount": -455632
+},
+{
+"account": "0.0.12122409",
+"amount": -1000000
+},
+{
+"account": "0.0.12123648",
+"amount": 1000000
+}
+]
+},
+"payment_payload": {
+"accepted": {
+"amount": "1000000",
+"asset": "0.0.0",
+"extra": {
+"feePayer": "0.0.9185802"
+},
+"maxTimeoutSeconds": 180,
+"network": "hedera:testnet",
+"payTo": "0.0.12123648",
+"scheme": "exact"
+},
+"payload": {
+"transaction": "CuwBKukBCn4KDwoGCOfO3tkGEgUYitSwBBICGAMYgMLXLyICCHgyQDc5ZDA2NmFiMWQ3MzIwMzYyODZjYzk4MDUwZWMwNjNmYzk4NjgxMTE4M2IxYTQyYzVhMTljOGRiYjFhNjBkMjZyHAoaCgsKBRip8uMFEP+IegoLCgUYgPzjBRCAiXoSZwplCiEDsISLtERDUd+82d24thje9G13ExvWDBZYg4GVsTwdQLIyQKJEA/KQP6Y3nRG2UsEz1DEW6AxuPBpTG7O7eJkLhkUEUNr+k7KAmXSt0+zWifEyZisb/K7oMBYLOJHMNwOUrQ8K7AEq6QEKfgoPCgYI587e2QYSBRiK1LAEEgIYBBiAwtcvIgIIeDJANzlkMDY2YWIxZDczMjAzNjI4NmNjOTgwNTBlYzA2M2ZjOTg2ODExMTgzYjFhNDJjNWExOWM4ZGJiMWE2MGQyNnIcChoKCwoFGKny4wUQ/4h6CgsKBRiA/OMFEICJehJnCmUKIQOwhIu0RENR37zZ3bi2GN70bXcTG9YMFliDgZWxPB1AsjJAuyAL989DzNcdATSK5LBLiz6pN9TO39IU+IP/xd/h/nsbqCgPfDZUVd55Rqz3iR1oxPHXcpWg7vXn+5jRUTNz8wrsASrpAQp+Cg8KBgjnzt7ZBhIFGIrUsAQSAhgFGIDC1y8iAgh4MkA3OWQwNjZhYjFkNzMyMDM2Mjg2Y2M5ODA1MGVjMDYzZmM5ODY4MTExODNiMWE0MmM1YTE5YzhkYmIxYTYwZDI2chwKGgoLCgUYqfLjBRD/iHoKCwoFGID84wUQgIl6EmcKZQohA7CEi7REQ1HfvNnduLYY3vRtdxMb1gwWWIOBlbE8HUCyMkCgceEzluFDLazMHnCSXkNwfFkdgiPZ8osPjBfHU1LDjCPoHyqLkawMzq3uLtBN8XRDkMxYs2v7BYA1SjLbXeHE"
+},
+"x402Version": 2
+},
+"settlement": {
+"network": "hedera:testnet",
+"payer": "0.0.12122409",
+"success": true,
+"transaction": "0.0.9185802@1798809447.000000000"
+}
+},
+"in_the_ledger": true
+},
+{
+"answer": "refused",
+"attempt": "launa altro_che_riceve",
+"bundle": {
+"bundle_version": "apc-0.26",
+"payment_payload": {
+"accepted": {
+"amount": "1000",
+"asset": "0.0.0",
+"extra": {
+"feePayer": "0.0.9839454"
+},
+"maxTimeoutSeconds": 180,
+"network": "hedera:testnet",
+"payTo": "0.0.12123648",
+"scheme": "exact"
+},
+"payload": {
+"transaction": "CqcBKqQBCjkKEQoICI7Q3tkGEB8SBRjextgEEgIYAxiAwtcvIgIIeHIXChUKBwoCGGIQ0A8KCgoFGKny4wUQzw8SZwplCiEDsISLtERDUd+82d24thje9G13ExvWDBZYg4GVsTwdQLIyQHBhBahd/MAoZvlJ8s0rgx5RX+3jEEQ/GG8K52CYmdBMcrN7pbnAOkjmavW3MOmLPqOeCfPK1Kf4eI84nixrsp4KpwEqpAEKOQoRCggIjtDe2QYQHxIFGN7G2AQSAhgEGIDC1y8iAgh4chcKFQoHCgIYYhDQDwoKCgUYqfLjBRDPDxJnCmUKIQOwhIu0RENR37zZ3bi2GN70bXcTG9YMFliDgZWxPB1AsjJA1RUcd1VR8goeeXnr4GvI9lYIlyQe6JhPaTRxuv+Ix6xQlm4LstVBSoOXasFrQmSfTGefM6swzoLqO6aivBjRrAqnASqkAQo5ChEKCAiO0N7ZBhAfEgUY3sbYBBICGAUYgMLXLyICCHhyFwoVCgcKAhhiENAPCgoKBRip8uMFEM8PEmcKZQohA7CEi7REQ1HfvNnduLYY3vRtdxMb1gwWWIOBlbE8HUCyMkADNAiFIwx53SH0aoWzMwRPMpwQWpFdPjq1lG1htn52uxSGVWz0wcXsdHXt8kPJxf3ZYbFrujhIan5kr4DjkvaV"
+},
+"x402Version": 2
+}
+},
+"in_the_ledger": false
+},
+{
+"answer": "refused",
+"attempt": "launa altro_paga_commissione",
+"bundle": {
+"bundle_version": "apc-0.26",
+"payment_payload": {
+"accepted": {
+"amount": "1000",
+"asset": "0.0.0",
+"extra": {
+"feePayer": "0.0.9839454"
+},
+"maxTimeoutSeconds": 180,
+"network": "hedera:testnet",
+"payTo": "0.0.12123648",
+"scheme": "exact"
+},
+"payload": {
+"transaction": "CqoBKqcBCjwKEQoICI7Q3tkGECASBRip8uMFEgIYAxiAwtcvIgIIeHIaChgKCgoFGKny4wUQzw8KCgoFGID84wUQ0A8SZwplCiEDsISLtERDUd+82d24thje9G13ExvWDBZYg4GVsTwdQLIyQDHbX+67Znus7ksGuz2GTV56Qt8A7ESzAyj/yRPe+FUEeD7AnBioGET6uPn5dTocQzTKdjZmRIAjCYmV6GD30WIKqgEqpwEKPAoRCggIjtDe2QYQIBIFGKny4wUSAhgEGIDC1y8iAgh4choKGAoKCgUYqfLjBRDPDwoKCgUYgPzjBRDQDxJnCmUKIQOwhIu0RENR37zZ3bi2GN70bXcTG9YMFliDgZWxPB1AsjJATTgRaOCqsBLDDs3ig9jslGPeyyd82QOhPC0xly4fRZ0riddDSdAGF8BeXUJtE+CkkjD5Flti7W674qP3sDFGVgqqASqnAQo8ChEKCAiO0N7ZBhAgEgUYqfLjBRICGAUYgMLXLyICCHhyGgoYCgoKBRip8uMFEM8PCgoKBRiA/OMFENAPEmcKZQohA7CEi7REQ1HfvNnduLYY3vRtdxMb1gwWWIOBlbE8HUCyMkBcTzZj72dYhAs2EgaS873NLY0Jj+0N58cxR8DpzI46BWAiDZFyta4qFkjb6B3Ehvv8hbmmKsXJ1pzCOFJeGQC/"
+},
+"x402Version": 2
+}
+},
+"in_the_ledger": false
+},
+{
+"answer": "settlement_pending",
+"attempt": "launa durata_massima_180",
+"bundle": {
+"bundle_version": "apc-0.26",
+"payment_payload": {
+"accepted": {
+"amount": "1000",
+"asset": "0.0.0",
+"extra": {
+"feePayer": "0.0.9839454"
+},
+"maxTimeoutSeconds": 180,
+"network": "hedera:testnet",
+"payTo": "0.0.12123648",
+"scheme": "exact"
+},
+"payload": {
+"transaction": "CqsBKqgBCj0KEQoICIjQ3tkGEBcSBRjextgEEgIYAxiAwtcvIgMItAFyGgoYCgoKBRip8uMFEM8PCgoKBRiA/OMFENAPEmcKZQohA7CEi7REQ1HfvNnduLYY3vRtdxMb1gwWWIOBlbE8HUCyMkAS0saB45/peFbYeASjBol1AZ1jGvQIV/hJMtoLzwfRl0lOUY/VSFQvX4fy3JFQn3N8k4tCsdPU+dwoL0+jxxcSCqsBKqgBCj0KEQoICIjQ3tkGEBcSBRjextgEEgIYBBiAwtcvIgMItAFyGgoYCgoKBRip8uMFEM8PCgoKBRiA/OMFENAPEmcKZQohA7CEi7REQ1HfvNnduLYY3vRtdxMb1gwWWIOBlbE8HUCyMkA7eSk1X5ruiHFbI3BbAVZ3HW7rtSBFMfYEB/+s963XahDHDY7sym1d+bllocAbpRJUcEHy6wcboQrmYvmvezZFCqsBKqgBCj0KEQoICIjQ3tkGEBcSBRjextgEEgIYBRiAwtcvIgMItAFyGgoYCgoKBRip8uMFEM8PCgoKBRiA/OMFENAPEmcKZQohA7CEi7REQ1HfvNnduLYY3vRtdxMb1gwWWIOBlbE8HUCyMkAk7Te6kZCy5yj0kr/FP+AN4D48sqWSr5J+Eq4vXi5faTC0zVNObb6JOwfhHokQIDkT4TCsVtdA4tZdIfuZEW6f"
+},
+"x402Version": 2
+}
+},
+"in_the_ledger": false
+},
+{
+"answer": "refused",
+"attempt": "launa firma_di_chi_riceve",
+"bundle": {
+"bundle_version": "apc-0.26",
+"payment_payload": {
+"accepted": {
+"amount": "1000",
+"asset": "0.0.0",
+"extra": {
+"feePayer": "0.0.9839454"
+},
+"maxTimeoutSeconds": 180,
+"network": "hedera:testnet",
+"payTo": "0.0.12123648",
+"scheme": "exact"
+},
+"payload": {
+"transaction": "CqoBKqcBCjwKEQoICIvQ3tkGEBgSBRjextgEEgIYAxiAwtcvIgIIeHIaChgKCgoFGKny4wUQzw8KCgoFGID84wUQ0A8SZwplCiEDHfgAPtRJCVChDHgdPJKlcCqfjFsnmBXuY4yAxEh+O/wyQAGINchuTo/Ks/SHt4BmJgDsA8JtNnyFVJNxNhuES94NMd0wxAoa+Eq96YFfN4YO6yMhyvvDziXGM0+RZxT90cYKqgEqpwEKPAoRCggIi9De2QYQGBIFGN7G2AQSAhgEGIDC1y8iAgh4choKGAoKCgUYqfLjBRDPDwoKCgUYgPzjBRDQDxJnCmUKIQMd+AA+1EkJUKEMeB08kqVwKp+MWyeYFe5jjIDESH47/DJAQiy0j739rcAcdYAd/FRTgsXv89drd/SVOTKsxzpiN9VOH3ZTrf6ro3FvSbA62tVwqUKdsLIacmfgyGBeEBLiuwqqASqnAQo8ChEKCAiL0N7ZBhAYEgUY3sbYBBICGAUYgMLXLyICCHhyGgoYCgoKBRip8uMFEM8PCgoKBRiA/OMFENAPEmcKZQohAx34AD7USQlQoQx4HTySpXAqn4xbJ5gV7mOMgMRIfjv8MkDUPu6pFTKw37ZrQYS1dS7Us7+9Kz3grMNI2b3agcckARQWQjLQX50l27xy9CCGjDNjRDuzD/mtjTz8qw+CFYrg"
+},
+"x402Version": 2
+}
+},
+"in_the_ledger": false
+},
+{
+"answer": "settlement_pending",
+"attempt": "launa firma_rovinata",
+"bundle": {
+"bundle_version": "apc-0.26",
+"payment_payload": {
+"accepted": {
+"amount": "1000",
+"asset": "0.0.0",
+"extra": {
+"feePayer": "0.0.9839454"
+},
+"maxTimeoutSeconds": 180,
+"network": "hedera:testnet",
+"payTo": "0.0.12123648",
+"scheme": "exact"
+},
+"payload": {
+"transaction": "CqoBKqcBCjwKEQoICIvQ3tkGEBoSBRjextgEEgIYAxiAwtcvIgIIeHIaChgKCgoFGKny4wUQzw8KCgoFGID84wUQ0A8SZwplCiEDsISLtERDUd+82d24thje9G13ExvWDBZYg4GVsTwdQLIyQOc4Re03GQN2TUxl6bDdT4i5SRAosY8PjBmzkkO54a24OwdFrw9N3QtxBjlYG3L4KNMS83ByGOjRe2lHejPiTf0KqgEqpwEKPAoRCggIi9De2QYQGhIFGN7G2AQSAhgEGIDC1y8iAgh4choKGAoKCgUYqfLjBRDPDwoKCgUYgPzjBRDQDxJnCmUKIQOwhIu0RENR37zZ3bi2GN70bXcTG9YMFliDgZWxPB1AsjJAAtAy4yM1uvCrFz3HR2TivvrWKirq8VK+3a0bx/+1ykMZyJ2v5SyTfspT1ZneyYxRjyJ6JtV/WrgK1S3qzYijfgqqASqnAQo8ChEKCAiL0N7ZBhAaEgUY3sbYBBICGAUYgMLXLyICCHhyGgoYCgoKBRip8uMFEM8PCgoKBRiA/OMFENAPEmcKZQohA7CEi7REQ1HfvNnduLYY3vRtdxMb1gwWWIOBlbE8HUCyMkA80gC4SkmwUv08SimCGuaOpQhQM4QejLt9GjqrFu20QASieDIF0/izPaXrWP8bJUAgIYS0cbbOpkRNwoH1gIBL"
+},
+"x402Version": 2
+}
+},
+"in_the_ledger": false
+},
+{
+"answer": "settlement_pending",
+"attempt": "launa gia_scaduto",
+"bundle": {
+"bundle_version": "apc-0.26",
+"payment_payload": {
+"accepted": {
+"amount": "1000",
+"asset": "0.0.0",
+"extra": {
+"feePayer": "0.0.9839454"
+},
+"maxTimeoutSeconds": 180,
+"network": "hedera:testnet",
+"payTo": "0.0.12123648",
+"scheme": "exact"
+},
+"payload": {
+"transaction": "CqoBKqcBCjwKEQoICIPN3tkGECESBRjextgEEgIYAxiAwtcvIgIIeHIaChgKCgoFGKny4wUQzw8KCgoFGID84wUQ0A8SZwplCiEDsISLtERDUd+82d24thje9G13ExvWDBZYg4GVsTwdQLIyQDHpL/ywKvwI+UbNxPjLhTcB5CPC8MtSA+Lnbt6lttalTYxTIlPPldtnVgcbXkQYNJ3J1BsbYp8qrPL800l7Pj4KqgEqpwEKPAoRCggIg83e2QYQIRIFGN7G2AQSAhgEGIDC1y8iAgh4choKGAoKCgUYqfLjBRDPDwoKCgUYgPzjBRDQDxJnCmUKIQOwhIu0RENR37zZ3bi2GN70bXcTG9YMFliDgZWxPB1AsjJAk0PRHNDs4cVCqh2bzlF3uOt4CfevubwD2lqZQfCB0SI6Sijr3QaZ7awFVM6v3YTyQLaMU6ot/OfP0K9DwkDUvgqqASqnAQo8ChEKCAiDzd7ZBhAhEgUY3sbYBBICGAUYgMLXLyICCHhyGgoYCgoKBRip8uMFEM8PCgoKBRiA/OMFENAPEmcKZQohA7CEi7REQ1HfvNnduLYY3vRtdxMb1gwWWIOBlbE8HUCyMkAta6+uAk2iUE1ItcVG+RUuc7t64XMe9Uam87uR1P6KpA6mnO26O2CoLToLhTuGPwk5isdKyj/6eR3UgD1OzR7x"
+},
+"x402Version": 2
+}
+},
+"in_the_ledger": false
+},
+{
+"answer": "settlement_pending",
+"attempt": "launa giusto",
+"bundle": {
+"bundle_version": "apc-0.26",
+"payment_payload": {
+"accepted": {
+"amount": "1000",
+"asset": "0.0.0",
+"extra": {
+"feePayer": "0.0.9839454"
+},
+"maxTimeoutSeconds": 180,
+"network": "hedera:testnet",
+"payTo": "0.0.12123648",
+"scheme": "exact"
+},
+"payload": {
+"transaction": "CqoBKqcBCjwKEQoICIHQ3tkGEBQSBRjextgEEgIYAxiAwtcvIgIIeHIaChgKCgoFGKny4wUQzw8KCgoFGID84wUQ0A8SZwplCiEDsISLtERDUd+82d24thje9G13ExvWDBZYg4GVsTwdQLIyQFZUFm6sN+phDxU3Uk/fzoa0ALOdsxLk5y7gEuiCQvmYc7JkDyNswUupoVZWRLylEceG4iNx5AaZYuR1sdSnh68KqgEqpwEKPAoRCggIgdDe2QYQFBIFGN7G2AQSAhgEGIDC1y8iAgh4choKGAoKCgUYqfLjBRDPDwoKCgUYgPzjBRDQDxJnCmUKIQOwhIu0RENR37zZ3bi2GN70bXcTG9YMFliDgZWxPB1AsjJAE9SVmpKDyIHM07xXBLv5SN/+jbDJ+i4SCgFm8bC+q9FrV1/i9qGeHJRFDd9OU8Lgd6V2XVcxdO5g6A+L6PDVIgqqASqnAQo8ChEKCAiB0N7ZBhAUEgUY3sbYBBICGAUYgMLXLyICCHhyGgoYCgoKBRip8uMFEM8PCgoKBRiA/OMFENAPEmcKZQohA7CEi7REQ1HfvNnduLYY3vRtdxMb1gwWWIOBlbE8HUCyMkApUTvU2OT55hHlh+t3L7e5vHphA4Nw2tRiMZe7/eiJRm4dkKnT0Ev6WId1Lmr//F9IPcddL+l1Ll/+6zeOHlbW"
+},
+"x402Version": 2
+}
+},
+"in_the_ledger": false
+},
+{
+"answer": "refused",
+"attempt": "launa importo_maggiore",
+"bundle": {
+"bundle_version": "apc-0.26",
+"payment_payload": {
+"accepted": {
+"amount": "1000",
+"asset": "0.0.0",
+"extra": {
+"feePayer": "0.0.9839454"
+},
+"maxTimeoutSeconds": 180,
+"network": "hedera:testnet",
+"payTo": "0.0.12123648",
+"scheme": "exact"
+},
+"payload": {
+"transaction": "CqoBKqcBCjwKEQoICI7Q3tkGEBwSBRjextgEEgIYAxiAwtcvIgIIeHIaChgKCgoFGKny4wUQ0Q8KCgoFGID84wUQ0g8SZwplCiEDsISLtERDUd+82d24thje9G13ExvWDBZYg4GVsTwdQLIyQAWFwJVHvlfYRTYYg/QMSeuHwCUbvYAKt6OMBdxXMysvdFMKvC22dZ7Qy3NH2yNPg13zQvZ09HLe6PN8SdfE4ycKqgEqpwEKPAoRCggIjtDe2QYQHBIFGN7G2AQSAhgEGIDC1y8iAgh4choKGAoKCgUYqfLjBRDRDwoKCgUYgPzjBRDSDxJnCmUKIQOwhIu0RENR37zZ3bi2GN70bXcTG9YMFliDgZWxPB1AsjJAn43itC5Z9ek7L5tcZEeYb6cAFvVYwFZCeoIfVY5zmRw85WdXa9fRK/tQn0CM9ArqU/V/xsHNkfJK09EdUkfIEwqqASqnAQo8ChEKCAiO0N7ZBhAcEgUY3sbYBBICGAUYgMLXLyICCHhyGgoYCgoKBRip8uMFENEPCgoKBRiA/OMFENIPEmcKZQohA7CEi7REQ1HfvNnduLYY3vRtdxMb1gwWWIOBlbE8HUCyMkBo6mZR+mLJNlUAhT/wXrprk15/PZl86GCIo8CXQTvPMnILQTZBc8A7ch0WCBzABWTQfg74JRQ9mGRvHlQqzKUz"
+},
+"x402Version": 2
+}
+},
+"in_the_ledger": false
+},
+{
+"answer": "refused",
+"attempt": "launa importo_minore",
+"bundle": {
+"bundle_version": "apc-0.26",
+"payment_payload": {
+"accepted": {
+"amount": "1000",
+"asset": "0.0.0",
+"extra": {
+"feePayer": "0.0.9839454"
+},
+"maxTimeoutSeconds": 180,
+"network": "hedera:testnet",
+"payTo": "0.0.12123648",
+"scheme": "exact"
+},
+"payload": {
+"transaction": "CqoBKqcBCjwKEQoICI7Q3tkGEBsSBRjextgEEgIYAxiAwtcvIgIIeHIaChgKCgoFGKny4wUQzQ8KCgoFGID84wUQzg8SZwplCiEDsISLtERDUd+82d24thje9G13ExvWDBZYg4GVsTwdQLIyQJ7fRx6vDZ5rthEWb4WaGauxSlPQEMYfYstr/uWNWJu0HLVc/HVTkBR9E7/yAjLOM2I3IwnBNU2aCeYyFt428i8KqgEqpwEKPAoRCggIjtDe2QYQGxIFGN7G2AQSAhgEGIDC1y8iAgh4choKGAoKCgUYqfLjBRDNDwoKCgUYgPzjBRDODxJnCmUKIQOwhIu0RENR37zZ3bi2GN70bXcTG9YMFliDgZWxPB1AsjJAnFS0XZ7WPVvNRz/CK74feTyk12fKl1f93Ca+pF+sIn94JNIqoUwxnr2nj3wrhzWdjVF3l1WM6AIS+5GBXZSx+wqqASqnAQo8ChEKCAiO0N7ZBhAbEgUY3sbYBBICGAUYgMLXLyICCHhyGgoYCgoKBRip8uMFEM0PCgoKBRiA/OMFEM4PEmcKZQohA7CEi7REQ1HfvNnduLYY3vRtdxMb1gwWWIOBlbE8HUCyMkC1j5mg/LjEVG0UwtYSzH8Z2xwCoGwFIXCWVE7dWdvyKnjgPqVTphmGahxILhva6Oac+ojwJefbwv/lDQiNuRcK"
+},
+"x402Version": 2
+}
+},
+"in_the_ledger": false
+},
+{
+"answer": "settlement_pending",
+"attempt": "launa insieme_1",
+"bundle": {
+"bundle_version": "apc-0.26",
+"payment_payload": {
+"accepted": {
+"amount": "11",
+"asset": "0.0.0",
+"extra": {
+"feePayer": "0.0.9839454"
+},
+"maxTimeoutSeconds": 180,
+"network": "hedera:testnet",
+"payTo": "0.0.12123648",
+"scheme": "exact"
+},
+"payload": {
+"transaction": "CqgBKqUBCjoKEQoICJPQ3tkGECUSBRjextgEEgIYAxiAwtcvIgIIeHIYChYKCQoFGKny4wUQFQoJCgUYgPzjBRAWEmcKZQohA7CEi7REQ1HfvNnduLYY3vRtdxMb1gwWWIOBlbE8HUCyMkAFazI0snxQX6D4b/OLqLq5K6DyZCxeakKhqHBrzMHi9FkvdAHW2EZQTNsVKcWQ2Ht56Rx8z6KI7yLfwDof8aVOCqgBKqUBCjoKEQoICJPQ3tkGECUSBRjextgEEgIYBBiAwtcvIgIIeHIYChYKCQoFGKny4wUQFQoJCgUYgPzjBRAWEmcKZQohA7CEi7REQ1HfvNnduLYY3vRtdxMb1gwWWIOBlbE8HUCyMkBUw9KsDjMVkBh5lfVmq6Z1nPwmCGgvqj8JofM/q1lsJV5s+PFNzlsWJYeNHyLvj0EgtBOfD0wAFUTWJsoEZlwECqgBKqUBCjoKEQoICJPQ3tkGECUSBRjextgEEgIYBRiAwtcvIgIIeHIYChYKCQoFGKny4wUQFQoJCgUYgPzjBRAWEmcKZQohA7CEi7REQ1HfvNnduLYY3vRtdxMb1gwWWIOBlbE8HUCyMkAWpY/ZfSyuIxTEk2BDNfRI9L4SYWCsKb25ZbRyLNTHi3H5SoUwDeSEW/LVg3YgqKA1Qy5AmcbgvoA2khLz8i6A"
+},
+"x402Version": 2
+}
+},
+"in_the_ledger": false
+},
+{
+"answer": "settlement_pending",
+"attempt": "launa insieme_2",
+"bundle": {
+"bundle_version": "apc-0.26",
+"payment_payload": {
+"accepted": {
+"amount": "12",
+"asset": "0.0.0",
+"extra": {
+"feePayer": "0.0.9839454"
+},
+"maxTimeoutSeconds": 180,
+"network": "hedera:testnet",
+"payTo": "0.0.12123648",
+"scheme": "exact"
+},
+"payload": {
+"transaction": "CqgBKqUBCjoKEQoICJPQ3tkGECYSBRjextgEEgIYAxiAwtcvIgIIeHIYChYKCQoFGKny4wUQFwoJCgUYgPzjBRAYEmcKZQohA7CEi7REQ1HfvNnduLYY3vRtdxMb1gwWWIOBlbE8HUCyMkDWvy/j0b4aH/g3q2vAleyBnLPO5jg2P/R4khlTgk+waCNKZ9M9Sf7APNEsRBZ4j1dBSTqdUQ6VxY/SXzk5JdapCqgBKqUBCjoKEQoICJPQ3tkGECYSBRjextgEEgIYBBiAwtcvIgIIeHIYChYKCQoFGKny4wUQFwoJCgUYgPzjBRAYEmcKZQohA7CEi7REQ1HfvNnduLYY3vRtdxMb1gwWWIOBlbE8HUCyMkDxQ5236YMq9e9xV6KdxuhLfNQOrah2IjXeTeQ/VTwnL0GVEPnwbasS1BRax8xhNETfRSpJiarU6dLTnmR5jBvnCqgBKqUBCjoKEQoICJPQ3tkGECYSBRjextgEEgIYBRiAwtcvIgIIeHIYChYKCQoFGKny4wUQFwoJCgUYgPzjBRAYEmcKZQohA7CEi7REQ1HfvNnduLYY3vRtdxMb1gwWWIOBlbE8HUCyMkAM3uKDD4Cu15oJ6i+M8hM8LBCVzTVlEvOH+Y7wttIDdTu4d+g+tPd5n3XDYGGm4vkKJqshrqluWqSwYTKJHIzq"
+},
+"x402Version": 2
+}
+},
+"in_the_ledger": false
+},
+{
+"answer": "settlement_pending",
+"attempt": "launa nel_futuro",
+"bundle": {
+"bundle_version": "apc-0.26",
+"payment_payload": {
+"accepted": {
+"amount": "1000",
+"asset": "0.0.0",
+"extra": {
+"feePayer": "0.0.9839454"
+},
+"maxTimeoutSeconds": 180,
+"network": "hedera:testnet",
+"payTo": "0.0.12123648",
+"scheme": "exact"
+},
+"payload": {
+"transaction": "CqoBKqcBCjwKEQoICO3U3tkGECISBRjextgEEgIYAxiAwtcvIgIIeHIaChgKCgoFGKny4wUQzw8KCgoFGID84wUQ0A8SZwplCiEDsISLtERDUd+82d24thje9G13ExvWDBZYg4GVsTwdQLIyQA3SyDw5GYWPF/ef1CATv0i5W7DhaSCxw0NGY9Ov7FwkLoMkg+799ZaXhkmIcUI9FUXviPgztfrcLO6jLbasOmIKqgEqpwEKPAoRCggI7dTe2QYQIhIFGN7G2AQSAhgEGIDC1y8iAgh4choKGAoKCgUYqfLjBRDPDwoKCgUYgPzjBRDQDxJnCmUKIQOwhIu0RENR37zZ3bi2GN70bXcTG9YMFliDgZWxPB1AsjJA5oC3D25djv6Gi3eJu+29QI9dAuEbV61V92Dap8zbc6N6N81z3rLGLkybF81wnXj8QQmbJxIMAz8RDgDVl5UoiQqqASqnAQo8ChEKCAjt1N7ZBhAiEgUY3sbYBBICGAUYgMLXLyICCHhyGgoYCgoKBRip8uMFEM8PCgoKBRiA/OMFENAPEmcKZQohA7CEi7REQ1HfvNnduLYY3vRtdxMb1gwWWIOBlbE8HUCyMkDKSOYZhnIj4HyUkzZ57X6ll0mgZHJxDAfi2CT35SKFQjICPxB4YfRPAUB5PAX/iXXr8dCe9Oo32O0MMmSXTT6e"
+},
+"x402Version": 2
+}
+},
+"in_the_ledger": false
+},
+{
+"answer": "refused",
+"attempt": "launa paga_anche_il_servizio",
+"bundle": {
+"bundle_version": "apc-0.26",
+"payment_payload": {
+"accepted": {
+"amount": "1000",
+"asset": "0.0.0",
+"extra": {
+"feePayer": "0.0.9839454"
+},
+"maxTimeoutSeconds": 180,
+"network": "hedera:testnet",
+"payTo": "0.0.12123648",
+"scheme": "exact"
+},
+"payload": {
+"transaction": "CrYBKrMBCkgKEQoICI7Q3tkGEB4SBRjextgEEgIYAxiAwtcvIgIIeHImCiQKCgoFGN7G2AQQxwEKCgoFGKny4wUQhw4KCgoFGID84wUQ0A8SZwplCiEDsISLtERDUd+82d24thje9G13ExvWDBZYg4GVsTwdQLIyQMEmy2GmuPbP+wXVX7DbzeRRJhkceePQ/EkAo/GJf3NpOvlr28ZypToyOE9FL8TuukE/bQ+qRua5iYFosd2vYmEKtgEqswEKSAoRCggIjtDe2QYQHhIFGN7G2AQSAhgEGIDC1y8iAgh4ciYKJAoKCgUY3sbYBBDHAQoKCgUYqfLjBRCHDgoKCgUYgPzjBRDQDxJnCmUKIQOwhIu0RENR37zZ3bi2GN70bXcTG9YMFliDgZWxPB1AsjJAuZk1fa/MgEAbZgXz+VSmLyUcEk3AA9RFYNjqBYmsojAadkLL1XRHowYSJI53DAlm+D8kSu0cnbz0BNxTzv6Sfgq2ASqzAQpIChEKCAiO0N7ZBhAeEgUY3sbYBBICGAUYgMLXLyICCHhyJgokCgoKBRjextgEEMcBCgoKBRip8uMFEIcOCgoKBRiA/OMFENAPEmcKZQohA7CEi7REQ1HfvNnduLYY3vRtdxMb1gwWWIOBlbE8HUCyMkCh+bpvseWQBBtbqvEip7nWsBzoTNWpbw8IR+0FXdJBPSJmGS/7x68TJh3VXw+kVmLmuf5PPjzmBoRCViueXb88"
+},
+"x402Version": 2
+}
+},
+"in_the_ledger": false
+},
+{
+"answer": "refused",
+"attempt": "launa rete_cambiata",
+"bundle": {
+"bundle_version": "apc-0.26",
+"payment_payload": {
+"accepted": {
+"amount": "1000",
+"asset": "0.0.0",
+"extra": {
+"feePayer": "0.0.9839454"
+},
+"maxTimeoutSeconds": 180,
+"network": "hedera:mainnet",
+"payTo": "0.0.12123648",
+"scheme": "exact"
+},
+"payload": {
+"transaction": "CqoBKqcBCjwKEQoICJPQ3tkGECQSBRjextgEEgIYAxiAwtcvIgIIeHIaChgKCgoFGKny4wUQzw8KCgoFGID84wUQ0A8SZwplCiEDsISLtERDUd+82d24thje9G13ExvWDBZYg4GVsTwdQLIyQAnaVx2swP7YLEPKRlN2f82tkn6Yka/Orvpz0j49A9rtMZAWZpDGVKRBSuwysz77WXqIAfOtxPLp20w3751rO5sKqgEqpwEKPAoRCggIk9De2QYQJBIFGN7G2AQSAhgEGIDC1y8iAgh4choKGAoKCgUYqfLjBRDPDwoKCgUYgPzjBRDQDxJnCmUKIQOwhIu0RENR37zZ3bi2GN70bXcTG9YMFliDgZWxPB1AsjJAJgNa19Ymn2xWQcdVMqPx2JGrS3dIkh96EZ0CuNJWB1oUsSpzOeVgjJgXQqDdXapt5uvv6nzrlOgnqUBlyslvcQqqASqnAQo8ChEKCAiT0N7ZBhAkEgUY3sbYBBICGAUYgMLXLyICCHhyGgoYCgoKBRip8uMFEM8PCgoKBRiA/OMFENAPEmcKZQohA7CEi7REQ1HfvNnduLYY3vRtdxMb1gwWWIOBlbE8HUCyMkAYpRc4TNm8w2d8XHyFE5DzFLOL9JdTuwSkVAjxFHfVwzjOmBrVdfgVHQYPd601zJkm7mMc/2AlTq2uN8VjdaS5"
+},
+"x402Version": 2
+}
+},
+"in_the_ledger": false
+},
+{
+"answer": "refused",
+"attempt": "launa secondo_che_riceve",
+"bundle": {
+"bundle_version": "apc-0.26",
+"payment_payload": {
+"accepted": {
+"amount": "1000",
+"asset": "0.0.0",
+"extra": {
+"feePayer": "0.0.9839454"
+},
+"maxTimeoutSeconds": 180,
+"network": "hedera:testnet",
+"payTo": "0.0.12123648",
+"scheme": "exact"
+},
+"payload": {
+"transaction": "CrMBKrABCkUKEQoICI7Q3tkGEB0SBRjextgEEgIYAxiAwtcvIgIIeHIjCiEKBwoCGGIQyAEKCgoFGKny4wUQlxEKCgoFGID84wUQ0A8SZwplCiEDsISLtERDUd+82d24thje9G13ExvWDBZYg4GVsTwdQLIyQJ/Jm7wrweQyJ5yy6IGgSKnJzkKKq5mP9lWosV0dVtG4ELWBf8QlcCrvRe9UBWVbMaKvkekuB0RDMT9Gu7HGEYIKswEqsAEKRQoRCggIjtDe2QYQHRIFGN7G2AQSAhgEGIDC1y8iAgh4ciMKIQoHCgIYYhDIAQoKCgUYqfLjBRCXEQoKCgUYgPzjBRDQDxJnCmUKIQOwhIu0RENR37zZ3bi2GN70bXcTG9YMFliDgZWxPB1AsjJA8Pb0eT1pfVQML9nwoPor6tbW7aNSPrO7LwHF8icoegMALCoUEHdOFmt5NiRWLTUWJDvsJ/2m89qbFxcJL8oZSAqzASqwAQpFChEKCAiO0N7ZBhAdEgUY3sbYBBICGAUYgMLXLyICCHhyIwohCgcKAhhiEMgBCgoKBRip8uMFEJcRCgoKBRiA/OMFENAPEmcKZQohA7CEi7REQ1HfvNnduLYY3vRtdxMb1gwWWIOBlbE8HUCyMkDzCRm6ARamYNnrTCFvEmLbBb3tUAptTa7tbMDe75e3lG6l/pXQBgtHPWi15MFcQhrG6HQeO+R3MTLNCrP6eqdx"
+},
+"x402Version": 2
+}
+},
+"in_the_ledger": false
+},
+{
+"answer": "refused",
+"attempt": "launa senza_firma",
+"bundle": {
+"bundle_version": "apc-0.26",
+"payment_payload": {
+"accepted": {
+"amount": "1000",
+"asset": "0.0.0",
+"extra": {
+"feePayer": "0.0.9839454"
+},
+"maxTimeoutSeconds": 180,
+"network": "hedera:testnet",
+"payTo": "0.0.12123648",
+"scheme": "exact"
+},
+"payload": {
+"transaction": "CkIqQAo8ChEKCAiL0N7ZBhAZEgUY3sbYBBICGAMYgMLXLyICCHhyGgoYCgoKBRip8uMFEM8PCgoKBRiA/OMFENAPEgAKQipACjwKEQoICIvQ3tkGEBkSBRjextgEEgIYBBiAwtcvIgIIeHIaChgKCgoFGKny4wUQzw8KCgoFGID84wUQ0A8SAApCKkAKPAoRCggIi9De2QYQGRIFGN7G2AQSAhgFGIDC1y8iAgh4choKGAoKCgUYqfLjBRDPDwoKCgUYgPzjBRDQDxIA"
+},
+"x402Version": 2
+}
+},
+"in_the_ledger": false
+},
+{
+"answer": "settlement_pending",
+"attempt": "launa senza_memo_lungo",
+"bundle": {
+"bundle_version": "apc-0.26",
+"payment_payload": {
+"accepted": {
+"amount": "1000",
+"asset": "0.0.0",
+"extra": {
+"feePayer": "0.0.9839454"
+},
+"maxTimeoutSeconds": 180,
+"network": "hedera:testnet",
+"payTo": "0.0.12123648",
+"scheme": "exact"
+},
+"payload": {
+"transaction": "CpECKo4CCqIBChEKCAiG0N7ZBhAWEgUY3sbYBBICGAMYgMLXLyICCHgyZMOgw6DDoMOgw6DDoMOgw6DDoMOgw6DDoMOgw6DDoMOgw6DDoMOgw6DDoMOgw6DDoMOgw6DDoMOgw6DDoMOgw6DDoMOgw6DDoMOgw6DDoMOgw6DDoMOgw6DDoMOgw6DDoMOgw6ByGgoYCgoKBRip8uMFEM8PCgoKBRiA/OMFENAPEmcKZQohA7CEi7REQ1HfvNnduLYY3vRtdxMb1gwWWIOBlbE8HUCyMkCyXeFx3rZWzIkhFsA7Wcb19xCNVerCPqy0GPCBltggsi3JKhY3zV8mfz+PlDfv/aaIATro9NuqXW8fBKX6c81VCpECKo4CCqIBChEKCAiG0N7ZBhAWEgUY3sbYBBICGAQYgMLXLyICCHgyZMOgw6DDoMOgw6DDoMOgw6DDoMOgw6DDoMOgw6DDoMOgw6DDoMOgw6DDoMOgw6DDoMOgw6DDoMOgw6DDoMOgw6DDoMOgw6DDoMOgw6DDoMOgw6DDoMOgw6DDoMOgw6DDoMOgw6ByGgoYCgoKBRip8uMFEM8PCgoKBRiA/OMFENAPEmcKZQohA7CEi7REQ1HfvNnduLYY3vRtdxMb1gwWWIOBlbE8HUCyMkBqvwm/Wqf+taQZoqb8uz8IYFetWgCmfIuBXsKxGv57ZnvX8vtfJAKCU+Umtn5gyIWNlPXlJ3pXOzPSGM9bJQclCpECKo4CCqIBChEKCAiG0N7ZBhAWEgUY3sbYBBICGAUYgMLXLyICCHgyZMOgw6DDoMOgw6DDoMOgw6DDoMOgw6DDoMOgw6DDoMOgw6DDoMOgw6DDoMOgw6DDoMOgw6DDoMOgw6DDoMOgw6DDoMOgw6DDoMOgw6DDoMOgw6DDoMOgw6DDoMOgw6DDoMOgw6ByGgoYCgoKBRip8uMFEM8PCgoKBRiA/OMFENAPEmcKZQohA7CEi7REQ1HfvNnduLYY3vRtdxMb1gwWWIOBlbE8HUCyMkDBYokJD0GulANr706uCnEHsb0kQVHUW/Oei3XR3b7y/iY5DKcNWLycFnvk+zAJA0w/7WUl9ploW14ZWHudZ1Wl"
+},
+"x402Version": 2
+}
+},
+"in_the_ledger": false
+},
+{
+"answer": "refused",
+"attempt": "launa sopra_il_saldo",
+"bundle": {
+"bundle_version": "apc-0.26",
+"payment_payload": {
+"accepted": {
+"amount": "5000000000",
+"asset": "0.0.0",
+"extra": {
+"feePayer": "0.0.9839454"
+},
+"maxTimeoutSeconds": 180,
+"network": "hedera:testnet",
+"payTo": "0.0.12123648",
+"scheme": "exact"
+},
+"payload": {
+"transaction": "CrABKq0BCkIKEQoICJPQ3tkGECMSBRjextgEEgIYAxiAwtcvIgIIeHIgCh4KDQoFGKny4wUQ/8evoCUKDQoFGID84wUQgMivoCUSZwplCiEDsISLtERDUd+82d24thje9G13ExvWDBZYg4GVsTwdQLIyQFhknanwDW15BTJqpugwDSkB5ugvYWDnPGqurVIFrS5UedgTSkZhTQdm1Vp1pTOAZUO7/nAHeqm/TYX9ZiJs16MKsAEqrQEKQgoRCggIk9De2QYQIxIFGN7G2AQSAhgEGIDC1y8iAgh4ciAKHgoNCgUYqfLjBRD/x6+gJQoNCgUYgPzjBRCAyK+gJRJnCmUKIQOwhIu0RENR37zZ3bi2GN70bXcTG9YMFliDgZWxPB1AsjJATSAYjy+z3NojdfVCJfK839tt9ZsmJKbpa6CpSbB6cmI/NnKIasEHCGeNrUn+2aAMtcc4YzjZOek7x0hsot1ZWgqwASqtAQpCChEKCAiT0N7ZBhAjEgUY3sbYBBICGAUYgMLXLyICCHhyIAoeCg0KBRip8uMFEP/Hr6AlCg0KBRiA/OMFEIDIr6AlEmcKZQohA7CEi7REQ1HfvNnduLYY3vRtdxMb1gwWWIOBlbE8HUCyMkDTSYnflHttJrN1uS4qT8xTi+wMivGR8m7jg9ZuSJ8h1nBOfuqYJrJ/63zf4zIx5MUZ2UV14hmG6Y/9ihzmjJxV"
+},
+"x402Version": 2
+}
+},
+"in_the_ledger": false
+},
+{
+"answer": "settlement_pending",
+"attempt": "launa stesso_numero_1",
+"bundle": {
+"bundle_version": "apc-0.26",
+"payment_payload": {
+"accepted": {
+"amount": "21",
+"asset": "0.0.0",
+"extra": {
+"feePayer": "0.0.9839454"
+},
+"maxTimeoutSeconds": 180,
+"network": "hedera:testnet",
+"payTo": "0.0.12123648",
+"scheme": "exact"
+},
+"payload": {
+"transaction": "CqkBKqYBCjsKEgoJCJXQ3tkGEIkGEgUY3sbYBBICGAMYgMLXLyICCHhyGAoWCgkKBRip8uMFECkKCQoFGID84wUQKhJnCmUKIQOwhIu0RENR37zZ3bi2GN70bXcTG9YMFliDgZWxPB1AsjJARWiKPU89pqq6Ncp+lkanNcis+6slPC7kF/O7qs0uXRcW3oaO2KpQFGsVuGUegopzp2MDdqBELX9skgPdOlWkGwqpASqmAQo7ChIKCQiV0N7ZBhCJBhIFGN7G2AQSAhgEGIDC1y8iAgh4chgKFgoJCgUYqfLjBRApCgkKBRiA/OMFECoSZwplCiEDsISLtERDUd+82d24thje9G13ExvWDBZYg4GVsTwdQLIyQMcaOdlNPffrHevBE0kyo5LIFEtLNtexyh8Jw8gMIUMbU/NzGAgUSP0HuAnPxlPbpiQk7c6xOojXYkDncVReq+EKqQEqpgEKOwoSCgkIldDe2QYQiQYSBRjextgEEgIYBRiAwtcvIgIIeHIYChYKCQoFGKny4wUQKQoJCgUYgPzjBRAqEmcKZQohA7CEi7REQ1HfvNnduLYY3vRtdxMb1gwWWIOBlbE8HUCyMkDi4JbphpNDXyJgONjuwxhHGWnIUfyy235O0qRIcQC7Z2D2AkVZZPnra+OH05Ctwux1QqSvabpck8GPiO/7PKjh"
+},
+"x402Version": 2
+}
+},
+"in_the_ledger": false
+},
+{
+"answer": "refused",
+"attempt": "launa stesso_numero_2",
+"bundle": {
+"bundle_version": "apc-0.26",
+"payment_payload": {
+"accepted": {
+"amount": "22",
+"asset": "0.0.0",
+"extra": {
+"feePayer": "0.0.9839454"
+},
+"maxTimeoutSeconds": 180,
+"network": "hedera:testnet",
+"payTo": "0.0.12123648",
+"scheme": "exact"
+},
+"payload": {
+"transaction": "CqkBKqYBCjsKEgoJCJXQ3tkGEIkGEgUY3sbYBBICGAMYgMLXLyICCHhyGAoWCgkKBRip8uMFECsKCQoFGID84wUQLBJnCmUKIQOwhIu0RENR37zZ3bi2GN70bXcTG9YMFliDgZWxPB1AsjJAmKsTVghiSW4S/v8awuBh/Pr2zSxSX8F5ANr4aVwtVKZVWTEox80GlxTULMnvmcwi0Sd7iM/WYQ/xm2vv2d3KUQqpASqmAQo7ChIKCQiV0N7ZBhCJBhIFGN7G2AQSAhgEGIDC1y8iAgh4chgKFgoJCgUYqfLjBRArCgkKBRiA/OMFECwSZwplCiEDsISLtERDUd+82d24thje9G13ExvWDBZYg4GVsTwdQLIyQNMZJIBYoyXDVgPe0ZE9jspPWJcutNOMMK9KtztkPEaeKaX/cVJaZDWNhfV38DFZNYVFjXv9ibXQaqm2pwmbpL0KqQEqpgEKOwoSCgkIldDe2QYQiQYSBRjextgEEgIYBRiAwtcvIgIIeHIYChYKCQoFGKny4wUQKwoJCgUYgPzjBRAsEmcKZQohA7CEi7REQ1HfvNnduLYY3vRtdxMb1gwWWIOBlbE8HUCyMkB13d07iCl7mjyvLGU8jR27cGedixmKGdFqu6YS/z7LzFxRUzTcKqLrdBjdSlBn4OO5MoaeeiozfwGOVR4U6a0A"
+},
+"x402Version": 2
+}
+},
+"in_the_ledger": false
+},
+{
+"answer": "settlement_pending",
+"attempt": "launa un_tinybar",
+"bundle": {
+"bundle_version": "apc-0.26",
+"payment_payload": {
+"accepted": {
+"amount": "1",
+"asset": "0.0.0",
+"extra": {
+"feePayer": "0.0.9839454"
+},
+"maxTimeoutSeconds": 180,
+"network": "hedera:testnet",
+"payTo": "0.0.12123648",
+"scheme": "exact"
+},
+"payload": {
+"transaction": "CqgBKqUBCjoKEQoICITQ3tkGEBUSBRjextgEEgIYAxiAwtcvIgIIeHIYChYKCQoFGKny4wUQAQoJCgUYgPzjBRACEmcKZQohA7CEi7REQ1HfvNnduLYY3vRtdxMb1gwWWIOBlbE8HUCyMkAZmng9rpX/oizzL6pbUXaphYccxzf9IMRTTsnLTJ6GqAqnjBHugEFHL9vViqQt17XBtZfSivFsdnVZ/pIocOJZCqgBKqUBCjoKEQoICITQ3tkGEBUSBRjextgEEgIYBBiAwtcvIgIIeHIYChYKCQoFGKny4wUQAQoJCgUYgPzjBRACEmcKZQohA7CEi7REQ1HfvNnduLYY3vRtdxMb1gwWWIOBlbE8HUCyMkB5zMwkTggsX80Va5YZjx7ChjB9ah8KCganIrmfHqOPm3nvxZ2wjCs3CpSoXppudx2IiDBvS36+p1oISmLY07XzCqgBKqUBCjoKEQoICITQ3tkGEBUSBRjextgEEgIYBRiAwtcvIgIIeHIYChYKCQoFGKny4wUQAQoJCgUYgPzjBRACEmcKZQohA7CEi7REQ1HfvNnduLYY3vRtdxMb1gwWWIOBlbE8HUCyMkC0+NgjfOnASsWwstBlxZHHeaVfRuNqj3n/zXI0/rUNwiGz5zePfZLowGk/qtskgbM2gqMDu/I5vs4X8ICOjMeX"
+},
+"x402Version": 2
+}
+},
+"in_the_ledger": false
+},
+{
+"answer": "refused",
+"attempt": "x402org altro_che_riceve",
+"bundle": {
+"bundle_version": "apc-0.26",
+"payment_payload": {
+"accepted": {
+"amount": "1000",
+"asset": "0.0.0",
+"extra": {
+"feePayer": "0.0.9185802"
+},
+"maxTimeoutSeconds": 180,
+"network": "hedera:testnet",
+"payTo": "0.0.12123648",
+"scheme": "exact"
+},
+"payload": {
+"transaction": "CqcBKqQBCjkKEQoICPrP3tkGEAwSBRiK1LAEEgIYAxiAwtcvIgIIeHIXChUKBwoCGGIQ0A8KCgoFGKny4wUQzw8SZwplCiEDsISLtERDUd+82d24thje9G13ExvWDBZYg4GVsTwdQLIyQMWyVQemXOJPTDT0oEOmIrnHEXa0hkzsdTG8+QK/VlPFdt7lS25lmauMjNU659GC4wXvkujkx0lvXfmTHQSawYMKpwEqpAEKOQoRCggI+s/e2QYQDBIFGIrUsAQSAhgEGIDC1y8iAgh4chcKFQoHCgIYYhDQDwoKCgUYqfLjBRDPDxJnCmUKIQOwhIu0RENR37zZ3bi2GN70bXcTG9YMFliDgZWxPB1AsjJA40+/vugzA2+qDSIhcYZvf0BqpZ8l3nr7xeQPlwhG7LEjN8D3Z8YzoCmJvqOcBnaeVpCAFy2xSTfEBvCvJPr3pgqnASqkAQo5ChEKCAj6z97ZBhAMEgUYitSwBBICGAUYgMLXLyICCHhyFwoVCgcKAhhiENAPCgoKBRip8uMFEM8PEmcKZQohA7CEi7REQ1HfvNnduLYY3vRtdxMb1gwWWIOBlbE8HUCyMkA2kT28sSDu3Rn0Q3YnO2iyVnRutNQeI9NNAH2hvz6STAepCJbrk4eGsWUZ72kcBB9ZyeohKZ40ssYHhnkjSEGs"
+},
+"x402Version": 2
+}
+},
+"in_the_ledger": false
+},
+{
+"answer": "refused",
+"attempt": "x402org altro_paga_commissione",
+"bundle": {
+"bundle_version": "apc-0.26",
+"payment_payload": {
+"accepted": {
+"amount": "1000",
+"asset": "0.0.0",
+"extra": {
+"feePayer": "0.0.9185802"
+},
+"maxTimeoutSeconds": 180,
+"network": "hedera:testnet",
+"payTo": "0.0.12123648",
+"scheme": "exact"
+},
+"payload": {
+"transaction": "CqoBKqcBCjwKEQoICPvP3tkGEA0SBRip8uMFEgIYAxiAwtcvIgIIeHIaChgKCgoFGKny4wUQzw8KCgoFGID84wUQ0A8SZwplCiEDsISLtERDUd+82d24thje9G13ExvWDBZYg4GVsTwdQLIyQMAWuzGhBphlIrFFEWw4WMAU5AZTGLGxoKs4BZaqcDGScw4W00ogQqn+YGfO9499HxjGBGstzuLB2/ugnr3ilQwKqgEqpwEKPAoRCggI+8/e2QYQDRIFGKny4wUSAhgEGIDC1y8iAgh4choKGAoKCgUYqfLjBRDPDwoKCgUYgPzjBRDQDxJnCmUKIQOwhIu0RENR37zZ3bi2GN70bXcTG9YMFliDgZWxPB1AsjJANjePqGOuMWxdK3RI0mC/yQVRaTgw8hXuXmyOp1bXH9UPM+ppLrqTxf+sREHT3/7N/5Fc1vEVXUI9sY3STB0vPwqqASqnAQo8ChEKCAj7z97ZBhANEgUYqfLjBRICGAUYgMLXLyICCHhyGgoYCgoKBRip8uMFEM8PCgoKBRiA/OMFENAPEmcKZQohA7CEi7REQ1HfvNnduLYY3vRtdxMb1gwWWIOBlbE8HUCyMkBm+scYxz/xp+0IBfoldWpA48OQZrXW6pENTSK3kpbS8QEivF5fGbyG0JBXKylfuEv14AprVZHCKtU7Gp2DAvim"
+},
+"x402Version": 2
+}
+},
+"in_the_ledger": false
+},
+{
+"answer": "settled",
+"attempt": "x402org durata_massima_180",
+"bundle": {
+"bundle_version": "apc-0.26",
+"chain_tx": {
+"charged_tx_fee": 455632,
+"consensus_timestamp": "1798809598.032922104",
+"memo_base64": "",
+"name": "CRYPTOTRANSFER",
+"nonce": 0,
+"result": "SUCCESS",
+"scheduled": false,
+"staking_reward_transfers": [],
+"token_transfers": [],
+"transaction_id": "0.0.9185802-1798809591-000000004",
+"transfers": [
+{
+"account": "0.0.802",
+"amount": 455632
+},
+{
+"account": "0.0.9185802",
+"amount": -455632
+},
+{
+"account": "0.0.12122409",
+"amount": -1000
+},
+{
+"account": "0.0.12123648",
+"amount": 1000
+}
+]
+},
+"payment_payload": {
+"accepted": {
+"amount": "1000",
+"asset": "0.0.0",
+"extra": {
+"feePayer": "0.0.9185802"
+},
+"maxTimeoutSeconds": 180,
+"network": "hedera:testnet",
+"payTo": "0.0.12123648",
+"scheme": "exact"
+},
+"payload": {
+"transaction": "CqsBKqgBCj0KEQoICPfP3tkGEAQSBRiK1LAEEgIYAxiAwtcvIgMItAFyGgoYCgoKBRip8uMFEM8PCgoKBRiA/OMFENAPEmcKZQohA7CEi7REQ1HfvNnduLYY3vRtdxMb1gwWWIOBlbE8HUCyMkB2Ege1LnS3l3IIgzeM70Bn8mx6qkPRauz9J/fXm4Kh/m4ZsB/7qfbreAVOHrC7XDPY4ptFy116CJBxAeNycz4LCqsBKqgBCj0KEQoICPfP3tkGEAQSBRiK1LAEEgIYBBiAwtcvIgMItAFyGgoYCgoKBRip8uMFEM8PCgoKBRiA/OMFENAPEmcKZQohA7CEi7REQ1HfvNnduLYY3vRtdxMb1gwWWIOBlbE8HUCyMkDrcxNjHFiiYRVSMnA7N6yPd76aGoAUAQlj1Dxz0qdkXCdnTvQBu81JWpPnEgKBbVvB1s4cyDAPd6Elm4HTQgogCqsBKqgBCj0KEQoICPfP3tkGEAQSBRiK1LAEEgIYBRiAwtcvIgMItAFyGgoYCgoKBRip8uMFEM8PCgoKBRiA/OMFENAPEmcKZQohA7CEi7REQ1HfvNnduLYY3vRtdxMb1gwWWIOBlbE8HUCyMkBiy54uZ0iq3Z6tL+4j3etVLtupf+PyN21DVSBJuh62TlU6yeka2/FszjmygHmr6ysLy9TyoBhR/aEFjMX9CBmL"
+},
+"x402Version": 2
+},
+"settlement": {
+"network": "hedera:testnet",
+"payer": "0.0.12122409",
+"success": true,
+"transaction": "0.0.9185802@1798809591.000000004"
+}
+},
+"in_the_ledger": true
+},
+{
+"answer": "refused",
+"attempt": "x402org firma_di_chi_riceve",
+"bundle": {
+"bundle_version": "apc-0.26",
+"payment_payload": {
+"accepted": {
+"amount": "1000",
+"asset": "0.0.0",
+"extra": {
+"feePayer": "0.0.9185802"
+},
+"maxTimeoutSeconds": 180,
+"network": "hedera:testnet",
+"payTo": "0.0.12123648",
+"scheme": "exact"
+},
+"payload": {
+"transaction": "CqoBKqcBCjwKEQoICPnP3tkGEAUSBRiK1LAEEgIYAxiAwtcvIgIIeHIaChgKCgoFGKny4wUQzw8KCgoFGID84wUQ0A8SZwplCiEDHfgAPtRJCVChDHgdPJKlcCqfjFsnmBXuY4yAxEh+O/wyQJUV/l17Z85lkVpxpiBxgGzBPZCJgwep75fJXHqcBr9rIYK3x+LKrnc/SR7qVCLYwoi8kWl3JagDvCSKEHjre1YKqgEqpwEKPAoRCggI+c/e2QYQBRIFGIrUsAQSAhgEGIDC1y8iAgh4choKGAoKCgUYqfLjBRDPDwoKCgUYgPzjBRDQDxJnCmUKIQMd+AA+1EkJUKEMeB08kqVwKp+MWyeYFe5jjIDESH47/DJAWVk2n2giec+Eb7X5AxvWSNJKW+7dj6Gx+qTtHtAm0DYJpcXRRLuLvTa8/XRtvWoyyy76kQAcZKqpd6013HFYjgqqASqnAQo8ChEKCAj5z97ZBhAFEgUYitSwBBICGAUYgMLXLyICCHhyGgoYCgoKBRip8uMFEM8PCgoKBRiA/OMFENAPEmcKZQohAx34AD7USQlQoQx4HTySpXAqn4xbJ5gV7mOMgMRIfjv8MkBCPMKUFXynFT/MgEeNhJkSpvA7CTyuGyERS1KCTX1HpFZtMfH9UqoT9WXH7yAfg4v6yj/PALm8snqvqAZfOqYX"
+},
+"x402Version": 2
+}
+},
+"in_the_ledger": false
+},
+{
+"answer": "refused",
+"attempt": "x402org firma_rovinata",
+"bundle": {
+"bundle_version": "apc-0.26",
+"payment_payload": {
+"accepted": {
+"amount": "1000",
+"asset": "0.0.0",
+"extra": {
+"feePayer": "0.0.9185802"
+},
+"maxTimeoutSeconds": 180,
+"network": "hedera:testnet",
+"payTo": "0.0.12123648",
+"scheme": "exact"
+},
+"payload": {
+"transaction": "CqoBKqcBCjwKEQoICPnP3tkGEAcSBRiK1LAEEgIYAxiAwtcvIgIIeHIaChgKCgoFGKny4wUQzw8KCgoFGID84wUQ0A8SZwplCiEDsISLtERDUd+82d24thje9G13ExvWDBZYg4GVsTwdQLIyQGzgnRflKAxTvjT9VMj2duSaosFGiQ6DMRuxdANfKPPMBgvdomXAufbujCwRtOATjfZQ0Jhg4nMLkBQ55sDSRMQKqgEqpwEKPAoRCggI+c/e2QYQBxIFGIrUsAQSAhgEGIDC1y8iAgh4choKGAoKCgUYqfLjBRDPDwoKCgUYgPzjBRDQDxJnCmUKIQOwhIu0RENR37zZ3bi2GN70bXcTG9YMFliDgZWxPB1AsjJAFamvUIKk6aV/sS/vSFRrVsp6yoPa1dIhHQXWjs4hU6Zq148Lu7kRlGGUgfIzb2ShIISCHJWb4Wex3tbxJ+wkrAqqASqnAQo8ChEKCAj5z97ZBhAHEgUYitSwBBICGAUYgMLXLyICCHhyGgoYCgoKBRip8uMFEM8PCgoKBRiA/OMFENAPEmcKZQohA7CEi7REQ1HfvNnduLYY3vRtdxMb1gwWWIOBlbE8HUCyMkB6rcppfcneR3tulfOrrpJvwKEmQ7+hLt6k7Ohb29Oy/3Eg2PILFNmJSBxFUd7Vt2TJ6XvG7GTU8hl72mJ7l9BK"
+},
+"x402Version": 2
+}
+},
+"in_the_ledger": false
+},
+{
+"answer": "transaction_failed",
+"attempt": "x402org gia_scaduto",
+"bundle": {
+"bundle_version": "apc-0.26",
+"payment_payload": {
+"accepted": {
+"amount": "1000",
+"asset": "0.0.0",
+"extra": {
+"feePayer": "0.0.9185802"
+},
+"maxTimeoutSeconds": 180,
+"network": "hedera:testnet",
+"payTo": "0.0.12123648",
+"scheme": "exact"
+},
+"payload": {
+"transaction": "CqoBKqcBCjwKEQoICPDM3tkGEA4SBRiK1LAEEgIYAxiAwtcvIgIIeHIaChgKCgoFGKny4wUQzw8KCgoFGID84wUQ0A8SZwplCiEDsISLtERDUd+82d24thje9G13ExvWDBZYg4GVsTwdQLIyQLXdGYP2Cjvb9GNpb6aPYSIMUvoOJJx8KDcqaRFOMxoVFbX548X6nn8B8O406Q8eTciz0Da41vyXGFvSG00ck9IKqgEqpwEKPAoRCggI8Mze2QYQDhIFGIrUsAQSAhgEGIDC1y8iAgh4choKGAoKCgUYqfLjBRDPDwoKCgUYgPzjBRDQDxJnCmUKIQOwhIu0RENR37zZ3bi2GN70bXcTG9YMFliDgZWxPB1AsjJAap/m0XEqboJuMmu00oVIbJV+XbiXuRcfs2SKuyy4W7R7X53TEIkuYNV9XD5N1W0gp+gUaDGV4MBEsevuoB67bgqqASqnAQo8ChEKCAjwzN7ZBhAOEgUYitSwBBICGAUYgMLXLyICCHhyGgoYCgoKBRip8uMFEM8PCgoKBRiA/OMFENAPEmcKZQohA7CEi7REQ1HfvNnduLYY3vRtdxMb1gwWWIOBlbE8HUCyMkDLigDwU4Ci6RpxxMwRNo3R2UQ4lyz9eBP1V4w7RiuB9WWi90N7w/loaPJDM/raCREh0KrEDauezByMdmTj7kS9"
+},
+"x402Version": 2
+}
+},
+"in_the_ledger": false
+},
+{
+"answer": "settled",
+"attempt": "x402org giusto",
+"bundle": {
+"bundle_version": "apc-0.26",
+"chain_tx": {
+"charged_tx_fee": 455632,
+"consensus_timestamp": "1798809593.286618358",
+"memo_base64": "",
+"name": "CRYPTOTRANSFER",
+"nonce": 0,
+"result": "SUCCESS",
+"scheduled": false,
+"staking_reward_transfers": [],
+"token_transfers": [],
+"transaction_id": "0.0.9185802-1798809586-000000001",
+"transfers": [
+{
+"account": "0.0.802",
+"amount": 455632
+},
+{
+"account": "0.0.9185802",
+"amount": -455632
+},
+{
+"account": "0.0.12122409",
+"amount": -1000
+},
+{
+"account": "0.0.12123648",
+"amount": 1000
+}
+]
+},
+"payment_payload": {
+"accepted": {
+"amount": "1000",
+"asset": "0.0.0",
+"extra": {
+"feePayer": "0.0.9185802"
+},
+"maxTimeoutSeconds": 180,
+"network": "hedera:testnet",
+"payTo": "0.0.12123648",
+"scheme": "exact"
+},
+"payload": {
+"transaction": "CqoBKqcBCjwKEQoICPLP3tkGEAESBRiK1LAEEgIYAxiAwtcvIgIIeHIaChgKCgoFGKny4wUQzw8KCgoFGID84wUQ0A8SZwplCiEDsISLtERDUd+82d24thje9G13ExvWDBZYg4GVsTwdQLIyQG3qdQd/pGjGYKXPb845Cvhl5eyuMp0kIst072PYPJC+CCbYT3rAnelLBR8c4vAXCDTj1X1oGJ0yYgltSRZdeCAKqgEqpwEKPAoRCggI8s/e2QYQARIFGIrUsAQSAhgEGIDC1y8iAgh4choKGAoKCgUYqfLjBRDPDwoKCgUYgPzjBRDQDxJnCmUKIQOwhIu0RENR37zZ3bi2GN70bXcTG9YMFliDgZWxPB1AsjJAZJYSK/zI6MN1XG48BDAGcrkTUqa+XjDYvxgV9VW5amQO0UpTSKFNF/dCEAm3byMhmRcQwlx+TSG9FAQf597f2wqqASqnAQo8ChEKCAjyz97ZBhABEgUYitSwBBICGAUYgMLXLyICCHhyGgoYCgoKBRip8uMFEM8PCgoKBRiA/OMFENAPEmcKZQohA7CEi7REQ1HfvNnduLYY3vRtdxMb1gwWWIOBlbE8HUCyMkAfFq8AQNRWVsM5AH5VUvav2SFlR660xMQhPahwXLHTmGj3AXR7gOKDiJMX3rn9qd/M83n4tIwFa1UFgtzCQzcn"
+},
+"x402Version": 2
+},
+"settlement": {
+"network": "hedera:testnet",
+"payer": "0.0.12122409",
+"success": true,
+"transaction": "0.0.9185802@1798809586.000000001"
+}
+},
+"in_the_ledger": true
+},
+{
+"answer": "refused",
+"attempt": "x402org importo_maggiore",
+"bundle": {
+"bundle_version": "apc-0.26",
+"payment_payload": {
+"accepted": {
+"amount": "1000",
+"asset": "0.0.0",
+"extra": {
+"feePayer": "0.0.9185802"
+},
+"maxTimeoutSeconds": 180,
+"network": "hedera:testnet",
+"payTo": "0.0.12123648",
+"scheme": "exact"
+},
+"payload": {
+"transaction": "CqoBKqcBCjwKEQoICPrP3tkGEAkSBRiK1LAEEgIYAxiAwtcvIgIIeHIaChgKCgoFGKny4wUQ0Q8KCgoFGID84wUQ0g8SZwplCiEDsISLtERDUd+82d24thje9G13ExvWDBZYg4GVsTwdQLIyQK7oSKpGSPbguN9bI1wwMnCOtnO46WKrqrBmLa7M3cJ6Lr7R2KvPUwSiaPvwyzax1POlznsaWGrLAnPjMPVOk3IKqgEqpwEKPAoRCggI+s/e2QYQCRIFGIrUsAQSAhgEGIDC1y8iAgh4choKGAoKCgUYqfLjBRDRDwoKCgUYgPzjBRDSDxJnCmUKIQOwhIu0RENR37zZ3bi2GN70bXcTG9YMFliDgZWxPB1AsjJAiwamct9l0DL4QaqtbFvWgqXxBocPdb4ru9zIzcXQ45g+8KAWlXCwk50bD7JX9e5aTV1xpas0VUwxFCaN5agBtgqqASqnAQo8ChEKCAj6z97ZBhAJEgUYitSwBBICGAUYgMLXLyICCHhyGgoYCgoKBRip8uMFENEPCgoKBRiA/OMFENIPEmcKZQohA7CEi7REQ1HfvNnduLYY3vRtdxMb1gwWWIOBlbE8HUCyMkBbeVzUPLMFsmWX74Okh9s5L4Peke7SfBgQ6xtmxHBFwhpQElQ8VIO/g19vs/otsz+9L7cJ8kOqOLrIMH+lT3YK"
+},
+"x402Version": 2
+}
+},
+"in_the_ledger": false
+},
+{
+"answer": "refused",
+"attempt": "x402org importo_minore",
+"bundle": {
+"bundle_version": "apc-0.26",
+"payment_payload": {
+"accepted": {
+"amount": "1000",
+"asset": "0.0.0",
+"extra": {
+"feePayer": "0.0.9185802"
+},
+"maxTimeoutSeconds": 180,
+"network": "hedera:testnet",
+"payTo": "0.0.12123648",
+"scheme": "exact"
+},
+"payload": {
+"transaction": "CqoBKqcBCjwKEQoICPnP3tkGEAgSBRiK1LAEEgIYAxiAwtcvIgIIeHIaChgKCgoFGKny4wUQzQ8KCgoFGID84wUQzg8SZwplCiEDsISLtERDUd+82d24thje9G13ExvWDBZYg4GVsTwdQLIyQAsuaOR13kSzHG5gEfRP7ZWOO21oL4uXwz/w/dP62cSeUEYYNaIz5/P5w7b8gQ1d9GHD2Nfnr5KRU1x8tYWnUOcKqgEqpwEKPAoRCggI+c/e2QYQCBIFGIrUsAQSAhgEGIDC1y8iAgh4choKGAoKCgUYqfLjBRDNDwoKCgUYgPzjBRDODxJnCmUKIQOwhIu0RENR37zZ3bi2GN70bXcTG9YMFliDgZWxPB1AsjJACNea4jfJNt0c02erz0B/ihenxytkMCz2VlH/Lza1GZZDvanrmW8in25fe3JleFDmYYFXYsAWfa2mIEORSuedEgqqASqnAQo8ChEKCAj5z97ZBhAIEgUYitSwBBICGAUYgMLXLyICCHhyGgoYCgoKBRip8uMFEM0PCgoKBRiA/OMFEM4PEmcKZQohA7CEi7REQ1HfvNnduLYY3vRtdxMb1gwWWIOBlbE8HUCyMkBs+LOg8PQfj2MlIuVnOJWyqqkpwtAXRsCa1O1s/gmL5mouGUwvOPkRp2jx3zc6ADKstQhb9YZZ8ahXh7Z7cPRw"
+},
+"x402Version": 2
+}
+},
+"in_the_ledger": false
+},
+{
+"answer": "settled",
+"attempt": "x402org insieme_1",
+"bundle": {
+"bundle_version": "apc-0.26",
+"chain_tx": {
+"charged_tx_fee": 455632,
+"consensus_timestamp": "1798809604.566559576",
+"memo_base64": "",
+"name": "CRYPTOTRANSFER",
+"nonce": 0,
+"result": "SUCCESS",
+"scheduled": false,
+"staking_reward_transfers": [],
+"token_transfers": [],
+"transaction_id": "0.0.9185802-1798809597-000000018",
+"transfers": [
+{
+"account": "0.0.802",
+"amount": 455632
+},
+{
+"account": "0.0.9185802",
+"amount": -455632
+},
+{
+"account": "0.0.12122409",
+"amount": -11
+},
+{
+"account": "0.0.12123648",
+"amount": 11
+}
+]
+},
+"payment_payload": {
+"accepted": {
+"amount": "11",
+"asset": "0.0.0",
+"extra": {
+"feePayer": "0.0.9185802"
+},
+"maxTimeoutSeconds": 180,
+"network": "hedera:testnet",
+"payTo": "0.0.12123648",
+"scheme": "exact"
+},
+"payload": {
+"transaction": "CqgBKqUBCjoKEQoICP3P3tkGEBISBRiK1LAEEgIYAxiAwtcvIgIIeHIYChYKCQoFGKny4wUQFQoJCgUYgPzjBRAWEmcKZQohA7CEi7REQ1HfvNnduLYY3vRtdxMb1gwWWIOBlbE8HUCyMkAq4y73gkb3o6HtfI4t3UMdTr6Cm5WFIy9fr1G1fIZ0Gk1rIvqzEqPvNI7CYwT1wNGfny2utvXIlZFo3A+JfdncCqgBKqUBCjoKEQoICP3P3tkGEBISBRiK1LAEEgIYBBiAwtcvIgIIeHIYChYKCQoFGKny4wUQFQoJCgUYgPzjBRAWEmcKZQohA7CEi7REQ1HfvNnduLYY3vRtdxMb1gwWWIOBlbE8HUCyMkAagX8ITKqi9Cs6vaz03ah5rYDtvPhDRJ6gA/B3NegbqEPjoSdVnhtHy4NcI0XK2pPimTW+eWuwYM8k9NhQgjq4CqgBKqUBCjoKEQoICP3P3tkGEBISBRiK1LAEEgIYBRiAwtcvIgIIeHIYChYKCQoFGKny4wUQFQoJCgUYgPzjBRAWEmcKZQohA7CEi7REQ1HfvNnduLYY3vRtdxMb1gwWWIOBlbE8HUCyMkBwyJ5CW/93qSUwZsVcwYvZK2sPw4MDvcCidJTYW3vKMXDryCefOg4Mgp2RsurCU+ADXTuqKAF31JkN89rZpPIl"
+},
+"x402Version": 2
+},
+"settlement": {
+"network": "hedera:testnet",
+"payer": "0.0.12122409",
+"success": true,
+"transaction": "0.0.9185802@1798809597.000000018"
+}
+},
+"in_the_ledger": true
+},
+{
+"answer": "settled",
+"attempt": "x402org insieme_2",
+"bundle": {
+"bundle_version": "apc-0.26",
+"chain_tx": {
+"charged_tx_fee": 455632,
+"consensus_timestamp": "1798809604.626584006",
+"memo_base64": "",
+"name": "CRYPTOTRANSFER",
+"nonce": 0,
+"result": "SUCCESS",
+"scheduled": false,
+"staking_reward_transfers": [],
+"token_transfers": [],
+"transaction_id": "0.0.9185802-1798809597-000000019",
+"transfers": [
+{
+"account": "0.0.802",
+"amount": 455632
+},
+{
+"account": "0.0.9185802",
+"amount": -455632
+},
+{
+"account": "0.0.12122409",
+"amount": -12
+},
+{
+"account": "0.0.12123648",
+"amount": 12
+}
+]
+},
+"payment_payload": {
+"accepted": {
+"amount": "12",
+"asset": "0.0.0",
+"extra": {
+"feePayer": "0.0.9185802"
+},
+"maxTimeoutSeconds": 180,
+"network": "hedera:testnet",
+"payTo": "0.0.12123648",
+"scheme": "exact"
+},
+"payload": {
+"transaction": "CqgBKqUBCjoKEQoICP3P3tkGEBMSBRiK1LAEEgIYAxiAwtcvIgIIeHIYChYKCQoFGKny4wUQFwoJCgUYgPzjBRAYEmcKZQohA7CEi7REQ1HfvNnduLYY3vRtdxMb1gwWWIOBlbE8HUCyMkCXVmpcJ3O+decjHDmdZyDELKapwBDJoYjPzTRlAJeB/h8jY2MGGyz+1mcIiV7iJlYMY+eszMttNjiJZGbMXxJtCqgBKqUBCjoKEQoICP3P3tkGEBMSBRiK1LAEEgIYBBiAwtcvIgIIeHIYChYKCQoFGKny4wUQFwoJCgUYgPzjBRAYEmcKZQohA7CEi7REQ1HfvNnduLYY3vRtdxMb1gwWWIOBlbE8HUCyMkAxGNR8nezSZ8jSffIbuZJ7qoz9jnIP4UzQQImgX0vd5X1KvEhxt4CcXbEfVe01gOAsaIDeWF5Oy2smNjQkI1+7CqgBKqUBCjoKEQoICP3P3tkGEBMSBRiK1LAEEgIYBRiAwtcvIgIIeHIYChYKCQoFGKny4wUQFwoJCgUYgPzjBRAYEmcKZQohA7CEi7REQ1HfvNnduLYY3vRtdxMb1gwWWIOBlbE8HUCyMkB3gLSQay/Mnzzqc5GwwC075wKaDhWuOrNzg+4AWDfIv0pmW6Sv+AnPaTLpPluotPfkbUewMGyGt7tw//JCQdG2"
+},
+"x402Version": 2
+},
+"settlement": {
+"network": "hedera:testnet",
+"payer": "0.0.12122409",
+"success": true,
+"transaction": "0.0.9185802@1798809597.000000019"
+}
+},
+"in_the_ledger": true
+},
+{
+"answer": "transaction_failed",
+"attempt": "x402org nel_futuro",
+"bundle": {
+"bundle_version": "apc-0.26",
+"payment_payload": {
+"accepted": {
+"amount": "1000",
+"asset": "0.0.0",
+"extra": {
+"feePayer": "0.0.9185802"
+},
+"maxTimeoutSeconds": 180,
+"network": "hedera:testnet",
+"payTo": "0.0.12123648",
+"scheme": "exact"
+},
+"payload": {
+"transaction": "CqoBKqcBCjwKEQoICNnU3tkGEA8SBRiK1LAEEgIYAxiAwtcvIgIIeHIaChgKCgoFGKny4wUQzw8KCgoFGID84wUQ0A8SZwplCiEDsISLtERDUd+82d24thje9G13ExvWDBZYg4GVsTwdQLIyQNjrwsrL4oUiN7qPWcYIDDqnQt51UpQpZrADUpL29lwaP7t0BhYmBVilY83XykF2XNyPTIsSv71O3PR7J2mNc/4KqgEqpwEKPAoRCggI2dTe2QYQDxIFGIrUsAQSAhgEGIDC1y8iAgh4choKGAoKCgUYqfLjBRDPDwoKCgUYgPzjBRDQDxJnCmUKIQOwhIu0RENR37zZ3bi2GN70bXcTG9YMFliDgZWxPB1AsjJAJBG240poV3m+909+JY+h7dGOXIuB9o4KtFraWMJeofEEBV+b9/urWMGahVOn2lS8Gk4UK8xieN0sOkwPVYv26wqqASqnAQo8ChEKCAjZ1N7ZBhAPEgUYitSwBBICGAUYgMLXLyICCHhyGgoYCgoKBRip8uMFEM8PCgoKBRiA/OMFENAPEmcKZQohA7CEi7REQ1HfvNnduLYY3vRtdxMb1gwWWIOBlbE8HUCyMkAU3TYi8GVquLr24wEPDXYR1KdNje9LqgLwvlGjlkKy+ghWZv/w+N4Vf7j3bNGeXZpoMpOKtQQ1CTSiDKKsHrXI"
+},
+"x402Version": 2
+}
+},
+"in_the_ledger": false
+},
+{
+"answer": "refused",
+"attempt": "x402org paga_anche_il_servizio",
+"bundle": {
+"bundle_version": "apc-0.26",
+"payment_payload": {
+"accepted": {
+"amount": "1000",
+"asset": "0.0.0",
+"extra": {
+"feePayer": "0.0.9185802"
+},
+"maxTimeoutSeconds": 180,
+"network": "hedera:testnet",
+"payTo": "0.0.12123648",
+"scheme": "exact"
+},
+"payload": {
+"transaction": "CrYBKrMBCkgKEQoICPrP3tkGEAsSBRiK1LAEEgIYAxiAwtcvIgIIeHImCiQKCgoFGIrUsAQQxwEKCgoFGKny4wUQhw4KCgoFGID84wUQ0A8SZwplCiEDsISLtERDUd+82d24thje9G13ExvWDBZYg4GVsTwdQLIyQFxBNhGJ29ITeNiidAY0f/CzK1WIxWOlSuXLrO0ybKs8Oaqg5qxdnsUms9QBFjUKcCf8FHCaZtFvY5JHkPWQEwsKtgEqswEKSAoRCggI+s/e2QYQCxIFGIrUsAQSAhgEGIDC1y8iAgh4ciYKJAoKCgUYitSwBBDHAQoKCgUYqfLjBRCHDgoKCgUYgPzjBRDQDxJnCmUKIQOwhIu0RENR37zZ3bi2GN70bXcTG9YMFliDgZWxPB1AsjJAMvKhq9u4ntg/tifuDtKIxbnkyL8w4GGLIzobJ7WdanE2nKZ4tgd+51tEvFZxIseeQKhv4vSEo/p98ZuI5c1mpQq2ASqzAQpIChEKCAj6z97ZBhALEgUYitSwBBICGAUYgMLXLyICCHhyJgokCgoKBRiK1LAEEMcBCgoKBRip8uMFEIcOCgoKBRiA/OMFENAPEmcKZQohA7CEi7REQ1HfvNnduLYY3vRtdxMb1gwWWIOBlbE8HUCyMkB5FvUBEAZn01C+Q0Wp63lJZDOadwiSO0XgEqBa4XDF8BuIIxfaRGSWiQjBk9MjfZZKUQ2cks/0HmbMKXu3FFKh"
+},
+"x402Version": 2
+}
+},
+"in_the_ledger": false
+},
+{
+"answer": "refused",
+"attempt": "x402org rete_cambiata",
+"bundle": {
+"bundle_version": "apc-0.26",
+"payment_payload": {
+"accepted": {
+"amount": "1000",
+"asset": "0.0.0",
+"extra": {
+"feePayer": "0.0.9185802"
+},
+"maxTimeoutSeconds": 180,
+"network": "hedera:mainnet",
+"payTo": "0.0.12123648",
+"scheme": "exact"
+},
+"payload": {
+"transaction": "CqoBKqcBCjwKEQoICP3P3tkGEBESBRiK1LAEEgIYAxiAwtcvIgIIeHIaChgKCgoFGKny4wUQzw8KCgoFGID84wUQ0A8SZwplCiEDsISLtERDUd+82d24thje9G13ExvWDBZYg4GVsTwdQLIyQBRkEY6Z7ODZr2B1fPougcLjctJSqDkBLwuYnZ4dzu8KNV7WWWt2+a2PD51+vSXUkIlFPg56CG1xq4E1twSmM5gKqgEqpwEKPAoRCggI/c/e2QYQERIFGIrUsAQSAhgEGIDC1y8iAgh4choKGAoKCgUYqfLjBRDPDwoKCgUYgPzjBRDQDxJnCmUKIQOwhIu0RENR37zZ3bi2GN70bXcTG9YMFliDgZWxPB1AsjJA41zBRudC8S0BRvPYymxuwVMXMGuzF0aPh53aQuuys0x+xntdQP9nVkijHlaGvgMca2VhDxZJodG1LvuOQnIA0QqqASqnAQo8ChEKCAj9z97ZBhAREgUYitSwBBICGAUYgMLXLyICCHhyGgoYCgoKBRip8uMFEM8PCgoKBRiA/OMFENAPEmcKZQohA7CEi7REQ1HfvNnduLYY3vRtdxMb1gwWWIOBlbE8HUCyMkACMg66Ts+AtyQlC/38Y0nNZzgsB5F2O06XkhtjDxAPsj+8u/OUq5I49qCgyxneow0QNt7hnB8g9nshREbscVpQ"
+},
+"x402Version": 2
+}
+},
+"in_the_ledger": false
+},
+{
+"answer": "refused",
+"attempt": "x402org secondo_che_riceve",
+"bundle": {
+"bundle_version": "apc-0.26",
+"payment_payload": {
+"accepted": {
+"amount": "1000",
+"asset": "0.0.0",
+"extra": {
+"feePayer": "0.0.9185802"
+},
+"maxTimeoutSeconds": 180,
+"network": "hedera:testnet",
+"payTo": "0.0.12123648",
+"scheme": "exact"
+},
+"payload": {
+"transaction": "CrMBKrABCkUKEQoICPrP3tkGEAoSBRiK1LAEEgIYAxiAwtcvIgIIeHIjCiEKBwoCGGIQyAEKCgoFGKny4wUQlxEKCgoFGID84wUQ0A8SZwplCiEDsISLtERDUd+82d24thje9G13ExvWDBZYg4GVsTwdQLIyQEUGEaCHK/KSADMz+3N6Je2tf6rAA5TLiY6/LY/hrIuRZknvwk17HbI5bqzjXQUOlai8Xci8eFrAsl/jVZj1uA4KswEqsAEKRQoRCggI+s/e2QYQChIFGIrUsAQSAhgEGIDC1y8iAgh4ciMKIQoHCgIYYhDIAQoKCgUYqfLjBRCXEQoKCgUYgPzjBRDQDxJnCmUKIQOwhIu0RENR37zZ3bi2GN70bXcTG9YMFliDgZWxPB1AsjJAjlIGHpPcJz9FlpkvP9fRfb4FC6ji93fkBIzCpgd+CgA0RvYT5oF0+Z3nluTTQhmA4jAN2vSA7mYrT4Ov9rGy/wqzASqwAQpFChEKCAj6z97ZBhAKEgUYitSwBBICGAUYgMLXLyICCHhyIwohCgcKAhhiEMgBCgoKBRip8uMFEJcRCgoKBRiA/OMFENAPEmcKZQohA7CEi7REQ1HfvNnduLYY3vRtdxMb1gwWWIOBlbE8HUCyMkDNgyJSIpZjZXnn5Xrk/4iavJxYKF8Qdo/48vMkKYkrTnpDRV3a+yqDCGHxSraXWsz6C9sb9MOa5iWyM9EGhUeP"
+},
+"x402Version": 2
+}
+},
+"in_the_ledger": false
+},
+{
+"answer": "refused",
+"attempt": "x402org senza_firma",
+"bundle": {
+"bundle_version": "apc-0.26",
+"payment_payload": {
+"accepted": {
+"amount": "1000",
+"asset": "0.0.0",
+"extra": {
+"feePayer": "0.0.9185802"
+},
+"maxTimeoutSeconds": 180,
+"network": "hedera:testnet",
+"payTo": "0.0.12123648",
+"scheme": "exact"
+},
+"payload": {
+"transaction": "CkIqQAo8ChEKCAj5z97ZBhAGEgUYitSwBBICGAMYgMLXLyICCHhyGgoYCgoKBRip8uMFEM8PCgoKBRiA/OMFENAPEgAKQipACjwKEQoICPnP3tkGEAYSBRiK1LAEEgIYBBiAwtcvIgIIeHIaChgKCgoFGKny4wUQzw8KCgoFGID84wUQ0A8SAApCKkAKPAoRCggI+c/e2QYQBhIFGIrUsAQSAhgFGIDC1y8iAgh4choKGAoKCgUYqfLjBRDPDwoKCgUYgPzjBRDQDxIA"
+},
+"x402Version": 2
+}
+},
+"in_the_ledger": false
+},
+{
+"answer": "settled",
+"attempt": "x402org senza_memo_lungo",
+"bundle": {
+"bundle_version": "apc-0.26",
+"chain_tx": {
+"charged_tx_fee": 455632,
+"consensus_timestamp": "1798809596.466582104",
+"memo_base64": "w6DDoMOgw6DDoMOgw6DDoMOgw6DDoMOgw6DDoMOgw6DDoMOgw6DDoMOgw6DDoMOgw6DDoMOgw6DDoMOgw6DDoMOgw6DDoMOgw6DDoMOgw6DDoMOgw6DDoMOgw6DDoMOgw6DDoA==",
+"name": "CRYPTOTRANSFER",
+"nonce": 0,
+"result": "SUCCESS",
+"scheduled": false,
+"staking_reward_transfers": [],
+"token_transfers": [],
+"transaction_id": "0.0.9185802-1798809589-000000003",
+"transfers": [
+{
+"account": "0.0.802",
+"amount": 455632
+},
+{
+"account": "0.0.9185802",
+"amount": -455632
+},
+{
+"account": "0.0.12122409",
+"amount": -1000
+},
+{
+"account": "0.0.12123648",
+"amount": 1000
+}
+]
+},
+"payment_payload": {
+"accepted": {
+"amount": "1000",
+"asset": "0.0.0",
+"extra": {
+"feePayer": "0.0.9185802"
+},
+"maxTimeoutSeconds": 180,
+"network": "hedera:testnet",
+"payTo": "0.0.12123648",
+"scheme": "exact"
+},
+"payload": {
+"transaction": "CpECKo4CCqIBChEKCAj1z97ZBhADEgUYitSwBBICGAMYgMLXLyICCHgyZMOgw6DDoMOgw6DDoMOgw6DDoMOgw6DDoMOgw6DDoMOgw6DDoMOgw6DDoMOgw6DDoMOgw6DDoMOgw6DDoMOgw6DDoMOgw6DDoMOgw6DDoMOgw6DDoMOgw6DDoMOgw6DDoMOgw6ByGgoYCgoKBRip8uMFEM8PCgoKBRiA/OMFENAPEmcKZQohA7CEi7REQ1HfvNnduLYY3vRtdxMb1gwWWIOBlbE8HUCyMkBZl+AZBmwjuonj+3Dy47vWI8rfXOT6gYnyHHz6+PDN2R6NFS4zMAGTR6qfcwoK58pEmkYj8VPsU1cN0wCTWPx5CpECKo4CCqIBChEKCAj1z97ZBhADEgUYitSwBBICGAQYgMLXLyICCHgyZMOgw6DDoMOgw6DDoMOgw6DDoMOgw6DDoMOgw6DDoMOgw6DDoMOgw6DDoMOgw6DDoMOgw6DDoMOgw6DDoMOgw6DDoMOgw6DDoMOgw6DDoMOgw6DDoMOgw6DDoMOgw6DDoMOgw6ByGgoYCgoKBRip8uMFEM8PCgoKBRiA/OMFENAPEmcKZQohA7CEi7REQ1HfvNnduLYY3vRtdxMb1gwWWIOBlbE8HUCyMkBFpE0CkilfidXKsn8v9rIkPlprjEIbwBviEZn1l0pjDWYi/knm5RqwnaobrTBRMTY0B2uXe9fcBR4pVg2UP63xCpECKo4CCqIBChEKCAj1z97ZBhADEgUYitSwBBICGAUYgMLXLyICCHgyZMOgw6DDoMOgw6DDoMOgw6DDoMOgw6DDoMOgw6DDoMOgw6DDoMOgw6DDoMOgw6DDoMOgw6DDoMOgw6DDoMOgw6DDoMOgw6DDoMOgw6DDoMOgw6DDoMOgw6DDoMOgw6DDoMOgw6ByGgoYCgoKBRip8uMFEM8PCgoKBRiA/OMFENAPEmcKZQohA7CEi7REQ1HfvNnduLYY3vRtdxMb1gwWWIOBlbE8HUCyMkB/REVDS+IUhyZzWSMXdP9x/e0HE1MnmgsklVlyM1CXozD/7O5DSGiFRxKyE/9cCbRfuawuy+bfU9dVHH3cn3YC"
+},
+"x402Version": 2
+},
+"settlement": {
+"network": "hedera:testnet",
+"payer": "0.0.12122409",
+"success": true,
+"transaction": "0.0.9185802@1798809589.000000003"
+}
+},
+"in_the_ledger": true
+},
+{
+"answer": "refused",
+"attempt": "x402org sopra_il_saldo",
+"bundle": {
+"bundle_version": "apc-0.26",
+"payment_payload": {
+"accepted": {
+"amount": "5000000000",
+"asset": "0.0.0",
+"extra": {
+"feePayer": "0.0.9185802"
+},
+"maxTimeoutSeconds": 180,
+"network": "hedera:testnet",
+"payTo": "0.0.12123648",
+"scheme": "exact"
+},
+"payload": {
+"transaction": "CrABKq0BCkIKEQoICP3P3tkGEBASBRiK1LAEEgIYAxiAwtcvIgIIeHIgCh4KDQoFGKny4wUQ/8evoCUKDQoFGID84wUQgMivoCUSZwplCiEDsISLtERDUd+82d24thje9G13ExvWDBZYg4GVsTwdQLIyQHRgAXnMKsedYXspAtt+8u8qvmn4D/wE6FP7NR+GQukZPIU5pp2aUIQz/u10L+fmZmeT+GF2JC0OqT/HtTQxBq8KsAEqrQEKQgoRCggI/c/e2QYQEBIFGIrUsAQSAhgEGIDC1y8iAgh4ciAKHgoNCgUYqfLjBRD/x6+gJQoNCgUYgPzjBRCAyK+gJRJnCmUKIQOwhIu0RENR37zZ3bi2GN70bXcTG9YMFliDgZWxPB1AsjJAGYs9a6yizN+7euqfa9tOZCJqokGaeYoAw+vpI7BtKSJx+9LCTT4F9RflgJ2J4x6sdtqu1fJUmvKLLe1oxH+N8QqwASqtAQpCChEKCAj9z97ZBhAQEgUYitSwBBICGAUYgMLXLyICCHhyIAoeCg0KBRip8uMFEP/Hr6AlCg0KBRiA/OMFEIDIr6AlEmcKZQohA7CEi7REQ1HfvNnduLYY3vRtdxMb1gwWWIOBlbE8HUCyMkChvMCX0AHK7jKaeC9AsmL65+pF+NgQ1qswrhy2OdwhkTdlgmXx2ULPxl8fGxwlb5Nv9oDlg/Rudt6HHpZwBFdI"
+},
+"x402Version": 2
+}
+},
+"in_the_ledger": false
+},
+{
+"answer": "settled",
+"attempt": "x402org stesso_numero_1",
+"bundle": {
+"bundle_version": "apc-0.26",
+"chain_tx": {
+"charged_tx_fee": 455632,
+"consensus_timestamp": "1798809606.126650979",
+"memo_base64": "",
+"name": "CRYPTOTRANSFER",
+"nonce": 0,
+"result": "SUCCESS",
+"scheduled": false,
+"staking_reward_transfers": [],
+"token_transfers": [],
+"transaction_id": "0.0.9185802-1798809599-000000777",
+"transfers": [
+{
+"account": "0.0.802",
+"amount": 455632
+},
+{
+"account": "0.0.9185802",
+"amount": -455632
+},
+{
+"account": "0.0.12122409",
+"amount": -21
+},
+{
+"account": "0.0.12123648",
+"amount": 21
+}
+]
+},
+"payment_payload": {
+"accepted": {
+"amount": "21",
+"asset": "0.0.0",
+"extra": {
+"feePayer": "0.0.9185802"
+},
+"maxTimeoutSeconds": 180,
+"network": "hedera:testnet",
+"payTo": "0.0.12123648",
+"scheme": "exact"
+},
+"payload": {
+"transaction": "CqkBKqYBCjsKEgoJCP/P3tkGEIkGEgUYitSwBBICGAMYgMLXLyICCHhyGAoWCgkKBRip8uMFECkKCQoFGID84wUQKhJnCmUKIQOwhIu0RENR37zZ3bi2GN70bXcTG9YMFliDgZWxPB1AsjJAzB0oHy50QZrU6pbEwGJdUfYLnSbIQvNyYRStObHI+zhT3+1hjCGx8U+5mTVLnj0Ick6UlN5HNT4EbgpbAB0XowqpASqmAQo7ChIKCQj/z97ZBhCJBhIFGIrUsAQSAhgEGIDC1y8iAgh4chgKFgoJCgUYqfLjBRApCgkKBRiA/OMFECoSZwplCiEDsISLtERDUd+82d24thje9G13ExvWDBZYg4GVsTwdQLIyQPnIUgPa/dnn7ONU/wqA1DP1grjutMa/lRK4xjNgh3tTf/UTPnnBcXy1tFyQNZVE+hv8QGCmIVLqHY7hjeX8cfMKqQEqpgEKOwoSCgkI/8/e2QYQiQYSBRiK1LAEEgIYBRiAwtcvIgIIeHIYChYKCQoFGKny4wUQKQoJCgUYgPzjBRAqEmcKZQohA7CEi7REQ1HfvNnduLYY3vRtdxMb1gwWWIOBlbE8HUCyMkDbzNDpqPfCZFGyRIAOG/c4A6RnfBqCZT53zTyJu0aqE3RH9ltusgnhtGBzK+uZ20fZ60cUKB3p5QLuvM9Eykyn"
+},
+"x402Version": 2
+},
+"settlement": {
+"network": "hedera:testnet",
+"payer": "0.0.12122409",
+"success": true,
+"transaction": "0.0.9185802@1798809599.000000777"
+}
+},
+"in_the_ledger": true
+},
+{
+"answer": "transaction_failed",
+"attempt": "x402org stesso_numero_2",
+"bundle": {
+"bundle_version": "apc-0.26",
+"chain_tx": {
+"charged_tx_fee": 455632,
+"consensus_timestamp": "1798809606.126650979",
+"memo_base64": "",
+"name": "CRYPTOTRANSFER",
+"nonce": 0,
+"result": "SUCCESS",
+"scheduled": false,
+"staking_reward_transfers": [],
+"token_transfers": [],
+"transaction_id": "0.0.9185802-1798809599-000000777",
+"transfers": [
+{
+"account": "0.0.802",
+"amount": 455632
+},
+{
+"account": "0.0.9185802",
+"amount": -455632
+},
+{
+"account": "0.0.12122409",
+"amount": -21
+},
+{
+"account": "0.0.12123648",
+"amount": 21
+}
+]
+},
+"payment_payload": {
+"accepted": {
+"amount": "22",
+"asset": "0.0.0",
+"extra": {
+"feePayer": "0.0.9185802"
+},
+"maxTimeoutSeconds": 180,
+"network": "hedera:testnet",
+"payTo": "0.0.12123648",
+"scheme": "exact"
+},
+"payload": {
+"transaction": "CqkBKqYBCjsKEgoJCP/P3tkGEIkGEgUYitSwBBICGAMYgMLXLyICCHhyGAoWCgkKBRip8uMFECsKCQoFGID84wUQLBJnCmUKIQOwhIu0RENR37zZ3bi2GN70bXcTG9YMFliDgZWxPB1AsjJArM6JG1YYllMQOo2f4OzVUkeB8JnKZUMatVw4wDpLDHoOcL6hhZYCZ4tmVk3KpuxeY7Fy1hTQqK6c24zU2VYWqgqpASqmAQo7ChIKCQj/z97ZBhCJBhIFGIrUsAQSAhgEGIDC1y8iAgh4chgKFgoJCgUYqfLjBRArCgkKBRiA/OMFECwSZwplCiEDsISLtERDUd+82d24thje9G13ExvWDBZYg4GVsTwdQLIyQHnJ64+CnBbY+hNb0sws3BWmIP4ZGLXvWfIU6l8gFFmzD49GjwqhiD/MbyOw+CSoQih++Wc96S9ZfDWw1bBvK+0KqQEqpgEKOwoSCgkI/8/e2QYQiQYSBRiK1LAEEgIYBRiAwtcvIgIIeHIYChYKCQoFGKny4wUQKwoJCgUYgPzjBRAsEmcKZQohA7CEi7REQ1HfvNnduLYY3vRtdxMb1gwWWIOBlbE8HUCyMkCXyEj6NRKfvvGpWiGXB7dmUa877o/KKIa8O6pOW7N0TwozvCu1JmlhRo8S0da0teCJWU2AAtGokBeECmeNkbLy"
+},
+"x402Version": 2
+}
+},
+"in_the_ledger": true
+},
+{
+"answer": "settled",
+"attempt": "x402org un_tinybar",
+"bundle": {
+"bundle_version": "apc-0.26",
+"chain_tx": {
+"charged_tx_fee": 455632,
+"consensus_timestamp": "1798809594.786558797",
+"memo_base64": "",
+"name": "CRYPTOTRANSFER",
+"nonce": 0,
+"result": "SUCCESS",
+"scheduled": false,
+"staking_reward_transfers": [],
+"token_transfers": [],
+"transaction_id": "0.0.9185802-1798809588-000000002",
+"transfers": [
+{
+"account": "0.0.802",
+"amount": 455632
+},
+{
+"account": "0.0.9185802",
+"amount": -455632
+},
+{
+"account": "0.0.12122409",
+"amount": -1
+},
+{
+"account": "0.0.12123648",
+"amount": 1
+}
+]
+},
+"payment_payload": {
+"accepted": {
+"amount": "1",
+"asset": "0.0.0",
+"extra": {
+"feePayer": "0.0.9185802"
+},
+"maxTimeoutSeconds": 180,
+"network": "hedera:testnet",
+"payTo": "0.0.12123648",
+"scheme": "exact"
+},
+"payload": {
+"transaction": "CqgBKqUBCjoKEQoICPTP3tkGEAISBRiK1LAEEgIYAxiAwtcvIgIIeHIYChYKCQoFGKny4wUQAQoJCgUYgPzjBRACEmcKZQohA7CEi7REQ1HfvNnduLYY3vRtdxMb1gwWWIOBlbE8HUCyMkB3b2WgTm5Dwzl5LcULqPL7JRjrE9JU9drLfVHCPRpK5S0Is1Z9Ot9TLjSvHFGv/mwIcqc41cGfdNl3qZ+cixRkCqgBKqUBCjoKEQoICPTP3tkGEAISBRiK1LAEEgIYBBiAwtcvIgIIeHIYChYKCQoFGKny4wUQAQoJCgUYgPzjBRACEmcKZQohA7CEi7REQ1HfvNnduLYY3vRtdxMb1gwWWIOBlbE8HUCyMkA5bQ4D+OKV7QFK7raRNqN6AN3IXoT3WGnKXVQVBNmIjUrqry2u1SsfMqIRJma+v6NC3rwnsoPqyJnPcYcnhs3HCqgBKqUBCjoKEQoICPTP3tkGEAISBRiK1LAEEgIYBRiAwtcvIgIIeHIYChYKCQoFGKny4wUQAQoJCgUYgPzjBRACEmcKZQohA7CEi7REQ1HfvNnduLYY3vRtdxMb1gwWWIOBlbE8HUCyMkAKUNRE9P54RRELFVGGNkmYkQp/IXKmaVBmllrPTi42C2DLJSBPnkifToDMQmXw18IkVCcE6GtofNenOBze81QT"
+},
+"x402Version": 2
+},
+"settlement": {
+"network": "hedera:testnet",
+"payer": "0.0.12122409",
+"success": true,
+"transaction": "0.0.9185802@1798809588.000000002"
+}
+},
+"in_the_ledger": true
+}
+],
+"payer_keys": [
+{
+"account": "0.0.12122409",
+"key": {
+"_type": "ECDSA_SECP256K1",
+"key": "03b0848bb4444351dfbcd9ddb8b618def46d77131bd60c1658838195b13c1d40b2"
+}
+}
+]
+}

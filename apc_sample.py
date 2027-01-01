@@ -19,6 +19,7 @@ import time
 
 import apc_siglib
 apc_siglib.guard("apc_sample", __name__ == "__main__")  # SPEC 32.12 (f)
+import apc_arguments  # noqa: E402
 import apc_mandate  # noqa: E402
 import apc_verify as av  # noqa: E402
 from nucleo.files import private_tmpdir  # noqa: E402
@@ -94,6 +95,8 @@ def sample(now, amount=1250, top=5000, budget=None, price=None, address=True):
 
 
 def main(argv):
+    if apc_arguments.refused("apc_sample", argv[1:]):
+        return 64
     if len(argv) == 2 and argv[1] in ("-h", "--help"):
         print(__doc__)
         return 0

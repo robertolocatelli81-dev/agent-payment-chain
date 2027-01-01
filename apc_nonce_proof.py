@@ -11,6 +11,7 @@ import time
 
 import apc_siglib
 apc_siglib.guard("apc_nonce_proof", __name__ == "__main__")  # SPEC 32.12 (f): without the signature library one line, exit 64, no traceback
+import apc_arguments  # noqa: E402
 import apc_block  # noqa: E402
 import apc_statement  # noqa: E402
 import apc_unpaid  # noqa: E402
@@ -53,6 +54,8 @@ def ask_cancel(url, payment, transaction):
 
 
 def main(argv):
+    if apc_arguments.refused("apc_nonce_proof", argv[1:]):
+        return 64
     try:
         return _main(argv)
     except (KeyError, TypeError, IndexError) as e:      # a node that answers null, or leaves a member out: no traceback, nothing written

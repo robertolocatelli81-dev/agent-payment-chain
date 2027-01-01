@@ -1,9 +1,9 @@
-C9 apc_klobos.py:212 il nullo e' il valore scritto nella SPEC 32.41 (d) per «il nodo non risponde»: la lettura da' unverified, mai «non revocato»
-C9 apc_registry.py:725 None vuol dire riga senza checksum leggibile: parse_nmea la conta in «other», mai come valida
-C13 apc_registry.py:166 la grammatica chiusa UTC_T precede (0 o 6 decimali, cifre 0-9): 3.9 e 3.14 leggono le stesse stringhe
-C112 apc_registry.py:1423 ramo non Windows, dove 0600 vale; su Windows create_private del nucleo mette la lista di accesso (SPEC 32.29 (e))
-C112 apc_guard.py:364 ramo non Windows, dove 0600 vale; su Windows create_private del nucleo mette la lista di accesso (SPEC 32.29 (e))
-C111 apc_registry.py:1425 os.fdopen su un descrittore appena aperto con modo costante; se fallisce il programma finisce e il sistema lo chiude
+C9 apc_klobos.py:213 il nullo e' il valore scritto nella SPEC 32.41 (d) per «il nodo non risponde»: la lettura da' unverified, mai «non revocato»
+C9 apc_registry.py:726 None vuol dire riga senza checksum leggibile: parse_nmea la conta in «other», mai come valida
+C13 apc_registry.py:167 la grammatica chiusa UTC_T precede (0 o 6 decimali, cifre 0-9): 3.9 e 3.14 leggono le stesse stringhe
+C112 apc_registry.py:1422 ramo non Windows, dove 0600 vale; su Windows create_private del nucleo mette la lista di accesso (SPEC 32.29 (e))
+C112 apc_guard.py:365 ramo non Windows, dove 0600 vale; su Windows create_private del nucleo mette la lista di accesso (SPEC 32.29 (e))
+C111 apc_registry.py:1424 os.fdopen su un descrittore appena aperto con modo costante; se fallisce il programma finisce e il sistema lo chiude
 C3 sources/l1proof_20261024/fetch_l1proof.py:134 copia fissata di sources/ (SHA256SUMS): non si modifica; json.dump scrive ASCII
 C115 tests/test_coverage_census.py:52 il record del censimento non ha un verdetto: lo stato e' «built», nella stessa riga o nel filtro
 C115 tests/test_coverage_census.py:103 il record del censimento non ha un verdetto: lo stato e' «built», nella stessa riga o nel filtro
@@ -33,7 +33,7 @@ C112 tools/fuzz_bundles.py:376 ramo di os.fork, che su Windows non esiste; nessu
 C112 tools/fuzz_bundles.py:377 ramo di os.fork, che su Windows non esiste; nessun dato privato
 C155 tools/fuzz_bundles.py:777 RecursionError del generatore di casi, non di un lettore: il caso si salta e si conta
 C41 README.md:122 storia datata: la voce di una versione passata dice la versione del nucleo di allora
-C41 README.md:353 storia datata: la voce di una versione passata dice la versione del nucleo di allora
+C41 README.md:360 storia datata: la voce di una versione passata dice la versione del nucleo di allora
 C41 SPEC.md:3707 storia datata: l'emendamento dice la versione del nucleo di allora, o quella dentro il pacchetto AP2 v1.14.0
 C41 SPEC.md:3705 storia datata: l'emendamento dice la versione del nucleo di allora, o quella dentro il pacchetto AP2 v1.14.0
 C41 SPEC.md:3813 storia datata: l'emendamento dice la versione del nucleo di allora, o quella dentro il pacchetto AP2 v1.14.0
@@ -45,13 +45,16 @@ C41 SPEC.md:4075 storia datata: l'emendamento dice la versione del nucleo di all
 C41 SPEC.md:4248 storia datata: l'emendamento dice la versione del nucleo di allora, o quella dentro il pacchetto AP2 v1.14.0
 C41 tests/test_nucleo090.py:1 storia datata: la docstring dice che cosa c'era nella 0.22.0
 C173 tools/rebuild_corpus.py:1401 quanti fascicoli prova il manutentore: non una soglia di un cancello, e int() rifiuta cio' che non e' un numero
-C9 apc_vi.py:685 il chiamante legge None come not_evaluated:checkout_jwt_names_no_merchant, mai come esercente valido (SPEC 32.51 (7))
+C9 apc_vi.py:686 il chiamante legge None come not_evaluated:checkout_jwt_names_no_merchant, mai come esercente valido (SPEC 32.51 (7))
 C41 SPEC.md:4307 storia datata: l'emendamento 32.29 dice la versione del nucleo di allora
 C41 SPEC.md:4344 storia datata: l'emendamento 32.29 dice la versione del nucleo di allora
-C194 apc_sca.py:71 la riga prima legge lo stesso testo con apc_verify.strict_json (apc_bank._json), che rifiuta cifre non ASCII: tests/test_review_0270.py
-C198 apc_sca.py:71 la riga prima legge lo stesso testo con apc_verify.strict_json, che rifiuta le sequenze \u senza quattro cifre esadecimali: tests/test_review_0270.py
+C194 apc_sca.py:72 la riga prima legge lo stesso testo con apc_verify.strict_json (apc_bank._json), che rifiuta cifre non ASCII: tests/test_review_0270.py
+C198 apc_sca.py:72 la riga prima legge lo stesso testo con apc_verify.strict_json, che rifiuta le sequenze \u senza quattro cifre esadecimali: tests/test_review_0270.py
 C115 tests/test_unpaid.py:209 lo stato «could_not_be_checked» e' asserito nella stessa tupla
 C84 sources/verifiable_intent_356c296/examples_helpers.py:444 copia fissata di sources/ (PIN.txt, Apache-2.0): non si modifica e nessun programma di questo repository la esegue
 C84 sources/verifiable_intent_356c296/examples_helpers.py:448 copia fissata di sources/ (PIN.txt, Apache-2.0): non si modifica e nessun programma di questo repository la esegue
 C84 sources/verifiable_intent_356c296/examples_helpers.py:452 copia fissata di sources/ (PIN.txt, Apache-2.0): non si modifica e nessun programma di questo repository la esegue
 C84 sources/verifiable_intent_356c296/examples_helpers.py:456 copia fissata di sources/ (PIN.txt, Apache-2.0): non si modifica e nessun programma di questo repository la esegue
+C115 tests/test_closure.py:371 lo stato (`finding`, NO) e' il primo elemento della stessa tupla
+C41 SPEC.md:5764 storia datata: il titolo dell'emendamento 32.52 (0.27.0) dice la versione del nucleo di allora
+C115 tests/test_closure.py:139 lo stato (`finding`, NO) e' il primo elemento della stessa tupla

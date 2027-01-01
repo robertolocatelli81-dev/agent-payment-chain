@@ -22,7 +22,7 @@ hashes, apc_siglib, SPEC 32.12).
       RFC 3161 anchors of a mandate pack, SPEC 31.7;
       --payer-keys: the keys of the Hedera accounts that pay, asked by the reader (the array `payer_keys` that tools/fetch_hedera.py
       writes); by the keys the bundle itself names a signature is never verified, SPEC 32.49;
-      a mandate pack is verified by ap2-evidence-pack v1.16.0 from the directory APC_AP2EV names, or from
+      a mandate pack is verified by ap2-evidence-pack v1.17.0 from the directory APC_AP2EV names, or from
       ../ap2-evidence-pack beside this folder when the variable is unset, SPEC 31 and 32.11; it needs `cryptography`)
 
 Exit 0 chain_verified, 1 chain_failed, 2 chain_incomplete, 3 bundle outside the grammar (or unsupported, or a file that
@@ -40,6 +40,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import apc_siglib  # noqa: E402
+import apc_arguments  # noqa: E402
 try:
     # SPEC 32.12 (f): the signature library is the bytes of x402-signature-vectors tag v1.7.0 at their hashes, read from
     # APC_SIGLIB or its default and run as lib.eip712 and lib.secp256k1 (apc_siglib); never an import by name from a path.
@@ -2230,6 +2231,8 @@ def read_bundle_bytes(path):
 
 
 def main(argv):
+    if apc_arguments.refused("apc_verify", argv[1:]):
+        return 64
     drafts = "--drafts" in argv[1:]                     # SPEC section 17: draft profiles, kept apart
     need_sig = "--require-http-signature" in argv[1:]   # SPEC 10.1 (d): a verified HTTP signature is required
     args = [a for a in argv[1:] if a not in ("--json", "--drafts", "--require-http-signature")]

@@ -18,6 +18,7 @@ import sys
 
 import apc_siglib
 apc_siglib.guard("apc_klobos", __name__ == "__main__")  # SPEC 32.12 (f): without the signature library one line, exit 64, no traceback
+import apc_arguments  # noqa: E402
 import apc_assets  # noqa: E402
 import apc_report  # noqa: E402
 import apc_spend  # noqa: E402
@@ -219,6 +220,8 @@ def ask(url, source, evidence, bundle):
 
 
 def main(argv):
+    if apc_arguments.refused("apc_klobos", argv[1:]):
+        return 64
     a, opt = argv[1:], {"--asked": [], "--statement": [], "--state": []}
     if a in (["-h"], ["--help"]):
         print(__doc__)
@@ -229,7 +232,7 @@ def main(argv):
             opt[a[0]].append(a[1])
             a = a[2:]
         asking = a[:1] == ["state"] and not any(opt.values())
-        if len(a) != (5 if asking else 2) or "" in a or "" in opt["--asked"] or len(set(opt["--asked"])) != len(opt["--asked"]):
+        if len(a) != (5 if asking else 2) or "" in a or any(x.startswith("--") for x in a) or "" in opt["--asked"] or len(set(opt["--asked"])) != len(opt["--asked"]):
             raise ValueError("usage: apc_klobos.py [--asked NODE] [--statement FILE] [--state FILE] EVIDENCE.json BUNDLE.json (--help)")
         if asking:
             print(json.dumps(ask(a[1], a[2], read(a[3]), read(a[4])), indent=1, sort_keys=True))

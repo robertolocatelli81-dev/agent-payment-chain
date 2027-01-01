@@ -19,6 +19,7 @@ import time
 import urllib.request
 
 import apc_solana as sol
+import apc_arguments  # noqa: E402
 
 TOKENS = ("TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA", "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb")
 TRANSFER = "0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef"
@@ -57,13 +58,15 @@ def hedera_id(x):
 
 
 def _snapshot(url, asset, owner, bound):
-    """(time in nanoseconds, balance) of a balance snapshot the bound allows."""
+    """(time in nanoseconds, balance) of a balance snapshot the bound allows; None when the account is in none of them."""
     ask = "balances?account.id=%s&timestamp=%s&limit=1" % (owner, bound)
     d = {} if asset == "0.0.0" else get(url, "/api/v1/tokens/%s/%s" % (asset, ask))
     if not d.get("balances"):
         d = get(url, "/api/v1/" + ask)                  # HBAR, or an account that does not hold the token: the list says so, unless it is cut
-        held = [t["token_id"] for t in d["balances"][0]["tokens"]] if d.get("balances") else []
-        if not d.get("balances") or asset != "0.0.0" and (asset in held or any(      # the list is cut, at 50 today, and anyone can send tokens (SPEC 32.65 (c))
+        if not d.get("balances"):
+            return None
+        held = [t["token_id"] for t in d["balances"][0]["tokens"]]
+        if asset != "0.0.0" and (asset in held or any(      # the list is cut, at 50 today, and anyone can send tokens (SPEC 32.65 (c))
                 t["token_id"] != asset or _ns(t["created_timestamp"]) <= _ns(d["timestamp"]) for t in get(url, "/api/v1/accounts/%s/tokens?token.id=%s" % (owner, asset))["tokens"])):
             raise SystemExit("the node has no balance of the account at %s" % bound)
         d["balances"][0]["balance"] *= asset == "0.0.0"
@@ -76,9 +79,22 @@ def _ns(t):
     return int(t.split(".")[0]) * 10 ** 9 + int(t.split(".")[1])
 
 
+def _opened(url, owner, start):
+    """An account younger than every snapshot before `start` held nothing before it was made (SPEC 32.71): (that moment, 0)."""
+    d = get(url, "/api/v1/accounts/%s?limit=1&transactions=false" % owner)
+    if d["account"] != owner:
+        raise SystemExit("the node answers for another account")
+    if not d["created_timestamp"]:
+        raise SystemExit("the node has no balance of the account at lt:%d" % start)
+    return _ns(d["created_timestamp"]) - 1, 0
+
+
 def hedera(url, asset, owner, start, end):
-    a, first = _snapshot(url, asset, owner, "lt:%d" % start)
-    b, last = _snapshot(url, asset, owner, "gte:%d" % (end + 1))        # the newest snapshot there is
+    a, first = _snapshot(url, asset, owner, "lt:%d" % start) or _opened(url, owner, start)
+    newest = _snapshot(url, asset, owner, "gte:%d" % (end + 1))         # the newest snapshot there is
+    if newest is None:
+        raise SystemExit("the node has no balance of the account at gte:%d" % (end + 1))
+    b, last = newest
     path, moves, prev = "/api/v1/transactions?account.id=%s&timestamp=gt:%d.%09d&timestamp=lte:%d.%09d&limit=100&order=asc" % (owner, *divmod(a, 10 ** 9), *divmod(b, 10 ** 9)), [], a
     while path:
         d = get(url, path)
@@ -267,6 +283,8 @@ def evm(url, network, asset, owner, start, end):
 
 
 def main(argv):
+    if apc_arguments.refused("apc_statement", argv[1:]):
+        return 64
     if len(argv) not in (7, 8) or not all(x.isdigit() for x in argv[6:]):
         print(__doc__.split(":")[0], file=sys.stderr)
         return 64

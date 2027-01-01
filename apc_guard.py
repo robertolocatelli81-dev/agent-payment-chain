@@ -39,6 +39,7 @@ import time
 
 import apc_siglib
 apc_siglib.guard("apc_guard", __name__ == "__main__")  # SPEC 32.12 (f): without the signature library one line, exit 64, no traceback
+import apc_arguments  # noqa: E402
 import apc_mandate  # noqa: E402
 import apc_payid  # noqa: E402
 import apc_risk  # noqa: E402
@@ -380,6 +381,8 @@ def open_state(path, new):
 
 
 def main(argv):
+    if apc_arguments.refused("apc_guard", argv[1:]):
+        return 64
     import argparse
     p = argparse.ArgumentParser(prog="apc_guard.py", allow_abbrev=False, description=__doc__,
                                 formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -393,7 +396,7 @@ def main(argv):
     p.add_argument("--status-max-age", type=seconds, default=STATUS_MAX_AGE)
     p.add_argument("--sign")
     p.add_argument("--sign-ml-dsa")
-    p.add_argument("--gap-loss", type=gap_loss, default="not_stated")
+    p.add_argument("--gap-loss", default="not_stated")
     p.add_argument("--evidence")
     p.add_argument("--release")
     p.add_argument("--final-block")
@@ -402,6 +405,10 @@ def main(argv):
     opts = [a.split("=", 1)[0] for a in argv[1:] if a.startswith("--")]
     try:
         a = p.parse_args(argv[1:])
+        try:
+            gap_loss(a.gap_loss)
+        except ValueError:
+            p.error("argument --gap-loss: not_stated, no_rule_found or rule:NAME")      # not the value: SPEC 32.70
     except SystemExit as e:
         return 64 if e.code else 0
     import apc_hedera

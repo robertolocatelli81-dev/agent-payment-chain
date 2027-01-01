@@ -28,6 +28,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import apc_siglib  # noqa: E402
 apc_siglib.guard("apc_report", __name__ == "__main__")  # SPEC 32.11 (c), 32.12 (f): without the library one line, exit 64, no partial report
+import apc_arguments  # noqa: E402
 import apc_solana as sol  # noqa: E402
 
 DOMAIN = b"apc-report-v1\n"          # domain separation: a report signature is not a signature of anything else
@@ -391,6 +392,8 @@ def _usage(argv):
 
 
 def main(argv):
+    if apc_arguments.refused("apc_report", argv[1:]):
+        return 64
     import apc_verify as av
     given = _usage(argv)
     if given is None or given[0] == "verify" and len(given[1]) == 2 and not HEX32.match(given[1][1]):

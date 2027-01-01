@@ -31,6 +31,7 @@ import sys
 
 import apc_siglib
 apc_siglib.guard("apc_spend", __name__ == "__main__")  # SPEC 32.12 (f): without the signature library one line, exit 64, no traceback
+import apc_arguments  # noqa: E402
 import apc_assets  # noqa: E402
 import apc_guard  # noqa: E402
 import apc_mandate  # noqa: E402
@@ -569,6 +570,8 @@ def period_cap(text):
 
 
 def main(argv):
+    if apc_arguments.refused("apc_spend", argv[1:]):
+        return 64
     import argparse
     p = argparse.ArgumentParser(prog="apc_spend.py", allow_abbrev=False, description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("bundles", nargs="+")

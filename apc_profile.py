@@ -12,6 +12,7 @@ import sys
 
 import apc_siglib
 apc_siglib.guard("apc_profile", __name__ == "__main__")  # SPEC 32.12 (f)
+import apc_arguments  # noqa: E402
 import apc_guard  # noqa: E402
 import apc_mandate  # noqa: E402
 import apc_verify  # noqa: E402
@@ -80,6 +81,8 @@ def profile(doc, user_key):
 
 
 def main(argv):
+    if apc_arguments.refused("apc_profile", argv[1:]):
+        return 64
     if len(argv) == 2 and argv[1] in ("-h", "--help"):
         print(__doc__)
         return 0

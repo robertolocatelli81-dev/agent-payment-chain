@@ -2,11 +2,15 @@
 
 The rules and the measurements behind each entry are in `SPEC.md`; each entry names its section.
 
-## 0.28.0 (unreleased; SPEC 32.63 to 32.69)
+## 0.28.0 (2027-01-01; SPEC 32.63 to 32.72)
 
+- Security: a private key given on the command line by mistake, in the place of a file, of an option's value or of a command, is refused before anything is read or written: one line, exit 64, and the key is not repeated. Up to 0.27.0, 18 of the 21
+  programs (all but `apc_block`, `apc_statement` and `apc_vi`) repeated it on the screen or in their answer, and so in the log of who ran them; `apc_registry init` and `apc_sample` also made a file or a folder of that name. A key already given that way is to be changed.
+  Where a public key, a hash or an account belongs, it is read as before. A new file whose name has the form of a key is given with `./` before it. A long path that is not there, without an extension, can have that form too: exit 64, where some programs gave 3 (SPEC 32.70).
 - Fixed: `apc_statement.py` on Solana ended with `a movement is missing before` when a stranger's transaction, one that uses no token program, named the owner's token account; anyone could stop the statement of an account for the price of a fee. Seen on mainnet with payments of our own.
   A transaction that names no token program moves no token and is left out; a movement that a node hides behind one is still an error (SPEC 32.65).
 - Fixed, the same defect elsewhere: tokens sent in a `batch` instruction, or with an account given to the owner, stopped the statement on Solana, and 50 other tokens sent to an account that did not hold ASSET yet stopped it on Hedera.
+- Fixed: `apc_statement.py` on Hedera made no statement of an account younger than the last balance snapshot before FROM, such as one made for one agent (SPEC 32.71). Found with the first payments on the network, on its testnet: 43 attempts, 8 paid and verified.
 - Added: `apc-spend-statement/3`, written by `apc_statement.py` on EVM: beside each movement, the nonce of the authorization that made it. `apc_spend.py` names a payment by that nonce and no longer by the index that its bundle gives, so two equal payments that a contract settles in one transaction are both counted; with formats 1 and 2 they stay `payment_inside_another_call` (SPEC 32.68).
   `apc_statement.py` no longer writes format 2 on EVM, and apc 0.27.0 and earlier cannot read format 3: they end with exit 64. A statement of format 2 beside one of format 3, of one account, is read as format 2, by `apc_klobos.py` too.
 - Fixed: an EIP-3009 signature whose last byte is 0 or 1 was `failed:v_not_27_or_28`, as if it were wrong. It is the payer's signature in another form: `not_evaluated:v_0_or_1_must_be_sent_as_27_or_28` alone, and `verified` when the transaction shown carries it with 27 or 28 (SPEC 32.69).
@@ -26,6 +30,8 @@ The rules and the measurements behind each entry are in `SPEC.md`; each entry na
   `acts_not_used` says that an act given was left aside, and why: it cannot be read, is under another key, or names the key of who closes with another role. It may hold an exclusion.
 - New members in every answer of `apc_decisions.py`: `evidence_gap`, `closure`, `closure_authority`. No verdict, no exit code and no other member changes.
 - `js/apc_read.mjs` reads the same records, with the same lines and exit codes; time stamps in Python only.
+- Changed: mandate packs are verified by ap2-evidence-pack v1.17.0, thirteen files by their hashes (SPEC 32.72).
+- Changed: `nucleo/` is omega-nucleo-comune 0.11.2. No verdict changes for it; the refusals of the register that name rule 6 say that version (SPEC 32.70).
 - New: `tests/fixtures_closure`, three invented cases: the same gap and the same closure, with an act that covers it, one that does not name it and one that excludes it, the texts of the mandates, a copy that is not whole, and the answer expected in each.
 
 ## 0.27.0 (2026-12-31; SPEC 32.50 to 32.62)

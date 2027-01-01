@@ -21,6 +21,7 @@ import time
 
 import apc_siglib
 apc_siglib.guard("apc_log", __name__ == "__main__")  # SPEC 32.12 (f): without the signature library one line, exit 64, no traceback
+import apc_arguments  # noqa: E402
 import apc_decisions  # noqa: E402
 import apc_report  # noqa: E402
 import apc_verify  # noqa: E402
@@ -189,6 +190,8 @@ ARGS = {"head": (2, 2), "inclusion": (2, 3), "consistency": (2, 3), "check": (4,
 
 
 def main(argv):
+    if apc_arguments.refused("apc_log", argv[1:]):
+        return 64
     if len(argv) == 2 and argv[1] in ("-h", "--help"):
         print(__doc__)
         return 0

@@ -12,10 +12,11 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import apc_registry as rg  # noqa: E402
-from nucleo import openssl as O  # noqa: E402
+from nucleo import openssl as O, rfc3161  # noqa: E402
 
 OPENSSL = shutil.which("openssl")
 DIGEST = "cd" * 32
@@ -155,9 +156,23 @@ class TokenSignature(unittest.TestCase):
             gone[n >> 3] ^= 1 << (n & 7)
             x = self.carrying(der, bytes(gone))
             with open(self.p("x.der"), "wb") as fh:
-                fh.write(rg.nucleo_rfc3161.token_of(x))
+                fh.write(rfc3161.token_of(x))
             read = subprocess.run([OPENSSL, "cms", "-cmsout", "-noout", "-inform", "DER", "-in", self.p("x.der")], capture_output=True, timeout=60).returncode == 0
             self.assertEqual(self.verify(x) is None, read, n)
+
+    def test_a_token_openssl_could_not_open_is_not_refused(self):
+        """SPEC 32.67: `openssl cms` is exit 2 also when it cannot open its file"""
+        der, real, seen = self.reply("sha256"), rg._run_openssl, []
+
+        def run(*args):
+            if "-cmsout" in args:
+                seen.append(args)
+                args = (*args[:-1], self.p("no such file"))
+            return real(*args)
+        with mock.patch.object(rg, "_run_openssl", run), self.assertRaises(rg.NotRun):
+            self.verify(der)
+        self.assertEqual(len(seen), 1)
+        self.assertIsNone(self.verify(der))
 
 
 class CopyOfTheCore(unittest.TestCase):
@@ -167,7 +182,7 @@ class CopyOfTheCore(unittest.TestCase):
         d = os.path.dirname(os.path.abspath(O.__file__))
         with open(os.path.join(d, "NUCLEO_MANIFEST.json"), encoding="utf-8") as fh:
             man = json.load(fh)
-        self.assertEqual(man["nucleo_version"], "0.11.1")
+        self.assertEqual(man["nucleo_version"], "0.11.2")
         here = sorted(n for n in os.listdir(d) if n not in ("NUCLEO_MANIFEST.json", "__pycache__"))
         self.assertEqual(here, sorted(man["files"]))
         for name, want in man["files"].items():

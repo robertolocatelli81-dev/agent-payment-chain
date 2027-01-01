@@ -19,6 +19,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import apc_siglib  # noqa: E402
+import apc_arguments  # noqa: E402
 
 apc_siglib.guard("apc_vi", __name__ == "__main__")
 import apc_assets  # noqa: E402
@@ -876,6 +877,8 @@ EXIT = {"verified": 0, "failed": 1, "incomplete": 2, "refused": 3, "unsupported"
 
 
 def main(argv):
+    if apc_arguments.refused("apc_vi", argv):
+        return 64
     if len(argv) not in (1, 3) or argv[1:2] not in ([], ["--issuer-key"]):
         sys.stderr.write("usage: apc_vi.py CASE.json [--issuer-key JWK.json]\n")
         return 64

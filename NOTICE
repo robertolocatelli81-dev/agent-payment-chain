@@ -109,8 +109,8 @@ Open Banking UK Read/Write API 4.0.1 (OpenBankingUK/read-write-api-specs @484a17
   required, in apc_bank.py and js/apc_bank.mjs (SPEC 32.50 (e)). No file of it is copied.
 ISO 20022 camt.053.001.08 and camt.054.001.08: element names and codes only, in the same two programs; no schema file is copied.
 
-omega-nucleo-comune v0.11.1 (github.com/robertolocatelli81-dev/omega-nucleo-comune, commit 0eb237f), Apache-2.0, same
+omega-nucleo-comune v0.11.2 (github.com/robertolocatelli81-dev/omega-nucleo-comune, commit 4362d25), Apache-2.0, same
   author: nucleo/ (programs.py which_absolute, files.py private_tmpdir, openssl.py, and the rest of the core unmodified), copied by
   its nucleo_sync.py with NUCLEO_MANIFEST.json (sha256 of each file); its LICENSE and NOTICE are nucleo/LICENSE and
-  nucleo/NOTICE (which names the sources of its own rules). Used by apc_registry.py, apc_mandate.py, apc_solana.py and
-  tools/replacing.py (SPEC 32.17, 32.21, 32.23, 32.25, 32.29).
+  nucleo/NOTICE (which names the sources of its own rules). Used by apc_registry.py, apc_mandate.py, apc_solana.py, apc_arguments.py and
+  tools/replacing.py (SPEC 32.17, 32.21, 32.23, 32.25, 32.29, 32.67, 32.70).

@@ -18,6 +18,7 @@ import sys
 
 import apc_siglib
 apc_siglib.guard("apc_unpaid", __name__ == "__main__")  # SPEC 32.12 (f): without the signature library one line, exit 64, no traceback
+import apc_arguments  # noqa: E402
 import apc_assets  # noqa: E402
 import apc_block  # noqa: E402
 import apc_l1proof as lp  # noqa: E402
@@ -135,6 +136,8 @@ def read_cancel(path, block):
 
 
 def main(argv):
+    if apc_arguments.refused("apc_unpaid", argv[1:]):
+        return 64
     import argparse
     p = argparse.ArgumentParser(prog="apc_unpaid.py", allow_abbrev=False, description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("payment")

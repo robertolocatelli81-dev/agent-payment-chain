@@ -136,8 +136,8 @@ class Closure(Base):
             self.assertEqual((m["read"], "could not be reached" in texts[k]), ("part" if k == "b2" else "all", k in "ac"))
         self.assertTrue(texts["b"].startswith(texts["b2"].split("[The copy ends here")[0]))
         self.assertIn(acts["c"]["excludes"][0]["clause"], texts["c"])
-        self.assertEqual([(x["closure_authority"]["reason"], x["closure_authority"].get("not_read_whole"), x["closure_authority"]["acts"][0]["mandate"]) for x in (b, b2)],
-                         [("no_act_covers_it", None, acts["b"]["mandate"]), ("a_mandate_was_not_read_whole", [sha(self.read("act_b2.jsonl"))], acts["b2"]["mandate"])])
+        self.assertEqual([(x["closure_authority"]["finding"], x["closure_authority"]["reason"], x["closure_authority"].get("not_read_whole"), x["closure_authority"]["acts"][0]["mandate"]) for x in (b, b2)],
+                         [(NO, "no_act_covers_it", None, acts["b"]["mandate"]), (NO, "a_mandate_was_not_read_whole", [sha(self.read("act_b2.jsonl"))], acts["b2"]["mandate"])])
         found = x3["closure_authority"]
         self.assertEqual((found["finding"], found["excluded_by"]), ("excluded", [{"act_record_sha256": sha(self.read("act_c.jsonl")), "act": acts["c"]["act"], "issued_by": acts["c"]["issued_by"], "exclusions": acts["c"]["excludes"]}]))
         self.assertIn("\n> %s\n" % acts["c"]["excludes"][0]["clause"], self.read("README.md"))

@@ -21,6 +21,7 @@ regexes = [
   '''^40342eccce31032955f04c14256fa8cb6b6269bdc22d6ee62fd00d9338759773$''',    # C2SP httpsig-pq v1.0.1 (C2SP/C2SP 63169cf): published test seed 2 of 3
   '''^0cd2f7cc3f9772ad23031ef37aea63b3825fb46bdb5d5cc4fb620ecccc5e630b$''',    # C2SP httpsig-pq v1.0.1 (C2SP/C2SP 63169cf): published test seed 3 of 3
   '''^0xc0bba2dec65d2473e4b97fb8c6fe0fd2e2bd3de92f4368045d1f4cd7c500c446$''',  # Ed25519 PUBLIC key of the user in the example of 0xelligator/witness b7ddcf0 (tests/fixtures_witness/trust.json)
+  '''^03b0848bb4444351dfbcd9ddb8b618def46d77131bd60c1658838195b13c1d40b2$''',  # secp256k1 PUBLIC key of our payer on hedera:testnet, as the public mirror node gives it (tests/fixtures_hedera/testnet_20270101.json)
   '''^eyJhbGciOiAiRVMyNTYiLCAidHlwIjogInN0YXR1c2xpc3Qrand0In0\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$''',   # Token Status List tokens (typ statuslist+jwt): signed public statements that open nothing
 ]
 paths = [

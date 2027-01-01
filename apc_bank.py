@@ -25,6 +25,7 @@ import xml.parsers.expat
 
 import apc_siglib
 apc_siglib.guard("apc_bank", __name__ == "__main__")  # SPEC 32.12 (f)
+import apc_arguments  # noqa: E402
 import apc_ap2  # noqa: E402
 import apc_guard  # noqa: E402
 import apc_mandate  # noqa: E402
@@ -773,6 +774,8 @@ def of_a_bank(statements, responses, key, iss, tan, now):
 
 
 def main(argv):
+    if apc_arguments.refused("apc_bank", argv[1:]):
+        return 64
     import argparse
     p = argparse.ArgumentParser(prog="apc_bank.py", allow_abbrev=False, description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("mandates", nargs="+")

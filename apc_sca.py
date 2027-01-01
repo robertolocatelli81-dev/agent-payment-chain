@@ -20,6 +20,7 @@ import time
 
 import apc_siglib
 apc_siglib.guard("apc_sca", __name__ == "__main__")  # SPEC 32.12 (f)
+import apc_arguments  # noqa: E402
 import apc_ap2  # noqa: E402
 import apc_bank as ab  # noqa: E402
 import apc_mandate  # noqa: E402
@@ -223,6 +224,8 @@ def judge(p, ref, statements=(), responses=(), refused=(), iat=0):
 
 
 def main(argv):
+    if apc_arguments.refused("apc_sca", argv[1:]):
+        return 64
     import argparse
     p = argparse.ArgumentParser(prog="apc_sca.py", allow_abbrev=False, description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     once = ("presentation", "transaction_data", "issuer_key", "end_to_end_id", "bank_key", "bank_iss", "bank_tan")

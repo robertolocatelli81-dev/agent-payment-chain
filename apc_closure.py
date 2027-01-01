@@ -39,6 +39,7 @@ import sys
 
 import apc_siglib
 apc_siglib.guard("apc_closure", __name__ == "__main__")  # SPEC 32.12 (f): without the signature library one line, exit 64, no traceback
+import apc_arguments  # noqa: E402
 import apc_guard  # noqa: E402
 import apc_risk  # noqa: E402
 from apc_risk import WHO, _hash, _text  # noqa: E402
@@ -234,6 +235,8 @@ KINDS = {"closure": (CLOSURE, read_closure), "act": (ACT, read_act)}
 
 
 def main(argv):
+    if apc_arguments.refused("apc_closure", argv[1:]):
+        return 64
     if len(argv) == 2 and argv[1] in ("-h", "--help"):
         print(__doc__)
         return 0

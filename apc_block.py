@@ -15,6 +15,7 @@ import re
 import sys
 
 import apc_siglib  # noqa: E402
+import apc_arguments  # noqa: E402
 
 # SPEC 32.12 (f): x402-signature-vectors v1.7.0 run from the bytes hashed, never by name; without it, as the program run,
 # one line on standard error and exit 64 (apc_siglib.guard; SPEC 32.11 (c)), as a module a SiglibError (an ImportError)
@@ -415,6 +416,8 @@ def _not_json(name):
 
 
 def main(argv):
+    if apc_arguments.refused("apc_block", argv[1:]):
+        return 64
     if len(argv) != 3:
         print(__doc__.strip().splitlines()[-1].strip(), file=sys.stderr)
         return 64
