@@ -26,7 +26,7 @@ line) signed by --risk-key, the risk this decision left, and who bears a loss. W
 one from before the time the guard states for the decision shows that the acceptance was there before it; one from after shows nothing. It never changes a verdict nor the exit code either.
 `evidence_gap`, `closure` and `closure_authority` are apart too (SPEC 32.63): what the guard's record leaves unresolved, which nothing below changes; how the investigation
 was closed, in a record of apc_closure.py signed by --closure-key, `contradicted` when it changes or leaves out an unresolved entry; and whether an act, signed by
---closure-acts-key, let who closed accept it: `covered`, or `not_established` and why. An act with an end needs --closure-stamps, stamps over the closure as above.
+--closure-acts-key, let who closed accept it: `covered`; `excluded`, with the clause that excludes it; `conflicting`; or `not_established` and why. An act with an end needs --closure-stamps, stamps over the closure as above.
 --ml-dsa-key: the guard's ML-DSA-65 key; each record must then be signed with it too. `ml_dsa_65` says what is known of that signature (SPEC 32.39).
 The risk records and the closures never change a verdict nor the exit code: `allowed` does not say that a risk was accepted, and a risk accepted makes nothing `allowed`."""
 import hashlib

@@ -37,8 +37,8 @@ SHAPE = {"format": None, "bearer": WHO, "authority": {"act", "act_sha256"}, "dec
          "limits": {"suspend", "restrict", "approve_beyond"}, "review": {"review", "disputes", "close"}, "loss": None}
 
 
-def _text(v, start=0):
-    return isinstance(v, str) and start < len(v) <= 300 and v.isprintable() and v[start:] == v[start:].strip()
+def _text(v, start=0, most=300):
+    return isinstance(v, str) and start < len(v) <= most and v.isprintable() and v[start:] == v[start:].strip()
 
 
 def _hash(v):

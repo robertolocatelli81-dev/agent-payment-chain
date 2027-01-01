@@ -61,7 +61,7 @@
  "closure_authority": {
   "acts": [
    {
-    "act_record_sha256": "657f7f0513c3d3ce275b3271aa34eaa8598a54d9eeda6976850252aa5d3865af",
+    "act_record_sha256": "f9f3c5ade7d84e4911811becf0fd319e55095afc4daa7104addef0ab51893061",
     "does_not_cover": [
      "the_outcome:source_not_reached"
     ]

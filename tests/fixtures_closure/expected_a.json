@@ -60,7 +60,7 @@
  },
  "closure_authority": {
   "act": "Delegation 7 (invented)",
-  "act_record_sha256": "909e335405e7bcc1b62d52ab65b70c1809dc856d56af2149bce54eeae88035fe",
+  "act_record_sha256": "64f1fb1e106dfbcbdadd0afef85fce3989367ec6623ae5aa65eedce19a388495",
   "does_not_show": "that the act is still in force, that who signed it could give that power, or that the basis is a good one",
   "finding": "covered",
   "issued_by": {

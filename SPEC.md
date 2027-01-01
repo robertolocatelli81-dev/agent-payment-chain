@@ -5954,6 +5954,7 @@ Tests: tests/test_mandate.py, tests/test_amend0212.py.
 
 Asked in FG-TIDA/use-cases 92 (gouda11-11 and veritaschain, 2026-12-31): an organisation closes the investigation of a decision while a source could still not be read. The record of the closure must say who accepted what stayed unknown, on what
 basis and with what evidence, and must not turn `source_not_reached` into `not_found`. Whether who accepted it was allowed to is a finding of its own.
+A third case was asked for later (veritaschain, 2026-12-31 23:47 UTC; VoiceScapee, 2027-01-01 00:19 UTC): the mandate says in words that this risk is not to be accepted. Silence and an exclusion are two findings, and the clause is quoted as it is written, beside the finding.
 Five things stay apart (gouda11-11, 2026-12-31 11:45 UTC): the gap; the function that must reconcile it; the authority to accept what stays unknown; the decision to close, which is not the technical result; what stays uncertain, what was considered and why it is accepted or is not. An investigation can be closed with the gap still open, and a signature on the closure proves no authority.
 (a) What stays unresolved is read from the guard's record alone (32.57): the entries of `evidence.records` whose `outcome` is not `verified`, as they are; or the word that stands in the place of the entries: `not_looked`, `not_stated`, and
 `not_in_format_1` or `not_in_format_2` for an older record.
@@ -5979,11 +5980,14 @@ Five things stay apart (gouda11-11, 2026-12-31 11:45 UTC): the gap; the function
 | `issued_by` | `organisation`, `role` |
 | `act` | its name, a text |
 | `may_accept` | `organisation`, `role` and `public_key`, the Ed25519 key (64 hex digits) with which that role signs a closure |
-| `outcomes` | what it lets that role accept: one or more, none twice, of the outcomes of 32.57 (b) other than `verified` and of the words of (a) |
+| `outcomes` | what it lets that role accept: one or more, none twice, of the outcomes of 32.57 (b) other than `verified` and of the words of (a); it can be empty when `excludes` is not |
+| `excludes` | what it says that role may not accept: a list, each `outcome`, one of the same names, none twice, and `clause`, the words of the mandate that exclude it; `[]` when it says no such thing |
 | `decisions` | `any`, or a list of one or more `decision_sha256`, none twice |
 | `from`, `until` | Unix seconds, both included; `until` is null when the act states no end, and is never before `from` |
 
-There is no member for a condition in words: a program that cannot judge one would call covered what is not.
+There is no member for a condition in words: a program that cannot judge one would call covered what is not. `clause` is not one: it is quoted for the reader and no program judges it; the `outcome` beside it decides.
+`clause` is quoted as it is written, never in other words: 1 to 2000 characters, otherwise as a text of 32.38 (a), so a line break in the mandate is a space here. A clause that names a person is quoted without the name.
+Silence excludes nothing: an outcome that is in neither list is not accepted and not excluded. There is no member for the power to close an investigation: an act that gives it can say so in the clause, and no finding rests on it.
 `apc_closure.py closure SEED_FILE FIELDS.json` and `apc_closure.py act SEED_FILE FIELDS.json` sign the members but `format`; `--ml-dsa SEED_FILE` adds the second signature.
 (d) `apc_decisions.py --closure FILE --closure-key KEY [--closure-acts FILE --closure-acts-key KEY]` reads them, one on a line. Both keys come from the reader. Each answer has three members more, always there: `evidence_gap`, `closure`, `closure_authority`.
 `evidence_gap` is (a) and nothing else, so no closure changes it: `state` `open` with `unresolved`; `no_unresolved_entry`; or `not_established`, `the_decision_is_not_the_guard_s`.
@@ -6003,9 +6007,9 @@ There is no member for a condition in words: a program that cannot judge one wou
 `contradictions`: `an_unresolved_entry_is_omitted_or_changed`, with the entries of the decision in `omitted_or_changed`; `an_entry_is_not_in_the_decision`, with those of the closure in `not_in_the_decision`;
 `closed_before_the_decision` (`at` before `evaluated_at`); `closed_while_more_investigation_was_needed` (the escalation says `needed`); `closed_after_its_own_time_stamp` ((f)). An entry that is changed gives the first two.
 With `closed` and `contradicted` stand `closure_record_sha256`, `checked`, `reconciled`, `escalation`, `residual`, `closed` and `does_not_show`. `unresolved` is not among them: the answer shows it once, from the guard's record.
-(e) `closure_authority` is `covered` only when an act shows it; the word of who closes is never enough. Otherwise `not_established`, first reason that applies:
+(e) `closure_authority` has a `finding`: `covered` only when an act shows it, `excluded` or `conflicting` only when an act excludes it; the word of who closes is never enough. Otherwise `not_established`. First row that applies; a `reason` stands with `not_established` alone:
 
-| | `reason` |
+| | `finding`, or `reason` |
 |---|---|
 | `closure` is not `closed` | `no_closure_established`, or `the_closure_is_contradicted` |
 | nothing is unresolved | `nothing_unresolved_to_accept` |
@@ -6015,17 +6019,35 @@ With `closed` and `contradicted` stand `closure_record_sha256`, `checked`, `reco
 | both keys are one | `the_act_has_the_key_of_who_closes` |
 | no act signed by the key of the acts | `not_signed_by_that_key` when one is under another key or its signature fails, else `an_act_cannot_be_read` |
 | none of them names the organisation and the role of `closed.by` | `no_act_names_who_closed` |
-| none of those covers it | `no_act_covers_it`, with `acts`: for each, `act_record_sha256` and `does_not_cover`, all that applies |
+| an exclusion applies to an unresolved outcome that no act accepts | `excluded` |
+| an exclusion applies, and each unresolved outcome that is excluded is accepted too, by the same act or by another | `conflicting` |
+| an exclusion fails for its time alone, and only by the word of who closes (below) | `the_time_of_an_exclusion_is_not_proven` |
+| one of them covers it | `covered` |
+| none of them covers it | `no_act_covers_it` |
 
 `does_not_cover`: `the_key`: `public_key` is not the key of the closure; `the_outcome:NAME`, for each unresolved outcome or word that `outcomes` does not hold; `the_decision`; `the_time`: `at` is before `from` or after `until`; `the_time_is_the_closer_s_word`: the act
 has an end, and no time stamp shows that the closure existed by then. Who closes writes `at`, and could write a time from before the end; an act without an end needs no stamp. One act must cover everything; two acts are not added up. The first that does is given: `act_record_sha256`, `act`, `issued_by`, `does_not_show`.
+An exclusion applies when its act names the organisation and the role of `closed.by`, its `outcome` is unresolved in this decision, and nothing of `does_not_cover` other than `the_outcome:NAME` is true of that act: the same key, decision and time as for an act that covers. An act accepts an outcome, in the table, under the same conditions. One exclusion is enough: who closes accepts all that is unresolved, or nothing.
+From that row on, an exclusion that applies is never `not_established`; the rows above it come first, so a closure that is contradicted, or that accepts nothing, gives their reason and names no exclusion. No exclusion is ever found in silence. Between an act that excludes and one that accepts none is chosen, not the later, nor the one for this decision alone: the finding is `conflicting` and both are given.
+An act with an end and no time stamp to show the closure by then excludes nothing yet, as it covers nothing; but by the word of who closes it does, so another act cannot make the finding `covered`: the reason is `the_time_of_an_exclusion_is_not_proven`, never that of silence.
+The same when `at` is before the `from` of the act that excludes, and no time stamp shows that the closure existed by `from`: who closes could write a time from before the exclusion. An `at` after the `until` of that act is taken as it is: no time stamp shows that a closure came after a time.
+Beside the finding, each when there is one:
+
+| member | holds |
+|---|---|
+| `excluded_by` | the acts whose exclusion applies: `act_record_sha256`, `act`, `issued_by` and `exclusions`, those of their `excludes` that are unresolved here, with the clause |
+| `not_shown_to_exclude` | the acts that name who closed and exclude an unresolved outcome, but do not apply: the same members, and `does_not_apply`, why. It stands beside `covered` and `no_act_covers_it` too |
+| `acts_not_used` | why an act that was given was left aside, all that applies: `an_act_cannot_be_read`; `not_signed_by_that_key`; `the_key_under_another_role`: an act names the key of the closure with another organisation or role. Such an act may hold an exclusion; nothing of it is quoted, and the finding does not change. It stands with every row from "no act signed by the key of the acts" on |
+| `accepted_by` | with `excluded_by`, or with an exclusion whose time is not proven: the acts that accept an unresolved outcome, with `outcomes` |
+| `acts` | with every finding of the last rows but `covered`: for each act that names who closed, `act_record_sha256` and `does_not_cover`, all that applies |
+
 (f) `--closure-stamps FILE --tsa-ca CA.pem`: time stamps over `closure_record_sha256`, read as in 32.38 (c). The earliest gives the time by which the closure existed; it is a contradiction when `at` is after it. One that comes after the end of the act shows nothing.
 (g) None of this changes the technical result: `verdict`, `reason`, `evidence`, `evidence_gap` and the exit code are the same with a good closure, a contradicted one, or none. A file that cannot be read is said on standard error. A closure completes no proof.
 `apc_log.py check` does not print the three members, as it does not print those of 32.38.
-(h) `js/apc_read.mjs decisions` takes the same options but `--closure-stamps` (32.44 (c)): the same lines and exit codes.
+(h) `js/apc_read.mjs decisions` takes the same options but `--closure-stamps` (32.44 (c)): the same lines and exit codes. So there an act with an end covers nothing and excludes nothing; if it would exclude but for the proof of its time, the reason is `the_time_of_an_exclusion_is_not_proven`, also where Python, with a stamp, says more.
 (i) What it does not show. That the gap is filled; that the steps were taken by those roles, or the documents exist: it is the word of who signs the closure. `covered` does not say that the act is still in force (one taken back later is not seen), that who signed it could give that power, that the key
-was in the hands of that role, or that the basis is a good one. That the closure came after `from` is the word of who closes. A second closure not given to the reader is not seen. What else is unknown of a payment, such as one signed whose outcome no one can confirm, is not in `evidence_gap`: `verdict`, `apc_spend.py` and `apc_unpaid.py` say it.
-tests/fixtures_closure holds the two cases asked for, invented: one decision and one closure, the same bytes, two acts, and the answer expected in each case. What an organisation should think of them is not said there. Tests: tests/test_closure.py.
+was in the hands of that role, or that the basis is a good one. `excluded` does not say that the act is still in force, that who signed it could set that limit, or that the clause says what the `outcome` beside it says: read the clause. An act that excludes and is not given to the reader is not seen; one that cannot be read, or is under another key, is not quoted: `acts_not_used` says that there is one. That the closure came after `from`, or after `until`, is the word of who closes. A second closure not given to the reader is not seen. What else is unknown of a payment, such as one signed whose outcome no one can confirm, is not in `evidence_gap`: `verdict`, `apc_spend.py` and `apc_unpaid.py` say it.
+tests/fixtures_closure holds the three cases asked for, invented: one decision and one closure, the same bytes, three acts, and the answer expected in each case. What an organisation should think of them is not said there. Tests: tests/test_closure.py.
 
 ### 32.64 Amendment 0.28.0 (2026-12-31; sections 32.34 (b), 32.36 (c), 32.37 (f), 32.41, 32.46 (e), 32.54 (d), 32.56, 32.59 (a)): a breach that is proven, beside a file that cannot be used
 

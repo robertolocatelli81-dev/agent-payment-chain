@@ -25,7 +25,7 @@ GUARD, CLOSER, BOARD, OTHER = (bytes(range(i, i + 32)) for i in (0, 4, 5, 6))
 KEY, KEY_C, KEY_B, KEY_O = (rep.sol.ed25519_public(s).hex() for s in (GUARD, CLOSER, BOARD, OTHER))
 NOW, H, NO = 1790000000, "ab" * 32, "not_established"
 MEMBERS = ("evidence_gap", "closure", "closure_authority")
-CASES = int(os.environ.get("APC_CLOSURE_CASES") or 150)
+CASES = int(os.environ.get("APC_CLOSURE_CASES") or 300)
 NODE = bool(re.match(r"v[2-9][0-9]\.", J.VERSION))
 FIXTURES = os.path.join(J.ROOT, "tests", "fixtures_closure")
 one, who = J.one, K.who
@@ -61,7 +61,11 @@ def closure(line, unresolved, **change):
 
 
 def act(**change):
-    return dict({"format": ac.ACT, "issued_by": who(5), "act": "Delegation 7", "may_accept": dict(who(4), public_key=KEY_C), "outcomes": ["source_not_reached"], "decisions": "any", "from": NOW, "until": None}, **change)
+    return dict({"format": ac.ACT, "issued_by": who(5), "act": "Delegation 7", "may_accept": dict(who(4), public_key=KEY_C), "outcomes": ["source_not_reached"], "excludes": [], "decisions": "any", "from": NOW, "until": None}, **change)
+
+
+def out(outcome="source_not_reached", clause="Accepting this risk is excluded."):
+    return {"outcome": outcome, "clause": clause}
 
 
 def signed(r, seed):
@@ -96,25 +100,31 @@ class Closure(Base):
         with open(os.path.join(FIXTURES, name), encoding="utf-8") as fh:
             return fh.read()
 
-    def test_the_two_cases(self):
-        """FG-TIDA/use-cases 92, veritaschain, 2026-12-31 09:32 UTC: the source not reached and the closure are the same bytes; only whether an act covers it differs."""
-        files = {n: os.path.join(FIXTURES, n) for n in ("decision.jsonl", "closure.jsonl", "act_a.jsonl", "act_b.jsonl")}
+    def test_the_three_cases(self):
+        """FG-TIDA/use-cases 92, veritaschain, 2026-12-31 09:32 UTC: the source not reached and the closure are the same bytes; only the act differs.
+        C, asked for on 2026-12-31 23:47 UTC and 2027-01-01 00:19 UTC: an exclusion is a finding of its own, with the clause as written."""
+        files = {n: os.path.join(FIXTURES, n) for n in ("decision.jsonl", "closure.jsonl", "act_a.jsonl", "act_b.jsonl", "act_c.jsonl")}
         keys = {}
         for n in ("guard", "closer", "board"):
             with open(os.path.join(FIXTURES, n + "_key.txt"), encoding="ascii") as fh:
                 keys[n] = fh.read().strip()
         first = ["decisions", keys["guard"], files["decision.jsonl"]]
         closed = [*first, "--closure", files["closure.jsonl"], "--closure-key", keys["closer"]]
-        alone, none, a, b = self.both([first, closed] + [[*closed, "--closure-acts", files[n], "--closure-acts-key", keys["board"]] for n in ("act_a.jsonl", "act_b.jsonl")])
-        self.assertEqual([self.rest(x) for x in (none, a, b)], [self.rest(alone)] * 3)
+        alone, none, a, b, x3 = self.both([first, closed] + [[*closed, "--closure-acts", files[n], "--closure-acts-key", keys["board"]] for n in ("act_a.jsonl", "act_b.jsonl", "act_c.jsonl")])
+        self.assertEqual([self.rest(x) for x in (none, a, b, x3)], [self.rest(alone)] * 4)
         self.assertEqual(alone[0], 0)
-        (alone,), (none,), (a,), (b,) = (x[1] for x in (alone, none, a, b))
-        self.assertEqual({k for k in a if a[k] != b[k]}, {"closure_authority"})
-        self.assertEqual([x["evidence_gap"] for x in (none, a, b)], [alone["evidence_gap"]] * 3)
+        (alone,), (none,), (a,), (b,), (x3,) = (x[1] for x in (alone, none, a, b, x3))
+        self.assertEqual([{k for k in a if a[k] != x[k]} for x in (b, x3)], [{"closure_authority"}] * 2)
+        self.assertEqual([x["evidence_gap"] for x in (none, a, b, x3)], [alone["evidence_gap"]] * 4)
         self.assertEqual((a["evidence_gap"]["state"], [e["outcome"] for e in a["evidence_gap"]["unresolved"]], a["closure"]["state"]), ("open", ["source_not_reached"], "closed"))
         self.assertEqual((alone["closure"], none["closure_authority"]), ({"state": NO, "reason": "no_closure_record_given"}, {"finding": NO, "reason": "no_act_given"}))
         self.assertEqual((a["closure_authority"]["finding"], b["closure_authority"]["reason"], b["closure_authority"]["acts"][0]["does_not_cover"]), ("covered", "no_act_covers_it", ["the_outcome:source_not_reached"]))
-        for answer, case in ((a, "a"), (b, "b")):                  # what is written for a reader who runs nothing
+        acts = {k: json.loads(self.read("act_%s.jsonl" % k))["report"] for k in "abc"}
+        self.assertEqual([{k for k in acts["b"] if acts["b"][k] != acts[x][k]} for x in "ac"], [{"act", "outcomes"}, {"act", "excludes"}])
+        found = x3["closure_authority"]
+        self.assertEqual((found["finding"], found["excluded_by"]), ("excluded", [{"act_record_sha256": sha(self.read("act_c.jsonl")), "act": acts["c"]["act"], "issued_by": acts["c"]["issued_by"], "exclusions": acts["c"]["excludes"]}]))
+        self.assertIn("\n> %s\n" % acts["c"]["excludes"][0]["clause"], self.read("README.md"))
+        for answer, case in ((a, "a"), (b, "b"), (x3, "c")):                  # what is written for a reader who runs nothing
             self.assertEqual(self.read("expected_%s.json" % case), json.dumps(answer, indent=1, sort_keys=True) + "\n")
         # the five things apart (gouda11-11, 2026-12-31 11:45 UTC): each has its member, and the functions are five
         c = a["closure"]
@@ -126,7 +136,7 @@ class Closure(Base):
             with open(p, encoding="utf-8") as fh:
                 texts.append(fh.read())
         self.assertTrue(all("invented" in x for x in texts))
-        self.assertEqual([len(x.splitlines()) for x in texts], [1] * 4)
+        self.assertEqual([len(x.splitlines()) for x in texts], [1] * 5)
 
     def test_what_is_unresolved_is_read_from_the_decision(self):
         """Every outcome and every word: repeated it is `closed`; left out, or as any other, it is `contradicted`; the gap is the same with every closure, and so is the rest."""
@@ -217,6 +227,129 @@ class Closure(Base):
         edge = [signed(dict(fine, **{"from": NOW + 100}), BOARD), signed(dict(fine, until=NOW + 100), BOARD)]                          # both ends are included
         self.assertEqual([x[1][0]["closure_authority"].get("acts", [{"does_not_cover": []}])[0]["does_not_cover"] for x in self.both([self.argv(line, c, [a]) for a in edge])], [[], ["the_time_is_the_closer_s_word"]])
 
+    WORD = "the_time_is_the_closer_s_word"
+    SPOILED = {"the_key": {"may_accept": dict(who(4), public_key=KEY_O)}, "the_decision": {"decisions": [H]}, "the_time": {"from": NOW + 101}, WORD: {"until": NOW + 200}}
+
+    def expected(self, acts, kinds):
+        """SPEC 32.63 (e) written again, one outcome at a time: acts is [(what each says of each outcome, its defects, its line)]; what stands in the answer, but for the sentences."""
+        takes = lambda says, o: "accepts" in says.get(o, "") or says.get(o) == "both"       # noqa: E731
+        bars = lambda says, o: says.get(o) in ("excludes", "both")       # noqa: E731
+        by = lambda line: {"act_record_sha256": sha(line), "act": json.loads(line)["report"]["act"], "issued_by": who(5)}       # noqa: E731
+        listed = lambda says: [out(o, "No %s." % o) for o in says if bars(says, o) and o in kinds]       # noqa: E731
+        want = {"excluded_by": [dict(by(x), exclusions=listed(s)) for s, d, x in acts if listed(s) and not d],
+                "not_shown_to_exclude": [dict(by(x), exclusions=listed(s), does_not_apply=list(d)) for s, d, x in acts if listed(s) and d],
+                "accepted_by": [dict(by(x), outcomes=[o for o in kinds if takes(s, o)]) for s, d, x in acts if not d and any(takes(s, o) for o in kinds)],
+                "acts": [{"act_record_sha256": sha(x), "does_not_cover": [k for k in d if k == "the_key"] + ["the_outcome:" + o for o in kinds if not takes(s, o)] + [k for k in d if k != "the_key"]} for s, d, x in acts]}
+        barred = {o for o in kinds for s, d, _ in acts if not d and bars(s, o)}
+        perhaps = {o for o in kinds for s, d, _ in acts if d and set(d) <= {self.WORD, "the_time"} and bars(s, o)}         # "the_time" here is before `from`, and no stamp is given
+        contested = {o for o in barred if any(not d and takes(s, o) for s, d, _ in acts)}
+        full = [x for s, d, x in acts if not d and all(takes(s, o) for o in kinds)]
+        if barred:
+            want["finding"] = "excluded" if barred - contested else "conflicting"
+        elif perhaps:
+            want.update(finding=NO, reason="the_time_of_an_exclusion_is_not_proven")
+        else:
+            del want["accepted_by"]
+            if full:
+                del want["acts"]
+                want.update(by(full[0]), finding="covered")
+            else:
+                want.update(finding=NO, reason="no_act_covers_it")
+        return {k: v for k, v in want.items() if v != []}
+
+    def check_acts(self, lost, sets, share=1):
+        line = decision([READ, *lost])
+        c, kinds = signed(closure(line, lost), CLOSER), sorted({e["outcome"] for e in lost})
+        made, r = {}, random.Random(11)
+
+        def one_act(says, defects):
+            k = one([says, defects])
+            if k not in made:
+                a = act(act="Delegation %d" % len(made), outcomes=["failed"] + [o for o, x in says.items() if x in ("accepts", "both")], excludes=[out(o, "No %s." % o) for o, x in says.items() if x in ("excludes", "both")])
+                for d in defects:
+                    a.update(self.SPOILED[d])
+                made[k] = signed(a, BOARD)
+            return says, defects, made[k]
+        cases, seen = [[one_act(*x) for x in s] for s in sets if r.random() < share], {}
+        for acts, (rc, (x,)) in zip(cases, self.both([self.argv(line, [c], [a[2] for a in acts]) for acts in cases])):
+            got, want = x["closure_authority"], self.expected(acts, kinds)
+            self.assertEqual({k: v for k, v in got.items() if k != "does_not_show"}, want, [a[:2] for a in acts])
+            self.assertEqual(got.get("does_not_show"), {"covered": ac.ACT_DOES_NOT_SHOW, NO: None}.get(got["finding"], ac.EXCLUSION_DOES_NOT_SHOW))
+            self.assertEqual((rc, x["verdict"], x["closure"]["state"], x["evidence_gap"]["state"]), (0, "allowed", "closed", "open"))
+            if got["finding"] == "excluded":
+                self.assertTrue(all(e["clause"] == "No %s." % e["outcome"] for a in got["excluded_by"] for e in a["exclusions"]))
+            if not any(v in ("excludes", "both") for a in acts for v in a[0].values()):
+                self.assertIn(got["finding"], ("covered", NO))                  # silence excludes nothing
+                self.assertNotEqual(got.get("reason"), "the_time_of_an_exclusion_is_not_proven")
+            k = got.get("reason") or got["finding"]
+            seen[k] = seen.get(k, 0) + 1
+        return seen
+
+    def test_every_pair_of_acts_that_accept_exclude_or_say_nothing(self):
+        """One act and two, in either order: each accepts the outcome, says nothing of it, excludes it or does both, with every set of defects."""
+        says = [{}] + [{"source_not_reached": w} for w in ("accepts", "excludes", "both")]
+        defects = [d for n in range(5) for d in itertools.combinations(self.SPOILED, n)]
+        singles = [(s, d) for s in says for d in defects]
+        seen = self.check_acts([LOST], [[x] for x in singles] + [[x, y] for x in singles for y in singles], 1 if os.environ.get("APC_CLOSURE_CASES") else .08)
+        self.assertEqual(set(seen), {"covered", "excluded", "conflicting", "no_act_covers_it", "the_time_of_an_exclusion_is_not_proven"})
+        self.assertGreater(min(seen.values()), 5)
+
+    def test_exclusions_with_two_outcomes_unresolved(self):
+        """Two unresolved outcomes and one that this decision has not, over one act and two: what is excluded and accepted is judged one outcome at a time."""
+        lost, words = [LOST, dict(LOST, record="x", record_sha256=H, outcome="not_checked")], (None, "accepts", "excludes", "both")
+        says = [{o: w for o, w in zip(("not_checked", "not_found", "source_not_reached"), (a, c, b)) if w} for a in words for b in words for c in (None, "excludes")]
+        singles = [(s, d) for s in says for d in ((), (self.WORD,), ("the_time",))]
+        seen = self.check_acts(lost, [[x] for x in singles] + [[x, y] for x in singles for y in singles], 1 if os.environ.get("APC_CLOSURE_CASES") else .04)
+        self.assertEqual(len(seen), 5)
+
+    def test_an_exclusion_of_another_closure(self):
+        """What comes before the acts is said first, and an act under another key, for another role or outside the grammar excludes nothing."""
+        line = decision([LOST])
+        c, no, yes = closure(line, [LOST]), act(outcomes=[], excludes=[out()]), act()
+        other = dict(who(4), role="another role", public_key=KEY_C)
+        cases = [(c, [no], "excluded"), (c, [no, yes], "conflicting"), (c, [yes, no], "conflicting"), (dict(c, unresolved=[]), [no], "the_closure_is_contradicted"), (dict(c, residual=residual(decision="not_accepted")), [no], "what_stays_unknown_was_not_accepted"),
+                 (dict(c, residual=residual(by=who(1))), [no], "who_accepted_is_not_who_closed"), (c, [dict(no, may_accept=other)], "no_act_names_who_closed"), (c, [dict(no, may_accept=other), yes], "covered"), (c, [(no, OTHER)], "not_signed_by_that_key"),
+                 (c, [(no, OTHER), yes], "covered"), (c, [dict(no, excludes=[out("not_found")])], "no_act_covers_it"), (c, [dict(no, excludes=[out(clause="")])], "an_act_cannot_be_read"), (c, [dict(yes, excludes=[out()])], "conflicting")]
+        for (_, _, want), (rc, (x,)) in zip(cases, self.both([self.argv(line, [signed(c, CLOSER)], [signed(*(a if isinstance(a, tuple) else (a, BOARD))) for a in acts]) for c, acts, _ in cases])):
+            self.assertEqual((rc, x["closure_authority"].get("reason", x["closure_authority"]["finding"])), (0, want))
+        (_, (x,)), = self.both([self.argv(decision([READ]), [signed(closure(decision([READ]), []), CLOSER)], [signed(no, BOARD)])])
+        self.assertEqual(x["closure_authority"], {"finding": NO, "reason": "nothing_unresolved_to_accept"})
+        for word in ac.WORDS[:2]:                                            # a word in the place of the entries can be excluded too
+            line = decision(word)
+            (_, (x,)), = self.both([self.argv(line, [signed(closure(line, word), CLOSER)], [signed(dict(no, excludes=[out(word)]), BOARD)])])
+            self.assertEqual(x["closure_authority"]["finding"], "excluded")
+
+    def test_an_act_left_aside_is_said(self):
+        """An act that cannot be read, is under another key, or names the key of who closes with another role may hold an exclusion: said beside every finding, which stays the same."""
+        line, no, role = decision([LOST]), act(outcomes=[], excludes=[out()]), dict(who(4), role="Head of payment risk 4")
+        c, was = [signed(closure(line, [LOST]), CLOSER)], signed(no, BOARD)
+        aside = {"an_act_cannot_be_read": ["{", signed(no, BOARD)[:-1], one(dict(rep.sign(1, BOARD), report=dict(no, more=1)))], "not_signed_by_that_key": [signed(no, OTHER), was.replace("Delegation 7", "Delegation 8")],
+                 "the_key_under_another_role": [signed(dict(no, may_accept=dict(role, public_key=KEY_C)), BOARD), signed(dict(no, may_accept=dict(who(4), organisation="x", public_key=KEY_C)), BOARD)]}
+        beside = [[], [signed(act(), BOARD)], [was], [signed(act(), BOARD), was], [signed(act(outcomes=["failed"]), BOARD)], [signed(dict(no, until=NOW + 200), BOARD)]]
+        beside += [[signed(dict(no, may_accept=dict(who(1), public_key=KEY_O)), BOARD)]]            # for another role and another key: nothing to say
+        cases = [(acts, names, [aside[n][i % len(aside[n])] for n in names]) for i, acts in enumerate(beside * 3) for k in range(4) for names in itertools.combinations(aside, k) if acts or names]
+        got = [x[1][0]["closure_authority"] for x in self.both([self.argv(line, c, more + acts) for acts, _, more in cases])]
+        plain = {one(acts): {k: v for k, v in x.items()} for (acts, names, _), x in zip(cases, got) if not names}
+        for (acts, names, _), x in zip(cases, got):
+            self.assertEqual(x.pop("acts_not_used", []), list(names))
+            if acts:
+                self.assertEqual(x, plain[one(acts)])
+        self.assertEqual([x.get("reason", x["finding"]) for x in (plain[one(a)] for a in beside[1:])], ["covered", "excluded", "conflicting", "no_act_covers_it", "the_time_of_an_exclusion_is_not_proven", "no_act_names_who_closed"])
+
+    def test_a_time_written_back(self):
+        """Who closes states a time from before the act that excludes: without a stamp from before it, another act does not cover."""
+        line, no = decision([LOST]), act(outcomes=[], excludes=[out()], **{"from": NOW + 50})
+        c = signed(closure(line, [LOST], closed=closed(at=NOW + 49)), CLOSER)
+        (_, (x,)), = self.both([self.argv(line, [c], [signed(act(), BOARD), signed(no, BOARD)])])
+        found = x["closure_authority"]
+        self.assertEqual((found["finding"], found["reason"], found["not_shown_to_exclude"][0]["does_not_apply"]), (NO, "the_time_of_an_exclusion_is_not_proven", ["the_time"]))
+        gone = signed(act(outcomes=[], excludes=[out()], **{"from": NOW, "until": NOW + 48}), BOARD)                  # an `at` after the end of the act that excludes is taken as it is
+        (_, (x,)), = self.both([self.argv(line, [c], [signed(act(), BOARD), gone])])
+        self.assertEqual((x["closure_authority"]["finding"], x["closure_authority"]["not_shown_to_exclude"][0]["does_not_apply"]), ("covered", ["the_time", self.WORD]))
+        r, records, acts = json.loads(line)["report"], ([(json.loads(c)["report"], True, sha(c))], []), ([(a, True, H) for a in (act(), no)], [])
+        found = [ac.beside(r, sha(line), True, records, KEY_C, acts, KEY_B, {sha(c): (NOW + 50) * 10 ** 6 + micros})["closure_authority"] for micros in (0, 1)]
+        self.assertEqual([x.get("reason", x["finding"]) for x in found], ["covered", "the_time_of_an_exclusion_is_not_proven"])
+
     def test_the_word_of_who_closes_is_never_enough(self):
         line = decision([LOST])
         c, other = signed(closure(line, [LOST]), CLOSER), dict(who(4), role="another role")
@@ -267,7 +400,7 @@ class Closure(Base):
     def test_the_records_are_closed(self):
         """Every place of both records under every value of VALUES, a member more and one less: what is right is written here again, and JavaScript agrees."""
         line = decision([LOST])
-        good = {"closure": closure(line, [LOST], residual=residual(considered=[{"document": "a", "sha256": H}, {"document": "b", "sha256": "none"}])), "act": act(until=NOW + 9, outcomes=["failed", "not_looked"], decisions=[H, "cd" * 32])}
+        good = {"closure": closure(line, [LOST], residual=residual(considered=[{"document": "a", "sha256": H}, {"document": "b", "sha256": "none"}])), "act": act(until=NOW + 9, outcomes=["failed", "not_looked"], excludes=[out("not_found"), out("incomplete_or_conflicting")], decisions=[H, "cd" * 32])}
         text = lambda v: isinstance(v, str) and 0 < len(v) <= 300 and v.isprintable() and v == v.strip()       # noqa: E731
         whole = lambda v: type(v) is int and v >= 0       # noqa: E731
         digest = lambda v: isinstance(v, str) and bool(re.fullmatch("[0-9a-f]{64}", v))       # noqa: E731
@@ -275,7 +408,7 @@ class Closure(Base):
         def right(kind, at, v):
             """Whether `v` can stand there, every other place as it was."""
             last = at[-1] if at else None
-            if at in (("unresolved",), ("residual", "considered")) and v == []:
+            if at in (("unresolved",), ("residual", "considered"), ("excludes",), ("outcomes",)) and v == []:
                 return True
             if at == ("unresolved",) and v == "not_stated" or at in (("checked", "by"), ("reconciled", "responsible"), ("reconciled", "by"), ("escalation", "decision")) and v == "not_stated" or at == ("until",) and v is None:
                 return True
@@ -283,6 +416,10 @@ class Closure(Base):
                 return bool(v) and all(map(digest, v)) and len(set(v)) == len(v)
             if at[:1] == ("unresolved",):
                 return last in ("record", "source", "method", "verifier") and text(v) or last in ("payment_sha256", "time_token_sha256") and digest(v) or last == "observed_at" and whole(v)
+            if last == "clause":
+                return isinstance(v, str) and 0 < len(v) <= 2000 and v.isprintable() and v == v.strip()
+            if at[:1] == ("excludes",):
+                return last == "outcome" and v == "not_stated"
             if at[:1] in (("outcomes",), ("format",)):
                 return len(at) == 2 and v == "not_stated"
             if last in ("organisation", "role", "act", "means", "found", "uncertain", "basis", "reason", "document"):
@@ -319,21 +456,25 @@ class Closure(Base):
         more = [(ac.read_closure, dict(good["closure"], **x)) for x in ({"unresolved": [LOST, LOST]}, {"unresolved": [dict(LOST, record=str(i)) for i in range(17)]}, {"escalation": {"by": "not_stated", "decision": "needed"}},
                                                                         {"escalation": {"by": "not_stated", "decision": "not_needed"}}, {"format": ac.ACT}, {"residual": residual(by="not_stated")}, {"residual": residual(decision="not_stated")},
                                                                         {"residual": residual(considered=[{"document": "a", "sha256": "none"}] * 2)}, {"residual": residual(considered=[{"document": str(i), "sha256": H} for i in range(17)])}, {"closed": closed(by="not_stated")}, {"closed": closed(at=-1)}, {"unresolved": "verified"}, {"unresolved": "none"})] \
-            + [(ac.read_act, dict(good["act"], **x)) for x in ({"outcomes": ["failed"] * 2}, {"outcomes": ["verified"]}, {"outcomes": "any"}, {"outcomes": []}, {"decisions": [H, H]}, {"decisions": []}, {"decisions": "all"}, {"until": NOW - 1}, {"from": -1}, {"format": ac.CLOSURE})]
+            + [(ac.read_act, dict(good["act"], **x)) for x in ({"outcomes": ["failed"] * 2}, {"outcomes": ["verified"]}, {"outcomes": "any"}, {"outcomes": [], "excludes": []}, {"excludes": [out("not_found")] * 2}, {"excludes": [out("not_found"), out("not_found", "x")]}, {"excludes": [out("verified")]}, {"excludes": [out("x")]}, {"excludes": [out([])]},
+                                                                 {"excludes": [out(clause="x" * 2001)]}, {"excludes": [dict(out(), more=1)]}, {"excludes": [{"outcome": "not_found"}]}, {"excludes": ["not_found"]}, {"excludes": out()}, {"excludes": None}, {"decisions": [H, H]}, {"decisions": []}, {"decisions": "all"}, {"until": NOW - 1}, {"from": -1}, {"format": ac.CLOSURE})]
         for reads, d in more:
             self.assertRaises(ValueError, reads, d)
         kinds = [(d, reads is ac.read_closure) for reads, d in more]
         said = self.both([self.argv(line, [one(dict(bare, report=d))]) if c else self.argv(line, [signed(closure(line, [LOST]), CLOSER)], [one(dict(bare, report=d))]) for d, c in kinds])
         self.assertEqual([x[1][0]["closure" if c else "closure_authority"] for x, (_, c) in zip(said, kinds)],
-                         [{"state": NO, "reason": "a_closure_record_cannot_be_read"} if c else {"finding": NO, "reason": "an_act_cannot_be_read"} for _, c in kinds])
+                         [{"state": NO, "reason": "a_closure_record_cannot_be_read"} if c else {"finding": NO, "reason": "an_act_cannot_be_read", "acts_not_used": ["an_act_cannot_be_read"]} for _, c in kinds])
         for d in (dict(good["closure"], unresolved=[dict(LOST, record=str(i)) for i in range(16)]), dict(good["closure"], escalation={"by": "not_stated", "decision": "not_stated"}), dict(good["closure"], escalation={"by": who(3), "decision": "not_stated"}),
                   dict(good["closure"], residual=residual(considered=[{"document": str(i), "sha256": H} for i in range(16)]))):
             ac.read_closure(d)
-        ac.read_act(dict(good["act"], until=NOW))
+        for x in ({"until": NOW}, {"excludes": []}, {"outcomes": [], "excludes": [out(o, "\U0001f600" * 2000) for o in ac.OPEN]}):
+            ac.read_act(dict(good["act"], **x))
         lost = [dict(LOST, record=str(i)) for i in range(16)]                                   # the most that each can hold, and an act that ends when it starts: both readers take them
         line = decision(lost)
         c = signed(closure(line, lost, residual=residual(considered=[{"document": str(i), "sha256": H} for i in range(16)])), CLOSER)
-        (_, (x,)), = self.both([self.argv(line, [c], [signed(act(until=NOW), BOARD)])])
+        (_, (x,)), (_, (y,)), (_, (z,)) = self.both([self.argv(line, [c], [a]) for a in (signed(act(until=NOW), BOARD), signed(act(outcomes=[], excludes=[out(o, "\U0001f600" * 2000) for o in ac.OPEN]), BOARD),
+                                                                            one({k: v for k, v in json.loads(signed(act(), BOARD)).items() if k != "report"} | {"report": {k: v for k, v in act().items() if k != "excludes"}}))])
+        self.assertEqual((y["closure_authority"]["finding"], y["closure_authority"]["excluded_by"][0]["exclusions"], z["closure_authority"]["reason"]), ("excluded", [out(clause="\U0001f600" * 2000)], "an_act_cannot_be_read"))
         self.assertEqual((x["closure"]["state"], [y["does_not_cover"] for y in x["closure_authority"]["acts"]]), ("closed", [["the_time", "the_time_is_the_closer_s_word"]]))
 
     def test_generated_files(self):
@@ -345,7 +486,7 @@ class Closure(Base):
             line = decision(r.choice([lost, lost, lost, "not_looked", "not_stated"]), r.choice([GUARD] * 6 + [OTHER]))
             left = ac.unresolved(json.loads(line)["report"])
             c = closure(line, left, closed=closed(at=r.choice([NOW + 100, NOW, NOW - 1])), residual=residual(decision=r.choice(["accepted"] * 5 + ["not_accepted"])), escalation={"by": who(3), "decision": r.choice(["not_needed", "not_needed", "needed"])})
-            a = act(outcomes=r.sample(ac.OPEN, r.randint(4, 9)), until=r.choice([None, None, None, NOW + 200, NOW + 50]), decisions=r.choice(["any", "any", [sha(line)], [H]]))
+            a = act(outcomes=r.sample(ac.OPEN, r.randint(4, 9)), excludes=[out(o) for o in r.sample(ac.OPEN, r.choice([0, 0, 2, 5, 9]))], until=r.choice([None, None, None, NOW + 200, NOW + 50]), decisions=r.choice(["any", "any", [sha(line)], [H]]))
             files = []
             for doc, seed in ((c, CLOSER), (a, BOARD)):
                 texts = []
@@ -368,7 +509,7 @@ class Closure(Base):
                 v = y[1][0][k]
                 seen.setdefault(k, set()).add(v.get("reason") or v.get("state") or v["finding"])
         self.assertLessEqual({"closed", "contradicted", "not_signed_by_that_key", "a_closure_record_cannot_be_read", "more_than_one_closure_record", "the_decision_is_not_the_guard_s"}, seen["closure"])
-        self.assertLessEqual({"covered", "no_act_covers_it", "the_closure_is_contradicted", "no_closure_established", "not_signed_by_that_key"}, seen["closure_authority"])
+        self.assertLessEqual({"covered", "excluded", "conflicting", "no_act_covers_it", "the_closure_is_contradicted", "no_closure_established", "not_signed_by_that_key"}, seen["closure_authority"])
 
     def test_the_options(self):
         """Every set of the options, each alone and each twice: taken only with those it needs."""
@@ -465,6 +606,12 @@ class Stamps(Base):
             self.assertEqual((self.rest(got[0]), got[0][1][0]["evidence_gap"]), (self.rest(got[1]), got[1][1][0]["evidence_gap"]))
             return [x[1][0]["closure_authority"].get("acts", [{"does_not_cover": x[1][0]["closure_authority"].get("reason", "covered")}])[0]["does_not_cover"] for x in got], got[1][1][0]["closure"]
         word = ["the_time_is_the_closer_s_word"]
+        no = signed(act(**{"from": 0, "until": end, "outcomes": [], "excludes": [out()]}), BOARD)       # an exclusion with an end: silent of its time without the stamp, excluded with it
+        yes = signed(act(**{"from": 0}), BOARD)
+        for acts, want in (([no], ["the_time_of_an_exclusion_is_not_proven", "excluded"]), ([no, yes], ["the_time_of_an_exclusion_is_not_proven", "conflicting"]), ([yes], ["covered"] * 2)):
+            found = [json.loads(self.python(self.argv(line, [c], acts) + more)[1])["closure_authority"] for more in ([], ["--closure-stamps", self.f(stamps[c]), "--tsa-ca", pem])]
+            self.assertEqual([x.get("reason", x["finding"]) for x in found], want)
+            self.assertEqual([("accepted_by" in x, "not_shown_to_exclude" in x) for x in found], [(yes in acts and no in acts, no in acts), (yes in acts and no in acts, False)])
         self.assertEqual(ask(c, end, stamps[c])[0], [word, "covered"])
         self.assertEqual(ask(c, end - 1, stamps[c])[0], [word, word])                         # stamped after the end: written before it only by the word of who closes
         self.assertEqual(ask(c, end, stamps[late])[0], [word, word])                          # a stamp of another closure
