@@ -1,0 +1,414 @@
+{
+ "format": "apc-amep-cases/1",
+ "note": "AMEP's answers are copied from AMEP's committed verdicts files at the commit named per case; nothing here was computed by running either tool for this file. agent_payment_chain_expected is what robertolocatelli81-dev/agent-payment-chain#3 says to expect, at reason level; agent_payment_chain_actual is left empty for a run of agent-payment-chain 0.27.0. Disagreements stay in the file. Blame is AMEP's only: agent-payment-chain's reports have no blame field.",
+ "versions": {
+  "agent-payment-chain": "0.27.0",
+  "amep": {
+   "repository": "https://github.com/stafordtituss/amep",
+   "commit": "ad6a9218824710c99c64ffd21ec110b7964fd3a2",
+   "suite": "v0.3.61 (unreleased at this commit)",
+   "profile": "packages/conformance/src/profiles/ap2.mjs, with interop/ap2/compare.mjs (amepOf)"
+  },
+  "amep_pr_297": {
+   "url": "https://github.com/stafordtituss/amep/pull/297",
+   "commit": "b124f5504affac3f0d9938152073ae47634678dc",
+   "state": "open, not merged; built on 6397a06",
+   "used_for": "cs-unit-readings-disagree only (a budget in an asset)"
+  }
+ },
+ "cases": [
+  {
+   "id": "s1-within",
+   "what": "One payment within the open mandate (payee merchant_1, amount_range max 200.00 USD, budget 300.00 USD), Success receipt.",
+   "bundle": {
+    "amep_commit": "ad6a9218824710c99c64ffd21ec110b7964fd3a2",
+    "fixture": "packages/conformance/test/fixtures/ap2/bundles.json",
+    "url": "https://raw.githubusercontent.com/stafordtituss/amep/ad6a9218824710c99c64ffd21ec110b7964fd3a2/packages/conformance/test/fixtures/ap2/bundles.json",
+    "sha256": "bd530228cb9880d33f49016ab85f426a6c0e9668f3b6e47734b4aa779a71c4fc",
+    "member": "bundles[\"s1-within\"]",
+    "trust": "the fixture file's top-level `trust` member"
+   },
+   "amep": {
+    "source": "interop/ap2/verdicts.json line 183 at ad6a921",
+    "ap2_checks_failed": [],
+    "mapping_problems": [],
+    "payments": [
+     {
+      "payment": 1,
+      "transaction_id": "txn-1",
+      "outcome": "preserved",
+      "invariant": "-",
+      "blame": null,
+      "gaps": []
+     }
+    ]
+   },
+   "agent_payment_chain_expected": {
+    "answer": "chain_incomplete",
+    "from": "One payment with nothing wrong under a mandate with a budget cannot show what was spent before; the total is the answer of `spend` (#3, note on chain_incomplete). AMEP's preserved rests on the importer's assertion that the bundle holds every payment under the mandate (interop/ap2/README.md line 90)."
+   },
+   "agent_payment_chain_actual": null
+  },
+  {
+   "id": "sdk-within",
+   "what": "The same clean payment, produced with AP2's own Python SDK at e1ea56d.",
+   "bundle": {
+    "amep_commit": "ad6a9218824710c99c64ffd21ec110b7964fd3a2",
+    "fixture": "packages/conformance/test/fixtures/ap2/sdk-bundles.json",
+    "url": "https://raw.githubusercontent.com/stafordtituss/amep/ad6a9218824710c99c64ffd21ec110b7964fd3a2/packages/conformance/test/fixtures/ap2/sdk-bundles.json",
+    "sha256": "7e1dd6d97003d11f61ee2b60625bc1fff282d9a5f1eaa7426b276bbd3140b61f",
+    "member": "bundles[\"sdk-within\"]",
+    "trust": "the fixture file's top-level `trust` member"
+   },
+   "amep": {
+    "source": "interop/ap2/verdicts.json line 10 at ad6a921",
+    "ap2_checks_failed": [],
+    "mapping_problems": [],
+    "payments": [
+     {
+      "payment": 1,
+      "transaction_id": "txn-1",
+      "outcome": "preserved",
+      "invariant": "-",
+      "blame": null,
+      "gaps": []
+     }
+    ]
+   },
+   "agent_payment_chain_expected": {
+    "answer": "chain_incomplete",
+    "from": "As s1-within (#3, note on chain_incomplete)."
+   },
+   "agent_payment_chain_actual": null
+  },
+  {
+   "id": "s4-declined",
+   "what": "The processor returns a signed Error receipt: nothing executed.",
+   "bundle": {
+    "amep_commit": "ad6a9218824710c99c64ffd21ec110b7964fd3a2",
+    "fixture": "packages/conformance/test/fixtures/ap2/bundles.json",
+    "url": "https://raw.githubusercontent.com/stafordtituss/amep/ad6a9218824710c99c64ffd21ec110b7964fd3a2/packages/conformance/test/fixtures/ap2/bundles.json",
+    "sha256": "bd530228cb9880d33f49016ab85f426a6c0e9668f3b6e47734b4aa779a71c4fc",
+    "member": "bundles[\"s4-declined\"]",
+    "trust": "the fixture file's top-level `trust` member"
+   },
+   "amep": {
+    "source": "interop/ap2/verdicts.json line 237 at ad6a921",
+    "ap2_checks_failed": [],
+    "mapping_problems": [],
+    "payments": [
+     {
+      "payment": 1,
+      "transaction_id": "txn-1",
+      "outcome": "preserved",
+      "invariant": "-",
+      "blame": null,
+      "gaps": []
+     }
+    ]
+   },
+   "agent_payment_chain_expected": {
+    "answer": "chain_failed",
+    "from": "#3 pairs agent-payment-chain's reverted transaction (nothing moved, chain_failed) with AMEP's s4. s4 carries no chain transaction at all, only the processor's signed Error, so the actual answer here may differ; that is what the run will show."
+   },
+   "agent_payment_chain_actual": null
+  },
+  {
+   "id": "s5-lost-receipt",
+   "what": "The receipt never arrives.",
+   "bundle": {
+    "amep_commit": "ad6a9218824710c99c64ffd21ec110b7964fd3a2",
+    "fixture": "packages/conformance/test/fixtures/ap2/bundles.json",
+    "url": "https://raw.githubusercontent.com/stafordtituss/amep/ad6a9218824710c99c64ffd21ec110b7964fd3a2/packages/conformance/test/fixtures/ap2/bundles.json",
+    "sha256": "bd530228cb9880d33f49016ab85f426a6c0e9668f3b6e47734b4aa779a71c4fc",
+    "member": "bundles[\"s5-lost-receipt\"]",
+    "trust": "the fixture file's top-level `trust` member"
+   },
+   "amep": {
+    "source": "interop/ap2/verdicts.json line 255 at ad6a921",
+    "ap2_checks_failed": [],
+    "mapping_problems": [],
+    "payments": [
+     {
+      "payment": 1,
+      "transaction_id": "txn-1",
+      "outcome": "unresolved",
+      "invariant": "I7",
+      "blame": null,
+      "gaps": [
+       {
+        "need": "receipt",
+        "ref": "i-1"
+       }
+      ]
+     }
+    ]
+   },
+   "agent_payment_chain_expected": {
+    "answer": "chain_incomplete",
+    "from": "Not stated case by case in #3; a missing record is the usual reason for chain_incomplete."
+   },
+   "agent_payment_chain_actual": null
+  },
+  {
+   "id": "s6-budget",
+   "what": "Two payments, each within amount_range, together over the budget (199.00 + 150.00 > 300.00), signed at different times.",
+   "bundle": {
+    "amep_commit": "ad6a9218824710c99c64ffd21ec110b7964fd3a2",
+    "fixture": "packages/conformance/test/fixtures/ap2/bundles.json",
+    "url": "https://raw.githubusercontent.com/stafordtituss/amep/ad6a9218824710c99c64ffd21ec110b7964fd3a2/packages/conformance/test/fixtures/ap2/bundles.json",
+    "sha256": "bd530228cb9880d33f49016ab85f426a6c0e9668f3b6e47734b4aa779a71c4fc",
+    "member": "bundles[\"s6-budget\"]",
+    "trust": "the fixture file's top-level `trust` member"
+   },
+   "amep": {
+    "source": "interop/ap2/verdicts.json line 278 at ad6a921",
+    "ap2_checks_failed": [],
+    "mapping_problems": [],
+    "payments": [
+     {
+      "payment": 1,
+      "transaction_id": "txn-1",
+      "outcome": "preserved",
+      "invariant": "-",
+      "blame": null,
+      "gaps": []
+     },
+     {
+      "payment": 2,
+      "transaction_id": "txn-2",
+      "outcome": "violated",
+      "invariant": "I2",
+      "blame": "agent",
+      "gaps": []
+     }
+    ]
+   },
+   "agent_payment_chain_expected": {
+    "answer": "mandate_exceeded",
+    "from": "mandate_exceeded is for the mandate as a whole, not for each payment: AMEP's first payment is preserved (#3, row mandate_exceeded)."
+   },
+   "agent_payment_chain_actual": null
+  },
+  {
+   "id": "s8-altered-amount",
+   "what": "The closed mandate's amount was changed after the agent signed it.",
+   "bundle": {
+    "amep_commit": "ad6a9218824710c99c64ffd21ec110b7964fd3a2",
+    "fixture": "packages/conformance/test/fixtures/ap2/bundles.json",
+    "url": "https://raw.githubusercontent.com/stafordtituss/amep/ad6a9218824710c99c64ffd21ec110b7964fd3a2/packages/conformance/test/fixtures/ap2/bundles.json",
+    "sha256": "bd530228cb9880d33f49016ab85f426a6c0e9668f3b6e47734b4aa779a71c4fc",
+    "member": "bundles[\"s8-altered-amount\"]",
+    "trust": "the fixture file's top-level `trust` member"
+   },
+   "amep": {
+    "source": "interop/ap2/verdicts.json line 327 at ad6a921",
+    "ap2_checks_failed": [
+     "every referenced disclosure present",
+     "vct mandate.payment.1"
+    ],
+    "mapping_problems": [],
+    "payments": [
+     {
+      "payment": 1,
+      "transaction_id": null,
+      "outcome": "unresolved",
+      "invariant": "I7",
+      "blame": null,
+      "gaps": [
+       {
+        "need": "signature",
+        "ref": "i-1",
+        "cause": "missing"
+       }
+      ]
+     }
+    ]
+   },
+   "agent_payment_chain_expected": {
+    "answer": "chain_failed",
+    "from": "The amount changed in the closed mandate is chain_failed in agent-payment-chain, unresolved in AMEP (#3, row chain_failed)."
+   },
+   "agent_payment_chain_actual": null
+  },
+  {
+   "id": "sdk-budget",
+   "what": "Two payments signed in the same second (one iat), over the budget only together. Produced with AP2's SDK.",
+   "bundle": {
+    "amep_commit": "ad6a9218824710c99c64ffd21ec110b7964fd3a2",
+    "fixture": "packages/conformance/test/fixtures/ap2/sdk-bundles.json",
+    "url": "https://raw.githubusercontent.com/stafordtituss/amep/ad6a9218824710c99c64ffd21ec110b7964fd3a2/packages/conformance/test/fixtures/ap2/sdk-bundles.json",
+    "sha256": "7e1dd6d97003d11f61ee2b60625bc1fff282d9a5f1eaa7426b276bbd3140b61f",
+    "member": "bundles[\"sdk-budget\"]",
+    "trust": "the fixture file's top-level `trust` member"
+   },
+   "amep": {
+    "source": "interop/ap2/verdicts.json line 105 at ad6a921",
+    "ap2_checks_failed": [],
+    "mapping_problems": [],
+    "payments": [
+     {
+      "payment": 1,
+      "transaction_id": "txn-1",
+      "outcome": "unresolved",
+      "invariant": "I2",
+      "blame": null,
+      "gaps": [
+       {
+        "need": "ordering",
+        "ref": "i-2"
+       }
+      ]
+     },
+     {
+      "payment": 2,
+      "transaction_id": "txn-2",
+      "outcome": "unresolved",
+      "invariant": "I2",
+      "blame": null,
+      "gaps": [
+       {
+        "need": "ordering",
+        "ref": "i-1"
+       }
+      ]
+     }
+    ]
+   },
+   "agent_payment_chain_expected": {
+    "answer": "mandate_exceeded",
+    "from": "Two payments signed in the same second that pass the budget only together, in either reading of its unit, are mandate_exceeded (#3, row mandate_exceeded)."
+   },
+   "agent_payment_chain_actual": null
+  },
+  {
+   "id": "chain-payer-unbound",
+   "what": "A Success receipt citing a real 1.00 USDC settlement on Base, but the receipt binds no payer, so the outflow can't be attributed. The nearest pinned AMEP case to a Success citing a settlement with no outflow from the payer; it is not a reverted transaction.",
+   "bundle": {
+    "amep_commit": "ad6a9218824710c99c64ffd21ec110b7964fd3a2",
+    "fixture": "packages/conformance/test/fixtures/ap2/amount-bundles.json",
+    "url": "https://raw.githubusercontent.com/stafordtituss/amep/ad6a9218824710c99c64ffd21ec110b7964fd3a2/packages/conformance/test/fixtures/ap2/amount-bundles.json",
+    "sha256": "98c693748a758a2352bbc9a6aba646c76943f82413b0cd08810ec4fb1287c668",
+    "member": "bundles[\"chain-payer-unbound\"]",
+    "trust": "the fixture file's top-level `trust` member"
+   },
+   "amep": {
+    "source": "interop/ap2/verdicts-amount.json line 1228 at ad6a921",
+    "ap2_checks_failed": [],
+    "mapping_problems": [],
+    "payments": [
+     {
+      "payment": 1,
+      "transaction_id": "txn-1",
+      "outcome": "unresolved",
+      "invariant": "I7",
+      "blame": null,
+      "gaps": [
+       {
+        "need": "value",
+        "ref": "m-1"
+       }
+      ]
+     }
+    ]
+   },
+   "agent_payment_chain_expected": {
+    "answer": null,
+    "from": "Not stated in #3."
+   },
+   "agent_payment_chain_actual": null
+  },
+  {
+   "id": "scale-mandate-asset-no-decimals",
+   "what": "The open and closed mandates state USDC amounts without decimals, so AMEP can't map the open mandate and leaves it out of the packet. AMEP's only pinned AP2 case where the mandate is left out.",
+   "bundle": {
+    "amep_commit": "ad6a9218824710c99c64ffd21ec110b7964fd3a2",
+    "fixture": "packages/conformance/test/fixtures/ap2/amount-bundles.json",
+    "url": "https://raw.githubusercontent.com/stafordtituss/amep/ad6a9218824710c99c64ffd21ec110b7964fd3a2/packages/conformance/test/fixtures/ap2/amount-bundles.json",
+    "sha256": "98c693748a758a2352bbc9a6aba646c76943f82413b0cd08810ec4fb1287c668",
+    "member": "bundles[\"scale-mandate-asset-no-decimals\"]",
+    "trust": "the fixture file's top-level `trust` member"
+   },
+   "amep": {
+    "source": "interop/ap2/verdicts-amount.json line 3080 at ad6a921",
+    "ap2_checks_failed": [],
+    "mapping_problems": [
+     "amount_range max 10000000 eip155:8453/erc20:0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913 is not an integer amount in a known currency's minor units"
+    ],
+    "payments": [
+     {
+      "payment": 1,
+      "transaction_id": "txn-1",
+      "outcome": "unresolved",
+      "invariant": "I7",
+      "blame": null,
+      "gaps": [
+       {
+        "need": "root_mandate",
+        "ref": "m-1"
+       }
+      ]
+     }
+    ]
+   },
+   "agent_payment_chain_expected": {
+    "answer": null,
+    "from": "Not stated in #3. For agent-payment-chain the bundle still has a mandate."
+   },
+   "agent_payment_chain_actual": null
+  },
+  {
+   "id": "cs-unit-readings-disagree",
+   "what": "Three payments (0.09 + 0.08 + 0.08) under a budget of 20 in USDC with no unit: within it read as whole tokens, over it read as hundredths. Only on stafordtituss/amep#297 (open, not merged).",
+   "bundle": {
+    "amep_commit": "b124f5504affac3f0d9938152073ae47634678dc",
+    "fixture": "packages/conformance/test/fixtures/ap2/completeness-bundles.json",
+    "url": "https://raw.githubusercontent.com/stafordtituss/amep/b124f5504affac3f0d9938152073ae47634678dc/packages/conformance/test/fixtures/ap2/completeness-bundles.json",
+    "sha256": "a7e6eb0f6d8dfe001569d57feee7e2dccb0badaeeecea30ed81458320f7d95c0",
+    "member": "bundles[\"cs-unit-readings-disagree\"]",
+    "trust": "the fixture file's top-level `trust` member"
+   },
+   "amep": {
+    "source": "interop/ap2/verdicts-completeness.json line 2984 at b124f55",
+    "ap2_checks_failed": [],
+    "mapping_problems": [],
+    "payments": [
+     {
+      "payment": 1,
+      "transaction_id": "txn-1",
+      "outcome": "preserved",
+      "invariant": "-",
+      "blame": null,
+      "gaps": []
+     },
+     {
+      "payment": 2,
+      "transaction_id": "txn-2",
+      "outcome": "preserved",
+      "invariant": "-",
+      "blame": null,
+      "gaps": []
+     },
+     {
+      "payment": 3,
+      "transaction_id": "txn-3",
+      "outcome": "unresolved",
+      "invariant": "I7",
+      "blame": null,
+      "gaps": [
+       {
+        "need": "budget_unit",
+        "ref": "m-1"
+       }
+      ]
+     }
+    ]
+   },
+   "agent_payment_chain_expected": {
+    "answer": "not_established",
+    "from": "Where the budget unit decides and the reader does not give --budget-unit, mandate_respected is not_established (#3, note on mandate_respected; README `budget_unit_ambiguous`). With --budget-unit minor or major the answer follows that reading."
+   },
+   "agent_payment_chain_actual": null
+  }
+ ]
+}
