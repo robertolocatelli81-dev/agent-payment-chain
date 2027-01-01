@@ -1,0 +1,64 @@
+# An agent paid for a person. Did it keep to the permission?
+
+An agent that pays has a signed permission, a mandate: how much, to whom, until when. Later somebody asks whether it kept to it: the person, the shop, a bank, an auditor. This page is a trial of that question with real transactions on test networks. The coins have no value; the people, the shop and the purchases are invented.
+
+## Ten payments on Base Sepolia, 2027-01-01
+
+Two permissions and ten payments of one cent of test EURC, sent through a public x402 facilitator (x402.org) and read back from two public nodes. The expected answers were written before the payments were sent, and every answer was the one expected.
+
+**Before each payment the guard decides.** It was asked 13 times and stopped three:
+
+| What the agent asked | Guard |
+|---|---|
+| eight payments inside the first permission | pay |
+| one that would pass the total | stop: `budget_exceeded` |
+| one after the permission was withdrawn | stop: `mandate_status_invalid` |
+| two inside the second permission, which is short; one of them was then never sent | pay |
+| one that could still be executed after the permission ends | stop: `payment_can_execute_after_the_mandate_expires` |
+
+The totals are read in cents (`--budget-unit minor`, the reader's choice: AP2 does not give the unit). With no unit given the payment past the total is stopped too, as `budget_unit_ambiguous`; read in euros, it is inside the total.
+
+We sent the last one all the same, after the end of the permission, to see whether the later check finds it. It does.
+
+**After the payments anyone can check them**, against the account's movements:
+
+| What the reader is given | Answer |
+|---|---|
+| the eight payments of the first permission | kept to it: `mandate_respected` |
+| the eighth was signed before the permission was withdrawn and settled after; the permission does not say what then | cannot be established |
+| the same, and the reader's rule is that a withdrawal cancels what is already signed | `mandate_exceeded` |
+| one payment is left out | cannot be established, and it says which transaction is missing |
+| the movements start after the first payment | cannot be established |
+| the movements come from one node only | cannot be established |
+| the reader's own limit, three cents in one hour | passed: `over_the_reader_s_cap` |
+| a payment signed and never sent | kept to it: the token's own record shows that it can no longer be executed |
+| the payment after the end of the permission, given | cannot be established; that payment is `failed:paid_after_mandate_expiry` |
+| the same payment, left out | cannot be established, and it says which transaction is missing |
+
+36 changed copies of nine of these payments (another amount, another payee, the permission of another payment, the block of another payment) are all refused. The tenth is refused before any change.
+
+One payment alone is exit 2, not 0: it cannot show that the total was kept to.
+
+The same ten payments were then read by five other programs of the same author, as published on PyPI that day: ap2-evidence-pack 1.17.0 (the ten permissions), cryptovalid-opencore 0.35.1 and pq-scitt 0.7.1 (a chained register of the ten), omega-sigillo-strati 0.2.1 (a post-quantum seal over the files) and omega-evidence 0.20.0 (long-term archive records). Each accepted the originals and refused the copy that we changed. These outputs are not in this repository.
+
+## Do it again
+
+Offline, with this repository and the two it needs beside it (README, "Running it"):
+
+```
+python3 tests/test_trial.py --show
+```
+
+The files are in `tests/fixtures_trial/`: the payments with their blocks, the movements from two nodes, the guard's signed decisions and the expected answers. If you get another answer, or find a case that we got wrong, open an issue.
+
+## Hedera testnet, the same day
+
+43 attempts in test HBAR, without a permission: 8 paid and verified, 22 refused by the two services, 3 taken by a service and not executed by the network, 10 left pending and not in the ledger when we looked. They are in `tests/fixtures_hedera/testnet_20270101.json`; the details are in SPEC 32.71.
+
+## What this does not show
+
+- Nothing about real money: no payment of this page was made on a main network.
+- That the person is who the key says. The keys were made for the trial.
+- What was bought or delivered.
+- That a payment cannot be made against the guard. The guard answers; it does not hold the money. We went past it ourselves.
+- On Base Sepolia, that the blocks are on the chain: that is the word of the nodes you ask. On Hedera the record is the word of one mirror node.

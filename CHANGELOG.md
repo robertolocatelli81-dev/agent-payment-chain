@@ -32,6 +32,7 @@ The rules and the measurements behind each entry are in `SPEC.md`; each entry na
 - `js/apc_read.mjs` reads the same records, with the same lines and exit codes; time stamps in Python only.
 - Changed: mandate packs are verified by ap2-evidence-pack v1.17.0, thirteen files by their hashes (SPEC 32.72).
 - Changed: `nucleo/` is omega-nucleo-comune 0.11.2. No verdict changes for it; the refusals of the register that name rule 6 say that version (SPEC 32.70).
+- New: `TRIAL.md` and `tests/fixtures_trial`: ten payments made on Base Sepolia on 2027-01-01 under two mandates, the guard's 13 signed decisions, the movements from two nodes, and what each program is expected to say; `python3 tests/test_trial.py --show` does it again offline.
 - New: `tests/fixtures_closure`, three invented cases: the same gap and the same closure, with an act that covers it, one that does not name it and one that excludes it, the texts of the mandates, a copy that is not whole, and the answer expected in each.
 
 ## 0.27.0 (2026-12-31; SPEC 32.50 to 32.62)

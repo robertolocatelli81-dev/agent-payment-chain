@@ -132,6 +132,7 @@ an R of small order, is MP1 `failed:ap2_pack_not_valid` (SPEC 32.28).
 
 A private key given on the command line by mistake is refused and not repeated: if it happened to you with 0.27.0 or earlier, change that key.
 Two equal payments settled in one transaction are both counted; a stranger's transaction no longer stops the statement of a Solana account; a Hedera account made after the last balance snapshot has its statement.
+[`TRIAL.md`](https://github.com/robertolocatelli81-dev/agent-payment-chain/blob/main/TRIAL.md) is a trial in plain words: ten payments on a test network under two permissions, what the guard stopped, what the later check finds, and the command that does it again.
 `apc_closure.py` is new. Mandate packs are verified by ap2-evidence-pack `v1.17.0`. `apc_statement.py` writes `apc-spend-statement/3` on EVM, which 0.27.0 and earlier cannot read: read the CHANGELOG before you update.
 
 ## 0.27.0, SPEC 32.50 to 32.62 (released 2026-12-31)
