@@ -12,13 +12,7 @@ from unittest import mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
-import apc_mandate  # noqa: E402
-try:
-    apc_mandate._load()
-except Exception as e:
-    if os.environ.get("APC_REQUIRE_DEPS"):
-        raise
-    raise unittest.SkipTest("the ap2-evidence-pack clone is not there: %s" % e)
+from tests import test_mandate  # noqa: E402,F401  (skips with its reason when the pack, cryptography or openssl is absent)
 import apc_decisions  # noqa: E402
 import apc_spend  # noqa: E402
 import apc_unpaid  # noqa: E402
