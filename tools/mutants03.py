@@ -448,7 +448,6 @@ M = [
     ("apc_registry.py", 'RG34 key id free', '            _t(b["key_id"] == sha256(pub)[:16], path_n + ".body.key_id", "not the key\'s id")', '            pass'),
     ("apc_registry.py", 'RG35 named key free', '            _t(want_key is None or want_key == b["public_key"], path_n + ".body.public_key", "not the key named")', '            pass'),
     ("apc_registry.py", 'RG36 seal signature free', '            _t(sol.ed25519_verify(pub, seal_message(b["from_seq"], b["to_seq"], b["head"], b["public_key"]),', '            _t(True or sol.ed25519_verify(pub, seal_message(b["from_seq"], b["to_seq"], b["head"], b["public_key"]),'),
-    ("apc_registry.py", 'RG37 empty register', '    if not data:\n        raise Damaged', '    if False:\n        raise Damaged'),
     ("apc_registry.py", 'RG38 torn length free', '    if torn is not None and len(torn[1]) > MAX_LINE:', '    if False:'),
     ("apc_registry.py", 'RG39 duplicates accepted', '        if k in out:\n            raise Bad("duplicate member %s" % apc_siglib.nameable(k))', '        if False:\n            raise Bad("duplicate member %s" % apc_siglib.nameable(k))'),
     ("apc_registry.py", 'RG40 float accepted', '            raise Bad("a value outside strings, integers, booleans and null")', '            pass'),
@@ -1433,6 +1432,7 @@ M = [
 # ADDR and HEXDATA in the eth_call comparison of check_canonical (the next line passes an equal string only): 3040 altered members of 9
 # bundles, no difference; 55 without _no_upper_x. _json_eq by recursion (64 levels at most): 200,000 random pairs, no difference.
 # RecursionError in the line loop of apc_mcp: parse_line counts the depth first (64), and json_text has a stack of its own.
+# The empty file in read_register of apc_registry: with no complete line it is damaged all the same, with another reason.
 # Equivalent in the verdict: ADDR, HASH32 and HEXDATA of the two logs in the inclusion check. On the same 3040 the bundle is refused
 # either way, with another reason in 91 to 646 of them.
 # Not listed, equivalent: _executed without its C1 condition (`return c2 == "verified" and ...`). On a direct call

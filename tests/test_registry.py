@@ -835,10 +835,45 @@ class Register(unittest.TestCase):
                                (c6, block_time_without_bundle, "block_time: without a bundle")):
             e = copy.deepcopy(self.lines[i])
             change(e["body"])
-            e["hash"] = hashlib.sha256(rg.canonical({k: v for k, v in e.items() if k != "hash"})).hexdigest()
-            with self.assertRaises(rg.Damaged) as cm:
-                rg.check_entry(e, "x", i, e["prev"])
-            self.assertIn(why, str(cm.exception))
+            self.damaged(i, e, why)
+
+    def damaged(self, i, e, why):
+        """entry i replaced by e, its hash right: refused with this reason"""
+        e["hash"] = hashlib.sha256(rg.canonical({k: v for k, v in e.items() if k != "hash"})).hexdigest()
+        with self.assertRaises(rg.Damaged, msg=why) as cm:
+            rg.read_register(self.write(self.lines[:i] + [e]))
+        self.assertIn(why, str(cm.exception))
+
+    def test_a_signed_seal_of_other_entries(self):
+        """the signature holds over what the seal says: only its range or its head is not this register's"""
+        i = [j for j, x in enumerate(self.lines) if x["kind"] == "seal"][0]
+        for change, why in (({"from_seq": 1}, "does not cover"), ({"to_seq": i - 2}, "does not cover"),
+                            ({"to_seq": i}, "does not cover"), ({"head": "22" * 32}, "not the hash of the entry before the seal")):
+            e = copy.deepcopy(self.lines[i])
+            b = e["body"]
+            b.update(change)
+            b["signature"] = sol.ed25519_sign(SEED, rg.seal_message(b["from_seq"], b["to_seq"], b["head"], b["public_key"])).hex()
+            self.damaged(i, e, why)
+
+    def test_rules_seen_by_their_reason(self):
+        c1, c5, c6, c8, c9 = [i for i, x in enumerate(self.lines) if x["kind"] == "check"]
+        for seq in (c9 - 1, c9 + 1):
+            self.damaged(c9, dict(copy.deepcopy(self.lines[c9]), seq=seq), ".seq: not %d" % c9)
+        self.damaged(c1, self.mutate(c1, ("body", "declared", "region"), {"status": "not_established", "reason": "x"}),
+                     "region: not_established with a GPS fix")
+        area = self.lines[c1]["body"]["declared"]["region"]["areas"][0]
+        for codes in (("ITA-2", "ITA-1"), ("ITA-1", "ITA-1")):
+            e = self.mutate(c1, ("body", "declared", "region", "areas"), [dict(area, adm1_code=c) for c in codes])
+            e["body"]["declared"]["region"]["status"] = "ambiguous"
+            self.damaged(c1, e, "not in adm1_code order without duplicates")
+        for v in (1.5, [1.0], {"a": float("nan")}):
+            self.assertRaises(rg.Bad, rg.canonical, v)
+        with self.assertRaisesRegex(rg.Bad, "no register there"):
+            rg.cmd_record(os.path.join(self.tmp, "absent.jsonl"), SMALL_REPORT, None, None, None, None, None)
+        self.assertEqual(rg._tlvs(b"\x04\x81\x80" + bytes(128)), [(4, bytes(128))])      # control: the long form, minimal
+        for der in (b"\x04\x81\x01\x00", b"\x04\x82\x00\x80" + bytes(128)):
+            with self.assertRaisesRegex(ValueError, "length not minimal"):
+                rg._tlvs(der)
 
     def token_with(self, change):
         import base64
