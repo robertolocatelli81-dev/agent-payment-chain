@@ -13,6 +13,14 @@
    "generated": "2026-10-31T07:50:29Z",
    "sha256": "5621eaca662df24125e790c87333d85938bace0dc0b3afd1b6cb5fc2148ab9aa"
   },
+  "budget_written_by_the_sdk": {
+   "expect": {
+    "MP1": "verified",
+    "MP2": "verified"
+   },
+   "generated": "2027-01-01T18:34:46Z",
+   "sha256": "e235dbe5a2e020ae63ec3fde0c01f998d689328848b78a8dff11b13d900cdf14"
+  },
   "chain_one_hop": {
    "expect": {
     "MP2": "failed:chain_not_two_hops"

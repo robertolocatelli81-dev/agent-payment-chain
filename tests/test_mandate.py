@@ -426,7 +426,7 @@ class TestOutcomes(unittest.TestCase):
             self.assertEqual(mp3({"type": "payment.budget", "currency": "USD", "max": bad}), "failed:constraint_malformed",
                              repr(bad))
         self.assertEqual(mp3({"type": "payment.budget", "currency": 5, "max": 0.29}), "failed:constraint_malformed")
-        self.assertEqual(mp3({"type": "payment.amount_range", "currency": "USD", "max": 9000.5}), "failed:constraint_malformed")
+        self.assertEqual(mp3({"type": "payment.amount_range", "currency": "USD", "max": 9000.5}), am.NOT_READ)        # SPEC 32.73 (b)
         # Independent review 2 (2026-11-01): an absent max is ("malformed", "max") for _constraint_shape too (316caba: KeyError, verdict
         # "error", exit 3, on a pack ap2-evidence-pack builds); "min" is not a budget member; zero, negative and subnormal
         # floats are read like any float; a float subclass or a Decimal is not a JSON number as json.loads reads it
@@ -831,8 +831,8 @@ class TestTimeAnchorState(unittest.TestCase):
         doc, _ = scenario(extra=[("r", lambda o: restriction(o, tight))])
         real = AP2.verify_restrictions
 
-        def fake(path, tsa_cert=None):
-            r = real(path, tsa_cert)
+        def fake(path, **kw):
+            r = real(path, **kw)
             r["time_anchor"] = {"state": "failed", "reasons": []}
             r["existed_by"] = "20000101000000Z"
             return r
@@ -1114,8 +1114,8 @@ class TestIndependentReview(unittest.TestCase):
         doc, _ = scenario(extra=[("r", lambda o: restriction(o, tight))])
         real = AP2.verify_restrictions
 
-        def fake(path, tsa_cert=None):
-            r = real(path, tsa_cert)
+        def fake(path, **kw):
+            r = real(path, **kw)
             r["time_anchor"] = {"state": "verified", "reasons": []}
             r["existed_by"] = "2026-10-31T00:00:00Z"
             return r
@@ -1133,7 +1133,7 @@ class TestIndependentReview(unittest.TestCase):
         doc, _ = scenario()
         real = AP2.verify_restrictions
 
-        def fake(path, tsa_cert=None):
+        def fake(path, **kw):
             raise AP2.Ap2WriteError("check not run here")
         AP2.verify_restrictions = fake
         try:

@@ -155,8 +155,8 @@ def _known(d, name):
 def _hides_an_instrument(mod, member, name):
     """An element nobody disclosed in an `allowed` list of payment instruments: it can name another account (SPEC 32.30 (f))."""
     a = next(x for x in member["pack"]["artifacts"] if x["name"] == name)
-    p, census = mod.parse_sd_jwt(a["sd_jwt_compact"]), {}
-    oc = apc_mandate._content(mod.resolve_disclosures(p["payload"], p["disclosures"], census))
+    census = {}
+    oc = apc_mandate._content(apc_mandate.read_token(mod, a["sd_jwt_compact"], census)[1])
     return any(h is x.get("allowed") for h in census["hidden"] for x in oc["constraints"] if x["type"] == "payment.allowed_payment_instruments")
 
 

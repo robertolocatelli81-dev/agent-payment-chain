@@ -145,6 +145,8 @@ class InternalError(unittest.TestCase):
         # standard error closed too (sys.stderr None: AttributeError on the line), independent review, round 2 27/10: without these two
         # cases the AttributeError of the standard-error write could leave the handler (exit 1, or 120)
         for redir in (">/dev/full 2>/dev/full", ">&- 2>/dev/full", ">&- 2>&-", ">/dev/full 2>&-"):
+            if "/dev/full" in redir and not os.path.exists("/dev/full"):      # macOS has none: that case alone is left out
+                continue
             r = subprocess.run(["sh", "-c", 'exec "$0" -B "$1" "$2" ' + redir, sys.executable,
                                 os.path.join(ROOT, "apc_verify.py"), V02], env=env)
             self.assertEqual(r.returncode, 74, redir)

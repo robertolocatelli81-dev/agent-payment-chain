@@ -1,4 +1,4 @@
-"""Targeted mutants of apc_verify.py: each must make tests/test_apc.py fail. Runs each in a temporary copy (HOME
+"""Targeted mutants of apc_verify.py: each must make tests/test_apc.py or tests/test_msca.py fail. Runs each in a temporary copy (HOME
 isolated). Exit 1 on a survivor or on a mutant whose pattern no longer applies.
 
   python3 tools/mutants.py [NAME_SUBSTRING]   (only the mutants whose name contains it; the control always runs)"""
@@ -36,10 +36,10 @@ M = [
     ("K3 always verified", 'res["K3"] = ("verified (by L2.sig)" if res["L2.sig"].startswith("verified")', 'res["K3"] = ("verified (by L2.sig)" if True'),
     ("address padding unchecked", 'if any(_words(b, i)[:12] != bytes(12) for i in (0, 1)):', 'if False:'),
     ("rlp hash unchecked", '"verified" if h == tx["hash"].lower() else "failed:tx_hash_not_its_rlp"', '"verified"'),
-    ("rlp drops the access list", '_d(tx.get("input"), p + "input"), acc,', '_d(tx.get("input"), p + "input"), [],'),
+    ("rlp drops the access list", '_d(tx.get("input"), p + "input"), acc]', '_d(tx.get("input"), p + "input"), []]'),
     ("quantities with leading zeros", 're.fullmatch(r"0x(0|[1-9a-f][0-9a-f]{0,63})", v)', 're.fullmatch(r"0x[0-9a-fA-F]{1,64}", v)'),
     ("eip155 malformed is unsupported", '        if v["network"].startswith("eip155:"):', '        if False:'),
-    ("0.2 C3 index unchecked", 'i_tr == i_au + 1 or', 'True or'),
+    ("0.2 C3 index unchecked", 'i_tr == i_au + 1 + gap or', 'True or'),
     ("0.2 C3 from unchecked", 'lt["topics"][1].lower() == pad + au["from"][2:] or', 'True or'),
     ("0.2 C3 to unchecked", 'lt["topics"][2].lower() == pad + au["to"][2:] or', 'True or'),
     ("0.2 C3 value unchecked", '(len(data) == 32 and int.from_bytes(data, "big") == au["value"]) or', 'True or'),
@@ -71,6 +71,15 @@ M = [
 ]
 
 
+def fails(tree, env):
+    """What the first of the two test files that fails wrote, or None."""
+    for t in ("tests/test_apc.py", "tests/test_msca.py"):
+        r = subprocess.run([sys.executable, t, "-f"], cwd=tree, env=env, capture_output=True, text=True)
+        if r.returncode:
+            return r.stderr or t
+    return None
+
+
 def main():
     src = open(os.path.join(ROOT, "apc_verify.py"), encoding="utf-8").read()
     survivors, stale = [], []
@@ -79,10 +88,10 @@ def main():
     shutil.copytree(ROOT, os.path.join(tmp, "w"), ignore=shutil.ignore_patterns(".git", "__pycache__"))
     env = dict(os.environ, HOME=tmp, PYTHONDONTWRITEBYTECODE="1", APC_SIGLIB=SIGLIB)
     env.pop("PYTHONPATH", None)
-    r = subprocess.run([sys.executable, "tests/test_apc.py"], cwd=os.path.join(tmp, "w"), env=env, capture_output=True, text=True)
+    wrong = fails(os.path.join(tmp, "w"), env)
     shutil.rmtree(tmp)
-    if r.returncode != 0:
-        print("CONTROL FAILED: the unmutated copy does not pass\n", r.stderr[-2000:])
+    if wrong:
+        print("CONTROL FAILED: the unmutated copy does not pass\n", wrong[-2000:])
         return 2
     print("control (unmutated copy) passes", flush=True)
     only = sys.argv[1] if len(sys.argv) > 1 else ""
@@ -99,9 +108,7 @@ def main():
                 fh.write(src.replace(old, new))
             env = dict(os.environ, HOME=tmp, PYTHONDONTWRITEBYTECODE="1", APC_SIGLIB=SIGLIB)
             env.pop("PYTHONPATH", None)
-            r = subprocess.run([sys.executable, "tests/test_apc.py", "-f"], cwd=os.path.join(tmp, "w"), env=env,
-                               capture_output=True, text=True)
-            killed = r.returncode != 0
+            killed = fails(os.path.join(tmp, "w"), env) is not None
         finally:
             shutil.rmtree(tmp)
         print("%-50s %s" % (name, "killed" if killed else "SURVIVED"), flush=True)

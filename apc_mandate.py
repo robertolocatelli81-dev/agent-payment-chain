@@ -5,6 +5,8 @@ itself, loaded from the directory APC_AP2EV names (with the variable unset: ../a
 here from the AP2 text (AP2 e1ea56d), the SDK being a test oracle only."""
 import base64
 import calendar
+import contextlib
+import contextvars
 import datetime
 import decimal
 import hashlib
@@ -166,8 +168,68 @@ def _load():
             else:
                 sys.modules[name] = m
     mod._verify_rfc3161 = _tsa_rechecked(mod._verify_rfc3161)   # SPEC 32.21 (e): only in this private copy of the module
+    for name in ("_token_number", "_bounded_int", "_no_float"):     # SPEC 32.73: the same copy; nothing changes outside `_numbers`
+        setattr(mod, name, _any_number(getattr(mod, name), {"_token_number": "signed", "_no_float": "in_the_file"}.get(name)))
     _AP2EV.append((mod, hashes, None, None))
     return _AP2EV[0][:3]
+
+
+_NUMBERS = contextvars.ContextVar("apc_mandate_numbers", default=None)
+NUMBER = re.compile(r"-?[0-9]+(?:\.[0-9]+)?(?:[eE][+-]?[0-9]+)?", re.ASCII)
+NOT_READ = "not_evaluated:number_not_read_by_ap2_evidence_pack"
+
+
+@contextlib.contextmanager
+def _numbers(seen=None):
+    """SPEC 32.73: inside it the pack reads every JSON number. Without an argument, for the pack's own verification, which then says what
+    it read; False for a token read after it."""
+    seen = {"literals": set(), "in_the_file": set(), "signed": set(), "given": set()} if seen is None else seen
+    token = _NUMBERS.set(seen)
+    try:
+        yield seen
+    finally:
+        _NUMBERS.reset(token)
+
+
+def _value(text):
+    """A JSON number: itself when it is whole, else the double that AP2's SDK reads; past the doubles, a whole number above them all."""
+    v = float(text)
+    if math.isinf(v):
+        return 10 ** 309 if v > 0 else -10 ** 309
+    d = decimal.Decimal(text) if abs(v) >= 1 else v         # below 1 an exponent can be past what Decimal takes
+    return int(d) if v.is_integer() and d == int(d) else int(v) if v.is_integer() else v
+
+
+def _any_number(read, where):
+    """SPEC 32.73: one of the pack's three readers of a number. What it refuses is, for the pack's verification, noted and read as
+    a whole number that only an equal one gives (its rules take no fraction), and for a token read after it, as its value."""
+    def number(text):
+        seen = _NUMBERS.get()
+        if seen and text in seen["given"]:      # the pack reads again what it wrote
+            return int(text)
+        if seen and where and NUMBER.fullmatch(text):
+            seen[where].add(_value(text))
+        try:
+            return read(text)
+        except ValueError:
+            if seen is None or not NUMBER.fullmatch(text):
+                raise
+        v = _value(text)
+        if seen is False:
+            return v
+        seen["literals"].add(text if len(text) <= 30 else text[:30] + "…")
+        n = v if _is_int(v) else int.from_bytes(hashlib.sha256(repr(v).encode("ascii")).digest(), "big") + (1 << 256)
+        seen["given"].add(str(n))
+        return n
+    return number
+
+
+def read_token(mod, compact, census=None):
+    """(the parts, the resolved claims) of a token of a pack that was verified, its numbers read as that verification read them (SPEC
+    32.73). The pack has no public function for it: its option is of its two verifications alone."""
+    with _numbers(False):
+        p = mod.parse_sd_jwt(compact)
+        return p, mod.resolve_disclosures(p["payload"], p["disclosures"], census)
 
 
 def _tsa_rechecked(check):
@@ -375,6 +437,9 @@ def eval_terms(terms, closed, ev, arts, sd_alg, btime, record=False):
             # SPEC 31.3: `max` is a JSON number in AP2's schema; a fraction is not malformed, its unit is unread
             # (an ABSENT max is also ("malformed", "max") for _constraint_shape: c.get, never c["max"], so it stays malformed)
             shape = "ok" if set(c) <= {"type", "currency", "max"} else "unknown_name"
+        if shape == "malformed" and isinstance(c, dict) and type(c.get(what)) is float and math.isfinite(c[what]):
+            out.append((at, NOT_READ))      # SPEC 32.73 (b): a fraction where AP2 writes an integer, as a limit
+            continue
         if shape == "unknown_name":   # a member outside the schema: not a wrong type, not a missing key (SPEC 31.3)
             out.append((at, "not_evaluated:constraint_unknown_member"))
             continue
@@ -477,8 +542,11 @@ def evaluate_mp3(oc, cc, ev, arts, sd_alg, btime):
     """SPEC 31.3 and 31.3a: the open and closed Mandate Contents against the AP2 schemas, then O's terms on C."""
     _, out = eval_terms(oc, cc, ev, arts, sd_alg, btime)
     for name, obj, sch in (("closed", cc, CLOSED_SCHEMA), ("open", oc, OPEN_SCHEMA)):
-        f = schema_fault(obj, sch)
-        if f is not None:
+        times = [k for k in ("iat", "exp") if isinstance(obj, dict) and type(obj.get(k)) is float]      # SPEC 32.73 (b)
+        f = schema_fault({k: v for k, v in obj.items() if k not in times} if times else obj, sch)
+        if f is None and times:
+            out.insert(0, (name + "_mandate", NOT_READ))
+        elif f is not None:
             out.insert(0, (name + "_mandate", "failed:%s_mandate_schema:%s" % (name, f)))
     return _first(r for _, r in out), out
 
@@ -562,30 +630,43 @@ def check(member, au, acc, btime, tsa_cert=None, svm=None):
         with open(path, "w", encoding="utf-8", newline="\n") as fh:
             fh.write(json.dumps(member["pack"], ensure_ascii=False, separators=(",", ":")))
         try:
-            rr = mod.verify_restrictions(path, tsa_cert=tsa_cert)
-            er = mod.verify_evidence(path, tsa_cert=tsa_cert)
+            with _numbers() as seen:
+                rr = mod.verify_restrictions(path, tsa_cert=tsa_cert, accept_integral_floats=True)
+                er = mod.verify_evidence(path, tsa_cert=tsa_cert, accept_integral_floats=True)
         except mod.Ap2WriteError:
             return {k: "not_evaluated:ap2_evidence_pack_check_not_run" for k in CHECKS}, [
                 "MP1-MP7: ap2-evidence-pack could not run a check asked for (its exit 74)"], rep
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
+    unread, rows = sorted(seen["literals"]), er.get("artifacts") or []
+    if unread and seen["in_the_file"] <= seen["signed"] and (rr.get("valid") is True or seen["in_the_file"] and rows and all(
+            a.get("signature_ok") is True and a.get("claims_match") is True and a["kb_jwt"].get("verified") is not False for a in rows)):
+        # SPEC 32.73 (b): what was signed is intact and says a number that the pack's format cannot hold; nothing else of the pack is taken
+        rr = {}
+        res["MP1"] = NOT_READ
+        notes.append("MP1: every signature checked in the pack verifies, and it holds numbers that ap2-evidence-pack does not read (%s): "
+                     "the pack is not verified, and that alone says nothing against the mandate (SPEC 32.73)" % ", ".join(unread[:8] + ["…"] * (len(unread) > 8)))
     rep.update(admission=rr.get("admission"), valid=rr.get("valid"), time_anchor=rr.get("time_anchor"),
                existed_by=rr.get("existed_by"), self_asserted_only=er.get("self_asserted_only"))
-    if rr.get("admission") != "admitted" or rr.get("valid") is not True:
+    whole = {a["name"]: a["integral_literals_read"] for a in rows if a.get("integral_literals_read")}
+    if whole:
+        rep["integral_literals_read"] = whole       # SPEC 32.73 (a)
+    if unread:
+        rep["numbers_not_read"] = unread
+    if "MP1" not in res and (unread or rr.get("admission") != "admitted" or rr.get("valid") is not True):
         res["MP1"] = "failed:ap2_pack_not_valid"
         notes.append("MP1: the ap2-evidence-pack does not verify (admission %s, refusal_class %s): it is evidence of "
                      "nothing" % (rr.get("admission"), rr.get("refusal_class")))
         res.update({k: "not_evaluated:ap2_pack_not_valid" for k in CHECKS[1:]})
         return res, notes, rep
-    res["MP1"] = "verified"
+    res.setdefault("MP1", "verified")
     if er.get("self_asserted_only") is not False:
         notes.append("MP1: the pack's keys are self-asserted (no x5c chain validated to an anchor the reader supplied): "
                      "who signed the mandates is not established (SPEC 31.1)")
     arts = []
     for a in member["pack"]["artifacts"]:
-        p = mod.parse_sd_jwt(a["sd_jwt_compact"])
         census = {}
-        resolved = mod.resolve_disclosures(p["payload"], p["disclosures"], census)
+        _, resolved = read_token(mod, a["sd_jwt_compact"], census)
         arts.append({"name": a["name"], "hidden": census["hidden"], "compact": a["sd_jwt_compact"], "resolved": resolved,
                      "content": _content(resolved), "jwk": a["key"]["jwk"]})
     # MP2 (SPEC 31.2)
@@ -635,7 +716,9 @@ def check(member, au, acc, btime, tsa_cert=None, svm=None):
             if st is None:
                 continue
             state = st.get("state") if isinstance(st, dict) else None
-            if state in ("valid", "not_captured"):
+            if state == "valid" and res["MP1"] == NOT_READ:      # SPEC 32.73 (b): a time of the list can be the number not read
+                notes.append("MP2: %s names a Token Status List entry; what the list says is not told (SPEC 32.73 (b))" % bare_name(hop["name"]))
+            elif state in ("valid", "not_captured"):
                 notes.append("MP2: %s names a Token Status List entry; the pack says `%s` (SPEC 32.22 (e))" % (bare_name(hop["name"]), state))
             else:
                 if state not in ("invalid", "suspended", "application_specific", "reserved", "mechanism_not_supported", "claim_malformed"):
@@ -745,8 +828,8 @@ def check(member, au, acc, btime, tsa_cert=None, svm=None):
         ent["outcome"] = r5
         mp5.append(r5)
         rep["restrictions"].append(ent)
-    res["MP5"] = _first(mp5) if mp5 else "not_evaluated:absent:no_restriction"
-    res["MP7"] = _first(mp7) if mp7 else ("not_evaluated:absent:no_restriction" if not mp5 else
+    res["MP5"] = _first(mp5) if mp5 else NOT_READ if res["MP1"] == NOT_READ else "not_evaluated:absent:no_restriction"
+    res["MP7"] = _first(mp7) if mp7 else NOT_READ if res["MP1"] == NOT_READ else ("not_evaluated:absent:no_restriction" if not mp5 else
                                           "not_evaluated:no_verified_restriction")
     if any(x.startswith("failed") for x in mp7):
         notes.append("MP7: a restriction record that existed before the payment, by the TSA's clock, is not shown to "
@@ -758,7 +841,7 @@ def check(member, au, acc, btime, tsa_cert=None, svm=None):
     nbfs = [x["nbf"] for x in (o["resolved"], oc) if isinstance(x, dict) and "nbf" in x]
     # SPEC 32.20 (c): the times MP6 compares, in the report, so that a reader can apply a rule of its own (a dispute
     # policy that compares UTC dates, for example): the block time B1 proves and O's limits as MP6 takes them
-    ints = all(_is_int(v) for v in exps + nbfs)
+    ints = all(type(v) in (int, float) for v in exps + nbfs)      # a time with a fraction is a time (RFC 7519 2; SPEC 32.73)
     rep["time"] = {"block_time": btime,
                    "block_time_utc": _utc(btime) if btime is not None else None,
                    "exp": min(exps) if ints and exps else None, "nbf": max(nbfs) if ints and nbfs else None}

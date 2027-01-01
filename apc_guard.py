@@ -135,10 +135,9 @@ def next_use(last, frequency):
 
 def _hop(mod, member, name):
     a = next(x for x in member["pack"]["artifacts"] if x["name"] == name)
-    p = mod.parse_sd_jwt(a["sd_jwt_compact"])
-    content = apc_mandate._content(mod.resolve_disclosures(p["payload"], p["disclosures"]))
+    p, claims = apc_mandate.read_token(mod, a["sd_jwt_compact"])
     # the signed bytes name the mandate: neither its disclosures nor its (malleable) ECDSA signature do
-    return content, a["key"]["jwk"], hashlib.sha256(p["signing_input"]).hexdigest()
+    return apc_mandate._content(claims), a["key"]["jwk"], hashlib.sha256(p["signing_input"]).hexdigest()
 
 
 def status_unknown(mod, member, names, at, key, max_age, seen=None):
@@ -147,8 +146,7 @@ def status_unknown(mod, member, names, at, key, max_age, seen=None):
     for a in member["pack"]["artifacts"]:
         if a["name"] not in names:
             continue
-        p = mod.parse_sd_jwt(a["sd_jwt_compact"])
-        claims = mod.resolve_disclosures(p["payload"], p["disclosures"])
+        _, claims = apc_mandate.read_token(mod, a["sd_jwt_compact"])
         ref = mod.status_reference(claims)
         if ref is None:
             if "status" in apc_mandate._content(claims):     # named where the pack does not look for it
@@ -168,7 +166,8 @@ def status_unknown(mod, member, names, at, key, max_age, seen=None):
         if not apc_mandate._jwk_eq(snap["key"]["jwk"], key):
             return "mandate_status_not_signed_by_the_status_key"
         try:
-            s = mod.check_status_snapshot(snap, ref, at)
+            with apc_mandate._numbers(False):       # SPEC 32.73
+                s = mod.check_status_snapshot(snap, ref, at)
         except mod.Ap2EvidenceError as e:
             return "mandate_" + str(e).split(":")[0]
         shown["status_as_of"] = s["iat"]

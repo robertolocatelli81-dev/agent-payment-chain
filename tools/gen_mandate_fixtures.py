@@ -1,7 +1,7 @@
 """SPEC 31.8: synthetic fixtures for MP1-MP7, made from keys generated here (no third-party data).
 
 AP2 mandates are made with the AP2 SDK at e1ea56d (AP2_SDK_PATH = its code/sdk/python), packs with ap2-evidence-pack
-v1.7.1 (APC_AP2EV), the EIP-3009 authorization signed with anvil key 0 (the AP2 x402 sample's default payer).
+v1.7.1 (APC_AP2EV; the cases generated from 2027 with v1.17.0), the EIP-3009 authorization signed with anvil key 0 (the AP2 x402 sample's default payer).
 
   env -u PYTHONPATH AP2_SDK_PATH=... APC_AP2EV=... /usr/bin/python3.11 tools/gen_mandate_fixtures.py OUT_DIR
 
@@ -27,7 +27,7 @@ sys.path.insert(0, os.environ["APC_AP2EV"])
 import ap2_evidence  # noqa: E402
 import apc_verify as av  # noqa: E402
 from ap2.sdk.generated.open_checkout_mandate import AllowedMerchants, LineItems, OpenCheckoutMandate  # noqa: E402
-from ap2.sdk.generated.open_payment_mandate import (AllowedPayees, AllowedPaymentInstruments, AmountRange,  # noqa: E402
+from ap2.sdk.generated.open_payment_mandate import (AllowedPayees, AllowedPaymentInstruments, AmountRange, Budget,  # noqa: E402
                                                     OpenPaymentMandate, PaymentReference)
 from ap2.sdk.generated.payment_mandate import PaymentMandate  # noqa: E402
 from ap2.sdk.generated.types.amount import Amount  # noqa: E402
@@ -113,7 +113,7 @@ def restriction(user, original_token, constraints, now, agent):
 def build_pack(arts, keys):
     with tempfile.TemporaryDirectory() as d:
         out = os.path.join(d, "pack.json")
-        ap2_evidence.build_evidence([{"name": n, "sd_jwt": t} for n, t in arts], out, keys=keys)
+        ap2_evidence.build_evidence([{"name": n, "sd_jwt": t} for n, t in arts], out, keys=keys, accept_integral_floats=True)
         with open(out, encoding="utf-8") as fh:
             return json.load(fh)
 
@@ -188,6 +188,8 @@ def main(outdir, only=()):
          {"MP1": "verified", "MP2": "verified", "MP3": "verified", "MP4": "verified"}, instrument=inst_to)
     case("payee_address_not_pay_to", base_cons, 1250, {"MP4": "failed:payee_address_not_the_authorization_to"},
          instrument=dict(inst_to, payee_address="0x" + "22" * 20))
+    # SPEC 32.73: the SDK writes max, a float in its model, as 300.0
+    case("budget_written_by_the_sdk", base_cons + [Budget(currency="USD", max=300)], 1250, {"MP1": "verified", "MP2": "verified"})
     if only:
         unknown = sorted(set(only) - set(cases))
         if unknown:

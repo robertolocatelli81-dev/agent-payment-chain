@@ -2730,10 +2730,8 @@ in order (the first that fails names MP3; every outcome is listed in the report)
   a negative amount. Divergences from pull requests #368/#377, declared: there a code outside ISO 4217 List One
   (XAU, XDR, or any other string) takes exponent 2, a fraction of the minor unit is rounded down, and only the MAJOR
   reading is taken; here the first is not evaluated, the second is not a reading, and an amount between the two
-  readings is `not_evaluated:budget_unit_ambiguous`. A pack carries no fraction (§3.1 of ap2-evidence-pack), so a float reaches this rule
-  only on Mandate Contents passed directly to `eval_terms`/`evaluate_mp3` (the tests); measured 2026-10-31: the SDK
-  writes `Budget(max=10)` as `10.0`, and ap2-evidence-pack 1.7.1 refuses to build a pack from such a token ("float
-  '10.0' in the evidence file"), so a budget mandate made by the SDK cannot be carried today (declared).
+  readings is `not_evaluated:budget_unit_ambiguous`. The SDK writes `Budget(max=10)` as `10.0`: how a number written with a
+  point or an exponent is read, in a pack too, is in 32.73 (until 0.27.0 such a mandate was MP1 `failed:ap2_pack_not_valid`).
 - `payment.agent_recurrence`: `not_evaluated:recurrence_needs_past_uses` (state outside the bundle). The SDK also requires
   `amount_range` and `budget` beside it: their absence is `failed:recurrence_without_amount_range_or_budget`.
 - `payment.reference`: the open checkout mandate is not part of a payment chain; when an artifact of the pack has a
@@ -2799,14 +2797,14 @@ to the block the bundle names, not that the block is on a chain: t is a chain's 
 the t its maker chose (31.8: the synthetic block, on no chain, has MP6 `verified`). A reader who relies on MP6 or MP7
 asks `--require-level finality_proven`. O's `exp` (top level or Mandate
 Content, the earlier) ≥ t, else `failed:paid_after_mandate_expiry`; O's `nbf` when present ≤ t, else
-`failed:paid_before_mandate_validity`; an `exp` or `nbf` that is not a JSON integer: `failed:malformed`; neither present:
+`failed:paid_before_mandate_validity`; an `exp` or `nbf` that is not a JSON number (an integer, until 32.73): `failed:malformed`; neither present:
 `verified` (no limit to meet). With `exp` or `nbf` and no block time: `not_evaluated:no_block_time` — not an `absent:`
 outcome, so it blocks `chain_verified` (a mandate with a time limit is not shown in force; revised 2026-10-31 after
 the second review, observation O1: as `absent:` an expired mandate could stand beside `chain_verified` in apc-0.1/0.2).
 C's `iat` is the delegate's statement and is reported only. The `exp`/`nbf` of C and of restriction records are not
 checked (declared). A t past 9999-12-31T23:59:59Z is no block time (32.20 (a)). Reported (member `mandate`, `time`,
 from 0.21.11; 32.20 (c)): `block_time` (t, or null), `block_time_utc` (t as `YYYY-MM-DDTHH:MM:SSZ`, or null), `exp` (the
-earlier of O's two, or null) and `nbf` (the later of O's two, or null), both null when one of them is not a JSON integer: the numbers
+earlier of O's two, or null) and `nbf` (the later of O's two, or null), both null when one of them is not a JSON number: the numbers
 MP6 compares, so that a reader with another rule (a dispute policy that compares UTC dates) applies it to the same
 numbers. `time` is written when MP6 is evaluated (MP1 and MP2 verified); otherwise the member has no `time`.
 
@@ -2852,8 +2850,7 @@ transaction as executed; MP4a not evaluated (a throwaway mint, not USDC); MP6 no
 
 ### 31.8 Tests and review (measured 2026-10-31 on 3c92d1b; the items dated 2026-11-01 on the tree of the amendment)
 - tests/test_mandate.py, 42 tests (32 before the reviews; 40 with the independent review patch, +1 for 31.3a, +1 for the amendment
-  of 2026-11-01): every MP outcome; `not_evaluated:budget_unit` on Mandate Contents given directly (a pack carries no
-  fraction, so a non-integer `max` is not reachable from a pack); amendment c: `not_evaluated:budget_unit_ambiguous`
+  of 2026-11-01): every MP outcome; `not_evaluated:budget_unit` on Mandate Contents given directly (from a pack: 32.73); amendment c: `not_evaluated:budget_unit_ambiguous`
   (reachable from a pack: an integer `max` between whose two readings C's amount falls), an integer `max` of 1002
   digits, the ISO 4217 table by its digest, and `failed:payment_amount_negative` before the currency; the closed member and the pack against ap2-evidence-pack's own
   verdict at every path (generative); hop and binding faults (swapped, re-signed, a delegate key with the same x and the
@@ -2904,7 +2901,7 @@ transaction as executed; MP4a not evaluated (a throwaway mint, not USDC); MP6 no
   `risk_data`, 9 on a pre-set payee and 0 disagree; 744 apc not_evaluated and 0 SDK errors outside the comparison (33.14:
   until 2026-11-03 "0 disagreements on 13 549 pairs"). apc-0.10 keeps M1 of section 9; apc-0.12, apc-0.15 and apc-0.16 refuse the member.
 
-## 32. SPEC 0.21 (draft, 2026-11-01, local; apc_verify 0.21.0, 0.21.1 by Amendment 32.10, 0.21.2 by Amendment 32.11, 0.21.3 by Amendment 32.12, 0.21.4 by Amendment 32.13, 0.21.5 by Amendment 32.14, 0.21.6 by Amendment 32.15, 0.21.7 by Amendment 32.16, 0.21.8 by Amendment 32.17, 0.21.9 by Amendment 32.18, 0.21.10 by Amendment 32.19, 0.21.11 by Amendment 32.20, and 0.21.12 by Amendment 32.21, 0.21.13 by Amendment 32.22, 0.21.14 by Amendment 32.23, 0.22.0 by Amendment 32.24, 0.22.0 by Amendment 32.25, 0.22.0 by Amendment 32.26, 0.22.0 by Amendment 32.27, 0.22.0 by Amendment 32.28, 0.22.1 by Amendment 32.29, 0.23.0 by Amendment 32.30, 0.24.0 by Amendment 32.31, 0.25.0 by Amendment 32.32, 0.25.0 by Amendment 32.33, 0.26.0 by Amendment 32.34, 0.26.0 by Amendment 32.35, 0.26.0 by Amendment 32.36, 0.26.0 by Amendment 32.37, 0.26.0 by Amendment 32.38, 0.26.0 by Amendment 32.39, 0.26.0 by Amendment 32.40, 0.26.0 by Amendment 32.41, 0.26.0 by Amendment 32.42, 0.26.0 by Amendment 32.43, 0.26.0 by Amendment 32.44, 0.26.0 by Amendment 32.45, 0.26.0 by Amendment 32.46, 0.26.0 by Amendment 32.47, 0.26.0 by Amendment 32.48, 0.26.1 by Amendment 32.49, 0.27.0 by Amendment 32.50, 0.27.0 by Amendment 32.51, 0.27.0 by Amendment 32.52, 0.27.0 by Amendment 32.53, 0.27.0 by Amendment 32.54, 0.27.0 by Amendment 32.55, 0.27.0 by Amendment 32.56, 0.27.0 by Amendment 32.57, 0.27.0 by Amendment 32.58, 0.27.0 by Amendment 32.59, 0.27.0 by Amendment 32.60, 0.27.0 by Amendment 32.61, 0.27.0 by Amendment 32.62, 0.28.0 by Amendment 32.63, 0.28.0 by Amendment 32.64, 0.28.0 by Amendment 32.65, 0.28.0 by Amendment 32.66, 0.28.0 by Amendment 32.67, 0.28.0 by Amendment 32.68, 0.28.0 by Amendment 32.69, 0.28.0 by Amendment 32.70, 0.28.0 by Amendment 32.71, 0.28.0 by Amendment 32.72, apc_msca.py, apc_siglib.py; bundle versions apc-0.2 and apc-0.3, apc-0.13 read as v2; 32.2 in every bundle version this file reads) — a 65-byte signature of a payer with code: USDC's (v,r,s) path, and the ERC-1271 of Circle_SingleOwnerMSCA 1.0.0 proven from state
+## 32. SPEC 0.21 (draft, 2026-11-01, local; apc_verify 0.21.0, 0.21.1 by Amendment 32.10, 0.21.2 by Amendment 32.11, 0.21.3 by Amendment 32.12, 0.21.4 by Amendment 32.13, 0.21.5 by Amendment 32.14, 0.21.6 by Amendment 32.15, 0.21.7 by Amendment 32.16, 0.21.8 by Amendment 32.17, 0.21.9 by Amendment 32.18, 0.21.10 by Amendment 32.19, 0.21.11 by Amendment 32.20, and 0.21.12 by Amendment 32.21, 0.21.13 by Amendment 32.22, 0.21.14 by Amendment 32.23, 0.22.0 by Amendment 32.24, 0.22.0 by Amendment 32.25, 0.22.0 by Amendment 32.26, 0.22.0 by Amendment 32.27, 0.22.0 by Amendment 32.28, 0.22.1 by Amendment 32.29, 0.23.0 by Amendment 32.30, 0.24.0 by Amendment 32.31, 0.25.0 by Amendment 32.32, 0.25.0 by Amendment 32.33, 0.26.0 by Amendment 32.34, 0.26.0 by Amendment 32.35, 0.26.0 by Amendment 32.36, 0.26.0 by Amendment 32.37, 0.26.0 by Amendment 32.38, 0.26.0 by Amendment 32.39, 0.26.0 by Amendment 32.40, 0.26.0 by Amendment 32.41, 0.26.0 by Amendment 32.42, 0.26.0 by Amendment 32.43, 0.26.0 by Amendment 32.44, 0.26.0 by Amendment 32.45, 0.26.0 by Amendment 32.46, 0.26.0 by Amendment 32.47, 0.26.0 by Amendment 32.48, 0.26.1 by Amendment 32.49, 0.27.0 by Amendment 32.50, 0.27.0 by Amendment 32.51, 0.27.0 by Amendment 32.52, 0.27.0 by Amendment 32.53, 0.27.0 by Amendment 32.54, 0.27.0 by Amendment 32.55, 0.27.0 by Amendment 32.56, 0.27.0 by Amendment 32.57, 0.27.0 by Amendment 32.58, 0.27.0 by Amendment 32.59, 0.27.0 by Amendment 32.60, 0.27.0 by Amendment 32.61, 0.27.0 by Amendment 32.62, 0.28.0 by Amendment 32.63, 0.28.0 by Amendment 32.64, 0.28.0 by Amendment 32.65, 0.28.0 by Amendment 32.66, 0.28.0 by Amendment 32.67, 0.28.0 by Amendment 32.68, 0.28.0 by Amendment 32.69, 0.28.0 by Amendment 32.70, 0.28.0 by Amendment 32.71, 0.28.0 by Amendment 32.72, 0.28.0 by Amendment 32.73, apc_msca.py, apc_siglib.py; bundle versions apc-0.2 and apc-0.3, apc-0.13 read as v2; 32.2 in every bundle version this file reads) — a 65-byte signature of a payer with code: USDC's (v,r,s) path, and the ERC-1271 of Circle_SingleOwnerMSCA 1.0.0 proven from state
 
 **Sources, read 2026-11-01.** Circle stablecoin-evm fc85788 (sources/circle_stablecoin-evm_fc85788): `EIP3009.sol` 84-104
 (`transferWithAuthorization(…, uint8 v, bytes32 r, bytes32 s)` forwards `abi.encodePacked(r, s, v)` to the `bytes` form),
@@ -3866,7 +3863,7 @@ version with a binding `over: "issuer_jwt"` (every chain whose closed hop carrie
 ((e)). apc calls `verify_restrictions`,
 `verify_evidence`, `parse_sd_jwt`, `resolve_disclosures`, `issuer_jwt_hash`, `_constraint_shape`, `_verify_rfc3161` (wrapped,
 32.21 (e)) and `Ap2WriteError`; each is there in v1.12.0 with the parameters apc passes (`verify_restrictions` gained an
-optional `accept_integral_floats`, not passed: false). The pack's CHANGELOG says of 1.12.0 that "a pack without them [its
+optional `accept_integral_floats`, not passed until 0.27.0; passed since 32.73). The pack's CHANGELOG says of 1.12.0 that "a pack without them [its
 new members] is read as by 1.11.2"; the versions before it, from 1.7.2 on, add refusals too, the ones measured above among them.
 (c) The recheck of 32.21 (e) stays. v1.12.0 runs `openssl ts -verify` with `-auth_level 1 -propquery ""` (its 1.11.3), so it
 refuses an MD5 or SHA-1 chain itself; apc's recheck is now defence in depth, kept because the pack is an outside
@@ -6166,3 +6163,18 @@ Tests: tests/test_hedera.py, tests/test_trial.py.
 Its code imports one file more, `ap2_nucleo/arguments.py`, run after `rfc3161.py`.
 (b) What changes in the pack is in its CHANGELOG 1.17.0. The second check of every token by apc's own code (32.21 (e)) stays; the pack refuses too a token with a malformed certificate, as 32.67 does here.
 Tests: tests/test_mandate.py, tests/test_amend0212.py.
+
+### 32.73 Amendment 0.28.0 (2027-01-02; sections 31.1, 31.3, 31.3a, 31.6, 32.61): a number written with a point or an exponent
+
+AP2's payment models at e1ea56d have one member that is a JSON `number`, `max` of `payment.budget`; its SDK writes 300 as `300.0`. ap2-evidence-pack reads that only when asked (`accept_integral_floats`), and apc did not ask: a good mandate was MP1 `failed:ap2_pack_not_valid`, `chain_failed`, exit 1.
+
+(a) Asked now. A number whose value is an integer within ±(2^53−1), however it is written (`300.0`, `3.00e2`), is that integer. `mandate.integral_literals_read` in the report gives, for each token, the numbers read so, as written.
+(b) Any other number, a fraction (`200.5`) or one outside that range, is one that ap2-evidence-pack does not read. It does not show that the mandate is false. MP1 is then `not_evaluated:number_not_read_by_ap2_evidence_pack`, `mandate.numbers_not_read` gives the numbers, and the verdict is never `chain_verified`.
+The other checks go on with the value, the double that the SDK reads: a payment of 201 USD under a budget of `200.5` USD is `failed:amount_exceeds_budget`. MP5 and MP7 have the same outcome as MP1: no restriction and no time stamp of such a pack is taken, and a note of MP2 says that the `valid` of a status list in it is not.
+A fraction where AP2 writes an integer (`iat`, `exp`, `max` and `min` of `payment.amount_range`, `max_occurrences`) is that outcome in MP3 too. In `payment_amount` it is a malformed amount, and fails as before.
+(c) What fails stays failed with such a number beside it: a signature that does not verify, a claim of the pack that is not the signed one, a member written twice, a number in the pack that no token has. For this, each number that the pack does not read is replaced, in the pack's own check, by a whole number that only an equal one gives.
+What is not told then: whether the pack's own digest and time stamp are good, because its format gives no bytes for a fraction.
+(d) MP6 compares `exp` and `nbf` with a fraction as numbers (RFC 7519 section 2 allows one). It was `failed:malformed`.
+(e) `apc_guard.py`, `apc_spend.py` and `apc_bank.py` read the tokens in the same way: with (b) the guard does not allow the payment, `apc_spend.py` is `not_established` and `apc_bank.py` does not read the mandate. `apc_sca.py` reads a presentation with (a), and says that it holds a number that is not read with (b), not that it does not verify.
+`js/apc_bank.mjs` leaves every mandate with such a number to the Python program, exit 64, as before.
+Tests: tests/test_number_forms.py, tests/test_fixtures_mandate.py (`budget_written_by_the_sdk`, made with the AP2 SDK).

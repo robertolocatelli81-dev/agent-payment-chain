@@ -21,6 +21,7 @@ import sys
 import tempfile
 import threading
 import unittest
+import zoneinfo
 from unittest import mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -528,6 +529,9 @@ class Views(unittest.TestCase):
 
     def test_dst_cases(self):
         """the owner's probe of 24/10 (tzdata 2026e) and the negative-DST zones"""
+        # Ireland's winter is a negative DST in the IANA source, and standard time in a database compiled from its "rearguard" form (macOS)
+        main = datetime.datetime(2026, 1, 15, 12, tzinfo=zoneinfo.ZoneInfo("Europe/Dublin")).dst()
+        winter, summer = ("negative_dst", "standard_time") if main else ("standard_time", "summer_time")
         for t, z, off, kind in (("2026-10-24T09:00:00", "Europe/Rome", "+02:00", "summer_time"),
                                 ("2026-10-25T00:59:59", "Europe/Rome", "+02:00", "summer_time"),
                                 ("2026-10-25T01:00:00", "Europe/Rome", "+01:00", "standard_time"),
@@ -535,8 +539,8 @@ class Views(unittest.TestCase):
                                 ("2026-07-01T12:00:00", "America/Denver", "-06:00", "summer_time"),
                                 ("2026-12-01T12:00:00", "Australia/Sydney", "+11:00", "summer_time"),
                                 ("2026-10-24T09:00:00", "Asia/Kolkata", "+05:30", "standard_time"),
-                                ("2026-01-15T12:00:00", "Europe/Dublin", "+00:00", "negative_dst"),
-                                ("2026-07-15T12:00:00", "Europe/Dublin", "+01:00", "standard_time")):
+                                ("2026-01-15T12:00:00", "Europe/Dublin", "+00:00", winter),
+                                ("2026-07-15T12:00:00", "Europe/Dublin", "+01:00", summer)):
             v = rg.view(self.at(t), z)
             self.assertEqual((v["utc_offset"], v["time_kind"]), (off, kind), (t, z))
         self.assertEqual(rg.view(self.at("2026-10-24T09:00:00.500000"), "Pacific/Auckland")["local_time"],
@@ -851,8 +855,8 @@ class Register(unittest.TestCase):
         d = m[1]["body"]["declared"]
         jan = datetime.datetime(2026, 1, 15, 12, 0, tzinfo=UTC)
         d["place"]["zone"], d["place"]["country"] = "Europe/Dublin", "IE"
-        d["local"] = {"zone": "Europe/Dublin", "at_clock": rg.view(jan, "Europe/Dublin"),
-                      "at_gps": rg.view(jan, "Europe/Dublin")}
+        view = dict(rg.view(jan, "Europe/Dublin"), dst_seconds=-3600, time_kind="negative_dst")      # as written where the database has it so
+        d["local"] = {"zone": "Europe/Dublin", "at_clock": view, "at_gps": dict(view)}
         self.assertEqual(d["local"]["at_gps"]["time_kind"], "negative_dst")
         if OPENSSL:
             del m[2]                                           # the token stamps the old entry

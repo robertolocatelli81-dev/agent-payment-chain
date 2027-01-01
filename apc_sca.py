@@ -106,7 +106,8 @@ def read_presentation(text, data, issuer_key):
     if mod is None:
         raise ValueError("ap2-evidence-pack is not usable: " + apc_mandate.cause())
     try:
-        kb = mod.parse_sd_jwt(text)["kb_jwt"]
+        with apc_mandate._numbers(False):
+            kb = mod.parse_sd_jwt(text)["kb_jwt"]
         kb = kb and ab._json(mod._b64url_decode(kb.split(".")[1]), "")
     except (mod.Ap2EvidenceError, ab.Refused, IndexError):
         kb = None
@@ -115,14 +116,17 @@ def read_presentation(text, data, issuer_key):
     t = private_tmpdir("apc-sca-")
     try:
         path = os.path.join(t, "pack.json")
-        mod.build_evidence([{"name": "sca", "sd_jwt": text}], path, keys={"sca": issuer_key})
-        r = mod.verify_evidence(path, context={"at": kb["iat"]})
+        with apc_mandate._numbers() as seen:        # SPEC 32.73 (e)
+            mod.build_evidence([{"name": "sca", "sd_jwt": text}], path, keys={"sca": issuer_key}, accept_integral_floats=True)
+            r = mod.verify_evidence(path, context={"at": kb["iat"]}, accept_integral_floats=True)
     except mod.Ap2EvidenceError:      # its text can hold a claim
         raise ValueError("--presentation: it does not verify under the key given") from None
     finally:
         shutil.rmtree(t, ignore_errors=True)
     if r["valid"] is not True or [(a.get("signature_ok"), (a.get("kb_jwt") or {}).get("verified")) for a in r["artifacts"]] != [(True, True)]:
         raise ValueError("--presentation: it does not verify under the key given")
+    if seen["literals"]:
+        raise ValueError("--presentation: it holds a number that ap2-evidence-pack does not read")
     hashes = kb.get("transaction_data_hashes")
     if kb.get("transaction_data_hashes_alg", "sha-256") != "sha-256" or type(hashes) is not list or apc_ap2.sha_b64u(data) not in hashes:
         raise ValueError("--transaction-data: the user did not sign for it")

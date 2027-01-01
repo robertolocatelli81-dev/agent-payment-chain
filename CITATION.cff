@@ -3,7 +3,7 @@ message: "If you use agent-payment-chain, cite it as below."
 title: "agent-payment-chain: an offline verifier of payments made by AI agents"
 type: software
 version: 0.28.0
-date-released: "2027-01-01"
+date-released: "2027-01-02"
 license: Apache-2.0
 authors:
   - family-names: Locatelli
