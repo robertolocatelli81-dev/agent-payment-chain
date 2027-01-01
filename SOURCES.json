@@ -47,8 +47,8 @@
       "id": "witness-payment-number",
       "kind": "github-commit",
       "ref": "0xelligator/witness@main:src/runtime_witness/pay_once.py",
-      "pinned": "dfcfb4f4fd2c6471416363cc14e6c24a10725aa3",
-      "why": "the payment number of a purchase, computed by apc_witness.py (SPEC 32.56; its public example is in tests/fixtures_witness)"
+      "pinned": "e623b888f16b826ec26de9a3bfe28590290dfdc5",
+      "why": "the payment number of a purchase, computed by apc_witness.py (SPEC 32.56; its public example is in tests/fixtures_witness; read at dfcfb4f, and e623b88 changes their check of the signature, not the number)"
     },
     {
       "id": "open-banking-uk-rw",
@@ -145,8 +145,8 @@
       "id": "x402-scheme-auth-capture-evm",
       "kind": "github-commit",
       "ref": "x402-foundation/x402@main:specs/schemes/auth-capture/scheme_auth_capture_evm.md",
-      "pinned": "cf2ccc57eadf5baa36b825c7bbd013a5aca77257",
-      "why": "the EVM auth-capture scheme read by apc_authcap.py (SPEC 25; read at 2ff672c, moved by a8bd9a3 and cf2ccc5, SPEC 32.26); copy in sources/x402_specs_20261223 (sha256 5875939d...c726)"
+      "pinned": "b45c8ad1fa5a7de59f584a2d73f2a3e1f7a93285",
+      "why": "the EVM auth-capture scheme read by apc_authcap.py (SPEC 25; read at 2ff672c, moved by a8bd9a3 and cf2ccc5, SPEC 32.26; b45c8ad changes one name in an example, USDC to USD Coin); copy of cf2ccc5 in sources/x402_specs_20261223 (sha256 5875939d...c726)"
     },
     {
       "id": "x402-scheme-auth-capture",
