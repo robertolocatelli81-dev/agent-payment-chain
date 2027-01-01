@@ -814,6 +814,32 @@ class Register(unittest.TestCase):
         for i, path, v in cases:
             self.refused_at(i, self.mutate(i, path, v), "%d %s %r" % (i, path, v))
 
+    def test_place_and_block_time_need_their_source(self):
+        """a place without a fix, a fix without a place, a block time without a bundle: each consistent in every other member"""
+        c1, c5, c6, c8, c9 = [i for i, x in enumerate(self.lines) if x["kind"] == "check"]
+        real = self.lines[c1]["body"]
+
+        def fix_without_place(b):
+            b["declared"].update(place={"status": "not_established", "reason": "x"}, local=None)
+            b["tz"]["boundaries"] = None
+
+        def place_without_fix(b):
+            b["declared"].update(place=real["declared"]["place"], local=real["declared"]["local"])
+            b["tz"].update(real["tz"])
+
+        def block_time_without_bundle(b):
+            b["proven"]["block_time"] = {"utc": real["proven"]["block_time"]["utc"],
+                                         "block_bound": b["proven"]["report"].get("block_bound") is True}
+        for i, change, why in ((c1, fix_without_place, "not_established with a GPS fix"),
+                               (c8, place_without_fix, "a place without a GPS fix"),
+                               (c6, block_time_without_bundle, "block_time: without a bundle")):
+            e = copy.deepcopy(self.lines[i])
+            change(e["body"])
+            e["hash"] = hashlib.sha256(rg.canonical({k: v for k, v in e.items() if k != "hash"})).hexdigest()
+            with self.assertRaises(rg.Damaged) as cm:
+                rg.check_entry(e, "x", i, e["prev"])
+            self.assertIn(why, str(cm.exception))
+
     def token_with(self, change):
         import base64
         return base64.b64encode(change(base64.b64decode(self.lines[2]["body"]["token_b64"]))).decode()

@@ -45,13 +45,13 @@ def message(header, keys, ixs, version="legacy", lookups=()):
 
 def built(nsigners=2, version="legacy", lookups=(), extra_accounts=0, amount=1000, sign_fee_payer=False, tc_mint=None,
           memos=1, fee_payer_program=False, inner=False, chain=False, loaded=None, guards=(), ata_create=False,
-          ata_data=b"\x01", ata_inner=False, memo=b"0123456789abcdef0123456789abcdef"):
+          ata_data=b"\x01", ata_inner=False, ata_funder=0, memo=b"0123456789abcdef0123456789abcdef"):
     """A Path-1 payment: fee payer (account 0, unsigned), client authority, extra signers, source, destination ATA,
     mint, token program, ComputeBudget, Memo. tc_mint: the TransferChecked names another mint account; inner: the
     transfer is made by an unknown program (a wallet) and appears only in chain_tx's inner instructions; chain: add the
     confirmed transaction (fee payer signed), its balances, and the settlement reply. guards: the data of Lighthouse
-    instructions after the memos; ata_create: a top-level CreateIdempotent of the destination ATA funded by the fee
-    payer (account 0), before the transfer (SVM 5.4 and 5.7 at x402 737fae0)."""
+    instructions after the memos; ata_create: a top-level CreateIdempotent of the destination ATA funded by account
+    ata_funder (0 is the fee payer), before the transfer (SVM 5.4 and 5.7 at x402 737fae0)."""
     fp, client, merchant, mint = Key(1), Key(2), Key(3), Key(4)
     signers = [fp, client] + [Key(10 + i) for i in range(nsigners - 2)]
     dest = sol.ata(merchant.addr, mint.addr, sol.SPL_TOKEN)
@@ -68,7 +68,7 @@ def built(nsigners=2, version="legacy", lookups=(), extra_accounts=0, amount=100
     tc_accounts = [i_src, k[tc_mint.pub] if tc_mint else i_mint, i_dst, 1]
     tc_data = b"\x0c" + amount.to_bytes(8, "little") + b"\x06"
     pay = (k[Key(20).pub], tc_accounts + [i_tok], b"\x01") if inner else (i_tok, tc_accounts, tc_data)
-    ata = [(k[sol.b58decode(sol.ATA_PROGRAM, 32)], [0, i_dst, k[mint.pub]], ata_data)] if ata_create else []
+    ata = [(k[sol.b58decode(sol.ATA_PROGRAM, 32)], [ata_funder, i_dst, k[mint.pub]], ata_data)] if ata_create else []
     ixs = [(i_cb, [], b"\x02" + (40000).to_bytes(4, "little")), (i_cb, [], b"\x03" + (1).to_bytes(8, "little"))] + ata \
         + [pay] + [(i_memo, [], memo)] * memos + ([(0, [], b"")] if fee_payer_program else []) \
         + [(k[sol.b58decode(LIGHTHOUSE, 32)], [], g) for g in guards]

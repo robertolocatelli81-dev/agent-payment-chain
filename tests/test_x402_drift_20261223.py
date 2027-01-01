@@ -299,6 +299,12 @@ class Svm737fae0(unittest.TestCase):
         d = built(chain=True, ata_create=True, ata_inner=True)   # the rent paid by the fee payer under it: the same
         extra(d)["ataCreationRequired"] = True
         self.assertEqual(run(d)["checks"]["S3"], "not_evaluated:fee_payer_funds_ata_creation")
+        d = built(chain=True, ata_create=True, ata_inner=True, ata_funder=1)   # funded by the client, the fee payer only as the program called under it
+        ix = d["chain_tx"]["meta"]["innerInstructions"][0]["instructions"][0]
+        ix["accounts"][0] = 1
+        self.assertEqual(run(d)["checks"]["S3"], "verified")                    # control: the fee payer nowhere
+        ix["programIdIndex"] = 0
+        self.assertEqual(run(d)["checks"]["S3"], "failed:fee_payer_in_an_instruction")
         for data in (b"", b"\x00", b"\x02"):   # Create, RecoverNested: only CreateIdempotent (1) is the exception
             d = built(chain=True, ata_create=True, ata_data=data)
             extra(d)["ataCreationRequired"] = True

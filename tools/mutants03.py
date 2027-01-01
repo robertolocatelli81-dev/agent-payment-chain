@@ -134,7 +134,6 @@ M = [
     ('apc_verify.py', 'X06 failed reply hash not kept', '                failed_named = st["transaction"].lower()', '                pass'),
     ('apc_verify.py', 'X07 indirect without C3', '        return c2 == "verified" and c3 == "verified"', '        return c2 == "verified"'),
     ('apc_verify.py', 'U01 params hex grammar not checked', '        if not all(isinstance(v, str) and re.fullmatch(r"0x[0-9a-fA-F]*", v) for v in vals):', '        if False:'),
-    ('apc_verify.py', 'U02 0X prefix accepted', 're.fullmatch(r"0x[0-9a-fA-F]*", v) for v in vals)', 're.fullmatch(r"0[xX][0-9a-fA-F]*", v) for v in vals)'),
     ('apc_verify.py', 'U03 eth_call members not checked', '        vals = list(got.values()) if isinstance(got, dict) else [got]', '        vals = [] if isinstance(got, dict) else [got]'),
     ('apc_verify.py', 'K01 K6 never fails', '    res["K6"] = "verified" if au["value"] > 0 else "failed:zero_amount"', '    res["K6"] = "verified"'),
     ('apc_verify.py', 'K02 K6 only on 0.3', '    res["K6"] = "verified" if au["value"] > 0 else "failed:zero_amount"', '    if v03:\n        res["K6"] = "verified" if au["value"] > 0 else "failed:zero_amount"'),
@@ -192,17 +191,11 @@ M = [
     ('apc_verify.py', 'N08 note C3', '"-C3" if v02 else "",', '"" if v02 else "",'),
     ('apc_verify.py', 'N14 failed reply hash case', 'failed_named = st["transaction"].lower()', 'failed_named = st["transaction"]'),
     ('apc_verify.py', 'R11 call members by count', 'set(call) != {"to", "data"}', 'len(call) != 2'),
-    ('apc_verify.py', 'R12 call to grammar', '                or not ADDR.match(call["to"]) or not HEXDATA.match(call["data"]) \\', '                or not HEXDATA.match(call["data"]) \\'),
-    ('apc_verify.py', 'R13 call data grammar', '                or not ADDR.match(call["to"]) or not HEXDATA.match(call["data"]) \\', '                or not ADDR.match(call["to"]) \\'),
     ('apc_verify.py', 'J01 surrogates in strict_json', '        return _no_surrogates(json.loads(', '        return (json.loads('),
     ('apc_verify.py', 'J02 surrogates in verify_bundle', '    _no_surrogates(doc)         # also', '    pass         # also'),
     ('apc_verify.py', 'J07 inf from another parser', '        elif isinstance(x, float) and not math.isfinite(x):', '        elif False:'),
     ('apc_verify.py', 'J04 K4 true == 1', '        if isinstance(x, bool) or isinstance(y, bool):\n            ok = type(x) is type(y) and x == y\n        elif', '        if'),
-    ('apc_verify.py', 'J05 K4 recursive', '            if ok:\n                stack.extend(zip(x, y))', '            ok = ok and all(_json_eq(p, q) for p, q in zip(x, y))'),
     ('apc_verify.py', 'J06 quantity unbounded', 'r"0x(0|[1-9a-f][0-9a-f]{0,63})"', 'r"0x(0|[1-9a-f][0-9a-f]*)"'),
-    ('apc_verify.py', 'B5 B3 log data grammar', '                or not HEXDATA.match(log["data"]):\n            raise Refusal("inclusion', '                or False:\n            raise Refusal("inclusion'),
-    ('apc_verify.py', 'B6 B3 log address grammar', '                or not ADDR.match(log["address"]) or not all(HASH32.match(t) for t in log["topics"]) \\', '                or not all(HASH32.match(t) for t in log["topics"]) \\'),
-    ('apc_verify.py', 'B7 B3 log topics grammar', '                or not ADDR.match(log["address"]) or not all(HASH32.match(t) for t in log["topics"]) \\', '                or not ADDR.match(log["address"]) \\'),
     ('apc_verify.py', 'F01 not only regular files', '        if not stat.S_ISREG(os.fstat(fd).st_mode):', '        if False:'),
     ('apc_verify.py', 'F02 no size cap', '    if len(data) > MAX_BUNDLE_BYTES:', '    if False:'),
     ('apc_verify.py', 'F03 blocking open', '    fd = os.open(path, os.O_RDONLY | getattr(os, "O_NONBLOCK", 0))', '    fd = os.open(path, os.O_RDONLY)'),
@@ -351,7 +344,6 @@ M = [
     ('apc_ap2.py', 'N16 new sig bound', ' or max(va_, vb, _big(au["value"])) >= 1 << 256:', ':'),
     ('apc_mcp.py', 'N17 new mcp name type', 'if not isinstance(name, str) or name not in TOOLS:', 'if name not in TOOLS:'),
     ('apc_mcp.py', 'N18 new mcp internal error', '    except Exception as e:                               # a defect must not end', '    except ZeroDivisionError as e:                               # a defect must not end'),
-    ('apc_mcp.py', 'N19 new mcp recursion', 'except (ValueError, RecursionError):', 'except ValueError:'),
     ('apc_report.py', 'N20 new policy digits', '[1-9][0-9]{0,77})", v)', '[1-9][0-9]*)", v)'),
     ('apc_report.py', 'N21 new P5 unparsable', '        except ValueError:                              # e.g.', '        except ZeroDivisionError:                              # e.g.'),
     ('apc_svm.py', 'N22 old s1 balances index range', '>= nkeys:\n            raise Refusal("%s.accountIndex: out of range" % p)', '>= 10**9:\n            raise Refusal("%s.accountIndex: out of range" % p)'),
@@ -1436,6 +1428,13 @@ M = [
 # and every call of _removed (C2, C3, F1) runs after check_chain on the same chain_tx. Checked 2026-10-24: 191 bundles
 # of bundles/, `removed` set to 11 values (absent, true, false, 0, 1, "true", "false", null, [], {}, 1.0) on each log
 # present, 3883 cases: no difference; with the check_chain loop also removed (R10 on top) 2824 differ.
+# Not listed, equivalent since SPEC 29.1 and 29.4, checked 2027-01-01 on real bundles:
+# "0X" taken by the pattern of _reply (_no_upper_x refuses it before): 188 members of 12 bundles, no difference; 21 without _no_upper_x.
+# ADDR and HEXDATA in the eth_call comparison of check_canonical (the next line passes an equal string only): 3040 altered members of 9
+# bundles, no difference; 55 without _no_upper_x. _json_eq by recursion (64 levels at most): 200,000 random pairs, no difference.
+# RecursionError in the line loop of apc_mcp: parse_line counts the depth first (64), and json_text has a stack of its own.
+# Equivalent in the verdict: ADDR, HASH32 and HEXDATA of the two logs in the inclusion check. On the same 3040 the bundle is refused
+# either way, with another reason in 91 to 646 of them.
 # Not listed, equivalent: _executed without its C1 condition (`return c2 == "verified" and ...`). On a direct call
 # check_chain evaluates C2 only after C1 is verified, so C2 verified implies C1 verified; an indirect call takes the
 # other branch. Checked 2026-10-24 (tools/equiv_x04.py ROOT): real bundles with a failed settlement reply and C1/C2
