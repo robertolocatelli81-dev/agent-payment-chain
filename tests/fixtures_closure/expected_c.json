@@ -61,17 +61,29 @@
  "closure_authority": {
   "acts": [
    {
-    "act_record_sha256": "26ed4cd2a2b3fc6223a202d9bfdb5c01bc8aa1c6d8f6da8f138a098e3198145c",
+    "act_record_sha256": "565c810754fc7b4deb1277061bff249b94266486fe434b4ae8254d9f0eba7c04",
     "does_not_cover": [
      "the_outcome:source_not_reached"
-    ]
+    ],
+    "mandate": {
+     "document": "Delegation 9 (invented)",
+     "read": "all",
+     "sections": [
+      "1 Holder and term",
+      "2 Closing an investigation",
+      "3 Accepting a risk",
+      "4 Limits"
+     ],
+     "sha256": "90d25b27ee915951fe9c2918dd0d4e321ba0f6e3a1aac8fa1bee9ea0ff82e0cd",
+     "version": "2.1 of 2026-12-30"
+    }
    }
   ],
-  "does_not_show": "that the act is still in force, that who signed it could set that limit, or that the clause says what the outcome beside it says: no program judges its words, and none chooses between two acts",
+  "does_not_show": "that the act is still in force, that who signed it could set that limit, that the mandate was read as far as the act says, or that the clause says what the outcome beside it says: no program judges its words, and none chooses between two acts",
   "excluded_by": [
    {
     "act": "Delegation 9 (invented)",
-    "act_record_sha256": "26ed4cd2a2b3fc6223a202d9bfdb5c01bc8aa1c6d8f6da8f138a098e3198145c",
+    "act_record_sha256": "565c810754fc7b4deb1277061bff249b94266486fe434b4ae8254d9f0eba7c04",
     "exclusions": [
      {
       "clause": "The head of payment risk may close the investigation of a payment decision. Accepting a risk that stays unknown because a source could not be reached is excluded from this delegation.",

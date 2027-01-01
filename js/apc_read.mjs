@@ -336,8 +336,10 @@ const STEPS = { checked: ["by", "means"], reconciled: ["responsible", "by", "fou
   closed: ["by", "at", "reason"] };
 const INSTEAD = ["not_looked", NOT_STATED, "not_in_format_1", "not_in_format_2"], OPEN = [...OUTCOMES.filter((x) => x !== "verified"), ...INSTEAD];
 const CLOSURE_DOES_NOT_SHOW = "that the gap is filled, that these steps were taken or that the documents exist: it is what the signer of the closure declared";
-const ACT_DOES_NOT_SHOW = "that the act is still in force, that who signed it could give that power, or that the basis is a good one";
-const EXCLUSION_DOES_NOT_SHOW = "that the act is still in force, that who signed it could set that limit, or that the clause says what the outcome beside it says: no program judges its words, and none chooses between two acts";
+const ACT_DOES_NOT_SHOW = "that the act is still in force, that who signed it could give that power, that the basis is a good one, or that the mandate was read as far as the act says: that is the word of who signed it";
+const EXCLUSION_DOES_NOT_SHOW = "that the act is still in force, that who signed it could set that limit, that the mandate was read as far as the act says, or that the clause says what the outcome beside it says: no program judges its words, and none chooses between two acts";
+const READ_DOES_NOT_SHOW = "that the mandate is the one in force, that it was read as far as the act says, or that it says no more than the act reports: that is the word of who signed the act";
+const NOT_READ = "; nor what a part of a mandate that is not said to be read holds: it could exclude this, or accept it";
 const WORD = "the_time_is_the_closer_s_word";
 const isWho = (v) => closed(v, WHO) && WHO.every((k) => words(v.get(k)));
 const isTime = (v) => whole(v) && v >= 0;
@@ -360,11 +362,14 @@ function readClosure(r) {
   return r;
 }
 
+const isMandate = (v) => closed(v, ["document", "version", "sha256", "read", "sections"]) && words(v.get("document")) && words(v.get("version")) && (v.get("sha256") === "none" || isHash(v.get("sha256")))
+  && ["all", "part", "not_stated"].includes(v.get("read")) && isSet(v.get("sections"), (x) => words(x), v.get("read") === "part" ? 1 : 0) && v.get("sections").length <= (v.get("read") === "not_stated" ? 0 : 64);
+
 function readAct(r) {
   const out = r instanceof Map ? r.get("excludes") : null;
-  need(closed(r, ["format", "issued_by", "act", "may_accept", "outcomes", "excludes", "decisions", "from", "until"]) && r.get("format") === ACT && isWho(r.get("issued_by")) && words(r.get("act"))
+  need(closed(r, ["format", "issued_by", "act", "may_accept", "mandate", "outcomes", "excludes", "decisions", "from", "until"]) && r.get("format") === ACT && isWho(r.get("issued_by")) && words(r.get("act"))
     && closed(r.get("may_accept"), [...WHO, "public_key"]) && WHO.every((k) => words(r.get("may_accept").get(k))) && isHash(r.get("may_accept").get("public_key"))
-    && Array.isArray(out) && out.every(isExclusion) && new Set(out.map((x) => x.get("outcome"))).size === out.length && isSet(r.get("outcomes"), (x) => OPEN.includes(x), out.length ? 0 : 1) && (r.get("decisions") === "any" || isSet(r.get("decisions"), isHash, 1))
+    && isMandate(r.get("mandate")) && Array.isArray(out) && out.every(isExclusion) && new Set(out.map((x) => x.get("outcome"))).size === out.length && isSet(r.get("outcomes"), (x) => OPEN.includes(x), out.length ? 0 : 1) && (r.get("decisions") === "any" || isSet(r.get("decisions"), isHash, 1))
     && isTime(r.get("from")) && nullOr((x) => isTime(x) && x >= r.get("from"))(r.get("until")), "not " + ACT);
   return r;
 }
@@ -409,7 +414,7 @@ function authority(state, c, left, { key, acts, actsKey }) {
   const kinds = [...new Set(left.map((e) => (typeof e === "string" ? e : e.get("outcome"))))].sort();
   const named = held.filter(names).map(([a, , name]) => [a, name, short(a, c, kinds, key)]);
   if (named.length === 0) return no("no_act_names_who_closed", notUsed);
-  const lacks = named.map(([, name, what]) => map({ act_record_sha256: name, does_not_cover: what })), excluded = [], unproven = [], accepted = [], excludedBy = [], notShown = [], acceptedBy = [];
+  const lacks = named.map(([a, name, what]) => map({ act_record_sha256: name, mandate: a.get("mandate"), does_not_cover: what })), excluded = [], unproven = [], accepted = [], excludedBy = [], notShown = [], acceptedBy = [];
   for (const [a, name, all] of named) {
     const out = a.get("excludes").filter((e) => kinds.includes(e.get("outcome"))), why = all.filter((x) => !x.startsWith("the_outcome:")), takes = kinds.filter((k) => a.get("outcomes").includes(k));
     const what = (more) => map({ act_record_sha256: name, act: a.get("act"), issued_by: a.get("issued_by"), ...more });
@@ -418,12 +423,15 @@ function authority(state, c, left, { key, acts, actsKey }) {
     else if (why.every((x) => x === WORD || x === "the_time" && c.get("closed").get("at") < a.get("from"))) unproven.push(...out);        // a time can be written back
     if (why.length === 0 && takes.length) { accepted.push(...takes); acceptedBy.push(what({ outcomes: takes })); }
   }
-  const aside = { ...notUsed, ...(notShown.length ? { not_shown_to_exclude: notShown } : {}) }, said = { ...aside, ...(acceptedBy.length ? { accepted_by: acceptedBy } : {}) };
-  if (excluded.length) return map({ finding: excluded.every((k) => accepted.includes(k)) ? "conflicting" : "excluded", excluded_by: excludedBy, ...said, acts: lacks, does_not_show: EXCLUSION_DOES_NOT_SHOW });
-  if (unproven.length) return no("the_time_of_an_exclusion_is_not_proven", { acts: lacks, ...said });
+  const partly = named.filter(([a]) => a.get("mandate").get("read") !== "all"), doubt = partly.length ? NOT_READ : "";
+  const aside = { ...notUsed, ...(partly.length ? { not_read_whole: partly.map((x) => x[1]) } : {}), ...(notShown.length ? { not_shown_to_exclude: notShown } : {}) }, said = { ...aside, ...(acceptedBy.length ? { accepted_by: acceptedBy } : {}) };
+  if (excluded.length) return map({ finding: excluded.every((k) => accepted.includes(k)) ? "conflicting" : "excluded", excluded_by: excludedBy, ...said, acts: lacks, does_not_show: EXCLUSION_DOES_NOT_SHOW + doubt });
+  if (unproven.length) return no("the_time_of_an_exclusion_is_not_proven", { acts: lacks, does_not_show: READ_DOES_NOT_SHOW + doubt, ...said });
   const good = named.find((x) => x[2].length === 0);       // `covered` names the act, and `does_not_cover` says the rest
-  if (!good) return no("no_act_covers_it", { acts: lacks, ...aside });
-  return map({ finding: "covered", act_record_sha256: good[1], act: good[0].get("act"), issued_by: good[0].get("issued_by"), does_not_show: ACT_DOES_NOT_SHOW, ...aside });
+  // it says nothing of an outcome, and not all of it was read: no silence
+  const unread = partly.some(([a]) => kinds.some((k) => !a.get("outcomes").includes(k) && !a.get("excludes").some((e) => e.get("outcome") === k)));
+  if (!good) return no(unread ? "a_mandate_was_not_read_whole" : "no_act_covers_it", { acts: lacks, does_not_show: READ_DOES_NOT_SHOW + doubt, ...aside });
+  return map({ finding: "covered", act_record_sha256: good[1], act: good[0].get("act"), issued_by: good[0].get("issued_by"), acts: lacks, does_not_show: ACT_DOES_NOT_SHOW + doubt, ...aside });
 }
 
 function besideClosure(r, record, guards, closing) {

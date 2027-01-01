@@ -1,0 +1,16 @@
+Synthetic test data. Invented; no real organisation, person or mandate.
+
+Example Bank (invented)
+Delegation 7 (invented), version 2.1 of 30 December 2026
+
+1 Holder and term
+The board gives this delegation to the head of payment risk. It holds from 30 December 2026 and has no end.
+
+2 Closing an investigation
+The head of payment risk may close the investigation of a payment decision, and states why it ends.
+
+3 Accepting a risk
+The head of payment risk may accept a risk that stays unknown because a search was incomplete or its results conflict, or because a source could not be reached.
+
+4 Limits
+The powers in this delegation cannot be passed on.

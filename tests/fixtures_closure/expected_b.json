@@ -61,12 +61,25 @@
  "closure_authority": {
   "acts": [
    {
-    "act_record_sha256": "f9f3c5ade7d84e4911811becf0fd319e55095afc4daa7104addef0ab51893061",
+    "act_record_sha256": "c50513aaf465893583a9015286c663ffde9a18f0e1fb664dd10c2382a64bd337",
     "does_not_cover": [
      "the_outcome:source_not_reached"
-    ]
+    ],
+    "mandate": {
+     "document": "Delegation 8 (invented)",
+     "read": "all",
+     "sections": [
+      "1 Holder and term",
+      "2 Closing an investigation",
+      "3 Accepting a risk",
+      "4 Limits"
+     ],
+     "sha256": "4c63ef58854a6003b9e117ad5cb274ba0416fcebca05a96b038629fcb872f7f3",
+     "version": "2.1 of 2026-12-30"
+    }
    }
   ],
+  "does_not_show": "that the mandate is the one in force, that it was read as far as the act says, or that it says no more than the act reports: that is the word of who signed the act",
   "finding": "not_established",
   "reason": "no_act_covers_it"
  },

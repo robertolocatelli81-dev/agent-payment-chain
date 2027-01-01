@@ -60,8 +60,26 @@
  },
  "closure_authority": {
   "act": "Delegation 7 (invented)",
-  "act_record_sha256": "64f1fb1e106dfbcbdadd0afef85fce3989367ec6623ae5aa65eedce19a388495",
-  "does_not_show": "that the act is still in force, that who signed it could give that power, or that the basis is a good one",
+  "act_record_sha256": "069842c647cab2453ac133b1d96f032b3a56bd78db99b69a3b05505223c69bb3",
+  "acts": [
+   {
+    "act_record_sha256": "069842c647cab2453ac133b1d96f032b3a56bd78db99b69a3b05505223c69bb3",
+    "does_not_cover": [],
+    "mandate": {
+     "document": "Delegation 7 (invented)",
+     "read": "all",
+     "sections": [
+      "1 Holder and term",
+      "2 Closing an investigation",
+      "3 Accepting a risk",
+      "4 Limits"
+     ],
+     "sha256": "91db3749d11ebf368664466e23d42710879c09dbadca093d6ccf38e94a155412",
+     "version": "2.1 of 2026-12-30"
+    }
+   }
+  ],
+  "does_not_show": "that the act is still in force, that who signed it could give that power, that the basis is a good one, or that the mandate was read as far as the act says: that is the word of who signed it",
   "finding": "covered",
   "issued_by": {
    "organisation": "Example Bank (invented)",

@@ -22,10 +22,11 @@ The rules and the measurements behind each entry are in `SPEC.md`; each entry na
   what stays uncertain, who accepted it or did not, why and after which documents, who closed and for what reason. `apc_decisions.py --closure FILE --closure-key KEY` reads it beside the decision. An entry of `evidence` that was unresolved stays as the guard wrote it: a closure that changes one or leaves one out is `contradicted`.
 - New: `closure_authority`, a finding apart: `covered` only by an act signed with another key (`--closure-acts FILE --closure-acts-key KEY`) that names that role and its key, that outcome, that decision and that time; an act with an end needs a time stamp over the closure (`--closure-stamps`).
   `excluded` when the act says that this outcome is not to be accepted, with the clause quoted as written, the act and who issued it; `conflicting` when an act excludes it and the same or another accepts it: both are given and none is chosen. Silence is `not_established`, never `excluded` (asked for by veritaschain and VoiceScapee, FG-TIDA/use-cases 92).
+  Each act names the `mandate` it rests on: document, version, SHA-256, and what was read of it, whole, in part (which sections) or not stated. A mandate not read whole is not taken as silent: the reason is `a_mandate_was_not_read_whole`, and `not_read_whole` stands beside the finding of any act that names who closed, `covered` too (asked for by veritaschain).
   `acts_not_used` says that an act given was left aside, and why: it cannot be read, is under another key, or names the key of who closes with another role. It may hold an exclusion.
 - New members in every answer of `apc_decisions.py`: `evidence_gap`, `closure`, `closure_authority`. No verdict, no exit code and no other member changes.
 - `js/apc_read.mjs` reads the same records, with the same lines and exit codes; time stamps in Python only.
-- New: `tests/fixtures_closure`, three invented cases: the same gap and the same closure, with an act that covers it, one that does not name it and one that excludes it, and the answer expected in each.
+- New: `tests/fixtures_closure`, three invented cases: the same gap and the same closure, with an act that covers it, one that does not name it and one that excludes it, the texts of the mandates, a copy that is not whole, and the answer expected in each.
 
 ## 0.27.0 (2026-12-31; SPEC 32.50 to 32.62)
 

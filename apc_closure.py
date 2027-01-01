@@ -19,15 +19,18 @@
 `act`: signed by who gives the authority, with another key. FIELDS.json, closed at every level:
 
   {"issued_by": WHO, "act": "its name", "may_accept": {"organisation": "...", "role": "...", "public_key": "the key that signs the closures"},
+   "mandate": {"document": "the document that the act rests on", "version": "its version", "sha256": "its SHA-256, of the copy that was read" or "none",
+               "read": "all", "part" or "not_stated", "sections": ["each section that was read"]},
    "outcomes": ["source_not_reached"], "excludes": [{"outcome": "not_found", "clause": "the words of the mandate that exclude it, as they are written"}],
    "decisions": "any" or ["record_sha256"], "from": UNIX_TIME, "until": UNIX_TIME or null}
 
 `outcomes` is what that role may accept, `excludes` what the mandate says that it may not. `excludes` is [] when the mandate says no such thing: silence excludes nothing.
+`read` is `all` only when the whole mandate was read; a copy that lacks a page, read to its end, is `part`, with the sections that were read.
 
 Organisations and roles, never the name of a person. `apc_decisions.py --closure FILE --closure-key KEY --closure-acts FILE --closure-acts-key KEY` reads both beside
 the decision: `evidence_gap` is what the guard's record leaves unresolved, and no closure changes it; `closure` is the word of who closes, `contradicted` when it changes or
 leaves out an unresolved entry; `closure_authority` is `covered` only by an act, never by the closure alone; `excluded`, with the clause, when an act excludes it and none accepts it;
-`conflicting` when it is both excluded and accepted; otherwise `not_established`. `acts_not_used` says that an act given was left aside, and why: it may hold an exclusion.
+`conflicting` when it is both excluded and accepted; otherwise `not_established`, and its reason is `a_mandate_was_not_read_whole` when what was not read could say more. `not_read_whole` names those acts beside every finding. `acts_not_used` says that an act given was left aside, and why: it may hold an exclusion.
 No verdict and no exit code depends on them.
 An act with an end needs a time stamp over the closure (`--closure-stamps`), whose SHA-256 is said on standard error here: its own time is the word of who closes.
 --ml-dsa: a second signature, ML-DSA-65, beside the first (SPEC 32.39).
@@ -46,8 +49,10 @@ STEPS = {"checked": {"by", "means"}, "reconciled": {"responsible", "by", "found"
 WORDS = ("not_looked", "not_stated", "not_in_format_1", "not_in_format_2")          # what stands in the place of the entries
 OPEN = tuple(x for x in apc_guard.OUTCOMES if x != "verified") + WORDS
 CLOSURE_DOES_NOT_SHOW = "that the gap is filled, that these steps were taken or that the documents exist: it is what the signer of the closure declared"
-ACT_DOES_NOT_SHOW = "that the act is still in force, that who signed it could give that power, or that the basis is a good one"
-EXCLUSION_DOES_NOT_SHOW = "that the act is still in force, that who signed it could set that limit, or that the clause says what the outcome beside it says: no program judges its words, and none chooses between two acts"
+ACT_DOES_NOT_SHOW = "that the act is still in force, that who signed it could give that power, that the basis is a good one, or that the mandate was read as far as the act says: that is the word of who signed it"
+EXCLUSION_DOES_NOT_SHOW = "that the act is still in force, that who signed it could set that limit, that the mandate was read as far as the act says, or that the clause says what the outcome beside it says: no program judges its words, and none chooses between two acts"
+READ_DOES_NOT_SHOW = "that the mandate is the one in force, that it was read as far as the act says, or that it says no more than the act reports: that is the word of who signed the act"
+NOT_READ = "; nor what a part of a mandate that is not said to be read holds: it could exclude this, or accept it"          # said with each of the three above when not_read_whole is there
 WORD = "the_time_is_the_closer_s_word"
 
 
@@ -69,6 +74,11 @@ def _document(v):
 
 def _exclusion(v):
     return _closed(v, {"outcome", "clause"}) and isinstance(v["outcome"], str) and v["outcome"] in OPEN and _text(v["clause"], most=2000)       # a clause is quoted, not shortened
+
+
+def _mandate(v):
+    return _closed(v, {"document", "version", "sha256", "read", "sections"}) and _text(v["document"]) and _text(v["version"]) and (v["sha256"] == "none" or _hash(v["sha256"])) \
+        and v["read"] in ("all", "part", "not_stated") and _set(v["sections"], _text, 1 if v["read"] == "part" else 0) and len(v["sections"]) <= (0 if v["read"] == "not_stated" else 64)
 
 
 def _set(v, test, least):
@@ -95,9 +105,9 @@ def read_closure(r):
 
 def read_act(r):
     """The act, closed at every level, or ValueError."""
-    if not _closed(r, {"format", "issued_by", "act", "may_accept", "outcomes", "excludes", "decisions", "from", "until"}) or r["format"] != ACT or not _who(r["issued_by"]) or not _text(r["act"]) \
+    if not _closed(r, {"format", "issued_by", "act", "may_accept", "mandate", "outcomes", "excludes", "decisions", "from", "until"}) or r["format"] != ACT or not _who(r["issued_by"]) or not _text(r["act"]) \
             or not _closed(r["may_accept"], WHO | {"public_key"}) or not _who({k: r["may_accept"][k] for k in WHO}) or not _hash(r["may_accept"]["public_key"]) \
-            or not isinstance(r["excludes"], list) or not all(map(_exclusion, r["excludes"])) or len({x["outcome"] for x in r["excludes"]}) != len(r["excludes"]) \
+            or not _mandate(r["mandate"]) or not isinstance(r["excludes"], list) or not all(map(_exclusion, r["excludes"])) or len({x["outcome"] for x in r["excludes"]}) != len(r["excludes"]) \
             or not _set(r["outcomes"], lambda x: isinstance(x, str) and x in OPEN, 0 if r["excludes"] else 1) or not (r["decisions"] == "any" or _set(r["decisions"], _hash, 1)) \
             or not _time(r["from"]) or not (r["until"] is None or _time(r["until"]) and r["until"] >= r["from"]):
         raise ValueError("not %s" % ACT)
@@ -172,7 +182,11 @@ def _authority(state, c, left, acts, key, acts_key, stamp):
         return no("no_act_names_who_closed", **said)
     kinds = {e if isinstance(e, str) else e["outcome"] for e in left}
     short = [_short(act, c, kinds, key, stamp) for act, _, _ in named]
-    acts = [{"act_record_sha256": x[2], "does_not_cover": s} for x, s in zip(named, short)]
+    acts = [{"act_record_sha256": x[2], "mandate": x[0]["mandate"], "does_not_cover": s} for x, s in zip(named, short)]
+    partly = [x for x in named if x[0]["mandate"]["read"] != "all"]
+    if partly:
+        said["not_read_whole"] = [x[2] for x in partly]
+    doubt = NOT_READ if partly else ""
     held, unproven, accepted = set(), set(), set()          # the unresolved outcomes that an act excludes, that one may exclude but for the closer's word on the time, that one accepts
     for (act, _, name), s in zip(named, short):
         out, why = [e for e in act["excludes"] if e["outcome"] in kinds], [x for x in s if not x.startswith("the_outcome:")]
@@ -189,14 +203,15 @@ def _authority(state, c, left, acts, key, acts_key, stamp):
             accepted |= kinds & set(act["outcomes"])
             said.setdefault("accepted_by", []).append({**what, "outcomes": sorted(kinds & set(act["outcomes"]))})
     if held:
-        return {"finding": "conflicting" if held <= accepted else "excluded", **said, "acts": acts, "does_not_show": EXCLUSION_DOES_NOT_SHOW}
+        return {"finding": "conflicting" if held <= accepted else "excluded", **said, "acts": acts, "does_not_show": EXCLUSION_DOES_NOT_SHOW + doubt}
     if unproven:
-        return no("the_time_of_an_exclusion_is_not_proven", acts=acts, **said)
+        return no("the_time_of_an_exclusion_is_not_proven", acts=acts, does_not_show=READ_DOES_NOT_SHOW + doubt, **said)
     said.pop("accepted_by", None)           # `covered` names the act, and `does_not_cover` says the rest
     if [] not in short:
-        return no("no_act_covers_it", acts=acts, **said)
+        unread = any(kinds - set(x[0]["outcomes"]) - {e["outcome"] for e in x[0]["excludes"]} for x in partly)          # it says nothing of an outcome, and not all of it was read: no silence
+        return no("a_mandate_was_not_read_whole" if unread else "no_act_covers_it", acts=acts, does_not_show=READ_DOES_NOT_SHOW + doubt, **said)
     act, _, name = named[short.index([])]
-    return {"finding": "covered", "act_record_sha256": name, "act": act["act"], "issued_by": act["issued_by"], "does_not_show": ACT_DOES_NOT_SHOW, **said}
+    return {"finding": "covered", "act_record_sha256": name, "act": act["act"], "issued_by": act["issued_by"], "acts": acts, "does_not_show": ACT_DOES_NOT_SHOW + doubt, **said}
 
 
 def beside(r, record_sha256, guard_s, closures=None, key=None, acts=None, acts_key=None, stamped=None):

@@ -60,8 +60,12 @@ def closure(line, unresolved, **change):
                  "residual": residual(), "closed": closed()}, **change)
 
 
+def mandate(read="all", **change):
+    return dict({"document": "Delegation of powers", "version": "3", "sha256": H, "read": read, "sections": ["1", "2"] if read == "part" else []}, **change)
+
+
 def act(**change):
-    return dict({"format": ac.ACT, "issued_by": who(5), "act": "Delegation 7", "may_accept": dict(who(4), public_key=KEY_C), "outcomes": ["source_not_reached"], "excludes": [], "decisions": "any", "from": NOW, "until": None}, **change)
+    return dict({"format": ac.ACT, "issued_by": who(5), "act": "Delegation 7", "may_accept": dict(who(4), public_key=KEY_C), "mandate": mandate(), "outcomes": ["source_not_reached"], "excludes": [], "decisions": "any", "from": NOW, "until": None}, **change)
 
 
 def out(outcome="source_not_reached", clause="Accepting this risk is excluded."):
@@ -102,29 +106,42 @@ class Closure(Base):
 
     def test_the_three_cases(self):
         """FG-TIDA/use-cases 92, veritaschain, 2026-12-31 09:32 UTC: the source not reached and the closure are the same bytes; only the act differs.
-        C, asked for on 2026-12-31 23:47 UTC and 2027-01-01 00:19 UTC: an exclusion is a finding of its own, with the clause as written."""
-        files = {n: os.path.join(FIXTURES, n) for n in ("decision.jsonl", "closure.jsonl", "act_a.jsonl", "act_b.jsonl", "act_c.jsonl")}
+        C, asked for on 2026-12-31 23:47 UTC and 2027-01-01 00:19 UTC: an exclusion is a finding of its own, with the clause as written.
+        B2, 2027-01-01 02:58 UTC: the version and the sections read are in the answer, and a copy that is not whole is not a silent mandate."""
+        files = {n: os.path.join(FIXTURES, n) for n in ("decision.jsonl", "closure.jsonl", "act_a.jsonl", "act_b.jsonl", "act_c.jsonl", "act_b2.jsonl")}
         keys = {}
         for n in ("guard", "closer", "board"):
             with open(os.path.join(FIXTURES, n + "_key.txt"), encoding="ascii") as fh:
                 keys[n] = fh.read().strip()
         first = ["decisions", keys["guard"], files["decision.jsonl"]]
         closed = [*first, "--closure", files["closure.jsonl"], "--closure-key", keys["closer"]]
-        alone, none, a, b, x3 = self.both([first, closed] + [[*closed, "--closure-acts", files[n], "--closure-acts-key", keys["board"]] for n in ("act_a.jsonl", "act_b.jsonl", "act_c.jsonl")])
-        self.assertEqual([self.rest(x) for x in (none, a, b, x3)], [self.rest(alone)] * 4)
+        alone, none, a, b, x3, b2 = self.both([first, closed] + [[*closed, "--closure-acts", files[n], "--closure-acts-key", keys["board"]] for n in ("act_a.jsonl", "act_b.jsonl", "act_c.jsonl", "act_b2.jsonl")])
+        self.assertEqual([self.rest(x) for x in (none, a, b, x3, b2)], [self.rest(alone)] * 5)
         self.assertEqual(alone[0], 0)
-        (alone,), (none,), (a,), (b,), (x3,) = (x[1] for x in (alone, none, a, b, x3))
-        self.assertEqual([{k for k in a if a[k] != x[k]} for x in (b, x3)], [{"closure_authority"}] * 2)
-        self.assertEqual([x["evidence_gap"] for x in (none, a, b, x3)], [alone["evidence_gap"]] * 4)
+        (alone,), (none,), (a,), (b,), (x3,), (b2,) = (x[1] for x in (alone, none, a, b, x3, b2))
+        self.assertEqual([{k for k in a if a[k] != x[k]} for x in (b, x3, b2)], [{"closure_authority"}] * 3)
+        self.assertEqual([x["evidence_gap"] for x in (none, a, b, x3, b2)], [alone["evidence_gap"]] * 5)
         self.assertEqual((a["evidence_gap"]["state"], [e["outcome"] for e in a["evidence_gap"]["unresolved"]], a["closure"]["state"]), ("open", ["source_not_reached"], "closed"))
         self.assertEqual((alone["closure"], none["closure_authority"]), ({"state": NO, "reason": "no_closure_record_given"}, {"finding": NO, "reason": "no_act_given"}))
         self.assertEqual((a["closure_authority"]["finding"], b["closure_authority"]["reason"], b["closure_authority"]["acts"][0]["does_not_cover"]), ("covered", "no_act_covers_it", ["the_outcome:source_not_reached"]))
-        acts = {k: json.loads(self.read("act_%s.jsonl" % k))["report"] for k in "abc"}
-        self.assertEqual([{k for k in acts["b"] if acts["b"][k] != acts[x][k]} for x in "ac"], [{"act", "outcomes"}, {"act", "excludes"}])
+        acts = {k: json.loads(self.read("act_%s.jsonl" % k))["report"] for k in ("a", "b", "c", "b2")}
+        self.assertEqual([{k for k in acts["b"] if acts["b"][k] != acts[x][k]} for x in ("a", "c", "b2")], [{"act", "mandate", "outcomes"}, {"act", "mandate", "excludes"}, {"mandate"}])
+        texts = {}
+        for k, x in acts.items():                                      # the mandates are there, and say what the acts say of them
+            m = x["mandate"]
+            with open(os.path.join(FIXTURES, "mandate_%s.txt" % k), "rb") as fh:
+                t = fh.read()
+            texts[k] = t.decode("ascii")
+            self.assertEqual((hashlib.sha256(t).hexdigest(), m["sections"]), (m["sha256"], re.findall("^[1-9] .*$", texts[k], re.M)))
+            self.assertEqual((m["read"], "could not be reached" in texts[k]), ("part" if k == "b2" else "all", k in "ac"))
+        self.assertTrue(texts["b"].startswith(texts["b2"].split("[The copy ends here")[0]))
+        self.assertIn(acts["c"]["excludes"][0]["clause"], texts["c"])
+        self.assertEqual([(x["closure_authority"]["reason"], x["closure_authority"].get("not_read_whole"), x["closure_authority"]["acts"][0]["mandate"]) for x in (b, b2)],
+                         [("no_act_covers_it", None, acts["b"]["mandate"]), ("a_mandate_was_not_read_whole", [sha(self.read("act_b2.jsonl"))], acts["b2"]["mandate"])])
         found = x3["closure_authority"]
         self.assertEqual((found["finding"], found["excluded_by"]), ("excluded", [{"act_record_sha256": sha(self.read("act_c.jsonl")), "act": acts["c"]["act"], "issued_by": acts["c"]["issued_by"], "exclusions": acts["c"]["excludes"]}]))
         self.assertIn("\n> %s\n" % acts["c"]["excludes"][0]["clause"], self.read("README.md"))
-        for answer, case in ((a, "a"), (b, "b"), (x3, "c")):                  # what is written for a reader who runs nothing
+        for answer, case in ((a, "a"), (b, "b"), (x3, "c"), (b2, "b2")):                  # what is written for a reader who runs nothing
             self.assertEqual(self.read("expected_%s.json" % case), json.dumps(answer, indent=1, sort_keys=True) + "\n")
         # the five things apart (gouda11-11, 2026-12-31 11:45 UTC): each has its member, and the functions are five
         c = a["closure"]
@@ -136,7 +153,7 @@ class Closure(Base):
             with open(p, encoding="utf-8") as fh:
                 texts.append(fh.read())
         self.assertTrue(all("invented" in x for x in texts))
-        self.assertEqual([len(x.splitlines()) for x in texts], [1] * 5)
+        self.assertEqual([len(x.splitlines()) for x in texts], [1] * 6)
 
     def test_what_is_unresolved_is_read_from_the_decision(self):
         """Every outcome and every word: repeated it is `closed`; left out, or as any other, it is `contradicted`; the gap is the same with every closure, and so is the rest."""
@@ -217,8 +234,8 @@ class Closure(Base):
         for names, line_a, (rc, (x,)) in zip(sets, acts, self.both([self.argv(line, c, [a]) for a in acts])):
             got = x["closure_authority"]
             self.assertEqual((rc, x["closure"]["state"], got["finding"]), (0, "closed", NO if names else "covered"))
-            self.assertEqual(got, {"finding": NO, "reason": "no_act_covers_it", "acts": [{"act_record_sha256": sha(line_a), "does_not_cover": list(names)}]} if names else
-                             {"finding": "covered", "act_record_sha256": sha(line_a), "act": "Delegation 7", "issued_by": who(5), "does_not_show": ac.ACT_DOES_NOT_SHOW})
+            self.assertEqual(got, {"finding": NO, "reason": "no_act_covers_it", "acts": [{"act_record_sha256": sha(line_a), "mandate": mandate(), "does_not_cover": list(names)}], "does_not_show": ac.READ_DOES_NOT_SHOW} if names else
+                             {"finding": "covered", "act_record_sha256": sha(line_a), "act": "Delegation 7", "issued_by": who(5), "acts": [{"act_record_sha256": sha(line_a), "mandate": mandate(), "does_not_cover": []}], "does_not_show": ac.ACT_DOES_NOT_SHOW})
         half = [signed(dict(fine, outcomes=[o]), BOARD) for o in ("not_checked", "source_not_reached")]
         twice = signed(dict(fine, act="Delegation 8"), BOARD)
         (_, (x,)), (_, (y,)), (_, (z,)) = self.both([self.argv(line, c, a) for a in (half, [*half, twice, acts[0]], [signed(dict(fine, until=NOW + 99), BOARD)])])
@@ -239,7 +256,8 @@ class Closure(Base):
         want = {"excluded_by": [dict(by(x), exclusions=listed(s)) for s, d, x in acts if listed(s) and not d],
                 "not_shown_to_exclude": [dict(by(x), exclusions=listed(s), does_not_apply=list(d)) for s, d, x in acts if listed(s) and d],
                 "accepted_by": [dict(by(x), outcomes=[o for o in kinds if takes(s, o)]) for s, d, x in acts if not d and any(takes(s, o) for o in kinds)],
-                "acts": [{"act_record_sha256": sha(x), "does_not_cover": [k for k in d if k == "the_key"] + ["the_outcome:" + o for o in kinds if not takes(s, o)] + [k for k in d if k != "the_key"]} for s, d, x in acts]}
+                "not_read_whole": [sha(x) for s, _, x in acts if s.get("read", "all") != "all"],
+                "acts": [{"act_record_sha256": sha(x), "mandate": mandate(s.get("read", "all")), "does_not_cover": [k for k in d if k == "the_key"] + ["the_outcome:" + o for o in kinds if not takes(s, o)] + [k for k in d if k != "the_key"]} for s, d, x in acts]}
         barred = {o for o in kinds for s, d, _ in acts if not d and bars(s, o)}
         perhaps = {o for o in kinds for s, d, _ in acts if d and set(d) <= {self.WORD, "the_time"} and bars(s, o)}         # "the_time" here is before `from`, and no stamp is given
         contested = {o for o in barred if any(not d and takes(s, o) for s, d, _ in acts)}
@@ -251,10 +269,9 @@ class Closure(Base):
         else:
             del want["accepted_by"]
             if full:
-                del want["acts"]
                 want.update(by(full[0]), finding="covered")
             else:
-                want.update(finding=NO, reason="no_act_covers_it")
+                want.update(finding=NO, reason="a_mandate_was_not_read_whole" if any(s.get("read", "all") != "all" and any(o not in s for o in kinds) for s, _, _ in acts) else "no_act_covers_it")
         return {k: v for k, v in want.items() if v != []}
 
     def check_acts(self, lost, sets, share=1):
@@ -265,7 +282,7 @@ class Closure(Base):
         def one_act(says, defects):
             k = one([says, defects])
             if k not in made:
-                a = act(act="Delegation %d" % len(made), outcomes=["failed"] + [o for o, x in says.items() if x in ("accepts", "both")], excludes=[out(o, "No %s." % o) for o, x in says.items() if x in ("excludes", "both")])
+                a = act(act="Delegation %d" % len(made), mandate=mandate(says.get("read", "all")), outcomes=["failed"] + [o for o, x in says.items() if x in ("accepts", "both")], excludes=[out(o, "No %s." % o) for o, x in says.items() if x in ("excludes", "both")])
                 for d in defects:
                     a.update(self.SPOILED[d])
                 made[k] = signed(a, BOARD)
@@ -274,7 +291,7 @@ class Closure(Base):
         for acts, (rc, (x,)) in zip(cases, self.both([self.argv(line, [c], [a[2] for a in acts]) for acts in cases])):
             got, want = x["closure_authority"], self.expected(acts, kinds)
             self.assertEqual({k: v for k, v in got.items() if k != "does_not_show"}, want, [a[:2] for a in acts])
-            self.assertEqual(got.get("does_not_show"), {"covered": ac.ACT_DOES_NOT_SHOW, NO: None}.get(got["finding"], ac.EXCLUSION_DOES_NOT_SHOW))
+            self.assertEqual(got.get("does_not_show"), {"covered": ac.ACT_DOES_NOT_SHOW, NO: ac.READ_DOES_NOT_SHOW}.get(got["finding"], ac.EXCLUSION_DOES_NOT_SHOW) + (ac.NOT_READ if "not_read_whole" in want else ""))
             self.assertEqual((rc, x["verdict"], x["closure"]["state"], x["evidence_gap"]["state"]), (0, "allowed", "closed", "open"))
             if got["finding"] == "excluded":
                 self.assertTrue(all(e["clause"] == "No %s." % e["outcome"] for a in got["excluded_by"] for e in a["exclusions"]))
@@ -301,6 +318,15 @@ class Closure(Base):
         singles = [(s, d) for s in says for d in ((), (self.WORD,), ("the_time",))]
         seen = self.check_acts(lost, [[x] for x in singles] + [[x, y] for x in singles for y in singles], 1 if os.environ.get("APC_CLOSURE_CASES") else .04)
         self.assertEqual(len(seen), 5)
+
+    def test_a_mandate_that_was_not_read_whole(self):
+        """One act and two, each read whole, in part or not said, with no defect and with each one: silence is said only of what was read whole, and no finding but that of silence changes."""
+        singles = [(dict(s, read=w), d) for s in ({}, *({"source_not_reached": x} for x in ("accepts", "excludes", "both"))) for w in ("all", "part", "not_stated") for d in ((), *((x,) for x in self.SPOILED))]
+        seen = self.check_acts([LOST], [[x] for x in singles] + [[x, y] for x in singles for y in singles], 1 if os.environ.get("APC_CLOSURE_CASES") else .08)
+        self.assertEqual(set(seen), {"covered", "excluded", "conflicting", "no_act_covers_it", "a_mandate_was_not_read_whole", "the_time_of_an_exclusion_is_not_proven"})
+        self.assertGreater(min(seen.values()), 2)
+        singles = [({o: w for o, w in (("not_checked", a), ("source_not_reached", b), ("read", r)) if w}, ()) for a in (None, "accepts", "excludes") for b in (None, "accepts", "excludes") for r in ("all", "part")]
+        self.check_acts([LOST, dict(LOST, record="x", record_sha256=H, outcome="not_checked")], [[x] for x in singles] + [[x, y] for x in singles for y in singles], 1 if os.environ.get("APC_CLOSURE_CASES") else .3)
 
     def test_an_exclusion_of_another_closure(self):
         """What comes before the acts is said first, and an act under another key, for another role or outside the grammar excludes nothing."""
@@ -400,7 +426,7 @@ class Closure(Base):
     def test_the_records_are_closed(self):
         """Every place of both records under every value of VALUES, a member more and one less: what is right is written here again, and JavaScript agrees."""
         line = decision([LOST])
-        good = {"closure": closure(line, [LOST], residual=residual(considered=[{"document": "a", "sha256": H}, {"document": "b", "sha256": "none"}])), "act": act(until=NOW + 9, outcomes=["failed", "not_looked"], excludes=[out("not_found"), out("incomplete_or_conflicting")], decisions=[H, "cd" * 32])}
+        good = {"closure": closure(line, [LOST], residual=residual(considered=[{"document": "a", "sha256": H}, {"document": "b", "sha256": "none"}])), "act": act(until=NOW + 9, mandate=mandate("part", sections=["1", "2"]), outcomes=["failed", "not_looked"], excludes=[out("not_found"), out("incomplete_or_conflicting")], decisions=[H, "cd" * 32])}
         text = lambda v: isinstance(v, str) and 0 < len(v) <= 300 and v.isprintable() and v == v.strip()       # noqa: E731
         whole = lambda v: type(v) is int and v >= 0       # noqa: E731
         digest = lambda v: isinstance(v, str) and bool(re.fullmatch("[0-9a-f]{64}", v))       # noqa: E731
@@ -416,6 +442,9 @@ class Closure(Base):
                 return bool(v) and all(map(digest, v)) and len(set(v)) == len(v)
             if at[:1] == ("unresolved",):
                 return last in ("record", "source", "method", "verifier") and text(v) or last in ("payment_sha256", "time_token_sha256") and digest(v) or last == "observed_at" and whole(v)
+            if at[:1] == ("mandate",):
+                return last in ("document", "version", 0, 1) and text(v) and v != ("2" if last == 0 else "1" if last == 1 else None) or last == "sha256" and (digest(v) or v == "none") \
+                    or last == "sections" and v in (["x"], [H])
             if last == "clause":
                 return isinstance(v, str) and 0 < len(v) <= 2000 and v.isprintable() and v == v.strip()
             if at[:1] == ("excludes",):
@@ -457,7 +486,9 @@ class Closure(Base):
                                                                         {"escalation": {"by": "not_stated", "decision": "not_needed"}}, {"format": ac.ACT}, {"residual": residual(by="not_stated")}, {"residual": residual(decision="not_stated")},
                                                                         {"residual": residual(considered=[{"document": "a", "sha256": "none"}] * 2)}, {"residual": residual(considered=[{"document": str(i), "sha256": H} for i in range(17)])}, {"closed": closed(by="not_stated")}, {"closed": closed(at=-1)}, {"unresolved": "verified"}, {"unresolved": "none"})] \
             + [(ac.read_act, dict(good["act"], **x)) for x in ({"outcomes": ["failed"] * 2}, {"outcomes": ["verified"]}, {"outcomes": "any"}, {"outcomes": [], "excludes": []}, {"excludes": [out("not_found")] * 2}, {"excludes": [out("not_found"), out("not_found", "x")]}, {"excludes": [out("verified")]}, {"excludes": [out("x")]}, {"excludes": [out([])]},
-                                                                 {"excludes": [out(clause="x" * 2001)]}, {"excludes": [dict(out(), more=1)]}, {"excludes": [{"outcome": "not_found"}]}, {"excludes": ["not_found"]}, {"excludes": out()}, {"excludes": None}, {"decisions": [H, H]}, {"decisions": []}, {"decisions": "all"}, {"until": NOW - 1}, {"from": -1}, {"format": ac.CLOSURE})]
+                                                                 {"excludes": [out(clause="x" * 2001)]}, {"excludes": [dict(out(), more=1)]}, {"excludes": [{"outcome": "not_found"}]}, {"excludes": ["not_found"]}, {"excludes": out()}, {"excludes": None},
+                                                                 {"mandate": mandate(read="whole")}, {"mandate": mandate("part", sections=[])}, {"mandate": mandate("part", sections=["1", "1"])}, {"mandate": mandate("not_stated", sections=["1"])}, {"mandate": mandate(sections=[str(i) for i in range(65)])},
+                                                                 {"mandate": mandate(sections="1")}, {"mandate": mandate(sections=[1])}, {"mandate": mandate(sections=None)}, {"mandate": mandate(version=None)}, {"mandate": mandate(more=1)}, {"mandate": "not_stated"}, {"mandate": None}, {"decisions": [H, H]}, {"decisions": []}, {"decisions": "all"}, {"until": NOW - 1}, {"from": -1}, {"format": ac.CLOSURE})]
         for reads, d in more:
             self.assertRaises(ValueError, reads, d)
         kinds = [(d, reads is ac.read_closure) for reads, d in more]
@@ -467,12 +498,12 @@ class Closure(Base):
         for d in (dict(good["closure"], unresolved=[dict(LOST, record=str(i)) for i in range(16)]), dict(good["closure"], escalation={"by": "not_stated", "decision": "not_stated"}), dict(good["closure"], escalation={"by": who(3), "decision": "not_stated"}),
                   dict(good["closure"], residual=residual(considered=[{"document": str(i), "sha256": H} for i in range(16)]))):
             ac.read_closure(d)
-        for x in ({"until": NOW}, {"excludes": []}, {"outcomes": [], "excludes": [out(o, "\U0001f600" * 2000) for o in ac.OPEN]}):
+        for x in ({"until": NOW}, {"excludes": []}, {"outcomes": [], "excludes": [out(o, "\U0001f600" * 2000) for o in ac.OPEN]}, {"mandate": mandate("not_stated", sha256="none", version="not_stated")}):
             ac.read_act(dict(good["act"], **x))
         lost = [dict(LOST, record=str(i)) for i in range(16)]                                   # the most that each can hold, and an act that ends when it starts: both readers take them
         line = decision(lost)
         c = signed(closure(line, lost, residual=residual(considered=[{"document": str(i), "sha256": H} for i in range(16)])), CLOSER)
-        (_, (x,)), (_, (y,)), (_, (z,)) = self.both([self.argv(line, [c], [a]) for a in (signed(act(until=NOW), BOARD), signed(act(outcomes=[], excludes=[out(o, "\U0001f600" * 2000) for o in ac.OPEN]), BOARD),
+        (_, (x,)), (_, (y,)), (_, (z,)) = self.both([self.argv(line, [c], [a]) for a in (signed(act(until=NOW), BOARD), signed(act(outcomes=[], mandate=mandate(sections=[str(i) for i in range(64)]), excludes=[out(o, "\U0001f600" * 2000) for o in ac.OPEN]), BOARD),
                                                                             one({k: v for k, v in json.loads(signed(act(), BOARD)).items() if k != "report"} | {"report": {k: v for k, v in act().items() if k != "excludes"}}))])
         self.assertEqual((y["closure_authority"]["finding"], y["closure_authority"]["excluded_by"][0]["exclusions"], z["closure_authority"]["reason"]), ("excluded", [out(clause="\U0001f600" * 2000)], "an_act_cannot_be_read"))
         self.assertEqual((x["closure"]["state"], [y["does_not_cover"] for y in x["closure_authority"]["acts"]]), ("closed", [["the_time", "the_time_is_the_closer_s_word"]]))
@@ -486,7 +517,7 @@ class Closure(Base):
             line = decision(r.choice([lost, lost, lost, "not_looked", "not_stated"]), r.choice([GUARD] * 6 + [OTHER]))
             left = ac.unresolved(json.loads(line)["report"])
             c = closure(line, left, closed=closed(at=r.choice([NOW + 100, NOW, NOW - 1])), residual=residual(decision=r.choice(["accepted"] * 5 + ["not_accepted"])), escalation={"by": who(3), "decision": r.choice(["not_needed", "not_needed", "needed"])})
-            a = act(outcomes=r.sample(ac.OPEN, r.randint(4, 9)), excludes=[out(o) for o in r.sample(ac.OPEN, r.choice([0, 0, 2, 5, 9]))], until=r.choice([None, None, None, NOW + 200, NOW + 50]), decisions=r.choice(["any", "any", [sha(line)], [H]]))
+            a = act(mandate=mandate(r.choice(["all", "all", "part", "not_stated"])), outcomes=r.sample(ac.OPEN, r.randint(4, 9)), excludes=[out(o) for o in r.sample(ac.OPEN, r.choice([0, 0, 2, 5, 9]))], until=r.choice([None, None, None, NOW + 200, NOW + 50]), decisions=r.choice(["any", "any", [sha(line)], [H]]))
             files = []
             for doc, seed in ((c, CLOSER), (a, BOARD)):
                 texts = []
@@ -509,7 +540,7 @@ class Closure(Base):
                 v = y[1][0][k]
                 seen.setdefault(k, set()).add(v.get("reason") or v.get("state") or v["finding"])
         self.assertLessEqual({"closed", "contradicted", "not_signed_by_that_key", "a_closure_record_cannot_be_read", "more_than_one_closure_record", "the_decision_is_not_the_guard_s"}, seen["closure"])
-        self.assertLessEqual({"covered", "excluded", "conflicting", "no_act_covers_it", "the_closure_is_contradicted", "no_closure_established", "not_signed_by_that_key"}, seen["closure_authority"])
+        self.assertLessEqual({"covered", "excluded", "no_act_covers_it", "a_mandate_was_not_read_whole", "the_closure_is_contradicted", "no_closure_established", "not_signed_by_that_key"}, seen["closure_authority"])
 
     def test_the_options(self):
         """Every set of the options, each alone and each twice: taken only with those it needs."""
@@ -604,7 +635,7 @@ class Stamps(Base):
                 rc, out = self.python(argv + more)
                 got.append((rc, [json.loads(out)]))
             self.assertEqual((self.rest(got[0]), got[0][1][0]["evidence_gap"]), (self.rest(got[1]), got[1][1][0]["evidence_gap"]))
-            return [x[1][0]["closure_authority"].get("acts", [{"does_not_cover": x[1][0]["closure_authority"].get("reason", "covered")}])[0]["does_not_cover"] for x in got], got[1][1][0]["closure"]
+            return [x[1][0]["closure_authority"].get("acts", [{"does_not_cover": x[1][0]["closure_authority"].get("reason", "covered")}])[0]["does_not_cover"] or "covered" for x in got], got[1][1][0]["closure"]
         word = ["the_time_is_the_closer_s_word"]
         no = signed(act(**{"from": 0, "until": end, "outcomes": [], "excludes": [out()]}), BOARD)       # an exclusion with an end: silent of its time without the stamp, excluded with it
         yes = signed(act(**{"from": 0}), BOARD)
