@@ -184,6 +184,12 @@ class Complete(Base):
         del body["cert_sha256"]
         self.assertEqual(cert["cert_sha256"], hashlib.sha256(bj.canonical(body)).hexdigest())
 
+    def test_a_test_not_run_is_named(self):
+        """2027-01-01: 19 mutants SURVIVED on a machine without a part of the real corpus, and nothing said that their tests had been skipped."""
+        p = os.path.join(self.tree, "tools", "run_ordered.py")
+        write(p, read(p).replace(b"sys.exit(0 if", b"print('NOT RUN test_x: real corpus not present: f', file=sys.stderr)\nsys.exit(0 if"))
+        self.assertIn("NOT RUN test_x: real corpus not present: f (a SURVIVED below", self.run_shard(0, 1).stdout)
+
     def test_all_killed_exit_zero(self):
         self.run_shard(0, 1, APC_MUT_FIRST=self._first(["add broken", "neg broken", "add zero"]), APC_MUT_SET="first")
         rc, cert, out = self.cert(1)

@@ -1537,6 +1537,8 @@ def main():
             print("CONTROL FAILED", err[-300:])
             return 2
         print("control (unmutated copy) passes", flush=True)
+        for line in re.findall(r"^NOT RUN .*", err, re.M):
+            print(line, "(a SURVIVED below can come from this)", flush=True)
     chosen = [m for m in sorted(M, key=lambda m: m[1] not in first)
               if not part or (m[1] in first) == (part == "first")]
     res = []
