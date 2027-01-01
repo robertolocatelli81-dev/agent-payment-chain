@@ -171,8 +171,7 @@ def main():
     suite = unittest.TestSuite(t for c in order for t in by[c])
     r = unittest.TextTestRunner(failfast=True, verbosity=0).run(suite)
     for t, why in r.skipped:
-        if "real corpus not present" in why:        # tools/mutants03.py shows these lines: a mutant that only these tests see would survive
-            print("NOT RUN %s: %s" % (t, why[:200]), file=sys.stderr)
+        print("NOT RUN %s: %s" % (t, why[:200]), file=sys.stderr)      # tools/mutants03.py shows these lines: a mutant that only these tests see would survive
     return 0 if r.wasSuccessful() else 1
 
 

@@ -183,7 +183,7 @@ NOT_READ = "not_evaluated:number_not_read_by_ap2_evidence_pack"
 def _numbers(seen=None):
     """SPEC 32.73: inside it the pack reads every JSON number. Without an argument, for the pack's own verification, which then says what
     it read; False for a token read after it."""
-    seen = {"literals": set(), "in_the_file": set(), "signed": set(), "given": set()} if seen is None else seen
+    seen = {"literals": set(), "in_the_file": set(), "signed": set(), "given": set(), "salt": os.urandom(32)} if seen is None else seen
     token = _NUMBERS.set(seen)
     try:
         yield seen
@@ -196,8 +196,13 @@ def _value(text):
     v = float(text)
     if math.isinf(v):
         return 10 ** 309 if v > 0 else -10 ** 309
-    d = decimal.Decimal(text) if abs(v) >= 1 else v         # below 1 an exponent can be past what Decimal takes
-    return int(d) if v.is_integer() and d == int(d) else int(v) if v.is_integer() else v
+    if abs(v) < 2 ** 53:
+        return int(v) if v.is_integer() else v
+    try:
+        d = decimal.Decimal(text)
+    except ValueError:      # a Python without _decimal takes no more than 4300 digits
+        return int(v)
+    return int(d) if d == int(d) else int(v)
 
 
 def _any_number(read, where):
@@ -218,7 +223,8 @@ def _any_number(read, where):
         if seen is False:
             return v
         seen["literals"].add(text if len(text) <= 30 else text[:30] + "…")
-        n = v if _is_int(v) else int.from_bytes(hashlib.sha256(repr(v).encode("ascii")).digest(), "big") + (1 << 256)
+        # with the salt, nobody can write that whole number in the pack beforehand
+        n = v if _is_int(v) else int.from_bytes(hashlib.sha256(seen["salt"] + repr(v).encode("ascii")).digest(), "big") + (1 << 256)
         seen["given"].add(str(n))
         return n
     return number
@@ -385,6 +391,7 @@ CLOSED_SCHEMA = ({"vct": lambda v: v == "mandate.payment.1", "transaction_id": _
                   "payment_instrument": "instrument"}, _COMMON)
 OPEN_SCHEMA = ({"vct": lambda v: v == "mandate.payment.open.1", "constraints": _ARR, "cnf": _OBJ},
                dict(_COMMON, payee="merchant", payment_amount="amount", payment_instrument="instrument"))
+FRACTION = {"payment.amount_range": ("max", "min"), "payment.agent_recurrence": ("max_occurrences",)}      # SPEC 32.73 (b)
 ALLOWED_TYPE = {"payment.allowed_payees": "merchant", "payment.allowed_payment_instruments": "instrument",
                 "payment.allowed_pisps": "pisp"}
 
@@ -437,9 +444,9 @@ def eval_terms(terms, closed, ev, arts, sd_alg, btime, record=False):
             # SPEC 31.3: `max` is a JSON number in AP2's schema; a fraction is not malformed, its unit is unread
             # (an ABSENT max is also ("malformed", "max") for _constraint_shape: c.get, never c["max"], so it stays malformed)
             shape = "ok" if set(c) <= {"type", "currency", "max"} else "unknown_name"
-        if shape == "malformed" and isinstance(c, dict) and type(c.get(what)) is float and math.isfinite(c[what]):
-            out.append((at, NOT_READ))      # SPEC 32.73 (b): a fraction where AP2 writes an integer, as a limit
-            continue
+        cut = [k for k in FRACTION.get(c["type"], ()) if type(c.get(k)) is float and math.isfinite(c[k])] if shape == "malformed" and what != "type" else []
+        if cut:                             # SPEC 32.73 (b): a fraction where AP2 writes an integer, as a limit: the rest of the term is read
+            shape, what = ev._constraint_shape({k: int(v) if k in cut else v for k, v in c.items()})
         if shape == "unknown_name":   # a member outside the schema: not a wrong type, not a missing key (SPEC 31.3)
             out.append((at, "not_evaluated:constraint_unknown_member"))
             continue
@@ -524,7 +531,7 @@ def eval_terms(terms, closed, ev, arts, sd_alg, btime, record=False):
                     else "not_evaluated:open_checkout_not_in_pack"
         else:                           # a checkout type in a payment mandate: no rule reads it against a payment
             r = "not_evaluated:unknown_constraint"
-        out.append((at, r))
+        out.append((at, NOT_READ if cut and not r.startswith("failed") else r))
     return _first(r for _, r in out), out
 
 
@@ -579,7 +586,7 @@ def stated(oc, cc, out):
     if "differs" in (exact, amount):
         a, tops = _amount(cc.get("payment_amount")), [_amount(oc["payment_amount"])] if exact == "differs" else []
         tops += [(c.get("max"), c.get("currency")) for c in cons if isinstance(c, dict) and c.get("type") == "payment.amount_range"]
-        amount = "over" if a and any(t and _is_int(t[0]) and t[1] == a[1] and a[0] > t[0] for t in tops) else "differs"
+        amount = "over" if a and any(t and type(t[0]) in (int, float) and t[1] == a[1] and a[0] > t[0] for t in tops) else "differs"
     elif exact != "not_stated":
         amount = exact if amount != "not_read" else amount
     return {"purchase": "names_an_open_checkout" if "payment.reference" in kinds.values() else "not_stated",
@@ -639,12 +646,14 @@ def check(member, au, acc, btime, tsa_cert=None, svm=None):
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
     unread, rows = sorted(seen["literals"]), er.get("artifacts") or []
-    if unread and seen["in_the_file"] <= seen["signed"] and (rr.get("valid") is True or seen["in_the_file"] and rows and all(
+    wrong = "binding_mismatch" in ((er.get("states") or {}).get("sealed_content") or {}).get("reasons", ()) \
+        or (er.get("not_before") or {}).get("state") == "failed" or any(u["state"] == "contradicted" for u in er.get("ucp_binding") or ())
+    if unread and not wrong and seen["in_the_file"] <= seen["signed"] and (rr.get("valid") is True or seen["in_the_file"] and rows and all(
             a.get("signature_ok") is True and a.get("claims_match") is True and a["kb_jwt"].get("verified") is not False for a in rows)):
         # SPEC 32.73 (b): what was signed is intact and says a number that the pack's format cannot hold; nothing else of the pack is taken
         rr = {}
         res["MP1"] = NOT_READ
-        notes.append("MP1: every signature checked in the pack verifies, and it holds numbers that ap2-evidence-pack does not read (%s): "
+        notes.append("MP1: every signature of a token that could be checked verifies, and the pack holds numbers that ap2-evidence-pack does not read (%s): "
                      "the pack is not verified, and that alone says nothing against the mandate (SPEC 32.73)" % ", ".join(unread[:8] + ["…"] * (len(unread) > 8)))
     rep.update(admission=rr.get("admission"), valid=rr.get("valid"), time_anchor=rr.get("time_anchor"),
                existed_by=rr.get("existed_by"), self_asserted_only=er.get("self_asserted_only"))

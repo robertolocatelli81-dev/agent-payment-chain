@@ -2,6 +2,8 @@
 are invented and made at each run; the mandate written by the AP2 SDK itself is tests/fixtures_mandate/budget_written_by_the_sdk.json."""
 import contextlib
 import copy
+import decimal
+import hashlib
 import json
 import re
 import unittest
@@ -77,7 +79,7 @@ class NumberForms(unittest.TestCase):
                 self.assertEqual((v, c["MP1"], c["MP2"], c["MP3"], c["MP5"], c["MP7"]), ("chain_incomplete", NOT_READ, "verified", mp3, NOT_READ, NOT_READ))
                 written_again = {"1e400": "1" + "0" * 29 + "…", "9007199254740992.0": "9007199254740992"}.get(text)        # the pack has the value, not the text
                 self.assertEqual(m["numbers_not_read"], sorted({text, written_again or text}))
-        five = [dict(T.BASE[0], max=5000.5)], [dict(T.BASE[0], min=0.5)], T.BASE + [{"type": "payment.agent_recurrence", "frequency": "MONTHLY", "max_occurrences": 2.5}]
+        five = [dict(T.BASE[0], max=5000.5)], [dict(T.BASE[0], min=0.5)], [{"type": "payment.agent_recurrence", "frequency": "MONTHLY", "max_occurrences": 2.5}, T.BASE[0]] + budget(300)
         for kw in [{"cons": x} for x in five] + [{"open_kw": {k: T.NOW + 3600.5}} for k in ("iat", "exp")] + [{"closed_kw": {"iat": T.NOW + 0.5}}]:
             with self.subTest(kw):
                 v, c, _ = checks(scenario(**kw))
@@ -129,6 +131,57 @@ class NumberForms(unittest.TestCase):
             with self.subTest(kw):
                 v, c, _ = checks(scenario(**kw))
                 self.assertEqual((v, c[check]), ("chain_failed", why))
+
+    def test_what_the_pack_itself_contradicts(self):
+        """Built as a forger would: every token is good and the digest is made again, so that what is asserted fails for its own reason alone."""
+        def sealed(pack):
+            with am._numbers():
+                body = AP2.loads_strict(json.dumps(pack))
+                pack["evidence_digest_sha256"] = hashlib.sha256(AP2._canon({k: v for k, v in body.items() if k not in AP2._DIGEST_EXCLUDED})).hexdigest()
+
+        def stand_in(pack):
+            """What stood for 200.5 before it was salted: a whole number anybody could work out."""
+            n = int.from_bytes(hashlib.sha256(b"200.5").digest(), "big") + (1 << 256)
+            next(c for c in pack["artifacts"][0]["resolved_claims"]["delegate_payload"][0]["constraints"] if c["type"] == "payment.budget")["max"] = n
+
+        def checkout(pack):
+            """A closed checkout mandate whose checkout_hash is not that of its checkout."""
+            t = T.issue({"vct": "mandate.checkout.1", "checkout_jwt": T.OTHER.jws({"alg": "ES256"}, {"ucp": {}, "ap2": {}}), "checkout_hash": "A" * 43})
+            p = AP2.parse_sd_jwt(t)
+            pack["artifacts"].append(dict(copy.deepcopy(pack["artifacts"][0]), name="co", sd_jwt_compact=t, resolved_claims=AP2.resolve_disclosures(p["payload"], p["disclosures"])))
+        for what, edit, want in (("nothing", lambda p: None, NOT_READ), ("bindings", lambda p: p.update(bindings=[]), "failed:ap2_pack_not_valid"),
+                                 ("stand-in", stand_in, "failed:ap2_pack_not_valid"), ("checkout", checkout, "failed:ap2_pack_not_valid")):
+            doc = scenario(cons=budget(200.5))
+            edit(doc["mandate"]["pack"])
+            sealed(doc["mandate"]["pack"])
+            self.assertEqual(checks(doc)[1]["MP1"], want, what)
+        real = AP2.verify_evidence
+        with mock.patch.object(AP2, "verify_evidence", lambda *a, **k: dict(real(*a, **k), not_before={"state": "failed"})):
+            self.assertEqual(checks(scenario(cons=budget(200.5)))[1]["MP1"], "failed:ap2_pack_not_valid")
+
+    def test_a_limit_with_a_fraction(self):
+        """A payment past it is past it, whoever reads the fraction; one within it is not evaluated; what is malformed beside it still is."""
+        for edit, want in (({"max": 1249.5}, "failed:amount_out_of_range"), ({"max": 1250.5}, NOT_READ), ({"min": 1250.5}, "failed:amount_out_of_range"), ({"min": 1249.5}, NOT_READ),
+                           ({"max": 1250.5, "currency": "EUR"}, "failed:currency_differs"), ({"max": 1250.5, "min": "0"}, "failed:constraint_malformed"), ({"currency": 1.5}, "failed:constraint_malformed")):
+            v, c, m = checks(scenario(cons=[dict(T.BASE[0], **edit)]))
+            self.assertEqual((v, c["MP1"], c["MP3"]), ("chain_incomplete" if want == NOT_READ else "chain_failed", NOT_READ, want), edit)
+            if edit == {"max": 1249.5}:
+                self.assertEqual(m["stated"]["amount"], "over")
+        again = {"type": "payment.agent_recurrence", "frequency": "MONTHLY", "max_occurrences": 2.5}
+        self.assertEqual(checks(scenario(cons=T.BASE + [again]))[1]["MP3"], "failed:recurrence_without_amount_range_or_budget")
+        self.assertEqual(dict(checks(scenario(cons=T.BASE + [budget(300)[-1], again]))[2]["constraints"])["constraints[4]"], NOT_READ)
+
+    def test_many_digits_without_the_decimal_module_in_c(self):
+        """decimal written in Python refuses more than 4300 digits with a ValueError: a good mandate is not called false for that."""
+        def python(text):
+            if sum(map(str.isdigit, text)) > 4300:
+                raise ValueError("Exceeds the limit (4300 digits) for integer string conversion")
+            return decimal.Decimal(text)
+        with mock.patch.object(am, "decimal", mock.Mock(wraps=decimal, Decimal=python)):
+            self.assertEqual(am._value("300." + "0" * 5000), 300)
+            self.assertEqual(am._value("200.5" + "0" * 5000), 200.5)
+            self.assertEqual(am._value("9007199254740992." + "0" * 5000), 2 ** 53)
+        self.assertEqual(am._value("9007199254740993.5"), 2 ** 53 + 2)        # past 2^53 a fraction is lost in the double, as in the SDK
 
     def test_a_member_written_twice(self):
         for a, b in (("300.0", "300.0"), ("200.5", "200.5")):

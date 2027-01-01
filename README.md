@@ -131,7 +131,7 @@ an R of small order, is MP1 `failed:ap2_pack_not_valid` (SPEC 32.28).
 ## 0.28.0, SPEC 32.63 to 32.73 (dated 2027-01-02; released when the tag v0.28.0 has its GitHub release)
 
 A private key given on the command line by mistake, where no public value belongs, is refused and not repeated (what this does not stop: SPEC 32.70 (c)). If it happened to you, with any version, change that key.
-An AP2 mandate whose budget is written `300.0`, as the AP2 SDK writes 300, was `chain_failed`. It is read now; one of `200.5` is `chain_incomplete`, because the pack that carries it does not read a fraction (SPEC 32.73).
+An AP2 mandate whose budget is written `300.0`, as the AP2 SDK writes 300, was `chain_failed`. It is read now; one of `200.5` is never more than `chain_incomplete`, because the pack that carries it does not read a fraction (SPEC 32.73).
 Two equal payments settled in one transaction are both counted; a stranger's transaction no longer stops the statement of a Solana account; a Hedera account made after the last balance snapshot has its statement.
 [`TRIAL.md`](https://github.com/robertolocatelli81-dev/agent-payment-chain/blob/main/TRIAL.md) is a trial in plain words: ten payments on Base Sepolia under two permissions and 24 on Hedera testnet, what the guard stopped, what the later check finds, and the command that does it again.
 `apc_closure.py` is new. Mandate packs are verified by ap2-evidence-pack `v1.17.0`. `apc_statement.py` writes `apc-spend-statement/3` on EVM, which 0.27.0 and earlier cannot read: read the CHANGELOG before you update.
